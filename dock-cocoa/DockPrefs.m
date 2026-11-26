@@ -1,5 +1,6 @@
 #import "DockPrefs.h"
 #import <CoreFoundation/CoreFoundation.h>
+#import "DockModel.h"
 @implementation DockPrefs
 /* the order of the real Dock's CFPreferencesCopyAppValue calls for the Dock's own keys */
 + (NSArray<NSString *> *)keys
@@ -10,6 +11,30 @@
 		@"digduration-duration", @"digduration-perframe", @"digduration-angle", @"digduration-log",
 		@"version", @"static-apps", @"static-others", @"persistent-apps", @"persistent-others", @"recent-apps", @"loc", @"region",
 		@"expose-sticky-time", @"force-continuity", @"use-unique-internal-dockextras" ];
+}
+/* The first start (observed on the Mac VM, 2026-11-26, real Dock of 26.7.2): with no "version" key in com.apple.dock the Dock writes the default layout of its bundle
+ * (Resources/default.plist: persistent-apps, persistent-others, version 1; the paths resolved, Safari to /System/Volumes/Preboot/Cryptexes/...); with "version" set and
+ * persistent-apps deleted it writes nothing (the Dock stays empty).  Ours: the same rule with our own default.plist; applications that are not on disk are left out (inferred:
+ * not observed on the Mac, where every default application exists).  TODO(feature): the real entries also carry a bookmark ("book") and more keys. */
++ (BOOL)seedDefaultsIfNeeded
+{
+	CFPropertyListRef v = CFPreferencesCopyAppValue(CFSTR("version"), CFSTR("com.apple.dock"));
+	if (v) { CFRelease(v); return NO; }
+	NSDictionary *def = [NSDictionary dictionaryWithContentsOfFile: [[NSBundle mainBundle] pathForResource: @"default" ofType: @"plist"]];
+	if (!def) return NO;
+	NSMutableArray *apps = [NSMutableArray array];
+	for (NSDictionary *d in def[@"persistent-apps"]) {
+		NSString *p = d[@"tile-data"][@"file-data"][@"_CFURLString"];
+		if (!p.length || ![[NSFileManager defaultManager] fileExistsAtPath: p]) continue;
+		NSString *rp = [p stringByResolvingSymlinksInPath];
+		NSDictionary *info = [NSDictionary dictionaryWithContentsOfFile: [rp stringByAppendingPathComponent: @"Contents/Info.plist"]];
+		[apps addObject: [DockModel tileDictionaryForPath: rp label: info[@"CFBundleDisplayName"] ?: info[@"CFBundleName"] bundleIdentifier: info[@"CFBundleIdentifier"]]];
+	}
+	CFPreferencesSetAppValue(CFSTR("persistent-apps"), (__bridge CFPropertyListRef)apps, CFSTR("com.apple.dock"));
+	if (def[@"persistent-others"]) CFPreferencesSetAppValue(CFSTR("persistent-others"), (__bridge CFPropertyListRef)def[@"persistent-others"], CFSTR("com.apple.dock"));
+	CFPreferencesSetAppValue(CFSTR("version"), (__bridge CFPropertyListRef)(def[@"version"] ?: @1), CFSTR("com.apple.dock"));
+	CFPreferencesAppSynchronize(CFSTR("com.apple.dock"));
+	return YES;
 }
 - (instancetype)initFromPreferences
 {

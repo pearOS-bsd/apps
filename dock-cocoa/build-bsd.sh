@@ -27,5 +27,5 @@ for f in dock_fit ../dock/dock_layout; do clang $T -std=gnu11 -Wno-everything -O
 FW=""; for n in Foundation CoreFoundation CoreGraphics QuartzCore ImageIO CoreServices CoreText ApplicationServices; do
 	V=A; [ $n = Foundation ] && V=C; mkdir -p "$OUT/fw/$n.framework"; printf -- "--- !tapi-tbd\ntbd-version:     4\ntargets:         [ x86_64-macos ]\ninstall-name:    '/System/Library/Frameworks/$n.framework/Versions/$V/$n'\ncurrent-version: 1\nexports:\n  - targets:         [ x86_64-macos ]\n    symbols:         []\n...\n" > "$OUT/fw/$n.framework/$n.tbd"; FW="$FW -framework $n"; done
 $LD -arch x86_64 -platform_version macos 14.0 14.0 -undefined dynamic_lookup -F"$OUT/fw" -L"$P/darwinator/tests/macho-toolchain" -L"$P/darwinator/tests/macho-toolchain/objc" -lSystem -lobjc $FW -o "$OUT/Dock" "$OUT"/o/*.o
-mkdir -p "$OUT/Dock.app/Contents/MacOS" "$OUT/Dock.app/Contents/Resources"; cp "$OUT/Dock" "$OUT/Dock.app/Contents/MacOS/Dock"; cp "$H/Info.plist" "$OUT/Dock.app/Contents/Info.plist"; cp -R "$H/Resources/en.lproj" "$OUT/Dock.app/Contents/Resources/"
+mkdir -p "$OUT/Dock.app/Contents/MacOS" "$OUT/Dock.app/Contents/Resources"; cp "$OUT/Dock" "$OUT/Dock.app/Contents/MacOS/Dock"; cp "$H/Info.plist" "$OUT/Dock.app/Contents/Info.plist"; cp -R "$H/Resources/en.lproj" "$H/Resources/default.plist" "$OUT/Dock.app/Contents/Resources/"
 file "$OUT/Dock" | cut -c1-120

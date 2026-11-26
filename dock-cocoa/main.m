@@ -14,6 +14,7 @@ int main(int argc, const char *argv[])
 		[DockServices connectAll];
 		/* the strings of the Dock come from the bundle (Resources/en.lproj/Localizable.strings): Foundation reads AppleLanguages / NSTallLocalizedStrings when it localizes */
 		(void)[[NSBundle mainBundle] localizedStringForKey: @"dock.options" value: @"Options" table: nil];
+		[DockPrefs seedDefaultsIfNeeded];
 		DockPrefs *prefs = [[DockPrefs alloc] initFromPreferences];
 		[prefs readSystemKeys];
 		[DockServices checkInServer];

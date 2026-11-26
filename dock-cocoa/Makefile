@@ -4,7 +4,7 @@ Dock.app/Contents/MacOS/Dock: main.m DockPrefs.m DockServices.m DockServer.m Doc
 	mkdir -p Dock.app/Contents/MacOS
 	clang -fobjc-arc -Wall -O1 -o $@ main.m DockPrefs.m DockServices.m DockServer.m DockAlea.m DockNotify.m DockWindow.m SkyLightAPI.m DockModel.m DockView.m DockIcons.m DockWallpaper.m DockController.m DockInput.m DockMenu.m DockActions.m DockRunning.m DockHover.m DockMagnify.m DockBounce.m dock_fit.c ../dock/dock_layout.c -framework Foundation -framework CoreFoundation -framework CoreGraphics -framework QuartzCore -framework ImageIO -framework CoreServices -framework CoreText -framework ApplicationServices
 	cp Info.plist Dock.app/Contents/Info.plist
-	mkdir -p Dock.app/Contents/Resources && cp -R Resources/en.lproj Dock.app/Contents/Resources/
+	mkdir -p Dock.app/Contents/Resources && cp -R Resources/en.lproj Resources/default.plist Dock.app/Contents/Resources/
 clean:
 	rm -rf Dock.app
 check:
