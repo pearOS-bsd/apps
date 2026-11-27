@@ -1,5 +1,5 @@
 #import "DockActions.h"
-#import "../dock/dock_layout.h"
+#import "layout/dock_layout.h"
 #import "DockBounce.h"
 #import <CoreServices/CoreServices.h>
 #import <ApplicationServices/ApplicationServices.h>

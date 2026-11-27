@@ -1,6 +1,6 @@
 #import "DockHover.h"
 #import <CoreText/CoreText.h>
-#import "../dock/dock_layout.h"
+#import "layout/dock_layout.h"
 #import "DockController.h"
 @implementation DockHover
 { DockController *ctl; NSTimer *timer; NSInteger shown; CALayer *label; }

@@ -8,7 +8,7 @@
 #import "DockServer.h"
 #import "DockNotify.h"
 #import "SkyLightAPI.h"
-#import "../dock/dock_layout.h"
+#import "layout/dock_layout.h"
 @implementation DockController
 { DockWindow *win, *wall; DockMagnify *magnify; DockHover *hover; DockInput *input; NSTimer *refresh; NSString *signature; }
 - (NSString *)runtimeSignature { NSMutableString *s = [NSMutableString string]; [s appendFormat: @"%@|%@|", _prefs.values[@"orientation"], _prefs.values[@"tilesize"]]; for (DockTile *t in _model.tiles) [s appendFormat: @"%@|%d|%@;", t.path, t.running, t.badge]; return s; }

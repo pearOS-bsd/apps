@@ -5,7 +5,7 @@
  * (7.9 at 46, 6.2 at 26.2: pad = 3.95 + 0.0859 * size, two points).  dock_layout.c works with an integer tile size and a fixed padding: this file corrects both. */
 #ifndef DOCK_FIT_H
 #define DOCK_FIT_H
-#include "../dock/dock_layout.h"
+#include "layout/dock_layout.h"
 #define DOCK_SIDE_MARGIN 36.0          /* bottom Dock: along the width */
 #define DOCK_EDGE_MARGIN 18.0          /* side Dock: along the height, from the menu bar and from the bottom edge */
 /* m->screen_w = the length of the axis the tiles run along (width, or height minus the menu bar); margin at both ends.  Returns the (fractional) tile size; fills slots[n] and bar

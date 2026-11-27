@@ -22,7 +22,7 @@ ERR=0
 for f in main DockPrefs DockServices DockServer DockAlea DockNotify DockWindow SkyLightAPI DockModel DockView DockIcons DockWallpaper DockController DockInput DockMenu DockActions DockRunning DockHover DockMagnify DockBounce; do
 	clang $OBJC -c "$H/$f.m" -o "$OUT/o/$f.o" 2>"$OUT/o/$f.err" || { ERR=1; echo "== $f"; grep error "$OUT/o/$f.err" | head -20; }
 done
-for f in dock_fit ../dock/dock_layout; do clang $T -std=gnu11 -Wno-everything -O1 -c "$H/$f.c" -o "$OUT/o/$(basename $f).o" || ERR=1; done
+for f in dock_fit layout/dock_layout; do clang $T -std=gnu11 -Wno-everything -O1 -c "$H/$f.c" -o "$OUT/o/$(basename $f).o" || ERR=1; done
 [ $ERR = 0 ] || { echo "compile errors"; exit 1; }
 FW=""; for n in Foundation CoreFoundation CoreGraphics QuartzCore ImageIO CoreServices CoreText ApplicationServices; do
 	V=A; [ $n = Foundation ] && V=C; mkdir -p "$OUT/fw/$n.framework"; printf -- "--- !tapi-tbd\ntbd-version:     4\ntargets:         [ x86_64-macos ]\ninstall-name:    '/System/Library/Frameworks/$n.framework/Versions/$V/$n'\ncurrent-version: 1\nexports:\n  - targets:         [ x86_64-macos ]\n    symbols:         []\n...\n" > "$OUT/fw/$n.framework/$n.tbd"; FW="$FW -framework $n"; done

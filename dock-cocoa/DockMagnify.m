@@ -1,7 +1,7 @@
 #import "DockMagnify.h"
 #import "DockController.h"
 #import "DockHover.h"
-#import "../dock/dock_layout.h"
+#import "layout/dock_layout.h"
 #import <math.h>
 @implementation DockMagnify
 { DockController *ctl; NSTimer *timer; CGFloat str; CGFloat lastMouse; BOOL inZone; BOOL dirty; }

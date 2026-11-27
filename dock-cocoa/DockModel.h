@@ -1,5 +1,5 @@
 /* The tiles of the Dock and their layout, from the preferences (domain com.apple.dock) the way the real Dock builds them: Finder first (always), persistent-apps, a separator,
- * persistent-others, the Trash (always). The numbers (pitch, padding, magnification) are in ../dock/dock_layout.c, fitted to measurements of the real Dock. */
+ * persistent-others, the Trash (always). The numbers (pitch, padding, magnification) are in layout/dock_layout.c, fitted to measurements of the real Dock. */
 #import <Foundation/Foundation.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import <QuartzCore/QuartzCore.h>

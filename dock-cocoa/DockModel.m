@@ -1,5 +1,5 @@
 #import "DockModel.h"
-#import "../dock/dock_layout.h"
+#import "layout/dock_layout.h"
 #import "dock_fit.h"
 #import "DockRunning.h"
 #import "SkyLightAPI.h"

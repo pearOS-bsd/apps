@@ -3,7 +3,7 @@
 #import "DockMenu.h"
 #import "DockActions.h"
 #import "DockHover.h"
-#import "../dock/dock_layout.h"
+#import "layout/dock_layout.h"
 #import <ApplicationServices/ApplicationServices.h>
 
 typedef enum { StIdle, StPressed, StDragging, StResizing } State;

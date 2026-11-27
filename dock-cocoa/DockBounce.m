@@ -2,7 +2,7 @@
 #import "DockController.h"
 #import "DockMagnify.h"
 #import "DockRunning.h"
-#import "../dock/dock_layout.h"
+#import "layout/dock_layout.h"
 #import <math.h>
 static DockController *gCtl; static NSTimer *gTimer; static NSMutableDictionary<NSString *, NSMutableDictionary *> *gActive;
 static const double kPeriod = 0.69, kHeightPerTile = 14.4 / 46.0, kDelay = 0.05;

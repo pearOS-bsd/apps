@@ -1,5 +1,5 @@
 #import "DockView.h"
-#import "../dock/dock_layout.h"
+#import "layout/dock_layout.h"
 #import "DockIcons.h"
 #import <CoreText/CoreText.h>
 CALayer *DockBuildLayers(DockModel *model, CGSize display)
