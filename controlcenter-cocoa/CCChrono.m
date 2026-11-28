@@ -8,7 +8,15 @@ static const void *(*s_blob)(sqlite3_stmt *, int); static int (*s_bytes)(sqlite3
 
 static CCChronoControl *gAll; static size_t gN; static BOOL gLoaded, gHave;
 
-static id uidDeref(NSArray *objs, id o) { if ([o isKindOfClass: [NSDictionary class]] && [(NSDictionary *)o count] == 1 && ((NSDictionary *)o)[@"CF$UID"]) { NSUInteger i = [((NSDictionary *)o)[@"CF$UID"] unsignedIntegerValue]; return i < objs.count ? objs[i] : nil; } return o; }
+/* a reference of the archive: CoreFoundation's NSPropertyListSerialization gives a CFKeyedArchiverUID object (macOS), a plain parser a {CF$UID} dictionary */
+static id uidDeref(NSArray *objs, id o)
+{
+	static CFTypeID (*uidType)(void); static uint32_t (*uidValue)(CFTypeRef); static BOOL looked;
+	if (!looked) { looked = YES; uidType = dlsym(RTLD_DEFAULT, "_CFKeyedArchiverUIDGetTypeID"); uidValue = dlsym(RTLD_DEFAULT, "_CFKeyedArchiverUIDGetValue"); }
+	if (o && uidType && uidValue && CFGetTypeID((__bridge CFTypeRef)o) == uidType()) { NSUInteger i = uidValue((__bridge CFTypeRef)o); return i < objs.count ? objs[i] : nil; }
+	if ([o isKindOfClass: [NSDictionary class]] && [(NSDictionary *)o count] == 1 && ((NSDictionary *)o)[@"CF$UID"]) { NSUInteger i = [((NSDictionary *)o)[@"CF$UID"] unsignedIntegerValue]; return i < objs.count ? objs[i] : nil; }
+	return o;
+}
 
 static NSSet *installedExtensions(void)
 {
@@ -38,10 +46,13 @@ static void loadAll(void)
 	while (s_step(st) == 100 /* SQLITE_ROW */) {
 		NSData *blob = [NSData dataWithBytes: s_blob(st, 0) length: (NSUInteger)s_bytes(st, 0)];
 		NSDictionary *p = [NSPropertyListSerialization propertyListWithData: blob options: 0 format: NULL error: NULL]; NSArray *objs = p[@"$objects"]; if (![objs isKindOfClass: [NSArray class]]) continue;
-		NSDictionary *root = uidDeref(objs, p[@"$top"][@"root"]); NSArray *list = root[@"NS.objects"];
+		NSDictionary *top = p[@"$top"]; if (![top isKindOfClass: [NSDictionary class]]) continue;
+		NSDictionary *root = uidDeref(objs, top[@"root"]); if (![root isKindOfClass: [NSDictionary class]]) continue;
+		NSArray *list = root[@"NS.objects"]; if (![list isKindOfClass: [NSArray class]]) continue;
 		for (id u in list) {
 			NSDictionary *d = uidDeref(objs, u); if (![d isKindOfClass: [NSDictionary class]]) continue;
-			NSDictionary *ext = uidDeref(objs, d[@"extensionIdentity"]); NSString *name = uidDeref(objs, d[@"displayName"]), *kind = uidDeref(objs, d[@"kind"]), *desc = uidDeref(objs, d[@"widgetDescription"]);
+			NSDictionary *ext = uidDeref(objs, d[@"extensionIdentity"]); if (![ext isKindOfClass: [NSDictionary class]]) ext = nil;
+			NSString *name = uidDeref(objs, d[@"displayName"]), *kind = uidDeref(objs, d[@"kind"]), *desc = uidDeref(objs, d[@"widgetDescription"]);
 			NSString *cont = uidDeref(objs, ext[@"containerBundleIdentifier"]), *eid = uidDeref(objs, ext[@"extensionBundleIdentifier"]);
 			if (![name isKindOfClass: [NSString class]] || ![kind isKindOfClass: [NSString class]] || !eid) continue;
 			if ([d[@"hiddenControl"] boolValue] || [d[@"internal"] boolValue] || [d[@"hiddenBySensitiveUI"] boolValue]) continue;
