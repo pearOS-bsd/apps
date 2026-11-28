@@ -28,6 +28,7 @@ static void ccTraceTile(NSUInteger i, int kind, int end)         /* CC_TRACE=1: 
 static void ccTrace(const char *s)
 {
 	static const char *stages[] = { "show: begin", "show: window", "show: layers", "show: applied", "show: root", "show: shown", "show: opened" };
+	if (getenv("CC_LOG")) fprintf(stderr, "cc: %s\n", s);          /* CC_LOG=1: the stages on stderr */
 	if (!getenv("CC_STAGES")) return;
 	/* stage k = k + 2 calls of SLSGetAppearanceThemeLegacy straight (the cached CCDarkTheme would hide them): the count in the log of the bridge says the stage */
 	for (int k = 0; k < 7; k++) if (!strcmp(s, stages[k])) { static int (*f)(void); if (!f) f = dlsym(RTLD_DEFAULT, "SLSGetAppearanceThemeLegacy"); if (f) for (int n = 0; n < k + 2; n++) f(); }

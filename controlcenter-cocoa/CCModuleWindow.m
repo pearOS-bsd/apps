@@ -16,7 +16,7 @@ static BOOL loadAppKit(void)
 }
 
 @implementation CCModuleWindow
-{ id window, glassContainer, hostView; CGSize size; }
+{ id window, glassContainer, hostView; CGSize size; CGRect topLeftFrame; int level; }
 
 + (BOOL)available { return !getenv("CC_SLS_PANEL") && loadAppKit(); }
 
@@ -36,7 +36,7 @@ static BOOL loadAppKit(void)
 - (instancetype)initWithFrame:(CGRect)frame level:(int)level
 {
 	if (!(self = [super init]) || ![CCModuleWindow available]) return nil;
-	size = frame.size;
+	size = frame.size; topLeftFrame = frame; self->level = level;
 	CGFloat screenH = [DockWindow mainDisplayBounds].size.height;
 	CGRect content = CGRectMake(frame.origin.x, screenH - frame.origin.y - frame.size.height, frame.size.width, frame.size.height);
 	window = MSG(id, id, SEL, CGRect, unsigned long, unsigned long, BOOL)([NSClassFromString(@"NSWindow") alloc], sel_registerName("initWithContentRect:styleMask:backing:defer:"),
@@ -90,7 +90,34 @@ static BOOL loadAppKit(void)
 	return g;
 }
 
-- (void)orderIn { if (window) MSG(void, id, SEL)(window, sel_registerName("orderFrontRegardless")); }
+/* The window server learns the frame, level and order of the window from the same transaction operations AppKit's windows use (move, shape,
+   level, order: SLSTransaction*).  On a Mac AppKit sends them as well (the same values); on pearOS this is what places the window: the path by
+   which the Mac's AppKit hands the frame of a window that it orders in is not decoded by WindowServer yet (SkyLight/server/sls_carender.c). */
+- (void)placeInWindowServer
+{
+	static int (*mainCid)(void); static CFTypeRef (*txCreate)(int); static int (*txMove)(CFTypeRef, uint32_t, CGPoint); static int (*txShape)(CFTypeRef, uint32_t, float, float, CFTypeRef);
+	static int (*txLevel)(CFTypeRef, uint32_t, int); static int (*txOrder)(CFTypeRef, uint32_t, int, uint32_t); static int (*txCommit)(CFTypeRef, int); static int (*newRegion)(const CGRect *, CFTypeRef *);
+	static int looked;
+	if (!looked) {
+		looked = 1;
+		mainCid = dlsym(RTLD_DEFAULT, "SLSMainConnectionID"); txCreate = dlsym(RTLD_DEFAULT, "SLSTransactionCreate"); txMove = dlsym(RTLD_DEFAULT, "SLSTransactionMoveWindowWithGroup");
+		txShape = dlsym(RTLD_DEFAULT, "SLSTransactionSetWindowShape"); txLevel = dlsym(RTLD_DEFAULT, "SLSTransactionSetWindowLevel"); txOrder = dlsym(RTLD_DEFAULT, "SLSTransactionOrderWindow");
+		txCommit = dlsym(RTLD_DEFAULT, "SLSTransactionCommit"); newRegion = dlsym(RTLD_DEFAULT, "CGSNewRegionWithRect");
+	}
+	if (!mainCid || !txCreate || !txMove || !txShape || !txLevel || !txOrder || !txCommit || !newRegion || !_windowID) return;
+	CFTypeRef tx = txCreate(mainCid()), region = NULL; CGRect local = CGRectMake(0, 0, size.width, size.height);
+	if (!tx) return;
+	newRegion(&local, &region);
+	txMove(tx, _windowID, topLeftFrame.origin);
+	if (region) txShape(tx, _windowID, 0, 0, region);
+	txLevel(tx, _windowID, level);
+	txOrder(tx, _windowID, 1 /* above */, 0);
+	txCommit(tx, 1);
+	if (region) CFRelease(region);
+	CFRelease(tx);
+}
+
+- (void)orderIn { if (window) { MSG(void, id, SEL)(window, sel_registerName("orderFrontRegardless")); [self placeInWindowServer]; } }
 - (void)close { if (window) { MSG(void, id, SEL, id)(window, sel_registerName("orderOut:"), nil); MSG(void, id, SEL)(window, sel_registerName("close")); } window = nil; }
 @end
 
