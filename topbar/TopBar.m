@@ -16,7 +16,7 @@ static BOOL BatteryCharging(void) { int v = 0; size_t n = sizeof v; if (sysctlby
 static BOOL LightText(void) { static BOOL (*fn)(void); static BOOL looked; if (!looked) { looked = YES; fn = (BOOL (*)(void))dlsym(RTLD_DEFAULT, "WsdBarWantsLightText"); } return fn ? fn() : YES; }
 
 void MenuMirrorStart(void);
-void ToggleControlCenter(void); void ToggleSpotlight(void); void ShowBatteryMenu(NSView *v, double rightEdge); void ToggleNotificationCenter(void); void NCStart(void); void SpotlightStart(void); void ForceQuitStart(void); void ApplicationsStart(void);
+void ToggleSpotlight(void); void ShowBatteryMenu(NSView *v, double rightEdge); void ToggleNotificationCenter(void); void NCStart(void); void SpotlightStart(void); void ForceQuitStart(void); void ApplicationsStart(void);
 @interface BarView : NSView { NSTimer *timer; NSString *shownClock; int battery; BOOL charging; NSInteger pressed; }
 @end
 @implementation BarView
@@ -29,7 +29,7 @@ void ToggleControlCenter(void); void ToggleSpotlight(void); void ShowBatteryMenu
 	return self;
 }
 - (void)tick:(NSTimer *)t { int b = BatteryPercent(); BOOL c = BatteryCharging(); NSString *clk = [self clockString]; if (b == battery && c == charging && [clk isEqualToString: shownClock]) return; battery = b; charging = c; shownClock = clk; [self setNeedsDisplay: YES]; }       /* redrawn only when the battery or the clock text changed: the window server blends the whole bar again for every frame */
-/* the centres of the items counted from the right edge, the same on every screen */
+/* the centres of the items counted from the right edge, the same on every screen; a click on "cc" is answered by ControlCenter (apps/controlcenter-cocoa, an event tap) */
 - (NSArray *)centres { NSMutableArray *a = [NSMutableArray arrayWithObjects: @"siri", @149, @"cc", @186, @"search", @223, nil]; if (battery >= 0 || getenv("TOPBAR_FAKE_BATTERY")) { [a addObject: @"battery"]; [a addObject: @260]; } return a; }
 - (NSString *)clockString
 {
@@ -79,7 +79,7 @@ void ToggleControlCenter(void); void ToggleSpotlight(void); void ShowBatteryMenu
 	for (NSUInteger i = 0; pressed < 0 && i + 1 < [c count]; i += 2) if (fabs(p.x - (W - [c[i + 1] doubleValue])) < 18) pressed = (NSInteger)i;
 	[self setNeedsDisplay: YES];
 }
-- (void)mouseUp:(NSEvent *)e { NSArray *c = [self centres]; if (pressed == 99) ToggleNotificationCenter(); else if (pressed >= 0 && pressed < 99 && [c[pressed] isEqual: @"cc"]) ToggleControlCenter(); else if (pressed >= 0 && pressed < 99 && [c[pressed] isEqual: @"search"]) ToggleSpotlight(); else if (pressed >= 0 && pressed < 99 && [c[pressed] isEqual: @"battery"]) ShowBatteryMenu(self, [[self window] frame].origin.x + [self bounds].size.width - [c[pressed + 1] doubleValue] + 24); pressed = -1; [self setNeedsDisplay: YES]; }
+- (void)mouseUp:(NSEvent *)e { NSArray *c = [self centres]; if (pressed == 99) ToggleNotificationCenter(); else if (pressed >= 0 && pressed < 99 && [c[pressed] isEqual: @"search"]) ToggleSpotlight(); else if (pressed >= 0 && pressed < 99 && [c[pressed] isEqual: @"battery"]) ShowBatteryMenu(self, [[self window] frame].origin.x + [self bounds].size.width - [c[pressed + 1] doubleValue] + 24); pressed = -1; [self setNeedsDisplay: YES]; }
 @end
 
 int main(int argc, char *argv[])

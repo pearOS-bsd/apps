@@ -1,5 +1,5 @@
 /* FreeBSD bindings of the Control Center's actions (temporary, until pearOS has the macOS frameworks behind the real calls: DisplayServices, CoreAudio, CoreWLAN, IOBluetooth, IOPS).
- * Taken from the earlier Control Center (apps/topbar/ControlCenter.m): mixer(8) for the volume, backlight(8) or the ACPI video sysctl for the brightness, hw.acpi.battery.* for the battery, the clevo_dchu sysctl for the keyboard
+ * mixer(8) for the volume, backlight(8) or the ACPI video sysctl for the brightness, hw.acpi.battery.* for the battery, the clevo_dchu sysctl for the keyboard
  * backlight; added: ifconfig(8) for Wi-Fi and ngctl(8) / service(8) for Bluetooth.  Plain C + POSIX (no Foundation): testable on the FreeBSD VM with test/platform_test.c.
  * Every function returns a negative number (or 0 for a setter) when the machine has no such device: the callers then fall back to something else or hide the control. */
 #ifndef CCPLATFORM_H
