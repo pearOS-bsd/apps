@@ -4,7 +4,7 @@
 #include <unistd.h>
 #import "CCSkyLight.h"
 #import "CCDraw.h"
-#import "CCGlass.h"
+#import "CCModuleWindow.h"
 #import "CCGallery.h"
 #import "../dock-cocoa/DockWindow.h"
 #import "../dock-cocoa/SkyLightAPI.h"
@@ -34,7 +34,7 @@ static void ccTrace(const char *s)
 }
 @implementation CCPanel
 {
-	DockWindow *win; NSMutableArray<NSString *> *tileSigs; BOOL fillBusy, fillPending, fillPendingFade; NSString *lastSignature; CALayer *editGlass; NSMutableDictionary<NSNumber *, NSValue *> *oldFrames; CCControl *resizing; CALayer *layer, *baseLayer, *tileLayer, *glassLayer; NSMutableArray<CALayer *> *glassTiles; NSMutableArray<CALayer *> *tiles; NSMutableArray<CCControl *> *tileOwners; CCControl *hovered; NSUInteger tileGeneration; BOOL editing; CCGallery *gallery;
+	id win; NSMutableArray<NSString *> *tileSigs; BOOL fillBusy, fillPending, fillPendingFade; NSString *lastSignature; id editGlass; NSMutableDictionary<NSNumber *, NSValue *> *oldFrames; CCControl *resizing; CALayer *layer, *baseLayer, *tileLayer; NSMutableArray *glassTiles; NSMutableArray<CALayer *> *tiles; NSMutableArray<CCControl *> *tileOwners; CCControl *hovered; NSUInteger tileGeneration; BOOL editing; CCGallery *gallery;
 	CCKind pageKind; BOOL hasPage; CGFloat pageX; NSArray<CCRow *> *pageRows; CCControl *pressed; CGPoint pressPoint; BOOL moved; CCControl *dragSlider; NSTimer *poll;
 }
 - (BOOL)visible { return win != nil; }
@@ -92,8 +92,9 @@ static void ccTrace(const char *s)
 			NSString *g = [NSString stringWithUTF8String: e->glyph]; if (!on && (ct.kind == CCWifi || ct.kind == CCBluetooth)) g = [g stringByAppendingString: @".slash"];
 			CCGlyph(c, g, ic, 20);
 			NSString *st = CCStateText(ct.kind);
-			if (conn) { if (on) { CCText(c, [NSString stringWithUTF8String: e->title], r.origin.x + 56, ctr.y - 1, 13, YES, 255, 0); CCText(c, st ?: @"On", r.origin.x + 56, ctr.y + 14, 12, NO, 230, 0); } else CCText(c, st ?: @"Off", r.origin.x + 56, ctr.y + 13, 12, NO, 255, 0); }
-			else if (focus) { if (on) { CCText(c, @"Focus", r.origin.x + 56, ctr.y - 1, 13, YES, 255, 0); CCText(c, st ?: @"On", r.origin.x + 56, ctr.y + 14, 12, NO, 230, 0); } }
+			/* the real panel of 26.7.2 (GPU Mac VM, 2026-11-28): the title always, the state under it ("Off" too); Focus shows its title alone when no mode is on */
+			if (conn) { CCText(c, [NSString stringWithUTF8String: e->title], r.origin.x + 56, ctr.y - 1, 13, YES, 255, 0); CCText(c, st ?: (on ? @"On" : @"Off"), r.origin.x + 56, ctr.y + 14, 12, NO, 230, 0); }
+			else if (focus) { if (on) { CCText(c, @"Focus", r.origin.x + 56, ctr.y - 1, 13, YES, 255, 0); CCText(c, st ?: @"On", r.origin.x + 56, ctr.y + 14, 12, NO, 230, 0); } else CCText(c, @"Focus", r.origin.x + 56, ctr.y + 4.5, 13, YES, 255, 0); }
 			else CCText(c, [NSString stringWithUTF8String: e->title], r.origin.x + 56, ctr.y + 4.5, 13, YES, 255, 0);
 		}
 	}
@@ -182,21 +183,21 @@ static const CGFloat kTilePad = 4;
 	[CATransaction begin]; [CATransaction setDisableActions: YES];
 	if (!same) {
 		for (CALayer *l in tiles) [l removeFromSuperlayer]; tiles = [NSMutableArray array]; tileOwners = [NSMutableArray array]; tileSigs = [NSMutableArray array]; hovered = nil;
-		for (CALayer *g in glassTiles) [g removeFromSuperlayer]; glassTiles = [NSMutableArray array];
+		for (id g in glassTiles) CCGlassViewRemove(g); glassTiles = [NSMutableArray array];
 		for (CCControl *ct in cs) {
 			CALayer *l = [CALayer layer]; l.contentsGravity = kCAGravityResize; l.frame = [self tileFrame: ct]; [tileLayer addSublayer: l]; [tiles addObject: l]; [tileOwners addObject: ct];
-			if (CCGlassMode() && glassLayer) { CGRect f = CGRectInset([self tileFrame: ct], kTilePad, kTilePad); CALayer *g = CCGlassLayer(f, ct.ch == 1 ? 31.5 : 34); [glassLayer addSublayer: g ?: [CALayer layer]]; [glassTiles addObject: g ?: [CALayer layer]]; }
+			if ([self hasGlass]) { CGRect f = CGRectInset([self tileFrame: ct], kTilePad, kTilePad); id g = [win addGlassWithFrame: f cornerRadius: ct.ch == 1 ? 31.5 : 34]; [glassTiles addObject: g ?: [NSNull null]]; }
 			NSValue *old = oldFrames[@((NSUInteger)(__bridge void *)ct)];
-			if (old) { CGRect of; [old getValue: &of]; CGRect nf = l.frame; CALayer *g = glassTiles.count ? glassTiles.lastObject : nil;
-				if (of.size.width == nf.size.width && of.size.height == nf.size.height) { if (!CGRectEqualToRect(of, nf)) for (CALayer *t in @[ l, g ?: l ]) { CASpringAnimation *a = CCSwiftUISpring(@"position", 0.4867, 1.0); CGPoint from = CGPointMake(CGRectGetMidX(of), CGRectGetMidY(of)), to = t.position; a.fromValue = [NSValue valueWithBytes: &from objCType: @encode(CGPoint)]; a.toValue = [NSValue valueWithBytes: &to objCType: @encode(CGPoint)]; [t addAnimation: a forKey: @"glide"]; } }
+			if (old) { CGRect of; [old getValue: &of]; CGRect nf = l.frame; id gv = glassTiles.count ? glassTiles.lastObject : nil; CALayer *g = [gv isKindOfClass: [NSNull class]] ? nil : CCGlassViewLayer(gv);
+				if (of.size.width == nf.size.width && of.size.height == nf.size.height) { if (!CGRectEqualToRect(of, nf)) for (CALayer *t in @[ l, g ?: l ]) { CASpringAnimation *a = CCSwiftUISpring(@"position", 0.4867, 1.0); CGPoint to = t.position, from = t == l ? CGPointMake(CGRectGetMidX(of), CGRectGetMidY(of)) : CGPointMake(to.x + of.origin.x - nf.origin.x, to.y + of.origin.y - nf.origin.y);       /* a view's layer has its anchor at the corner */ a.fromValue = [NSValue valueWithBytes: &from objCType: @encode(CGPoint)]; a.toValue = [NSValue valueWithBytes: &to objCType: @encode(CGPoint)]; [t addAnimation: a forKey: @"glide"]; } }
 				else for (CALayer *t in @[ l, g ?: l ]) { CASpringAnimation *a = CCSwiftUISpring(@"opacity", 0.4867, 1.0); a.fromValue = @0; a.toValue = @1; [t addAnimation: a forKey: @"grow"]; } }
 		}
 	}
 	/* the glass of the "Edit Controls" pill */
-	if (CCGlassMode() && glassLayer) {
+	if ([self hasGlass]) {
 		CGRect ep = editPill([self panelRect]); CGRect lr = CGRectMake(ep.origin.x - kWindow.origin.x, kWindow.size.height - (ep.origin.y - kWindow.origin.y) - ep.size.height, ep.size.width, ep.size.height);
-		if (!editGlass) { editGlass = CCGlassLayer(lr, 12); if (editGlass) [glassLayer addSublayer: editGlass]; }
-		editGlass.position = CGPointMake(CGRectGetMidX(lr), CGRectGetMidY(lr)); editGlass.hidden = editing || hasPage;
+		if (!editGlass) editGlass = [win addGlassWithFrame: lr cornerRadius: 12];
+		CCGlassViewSetFrame(editGlass, lr); CCGlassViewSetHidden(editGlass, editing || hasPage);
 	}
 	oldFrames = nil;
 	[CATransaction commit];
@@ -224,7 +225,12 @@ static const CGFloat kTilePad = 4;
 	CATransform3D now = l.presentationLayer ? ((CALayer *)l.presentationLayer).transform : l.transform, to = CATransform3DMakeScale(s, s, 1);
 	CASpringAnimation *a = CCSwiftUISpring(@"transform", r, z); a.fromValue = [NSValue valueWithCATransform3D: now]; a.toValue = [NSValue valueWithCATransform3D: to];
 	[CATransaction begin]; [CATransaction setDisableActions: YES]; l.transform = to; [CATransaction commit]; [l addAnimation: a forKey: @"scale"];
-	if (i < glassTiles.count) { CALayer *g = glassTiles[i]; [CATransaction begin]; [CATransaction setDisableActions: YES]; g.transform = to; [CATransaction commit]; [g addAnimation: [a copy] forKey: @"scale"]; }
+	if (i < glassTiles.count && ![glassTiles[i] isKindOfClass: [NSNull class]]) {       /* the glass view's layer is anchored at its corner: the same scale about its centre */
+		CALayer *g = CCGlassViewLayer(glassTiles[i]); CGFloat w = g.bounds.size.width / 2, h = g.bounds.size.height / 2;
+		CATransform3D gto = CATransform3DConcat(CATransform3DConcat(CATransform3DMakeTranslation(-w, -h, 0), to), CATransform3DMakeTranslation(w, h, 0));
+		CATransform3D gnow = g.presentationLayer ? ((CALayer *)g.presentationLayer).transform : g.transform;
+		CASpringAnimation *ga = [a copy]; ga.fromValue = [NSValue valueWithCATransform3D: gnow]; ga.toValue = [NSValue valueWithCATransform3D: gto];
+		[CATransaction begin]; [CATransaction setDisableActions: YES]; g.transform = gto; [CATransaction commit]; [g addAnimation: ga forKey: @"scale"]; }
 	[CATransaction flush];
 }
 - (void)hoverAt:(CGPoint)p
@@ -275,25 +281,24 @@ static const CGFloat kTilePad = 4;
 	CASpringAnimation *sp = [CASpringAnimation animationWithKeyPath: @"transform"]; sp.mass = 2; sp.stiffness = 300; sp.damping = 50; sp.duration = sp.settlingDuration;
 	sp.fromValue = [NSValue valueWithCATransform3D: from]; sp.toValue = [NSValue valueWithCATransform3D: CATransform3DIdentity]; [layer addAnimation: sp forKey: @"page-scale"]; [CATransaction flush];
 }
-/* The glass of the real panel: Liquid Glass layers (CCGlass.m, the tree of NSGlassEffectView), one for the panel and one for each control, under the drawn content.  glassTiles is parallel to tiles. */
-- (void)addBackdrop
-{
-	glassLayer = [CALayer layer]; glassLayer.frame = layer.bounds; [layer addSublayer: glassLayer];
-	/* the real panel has no glass of its own: the controls float on the wallpaper, each one a glass shape (Control Center of macOS 26) */
-}
+/* The glass of the real panel comes from the system: one NSGlassEffectView per control and one for the "Edit Controls" pill, under the drawn
+   content (CCModuleWindow); the real panel has no glass of its own, the controls float on the wallpaper.  glassTiles is parallel to tiles. */
+- (BOOL)hasGlass { return CCGlassMode() && [win isKindOfClass: [CCModuleWindow class]]; }
 - (void)show
 {
 	const SkyLightAPI *sl = SkyLightLoad(); const CCSkyLight *cc = CCSkyLightLoad(); if (!sl) return;
 	fillBusy = NO; fillPending = NO; lastSignature = nil;
-	ccTrace("show: begin"); win = [[DockWindow alloc] initWithFrame: kWindow level: 22 options: 0x10000]; ccTrace(win ? "show: window" : "show: NO window");
+	ccTrace("show: begin"); win = [CCModuleWindow available] ? [[CCModuleWindow alloc] initWithFrame: kWindow level: 22] : nil;
+	if (!win) win = [[DockWindow alloc] initWithFrame: kWindow level: 22 options: 0x10000];
+	ccTrace(win ? "show: window" : "show: NO window");
 	if (!win) { NSLog(@"cc: panel window not created"); return; }
 	layer = [CALayer layer]; layer.frame = CGRectMake(0, 0, kWindow.size.width, kWindow.size.height);
-	if (CCGlassMode()) [self addBackdrop];
 	baseLayer = [CALayer layer]; baseLayer.frame = layer.bounds; tileLayer = [CALayer layer]; tileLayer.frame = layer.bounds; [layer addSublayer: baseLayer]; [layer addSublayer: tileLayer]; tiles = nil; tileOwners = nil; hovered = nil;
 	ccTrace("show: layers"); [self applyFading: NO]; ccTrace("show: applied");
 	[win setRootLayer: layer]; ccTrace("show: root");
-	if (cc->SetWindowClientPerceivedType) cc->SetWindowClientPerceivedType(sl->MainConnectionID(), win.windowID, 5);
-	CCShowWindow(win, 22); ccTrace("show: shown");
+	if ([win isKindOfClass: [CCModuleWindow class]]) [(CCModuleWindow *)win orderIn];
+	else { if (cc->SetWindowClientPerceivedType) cc->SetWindowClientPerceivedType(sl->MainConnectionID(), [win windowID], 5); CCShowWindow(win, 22); }
+	ccTrace("show: shown");
 	[self animateOpen]; ccTrace("show: opened");
 	__weak CCPanel *w = self; poll = [NSTimer scheduledTimerWithTimeInterval: 1 repeats: YES block: ^(NSTimer *t) { (void)t; [w pollState]; }];       /* states change outside (appearance, preferences) */
 }
@@ -302,9 +307,9 @@ static const CGFloat kTilePad = 4;
 	if (!win) return;
 	hasPage = NO; pageRows = nil; pageX = 0; editGlass = nil;
 	[self setEditing: NO]; [poll invalidate]; poll = nil;
-	DockWindow *dying = win; CALayer *dl = layer; win = nil; layer = nil;
+	id dying = win; CALayer *dl = layer; win = nil; layer = nil; glassTiles = nil; tiles = nil; tileOwners = nil;
 	CABasicAnimation *fade = [CABasicAnimation animationWithKeyPath: @"opacity"]; fade.fromValue = @1; fade.toValue = @0; fade.duration = 0.12; fade.fillMode = kCAFillModeForwards; fade.removedOnCompletion = NO; [dl addAnimation: fade forKey: @"close-fade"]; [CATransaction flush];       /* 0.12 s fade out (approximate), then the window goes */
-	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.14 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ const SkyLightAPI *sl = SkyLightLoad(); if (sl && sl->ReleaseWindow) sl->ReleaseWindow(sl->MainConnectionID(), dying.windowID); });
+	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.14 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ if ([dying isKindOfClass: [CCModuleWindow class]]) { [(CCModuleWindow *)dying close]; return; } const SkyLightAPI *sl = SkyLightLoad(); if (sl && sl->ReleaseWindow) sl->ReleaseWindow(sl->MainConnectionID(), [dying windowID]); });
 }
 - (void)toggleExtra:(CCKind)k atX:(CGFloat)itemMidX                  /* a click on a menu-bar extra: the page of the control under it */
 {

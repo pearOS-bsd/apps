@@ -3,7 +3,7 @@
 #import "CCDraw.h"
 #import "CCSymbols.h"
 #import "CCChrono.h"
-#import "CCGlass.h"
+#import "CCModuleWindow.h"
 #import "CCSkyLight.h"
 #import "../dock-cocoa/DockWindow.h"
 #import "../dock-cocoa/SkyLightAPI.h"
@@ -28,7 +28,7 @@ typedef struct { const CCCatalogEntry *e; int col, row, lines; } Placed;
 
 @implementation CCGallery
 {
-	CCPanel *panel; DockWindow *win; CALayer *layer, *contentLayer; NSMutableArray<NSValue *> *itemRects; NSMutableArray<NSNumber *> *itemKinds; NSMutableArray<NSValue *> *catRects; NSMutableArray<NSNumber *> *sectionY; NSInteger selected; double scroll, contentH; NSMutableString *query; CGRect doneRect;
+	CCPanel *panel; id win; CALayer *layer, *contentLayer; NSMutableArray<NSValue *> *itemRects; NSMutableArray<NSNumber *> *itemKinds; NSMutableArray<NSValue *> *catRects; NSMutableArray<NSNumber *> *sectionY; NSInteger selected; double scroll, contentH; NSMutableString *query; CGRect doneRect;
 	int dragKind; CGPoint dragStart; BOOL dragMoved;
 }
 - (instancetype)initWithPanel:(CCPanel *)p
@@ -36,17 +36,18 @@ typedef struct { const CCCatalogEntry *e; int col, row, lines; } Placed;
 	if (!(self = [super init])) return nil;
 	panel = p; query = [NSMutableString string]; itemRects = [NSMutableArray array]; itemKinds = [NSMutableArray array]; catRects = [NSMutableArray array]; sectionY = [NSMutableArray array]; dragKind = -1;
 	const SkyLightAPI *sl = SkyLightLoad(); const CCSkyLight *cc = CCSkyLightLoad(); if (!sl) return self;
-	win = [[DockWindow alloc] initWithFrame: kFrame level: 23 options: 0x10000]; if (!win) return self;
+	win = [CCModuleWindow available] ? [[CCModuleWindow alloc] initWithFrame: kFrame level: 23] : nil; BOOL module = win != nil;
+	if (!win) win = [[DockWindow alloc] initWithFrame: kFrame level: 23 options: 0x10000]; if (!win) return self;
 	layer = [CALayer layer]; layer.frame = CGRectMake(0, 0, kFrame.size.width, kFrame.size.height);
-	if (CCGlassMode()) { CALayer *gl = CCGlassLayer(layer.bounds, 26); if (gl) [layer addSublayer: gl]; }       /* the real window is Liquid Glass (the full-screen capture of the Mac: the wallpaper shows through; the dark grey of a window capture is that glass over black) */
+	if (CCGlassMode() && module) [win addGlassWithFrame: layer.bounds cornerRadius: 26];       /* the real window is Liquid Glass (the wallpaper shows through): the system's material (NSGlassEffectView) */
 	contentLayer = [CALayer layer]; contentLayer.frame = layer.bounds; [layer addSublayer: contentLayer];
 	CGImageRef img = [self newImage]; CCSetBandedContents(contentLayer, img, 32); CGImageRelease(img);
 	[win setRootLayer: layer];
-	if (cc->SetWindowClientPerceivedType) cc->SetWindowClientPerceivedType(sl->MainConnectionID(), win.windowID, 5);
-	CCShowWindow(win, 23);
+	if (module) [(CCModuleWindow *)win orderIn];
+	else { if (cc->SetWindowClientPerceivedType) cc->SetWindowClientPerceivedType(sl->MainConnectionID(), [win windowID], 5); CCShowWindow(win, 23); }
 	return self;
 }
-- (void)close { if (!win) return; const SkyLightAPI *sl = SkyLightLoad(); if (sl && sl->ReleaseWindow) sl->ReleaseWindow(sl->MainConnectionID(), win.windowID); win = nil; layer = nil; }
+- (void)close { if (!win) return; if ([win isKindOfClass: [CCModuleWindow class]]) [(CCModuleWindow *)win close]; else { const SkyLightAPI *sl = SkyLightLoad(); if (sl && sl->ReleaseWindow) sl->ReleaseWindow(sl->MainConnectionID(), [win windowID]); } win = nil; layer = nil; }
 - (BOOL)containsScreenPoint:(CGPoint)p { return win && CGRectContainsPoint(kFrame, p); }
 - (void)redraw { if (!win) return; CGImageRef img = [self newImage]; CCSetBandedContents(contentLayer, img, 32); CGImageRelease(img); [CATransaction flush]; }
 - (void)scrollBy:(double)dy { scroll = MAX(0, MIN(MAX(0, contentH - (kFrame.size.height - kFooterH)), scroll - dy)); [self redraw]; }

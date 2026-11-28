@@ -9,9 +9,11 @@
 #import "CCPanel.h"
 #import "CCInput.h"
 #import "CCControls.h"
+#import "CCModuleWindow.h"
 int main(int argc, const char *argv[])
 {
 	@autoreleasepool {
+		[CCModuleWindow startApplication];       /* an AppKit agent like the real one (its panel is an NSWindow with the system's glass); nothing without AppKit */
 		[CCServices connectAll];
 		CCReadPreferences();
 		CCSkyLightStartup();
@@ -20,6 +22,7 @@ int main(int argc, const char *argv[])
 		CCNowPlayingStart();
 		if (getenv("CC_OPEN")) [NSTimer scheduledTimerWithTimeInterval: 3 repeats: NO block: ^(NSTimer *t) { (void)t; [panel toggle]; }];       /* test switch: open the panel 3 s after the start, from the run loop (before it, its commit did not always reach the render server on pearOS) */
 		if (getenv("CC_WINDOW")) { for (double t = 0; t < atof(getenv("CC_WINDOW")); t += 0.1) [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.1]]; }
+		else if ([CCModuleWindow available]) [CCModuleWindow runApplication];
 		else [[NSRunLoop currentRunLoop] run];
 		(void)argc; (void)argv;
 	}
