@@ -34,7 +34,7 @@ static void ccTrace(const char *s)
 }
 @implementation CCPanel
 {
-	id win; NSMutableArray<NSString *> *tileSigs; BOOL fillBusy, fillPending, fillPendingFade; NSString *lastSignature; id editGlass; NSMutableDictionary<NSNumber *, NSValue *> *oldFrames; CCControl *resizing; CALayer *layer, *baseLayer, *tileLayer; NSMutableArray *glassTiles; NSMutableArray<CALayer *> *tiles; NSMutableArray<CCControl *> *tileOwners; CCControl *hovered; NSUInteger tileGeneration; BOOL editing; CCGallery *gallery;
+	id win; NSMutableArray<NSString *> *tileSigs; BOOL fillBusy, fillPending, fillPendingFade; NSString *lastSignature; id editGlass, pageGlass; NSMutableDictionary<NSNumber *, NSValue *> *oldFrames; CCControl *resizing; CALayer *layer, *baseLayer, *tileLayer; NSMutableArray *glassTiles; NSMutableArray<CALayer *> *tiles; NSMutableArray<CCControl *> *tileOwners; CCControl *hovered; NSUInteger tileGeneration; BOOL editing; CCGallery *gallery;
 	CCKind pageKind; BOOL hasPage; CGFloat pageX; NSArray<CCRow *> *pageRows; CCControl *pressed; CGPoint pressPoint; BOOL moved; CCControl *dragSlider; NSTimer *poll;
 }
 - (BOOL)visible { return win != nil; }
@@ -101,7 +101,8 @@ static void ccTrace(const char *s)
 }
 - (void)drawPage:(CGContextRef)c in:(CGRect)r dark:(BOOL)dark
 {
-	CCFillRRect(c, r, 20, dark ? 111 : 109); CGFloat y = r.origin.y + 1;
+	if (![self hasGlass]) CCFillRRect(c, r, 20, dark ? 111 : 109);         /* with the system's glass the page is glass like the real one (pageGlass), nothing opaque under the rows */
+	CGFloat y = r.origin.y + 1;
 	for (NSUInteger i = 0; i < pageRows.count; i++) {
 		CCRow *row = pageRows[i]; CGFloat mid = y + 20;
 		if (i > 0) { CCFillGrey(c, 131, 1); CGContextFillRect(c, CGRectMake(r.origin.x + 14, y, r.size.width - 28, 1)); }
@@ -216,6 +217,13 @@ static const CGFloat kTilePad = 4;
 	if (getenv("CC_NO_SYSTEM_SERVICES")) fade = NO;           /* pearOS: the render server skips the CATransition of the fade ("animation skipped") and the records after it in the same commit were lost: the tiles after the tenth kept their old pictures */
 	CGImageRef img = [self newImage]; CCSetBandedContentsFade(baseLayer, img, 32, fade); CGImageRelease(img);
 	tileLayer.hidden = hasPage; if (!hasPage && !getenv("CC_NOTILES")) [self syncTiles: fade dark: CCDarkTheme()];
+	for (id g in glassTiles) if (![g isKindOfClass: [NSNull class]]) CCGlassViewSetHidden(g, hasPage);       /* the controls' glass goes with the controls */
+	if (editGlass) CCGlassViewSetHidden(editGlass, editing || hasPage);
+	if ([self hasGlass]) {                                                   /* a page: one glass shape under its rows (radius 20, measured on the real Wi-Fi page) */
+		CGRect pr = [self panelRect], lr = CGRectMake(pr.origin.x - kWindow.origin.x, kWindow.size.height - (pr.origin.y - kWindow.origin.y) - pr.size.height, pr.size.width, pr.size.height);
+		if (hasPage && !pageGlass) pageGlass = [win addGlassWithFrame: lr cornerRadius: 20];
+		if (pageGlass) { CCGlassViewSetFrame(pageGlass, lr); CCGlassViewSetHidden(pageGlass, !hasPage); }
+	}
 	[CATransaction flush]; [gallery redraw];
 }
 /* a tile's scale on a spring from where it is now: the real ControlCenter's pointer feedback is spring(0.2, 1.0) and spring(0.25, 0.75) (80 and 50 calls while the pointer moved over the open panel; which is the press and which the hover is a GUESS) */
@@ -279,7 +287,9 @@ static const CGFloat kTilePad = 4;
 	CGRect r = [self panelRect]; CGFloat ax = CGRectGetMaxX(r) - kWindow.origin.x, ay = kWindow.size.height - r.origin.y, cx = kWindow.size.width / 2, cy = kWindow.size.height / 2;
 	CATransform3D s = CATransform3DMakeScale(0.96, 0.96, 1), from = CATransform3DConcat(CATransform3DConcat(CATransform3DMakeTranslation(-(ax - cx), -(ay - cy), 0), s), CATransform3DMakeTranslation(ax - cx, ay - cy, 0));
 	CASpringAnimation *sp = [CASpringAnimation animationWithKeyPath: @"transform"]; sp.mass = 2; sp.stiffness = 300; sp.damping = 50; sp.duration = sp.settlingDuration;
-	sp.fromValue = [NSValue valueWithCATransform3D: from]; sp.toValue = [NSValue valueWithCATransform3D: CATransform3DIdentity]; [layer addAnimation: sp forKey: @"page-scale"]; [CATransaction flush];
+	sp.fromValue = [NSValue valueWithCATransform3D: from]; sp.toValue = [NSValue valueWithCATransform3D: CATransform3DIdentity]; [layer addAnimation: sp forKey: @"page-scale"];
+	if (pageGlass) { CASpringAnimation *go = [CASpringAnimation animationWithKeyPath: @"opacity"]; go.mass = 2; go.stiffness = 300; go.damping = 50; go.duration = go.settlingDuration; go.fromValue = @0; go.toValue = @1; [CCGlassViewLayer(pageGlass) addAnimation: go forKey: @"page-in"]; }       /* the page's glass lives in its own view: it comes in on the same spring */
+	[CATransaction flush];
 }
 /* The glass of the real panel comes from the system: one NSGlassEffectView per control and one for the "Edit Controls" pill, under the drawn
    content (CCModuleWindow); the real panel has no glass of its own, the controls float on the wallpaper.  glassTiles is parallel to tiles. */
@@ -305,7 +315,7 @@ static const CGFloat kTilePad = 4;
 - (void)hide
 {
 	if (!win) return;
-	hasPage = NO; pageRows = nil; pageX = 0; editGlass = nil;
+	hasPage = NO; pageRows = nil; pageX = 0; editGlass = nil; pageGlass = nil;
 	[self setEditing: NO]; [poll invalidate]; poll = nil;
 	id dying = win; CALayer *dl = layer; win = nil; layer = nil; glassTiles = nil; tiles = nil; tileOwners = nil;
 	CABasicAnimation *fade = [CABasicAnimation animationWithKeyPath: @"opacity"]; fade.fromValue = @1; fade.toValue = @0; fade.duration = 0.12; fade.fillMode = kCAFillModeForwards; fade.removedOnCompletion = NO; [dl addAnimation: fade forKey: @"close-fade"]; [CATransaction flush];       /* 0.12 s fade out (approximate), then the window goes */
