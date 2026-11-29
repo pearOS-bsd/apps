@@ -9,55 +9,107 @@
 #import <dlfcn.h>
 #import <QuartzCore/QuartzCore.h>
 
-enum { ItemSpotlight, ItemControl, ItemClock };
-/* geometry of the real items on the 1280 x 800 Mac VM (CGWindowList): x, width; height 30 = the menu bar */
-static const CGRect kBase[3] = { {1063, 0, 31, 30}, {1094, 0, 42, 30}, {1136, 0, 144, 30} };
-#define kFrames ((CGRect[3]){ CGRectOffset(kBase[0], CCDX(), 0), CGRectOffset(kBase[1], CCDX(), 0), CGRectOffset(kBase[2], CCDX(), 0) })
-static const uint32_t kKeys[3] = { 0x7fffffd0, 0x7fffffe1, 0x7ffffff5 };       /* clock and Control Center: real values; Spotlight's guessed */
+#import "CCSymbols.h"
+
+/* The menu-bar items of the real ControlCenter (macOS 26.7.2, Mac VM 1280 x 800, read with layer-dump + sbdump in the real process and fitted pixel by pixel against
+ * its screenshot, Solarium docs/TOPBAR.md): three NSStatusItems, right to left Clock, BentoBox-0 (the Control Center icon) and WiFi, each an NSStatusBarWindow of
+ * height 30 whose content view sits at (8, 4) with height 22; the window titles are the items' autosave names; priorities (the sort key of the status bar)
+ * 0x7ffffff5, 0x7fffffe1 and 1000.  Drawn content (window coordinates, origin bottom left, ink = white alpha 0.9 in the dark menu bar):
+ *   Clock: "EEE MMM d  HH:mm" (two spaces) in the monospaced-digit system font, 13 pt regular, at (8, 8); width = text + 26 (137 for "Sat Nov 28  17:18")
+ *   BentoBox-0: the symbol switch.2, 14 pt medium, scale medium (18 x 16), at (12, 7); width 42
+ *   WiFi: wifi / wifi.exclamationmark (no network), 14.5 pt semibold, scale medium, the bars at 0.25 (palette), at (9, 7); width 38 (best fit rms 6.5, max 73: the glyph of the real one differs a little, not found yet) */
+enum { ItemWiFi, ItemControl, ItemClock };
+static const uint32_t kKeys[3] = { 1000, 0x7fffffe1, 0x7ffffff5 };
+static NSString *const kTitles[3] = { @"WiFi", @"BentoBox-0", @"Clock" };
 
 static BOOL themeIsDark(void) { return CCDarkTheme(); }       /* cached: every query is a round trip to the window server */
+static NSString *clockText(void)
+{
+	NSDateFormatter *f = [NSDateFormatter new]; f.dateFormat = @"EEE MMM d  HH:mm";
+	NSString *t = [f stringFromDate: [NSDate date]];
+	if (!t.length) { char b[64]; time_t now = time(NULL); struct tm tm; localtime_r(&now, &tm); strftime(b, sizeof b, "%a %b %e  %H:%M", &tm); t = [NSString stringWithUTF8String: b] ?: @""; t = [t stringByReplacingOccurrencesOfString: @"   " withString: @"  "]; }          /* pearOS: NSDateFormatter gives nil when ICU's data is missing */
+	return t;
+}
+/* the monospaced-digit system font (what NSFont monospacedDigitSystemFontOfSize: gives: the system font with monospaced numbers), 13 pt regular */
+static CTFontRef clockFont(void)
+{
+	static CTFontRef f; if (f) return f;
+	CTFontRef base = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 13, NULL);
+	NSDictionary *feat = @{ (id)kCTFontFeatureTypeIdentifierKey: @(kNumberSpacingType), (id)kCTFontFeatureSelectorIdentifierKey: @(kMonospacedNumbersSelector) };
+	CTFontDescriptorRef d = CTFontDescriptorCreateWithAttributes((__bridge CFDictionaryRef)@{ (id)kCTFontFeatureSettingsAttribute: @[ feat ] });
+	f = CTFontCreateCopyWithAttributes(base, 13, NULL, d); CFRelease(d); CFRelease(base);
+	return f;
+}
+static CTLineRef clockLine(CGFloat ink, CGFloat alpha)
+{
+	CGColorRef col = CGColorCreateGenericGray(ink, alpha);
+	NSDictionary *a = @{ (id)kCTFontAttributeName: (__bridge id)clockFont(), (id)kCTForegroundColorAttributeName: (__bridge id)col };
+	CTLineRef l = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)[[NSAttributedString alloc] initWithString: clockText() attributes: a]);
+	CGColorRelease(col); return l;
+}
+static CGFloat itemWidth(int item)
+{
+	if (item != ItemClock) return item == ItemControl ? 42 : 38;
+	CTLineRef l = clockLine(1, 1); CGFloat w = CTLineGetTypographicBounds(l, NULL, NULL, NULL); CFRelease(l); return ceil(w) + 26;
+}
+static BOOL haveNetwork(void) { return NO; }        /* TODO: the Wi-Fi state (CoreWLAN on the Mac, the interface on pearOS); the Mac VM has no Wi-Fi */
+/* an SF Symbol drawn by AppKit's NSImage (loaded at run time: this program does not link AppKit), with a point size, weight, medium scale and palette colours */
+static BOOL drawSymbol(CGContextRef c, NSString *name, CGFloat pt, CGFloat weight, NSArray *palette, CGPoint o, CGFloat fraction)
+{
+	static BOOL loaded; if (!loaded) { loaded = YES; dlopen("/System/Library/Frameworks/AppKit.framework/AppKit", RTLD_LAZY); }
+	Class NSImage_ = NSClassFromString(@"NSImage"), Cfg = NSClassFromString(@"NSImageSymbolConfiguration"), GC = NSClassFromString(@"NSGraphicsContext"); if (!NSImage_ || !Cfg || !GC) return NO;
+	id img = ((id (*)(id, SEL, id, id))objc_msgSend)(NSImage_, sel_registerName("imageWithSystemSymbolName:accessibilityDescription:"), name, nil); if (!img) return NO;
+	id cfg = ((id (*)(id, SEL, double, double, long))objc_msgSend)(Cfg, sel_registerName("configurationWithPointSize:weight:scale:"), pt, weight, 2L);
+	if (palette) cfg = ((id (*)(id, SEL, id))objc_msgSend)(cfg, sel_registerName("configurationByApplyingConfiguration:"), ((id (*)(id, SEL, id))objc_msgSend)(Cfg, sel_registerName("configurationWithPaletteColors:"), palette));
+	img = ((id (*)(id, SEL, id))objc_msgSend)(img, sel_registerName("imageWithSymbolConfiguration:"), cfg); if (!img) return NO;
+	id g = ((id (*)(id, SEL, CGContextRef, BOOL))objc_msgSend)(GC, sel_registerName("graphicsContextWithCGContext:flipped:"), c, NO);
+	((void (*)(id, SEL))objc_msgSend)(GC, sel_registerName("saveGraphicsState")); ((void (*)(id, SEL, id))objc_msgSend)(GC, sel_registerName("setCurrentContext:"), g);
+	((void (*)(id, SEL, CGPoint, CGRect, long, double))objc_msgSend)(img, sel_registerName("drawAtPoint:fromRect:operation:fraction:"), o, CGRectZero, 2L /* source over */, fraction);
+	((void (*)(id, SEL))objc_msgSend)(GC, sel_registerName("restoreGraphicsState"));
+	return YES;
+}
+static id grey(CGFloat w, CGFloat a) { Class C = NSClassFromString(@"NSColor"); return C ? ((id (*)(id, SEL, double, double))objc_msgSend)(C, sel_registerName("colorWithWhite:alpha:"), w, a) : nil; }
 static CGImageRef render(int item, CGSize s)
 {
+	double wifiPt = 14.5, wifiW = 0.3, wifiSec = 0.25;
 	CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
 	CGContextRef c = CGBitmapContextCreate(NULL, s.width, s.height, 8, 0, cs, kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
-	CGFloat ink = themeIsDark() ? 1 : 0;            /* white on the dark menu bar, black on the light one */
-	CGContextSetRGBFillColor(c, ink, ink, ink, 1); CGContextSetRGBStrokeColor(c, ink, ink, ink, 1);
-	CGFloat cx = s.width / 2, cy = s.height / 2;
-	if (item == ItemSpotlight) {                           /* magnifier */
-		CGContextSetLineWidth(c, 1.6);
-		CGContextStrokeEllipseInRect(c, CGRectMake(cx - 6.5, cy - 4, 9, 9));
-		CGContextMoveToPoint(c, cx + 1.6, cy - 5.2); CGContextAddLineToPoint(c, cx + 6.2, cy - 9.2); CGContextStrokePath(c);
-	} else if (item == ItemControl) {                      /* two toggles */
-		CGContextSetLineWidth(c, 1.4);
-		for (int i = 0; i < 2; i++) {
-			CGFloat y = cy + (i ? -5.5 : 1); CGRect r = CGRectMake(cx - 8, y, 16, 5.6);
-			CGPathRef p = CGPathCreateWithRoundedRect(r, 2.8, 2.8, NULL); CGContextAddPath(c, p); CGContextStrokePath(c); CFRelease(p);
-			CGFloat kx = i ? r.origin.x + 1.5 : r.origin.x + r.size.width - 4.1;
-			CGContextFillEllipseInRect(c, CGRectMake(kx, y + 1.5, 2.6, 2.6));
+	BOOL dark = themeIsDark(); CGFloat ink = dark ? 1 : 0, alpha = dark ? 0.9 : 0.85;
+	if (item == ItemClock) {	/* NSString drawAtPoint (8, 8) of AppKit: measured, the baseline is 1 + the descent above that point */
+		CTLineRef l = clockLine(ink, alpha); CGContextSetTextPosition(c, 8, 9 + CTFontGetDescent(clockFont())); CTLineDraw(l, c); CFRelease(l);
+	} else {
+		CGPoint o = item == ItemControl ? CGPointMake(12, 7) : CGPointMake(9, 7);
+		if (item == ItemWiFi && getenv("CC_WIFI_FIT")) { double x, y, p, w2 = 0.3, a2 = 0.25; if (sscanf(getenv("CC_WIFI_FIT"), "%lf,%lf,%lf,%lf,%lf", &x, &y, &p, &w2, &a2) >= 3) { o = CGPointMake(x, y); wifiPt = p; wifiW = w2; wifiSec = a2; } }	/* measuring: origin and point size */
+		NSString *name = item == ItemControl ? @"switch.2" : haveNetwork() ? @"wifi" : @"wifi.exclamationmark";
+		NSArray *pal = item == ItemControl ? @[ grey(ink, 1) ] : @[ grey(ink, 1), grey(ink, wifiSec) ];
+		if (!grey(ink, 1) || !drawSymbol(c, name, item == ItemControl ? 14 : wifiPt, item == ItemControl ? 0.23 /* NSFontWeightMedium */ : wifiW /* semibold */, pal, o, alpha)) {
+			CGImageRef g = CCSymbolImage(name, 14, ink * 255, alpha); if (g) CGContextDrawImage(c, CGRectMake(o.x, o.y, CGImageGetWidth(g) / 2.0, CGImageGetHeight(g) / 2.0), g);       /* no AppKit: CoreUI's catalog */
 		}
-	} else {                                               /* "Wed Nov 18 04:28" */
-		NSDateFormatter *f = [NSDateFormatter new]; f.dateFormat = @"EEE MMM d  HH:mm"; f.dateFormat = @"EEE MMM d HH:mm";
-		NSString *t = [f stringFromDate: [NSDate date]];
-		if (!t.length) { char b[64]; time_t now = time(NULL); struct tm tm; localtime_r(&now, &tm); strftime(b, sizeof b, "%a %b %e %H:%M", &tm); t = [NSString stringWithUTF8String: b] ?: @""; }          /* pearOS: NSDateFormatter gives nil when ICU's data is missing */
-		CTFontRef font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 13, NULL);
-		NSDictionary *a = @{ (id)kCTFontAttributeName: (__bridge id)font, (id)kCTForegroundColorFromContextAttributeName: @YES };
-		CTLineRef line = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)[[NSAttributedString alloc] initWithString: t attributes: a]);
-		CGRect b = CTLineGetBoundsWithOptions(line, 0);
-		CGContextSetTextPosition(c, s.width - 8 - b.size.width, cy - 4.5); CTLineDraw(line, c);
-		CFRelease(line); CFRelease(font);
 	}
 	CGImageRef img = CGBitmapContextCreateImage(c); CGContextRelease(c); CGColorSpaceRelease(cs);
 	return img;
 }
+static CGRect itemFrame(int item)
+{
+	CGFloat right = 1280 + CCDX();
+	for (int i = ItemClock; i > item; i--) right -= itemWidth(i);
+	return CGRectMake(right - itemWidth(item), 0, itemWidth(item), 30);
+}
 
 @implementation CCStatusBar
-{ DockWindow *wins[3]; CALayer *layers[3]; DockWindow *plusWin; CCExtras *extras; }
+{ DockWindow *wins[3]; CALayer *layers[3]; CGRect frames[3]; DockWindow *plusWin; CCExtras *extras; }
+- (CGRect)controlItemFrame { return itemFrame(ItemControl); }
 - (CCExtras *)extras { return extras; }
 - (void)refresh
 {
 	for (int i = 0; i < 3; i++) {
 		if (!layers[i]) continue;
-		CGImageRef img = render(i, kFrames[i].size); layers[i].contents = (__bridge id)img; CGImageRelease(img);
+		CGRect f = itemFrame(i);
+		if (!CGRectEqualToRect(f, frames[i])) {	/* the clock's width follows its text: a window of the new size (NSStatusBarWindow reshapes; this one is made again) */
+			const SkyLightAPI *sl = SkyLightLoad(); if (sl && sl->ReleaseWindow && wins[i]) sl->ReleaseWindow(sl->MainConnectionID(), wins[i].windowID);
+			wins[i] = nil; layers[i] = nil; [self makeItem: i]; if (!layers[i]) continue;
+		}
+		CGImageRef img = render(i, f.size); layers[i].contents = (__bridge id)img; CGImageRelease(img);
 	}
 	[CATransaction flush];
 }
@@ -72,16 +124,15 @@ static CGImageRef render(int item, CGSize s)
 	int cid = sl->MainConnectionID(); uint32_t wid = plusWin.windowID; CFTypeRef tx = sl->TransactionCreate(cid);
 	if (tx) { sl->TransactionSetWindowLevel(tx, wid, 25); if (cc->RegisterSortedWindow) cc->RegisterSortedWindow(tx, wid, 0x7fffffc0, CFSTR("com.pearos.controlcenter.add"), 0x490, 2, 48, 0); sl->TransactionOrderWindow(tx, wid, 1, 0); sl->TransactionCommit(tx, 1); CFRelease(tx); }
 }
-- (void)start
+- (void)makeItem:(int)i
 {
-	[[NSNotificationCenter defaultCenter] addObserver: self selector: @selector(editModeChanged:) name: @"CCEditModeChanged" object: nil];
 	const SkyLightAPI *sl = SkyLightLoad(); const CCSkyLight *cc = CCSkyLightLoad();
 	if (!sl) return;
-	for (int i = 0; i < 3; i++) {
-		if (i == ItemSpotlight) continue;               /* the Spotlight magnifier is Spotlight's own menu-bar item, not ControlCenter's: the real ControlCenter registers only two status windows (dtrace: the clock and the Control Center icon) */
-		wins[i] = [[DockWindow alloc] initWithFrame: kFrames[i] level: 25 options: 0x10000];
-		if (!wins[i]) { NSLog(@"cc: window %d not created", i); continue; }
-		CALayer *l = [CALayer layer]; l.frame = CGRectMake(0, 0, kFrames[i].size.width, kFrames[i].size.height);
+		/* the Spotlight magnifier is Spotlight's own menu-bar item, not ControlCenter's */
+		CGRect kf = itemFrame(i); frames[i] = kf;
+		wins[i] = [[DockWindow alloc] initWithFrame: kf level: 25 options: 0x10000];
+		if (!wins[i]) { NSLog(@"cc: window %d not created", i); return; }
+		CALayer *l = [CALayer layer]; l.frame = CGRectMake(0, 0, kf.size.width, kf.size.height);
 		l.contentsGravity = kCAGravityResize; layers[i] = l;
 		[wins[i] setRootLayer: l];
 		{	/* the CAContext calls of the real process (trace): layer, contents format, colour space, GPU registry id */
@@ -96,18 +147,24 @@ static CGImageRef render(int item, CGSize s)
 		int cid = sl->MainConnectionID(); uint32_t wid = wins[i].windowID;
 		if (cc->SetWindowClientPerceivedType) cc->SetWindowClientPerceivedType(cid, wid, 5);
 		if (cc->SetWindowEventMask) cc->SetWindowEventMask(cid, wid, 0xee5cffde);
-		if (cc->SetWindowTitle) cc->SetWindowTitle(cid, wid, (__bridge CFStringRef)@"Control Center");
+		if (cc->SetWindowTitle) cc->SetWindowTitle(cid, wid, (__bridge CFStringRef)kTitles[i]);
 		CFTypeRef tx = sl->TransactionCreate(cid);
 		if (tx) {
 			uint64_t tags[1] = { 0 };
 			if (cc->SetWindowTags) { cc->SetWindowTags(tx, wid, tags, 0x40, 0); cc->SetWindowTags(tx, wid, tags, 0x40, 1); }
 			sl->TransactionSetWindowLevel(tx, wid, 25);
-			if (cc->RegisterSortedWindow) cc->RegisterSortedWindow(tx, wid, kKeys[i], (__bridge CFStringRef)[NSString stringWithFormat: @"com.pearos.controlcenter.item%d", i], i == ItemClock ? 0x590 : 0x490, i == ItemClock ? 0 : 2, (float)kFrames[i].size.width, 0);
+			if (cc->RegisterSortedWindow) cc->RegisterSortedWindow(tx, wid, kKeys[i], (__bridge CFStringRef)kTitles[i], i == ItemClock ? 0x590 : 0x490, i == ItemClock ? 0 : 2, (float)kf.size.width, 0);
 			sl->TransactionOrderWindow(tx, wid, 1, 0);
 			sl->TransactionCommit(tx, 1); CFRelease(tx);
 		}
 	}
-	extras = [[CCExtras alloc] initWithAnchorX: kFrames[ItemControl].origin.x]; [extras sync];
+- (void)start
+{
+	[[NSNotificationCenter defaultCenter] addObserver: self selector: @selector(editModeChanged:) name: @"CCEditModeChanged" object: nil];
+	const SkyLightAPI *sl = SkyLightLoad(); const CCSkyLight *cc = CCSkyLightLoad();
+	if (!sl) return;
+	for (int i = 0; i < 3; i++) [self makeItem: i];
+	extras = [[CCExtras alloc] initWithAnchorX: itemFrame(ItemControl).origin.x]; [extras sync];
 	[self refresh];
 	[NSTimer scheduledTimerWithTimeInterval: 1 repeats: YES block: ^(NSTimer *t) { (void)t; static BOOL last = YES; static int n; BOOL d = themeIsDark(); [extras sync]; if (d != last || ++n >= 10) { last = d; n = 0; [self refresh]; last = d; } }];       /* the clock every 10 s, the theme at once */
 }

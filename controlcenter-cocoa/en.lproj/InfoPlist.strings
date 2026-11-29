@@ -1,0 +1,3 @@
+/* the localized name, as the real ControlCenter has it in InfoPlist.loctable (en): CGWindowList shows the windows owned by "Control Center" */
+"CFBundleDisplayName" = "Control Center";
+"CFBundleName" = "Control Center";
