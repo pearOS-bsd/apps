@@ -26,12 +26,79 @@ static const uint32_t kKeys[3] = { 1000, 0x7fffffe1, 0x7ffffff5 };
 static NSString *const kTitles[3] = { @"WiFi", @"BentoBox-0", @"Clock" };
 
 static BOOL themeIsDark(void) { return CCDarkTheme(); }       /* cached: every query is a round trip to the window server */
+/* The clock follows the settings of the Mac (Control Center > Clock in System Settings; Date & Time > 24-hour time).  Read on the Mac VM from the real ControlCenter with a date
+ * format logger injected (research/cc-trace/fmtlog.m, clockmatrix.sh): it reads the domain com.apple.menuextra.clock (ShowSeconds, ShowAMPM, ShowDayOfWeek, ShowDate 0 when space
+ * allows / 1 always / 2 never, IsAnalog, FlashDateSeparators) and follows a change at once; it formats the date and the time apart and joins them with two spaces:
+ *   default "EEE MMM d" + "HH:mm" (140 wide)   ShowSeconds "HH:mm:ss" (160)   no day of the week "MMM d" (114)   date never "ccc" + time (90)
+ *   12-hour time (AppleICUForce12HourTime) "h:mm a" (162), without ShowAMPM "h:mm"   IsAnalog: a clock face, 44 wide.
+ * A change of the global time settings is taken when AppleTimePreferencesChangedNotification comes (what System Settings posts); here they are read at every tick. */
+typedef struct { BOOL analog, seconds, ampm, dow, flash; int date; BOOL f12, f24; } ClockPrefs;
+static BOOL prefBool(CFStringRef key, CFStringRef app, BOOL dflt) { Boolean ok = false; Boolean v = CFPreferencesGetAppBooleanValue(key, app, &ok); return ok ? (BOOL)v : dflt; }
+static ClockPrefs clockPrefs(void)
+{
+	CFStringRef D = CFSTR("com.apple.menuextra.clock");
+	CFPreferencesAppSynchronize(D); CFPreferencesAppSynchronize(kCFPreferencesAnyApplication);
+	ClockPrefs p; Boolean ok = false; CFIndex d = CFPreferencesGetAppIntegerValue(CFSTR("ShowDate"), D, &ok);
+	p.date = ok ? (int)d : 0; p.analog = prefBool(CFSTR("IsAnalog"), D, NO); p.seconds = prefBool(CFSTR("ShowSeconds"), D, NO); p.ampm = prefBool(CFSTR("ShowAMPM"), D, YES);
+	p.dow = prefBool(CFSTR("ShowDayOfWeek"), D, YES); p.flash = prefBool(CFSTR("FlashDateSeparators"), D, NO);
+	p.f12 = prefBool(CFSTR("AppleICUForce12HourTime"), kCFPreferencesAnyApplication, NO); p.f24 = prefBool(CFSTR("AppleICUForce24HourTime"), kCFPreferencesAnyApplication, NO);
+	return p;
+}
+static NSString *fromTemplate(NSString *tpl, NSString *fallback) { NSString *f = [NSDateFormatter dateFormatFromTemplate: tpl options: 0 locale: [NSLocale currentLocale]]; return f.length ? f : fallback; }
+/* the format of the time: the locale's (template j), or 24-hour (H) / 12-hour (h + a) when the user forced one; without ShowAMPM the a and the space before it go */
+static NSString *timeFormat(ClockPrefs p)
+{
+	NSString *s = p.seconds ? @"ss" : @"";
+	NSString *f = p.f24 ? fromTemplate([@"Hmm" stringByAppendingString: s], p.seconds ? @"HH:mm:ss" : @"HH:mm") : p.f12 ? fromTemplate([NSString stringWithFormat: @"hmm%@a", s], p.seconds ? @"h:mm:ss a" : @"h:mm a")
+		: fromTemplate([@"jmm" stringByAppendingString: s], p.seconds ? @"HH:mm:ss" : @"HH:mm");
+	if (!p.ampm) {
+		NSMutableString *m = [f mutableCopy]; NSRange r;
+		while ((r = [m rangeOfString: @"a"]).location != NSNotFound) {
+			NSUInteger a = r.location, b = NSMaxRange(r);
+			while (a > 0 && ([m characterAtIndex: a - 1] == ' ' || [m characterAtIndex: a - 1] == 0x202f || [m characterAtIndex: a - 1] == 0xa0)) a--;
+			while (b < m.length && ([m characterAtIndex: b] == ' ' || [m characterAtIndex: b] == 0x202f || [m characterAtIndex: b] == 0xa0) && a == r.location) b++;
+			[m deleteCharactersInRange: NSMakeRange(a, b - a)];
+		}
+		f = m;
+	}
+	return f;
+}
+static NSString *dateFormat(ClockPrefs p)      /* the formats the real one sets (literal, not from a template: the template EEEMMMd gives "EEE, MMM d") */
+{
+	if (p.date == 2) return p.dow ? @"ccc" : nil;
+	return p.dow ? @"EEE MMM d" : @"MMM d";
+}
+static NSString *formatNow(NSString *fmt)
+{
+	NSDateFormatter *f = [NSDateFormatter new]; f.dateFormat = fmt; NSString *t = [f stringFromDate: [NSDate date]];
+	if (t.length) return t;
+	/* pearOS: NSDateFormatter gives nil when ICU's data is missing: the fields of the pattern one by one (a run of one letter is one field; quoted text and other characters stay) */
+	time_t now = time(NULL); struct tm tm; localtime_r(&now, &tm);
+	NSMutableString *out = [NSMutableString string]; NSUInteger i = 0, n = fmt.length;
+	while (i < n) {
+		unichar ch = [fmt characterAtIndex: i]; NSUInteger j = i; while (j < n && [fmt characterAtIndex: j] == ch) j++; NSUInteger k = j - i; char b[32] = "";
+		if (ch == '\'') { NSUInteger e = j; while (e < n && [fmt characterAtIndex: e] != '\'') e++; if (e > j) [out appendString: [fmt substringWithRange: NSMakeRange(j, e - j)]]; i = e < n ? e + 1 : n; continue; }
+		switch (ch) {
+		case 'E': case 'c': strftime(b, sizeof b, "%a", &tm); break;
+		case 'M': case 'L': if (k >= 3) strftime(b, sizeof b, "%b", &tm); else snprintf(b, sizeof b, k == 2 ? "%02d" : "%d", tm.tm_mon + 1); break;
+		case 'd': snprintf(b, sizeof b, k == 2 ? "%02d" : "%d", tm.tm_mday); break;
+		case 'H': snprintf(b, sizeof b, k == 2 ? "%02d" : "%d", tm.tm_hour); break;
+		case 'h': snprintf(b, sizeof b, k == 2 ? "%02d" : "%d", tm.tm_hour % 12 ? tm.tm_hour % 12 : 12); break;
+		case 'm': snprintf(b, sizeof b, "%02d", tm.tm_min); break;
+		case 's': snprintf(b, sizeof b, "%02d", tm.tm_sec); break;
+		case 'a': strftime(b, sizeof b, "%p", &tm); break;
+		case 'y': snprintf(b, sizeof b, k == 2 ? "%02d" : "%d", k == 2 ? (tm.tm_year + 1900) % 100 : tm.tm_year + 1900); break;
+		default: for (NSUInteger q = i; q < j; q++) [out appendFormat: @"%C", [fmt characterAtIndex: q]]; i = j; continue;
+		}
+		[out appendString: @(b)]; i = j;
+	}
+	return out;
+}
 static NSString *clockText(void)
 {
-	NSDateFormatter *f = [NSDateFormatter new]; f.dateFormat = @"EEE MMM d  HH:mm";
-	NSString *t = [f stringFromDate: [NSDate date]];
-	if (!t.length) { char b[64]; time_t now = time(NULL); struct tm tm; localtime_r(&now, &tm); strftime(b, sizeof b, "%a %b %e  %H:%M", &tm); t = [NSString stringWithUTF8String: b] ?: @""; t = [t stringByReplacingOccurrencesOfString: @"   " withString: @"  "]; }          /* pearOS: NSDateFormatter gives nil when ICU's data is missing */
-	return t;
+	ClockPrefs p = clockPrefs();
+	NSString *df = dateFormat(p), *tt = formatNow(timeFormat(p)), *dd = df ? [formatNow(df) stringByReplacingOccurrencesOfString: @"  " withString: @" "] : nil;
+	return dd.length ? [NSString stringWithFormat: p.date == 2 ? @"%@ %@" : @"%@  %@", dd, tt] : tt;      /* the day alone is one space from the time, a date two (widths of the real one: 90 and 140) */
 }
 /* the monospaced-digit system font (what NSFont monospacedDigitSystemFontOfSize: gives: the system font with monospaced numbers), 13 pt regular */
 static CTFontRef clockFont(void)
@@ -45,14 +112,33 @@ static CTFontRef clockFont(void)
 }
 static CTLineRef clockLine(CGFloat ink, CGFloat alpha)
 {
-	CGColorRef col = CGColorCreateGenericGray(ink, alpha);
+	CGColorRef col = CGColorCreateGenericGray(ink, alpha), clear = CGColorCreateGenericGray(ink, 0);
 	NSDictionary *a = @{ (id)kCTFontAttributeName: (__bridge id)clockFont(), (id)kCTForegroundColorAttributeName: (__bridge id)col };
-	CTLineRef l = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)[[NSAttributedString alloc] initWithString: clockText() attributes: a]);
-	CGColorRelease(col); return l;
+	NSMutableAttributedString *s = [[NSMutableAttributedString alloc] initWithString: clockText() attributes: a];
+	if (clockPrefs().flash && (time(NULL) & 1)) {             /* FlashDateSeparators: the colons of the time blink with the seconds (drawn clear: the width stays) */
+		NSString *t = s.string; for (NSUInteger i = 0; i < t.length; i++) if ([t characterAtIndex: i] == ':') [s addAttribute: (id)kCTForegroundColorAttributeName value: (__bridge id)clear range: NSMakeRange(i, 1)];
+	}
+	CTLineRef l = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)s);
+	CGColorRelease(col); CGColorRelease(clear); return l;
+}
+/* IsAnalog: a clock face 44 wide, fitted with CoreGraphics to the real one (research/cc-trace/anafit.m against the face at 01:04, rms 5 of 255 left: the shape of the hands): from
+ * the top left a ring around (17, 15) of radius 8.375 and 1.3 wide, the hands from (17.25, 14.75), the minute hand 5.5 long, the hour hand 3.5, both 1 wide; the ink 0.85 where
+ * the text has 0.9 */
+static void drawAnalog(CGContextRef c, CGFloat ink, CGFloat alpha, CGFloat h)
+{
+	time_t now = time(NULL); struct tm tm; localtime_r(&now, &tm);
+	CGFloat cx = 17, cy = h - 15, px = 17.25, py = h - 14.75, ma = tm.tm_min / 60.0 * 2 * M_PI, ha = ((tm.tm_hour % 12) + tm.tm_min / 60.0) / 12.0 * 2 * M_PI;
+	CGContextSaveGState(c); CGContextSetGrayStrokeColor(c, ink, alpha * 0.85 / 0.9);
+	CGContextSetLineWidth(c, 1.3); CGContextStrokeEllipseInRect(c, CGRectMake(cx - 8.375, cy - 8.375, 16.75, 16.75));
+	CGContextSetLineWidth(c, 1.0);
+	CGContextMoveToPoint(c, px, py); CGContextAddLineToPoint(c, px + 5.5 * sin(ma), py + 5.5 * cos(ma));
+	CGContextMoveToPoint(c, px, py); CGContextAddLineToPoint(c, px + 3.5 * sin(ha), py + 3.5 * cos(ha)); CGContextStrokePath(c);
+	CGContextRestoreGState(c);
 }
 static CGFloat itemWidth(int item)
 {
 	if (item != ItemClock) return item == ItemControl ? 42 : 38;
+	if (clockPrefs().analog) return 44;
 	CTLineRef l = clockLine(1, 1); CGFloat w = CTLineGetTypographicBounds(l, NULL, NULL, NULL); CFRelease(l); return ceil(w) + 26;
 }
 static BOOL haveNetwork(void) { static BOOL v; static time_t at; time_t now = time(NULL); if (now != at) { at = now; v = CCWiFiConnected(); } return v; }       /* the Mac VM has no Wi-Fi: wifi.exclamationmark, as the real one shows */
@@ -78,7 +164,8 @@ static CGImageRef render(int item, CGSize s)
 	CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
 	CGContextRef c = CGBitmapContextCreate(NULL, s.width, s.height, 8, 0, cs, kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
 	BOOL dark = themeIsDark(); CGFloat ink = dark ? 1 : 0, alpha = dark ? 0.9 : 0.85;
-	if (item == ItemClock) {	/* NSString drawAtPoint (8, 8) of AppKit: measured, the baseline is 1 + the descent above that point */
+	if (item == ItemClock && clockPrefs().analog) drawAnalog(c, ink, alpha, s.height);
+	else if (item == ItemClock) {	/* NSString drawAtPoint (8, 8) of AppKit: measured, the baseline is 1 + the descent above that point */
 		CTLineRef l = clockLine(ink, alpha); CGContextSetTextPosition(c, 8, 9 + CTFontGetDescent(clockFont())); CTLineDraw(l, c); CFRelease(l);
 	} else {
 		CGPoint o = item == ItemControl ? CGPointMake(12, 7) : CGPointMake(9, 7);
@@ -108,9 +195,18 @@ static CGRect itemFrame(int item)
 	for (int i = 0; i < 3; i++) {
 		if (!layers[i]) continue;
 		CGRect f = itemFrame(i);
-		if (!CGRectEqualToRect(f, frames[i])) {	/* the clock's width follows its text: a window of the new size (NSStatusBarWindow reshapes; this one is made again) */
-			const SkyLightAPI *sl = SkyLightLoad(); if (sl && sl->ReleaseWindow && wins[i]) sl->ReleaseWindow(sl->MainConnectionID(), wins[i].windowID);
-			wins[i] = nil; layers[i] = nil; [self makeItem: i]; if (!layers[i]) continue;
+		if (!CGRectEqualToRect(f, frames[i])) {	/* the clock's width follows its text, and the items to its left move: the window takes the new frame (SLSSetWindowShape, as NSStatusBarWindow
+							 * reshapes; making the windows again left a CoreAnimation context behind at every change, and pearOS ran out of them after a few settings) */
+			static CGError (*setShape)(int, uint32_t, float, float, CFTypeRef);
+			if (!setShape) setShape = dlsym(RTLD_DEFAULT, "SLSSetWindowShape");
+			const SkyLightAPI *sl = SkyLightLoad(); CFTypeRef region = NULL;
+			if (setShape && sl && sl->NewRegionWithRect && wins[i] && sl->NewRegionWithRect(&f, &region) == 0 && region && setShape(sl->MainConnectionID(), wins[i].windowID, 0, 0, region) == 0) {
+				CFRelease(region); frames[i] = f; [CATransaction begin]; [CATransaction setDisableActions: YES]; layers[i].frame = CGRectMake(0, 0, f.size.width, f.size.height); [CATransaction commit];
+			} else {
+				if (region) CFRelease(region);
+				if (sl && sl->ReleaseWindow && wins[i]) sl->ReleaseWindow(sl->MainConnectionID(), wins[i].windowID);
+				wins[i] = nil; layers[i] = nil; [self makeItem: i]; if (!layers[i]) continue;
+			}
 		}
 		CGImageRef img = render(i, f.size); layers[i].contents = (__bridge id)img; CGImageRelease(img);
 	}
@@ -170,6 +266,9 @@ static CGRect itemFrame(int item)
 	if (ccp_is_freebsd()) { FILE *pf = fopen("/tmp/.pearos-cc-statusbar", "w"); if (pf) { fprintf(pf, "%d\n", (int)getpid()); fclose(pf); } }	/* pearOS: SystemUIServer (apps/topbar) hides its own status items while this process draws them */
 	extras = [[CCExtras alloc] initWithAnchorX: itemFrame(ItemControl).origin.x]; [extras sync];
 	[self refresh];
-	[NSTimer scheduledTimerWithTimeInterval: 1 repeats: YES block: ^(NSTimer *t) { (void)t; static BOOL last = YES; static int n; BOOL d = themeIsDark(); [extras sync]; if (d != last || ++n >= 10) { last = d; n = 0; [self refresh]; last = d; } }];       /* the clock every 10 s, the theme at once */
+	[NSTimer scheduledTimerWithTimeInterval: 1 repeats: YES block: ^(NSTimer *t) { (void)t; static BOOL last = YES; static NSString *shown; BOOL d = themeIsDark(); [extras sync];
+		ClockPrefs p = clockPrefs(); NSString *now = p.analog ? [NSString stringWithFormat: @"analog %ld", (long)(time(NULL) / 60)] : [NSString stringWithFormat: @"%@ %d", clockText(), p.flash ? (int)(time(NULL) & 1) : 0];
+		if (d != last || ![now isEqual: shown]) { last = d; shown = now; [self refresh]; } }];       /* the clock when its text changes (a setting, a second, a minute), the theme at once */
+	[[NSDistributedNotificationCenter defaultCenter] addObserverForName: @"AppleTimePreferencesChangedNotification" object: nil queue: [NSOperationQueue mainQueue] usingBlock: ^(NSNotification *n) { (void)n; [self refresh]; }];   /* the global time settings changed (System Settings) */
 }
 @end
