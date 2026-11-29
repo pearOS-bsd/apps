@@ -116,6 +116,8 @@ void ToggleSpotlight(void)
 @implementation SPKeyObserver - (void)toggle:(NSNotification *)n { ToggleSpotlight(); } @end
 void SpotlightStart(void)
 {
+	/* the image has Spotlight.app (apps/spotlight-cocoa, launchd job com.apple.Spotlight): it takes Command-Space itself, the top bar's window steps aside */
+	if ([[NSFileManager defaultManager] fileExistsAtPath: @"/usr/libexec/pearos/jobs/com.apple.Spotlight.plist"] && [[NSFileManager defaultManager] isExecutableFileAtPath: @"/usr/libexec/pearos/Spotlight.app/Contents/MacOS/Spotlight"]) return;
 	static SPKeyObserver *o; if (o) return; o = [[SPKeyObserver alloc] init];
 	[[NSDistributedNotificationCenter defaultCenter] addObserver: o selector: @selector(toggle:) name: @"com.wsbsd.spotlight.toggle" object: nil suspensionBehavior: NSNotificationSuspensionBehaviorDeliverImmediately];
 }
