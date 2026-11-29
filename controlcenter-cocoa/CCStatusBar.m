@@ -135,6 +135,9 @@ static void drawAnalog(CGContextRef c, CGFloat ink, CGFloat alpha, CGFloat h)
 	CGContextMoveToPoint(c, px, py); CGContextAddLineToPoint(c, px + 3.5 * sin(ha), py + 3.5 * cos(ha)); CGContextStrokePath(c);
 	CGContextRestoreGState(c);
 }
+/* AppKit makes the window of a status item 16 points wider than its length (8 on each side; pearOS lab, NSSceneHostingStatusItem windows 156/58/54 for lengths 140/42/38):
+ * the lengths are the Mac's window widths less that */
+#define kItemPad 16
 static CGFloat itemWidth(int item)
 {
 	if (item != ItemClock) return item == ItemControl ? 42 : 38;
@@ -179,8 +182,16 @@ static CGImageRef render(int item, CGSize s)
 	CGImageRef img = CGBitmapContextCreateImage(c); CGContextRelease(c); CGColorSpaceRelease(cs);
 	return img;
 }
+static id gItems[3];	/* the NSStatusItems (the real one's kind: AppKit lays them out with the other applications' items that ControlCenter hosts); nil with CC_RAW_ITEMS */
 static CGRect itemFrame(int item)
 {
+	if (gItems[item]) {		/* where AppKit put it: the frame of its NSStatusBarWindow, origin top left like the rest of this file */
+		id w = [[gItems[item] valueForKey: @"button"] valueForKey: @"window"];
+		if (w) {
+			NSRect f = ((NSRect (*)(id, SEL))objc_msgSend_stret)(w, sel_registerName("frame"))	/* a 32-byte struct: returned through memory on x86_64 */;
+			if (f.size.width > 0) return CGRectMake(f.origin.x, 0, f.size.width, 30);
+		}
+	}
 	CGFloat right = 1280 + CCDX();
 	for (int i = ItemClock; i > item; i--) right -= itemWidth(i);
 	return CGRectMake(right - itemWidth(item), 0, itemWidth(item), 30);
@@ -192,6 +203,18 @@ static CGRect itemFrame(int item)
 - (CCExtras *)extras { return extras; }
 - (void)refresh
 {
+	if (gItems[0]) {
+		for (int i = 0; i < 3; i++) {
+			if (!gItems[i] || !layers[i]) continue;
+			CGFloat w = itemWidth(i) - kItemPad;
+			if (((CGFloat (*)(id, SEL))objc_msgSend)(gItems[i], sel_registerName("length")) != w) ((void (*)(id, SEL, CGFloat))objc_msgSend)(gItems[i], sel_registerName("setLength:"), w);
+			CGRect f = CGRectMake(0, 0, w, 30);
+			[CATransaction begin]; [CATransaction setDisableActions: YES]; layers[i].frame = f;
+			CGImageRef img = render(i, f.size); layers[i].contents = (__bridge id)img; CGImageRelease(img); [CATransaction commit];
+		}
+		[CATransaction flush];
+		return;
+	}
 	for (int i = 0; i < 3; i++) {
 		if (!layers[i]) continue;
 		CGRect f = itemFrame(i);
@@ -257,12 +280,37 @@ static CGRect itemFrame(int item)
 			sl->TransactionCommit(tx, 1); CFRelease(tx);
 		}
 	}
+/* The three items as NSStatusItems, as the real ControlCenter makes them: -[NSStatusBar _statusItemWithLength:withPriority:] with its priorities, the autosave names
+ * (the window titles) and behaviors (240, 112, 34, read with sbdump); the drawing goes into a layer over the item's window */
+- (BOOL)makeStatusItems
+{
+	Class B = NSClassFromString(@"NSStatusBar");
+	id bar = B ? ((id (*)(id, SEL))objc_msgSend)(B, sel_registerName("systemStatusBar")) : nil;
+	if (!bar || ![bar respondsToSelector: sel_registerName("_statusItemWithLength:withPriority:")]) return NO;
+	static const NSUInteger behaviors[3] = { 34, 112, 240 };
+	for (int i = ItemClock; i >= 0; i--) {		/* the clock first, like the real one */
+		id it = ((id (*)(id, SEL, CGFloat, NSInteger))objc_msgSend)(bar, sel_registerName("_statusItemWithLength:withPriority:"), itemWidth(i) - kItemPad, (NSInteger)kKeys[i]);
+		if (!it) return NO;
+		gItems[i] = it;
+		((void (*)(id, SEL, id))objc_msgSend)(it, sel_registerName("setAutosaveName:"), kTitles[i]);
+		((void (*)(id, SEL, NSUInteger))objc_msgSend)(it, sel_registerName("setBehavior:"), behaviors[i]);
+		id view = [[[it valueForKey: @"button"] valueForKey: @"window"] valueForKey: @"contentView"];
+		if (!view) view = [it valueForKey: @"button"];
+		((void (*)(id, SEL, BOOL))objc_msgSend)(view, sel_registerName("setWantsLayer:"), YES);
+		CALayer *host = ((id (*)(id, SEL))objc_msgSend)(view, sel_registerName("layer"));
+		CALayer *l = [CALayer layer]; l.anchorPoint = CGPointZero; l.frame = CGRectMake(0, 0, itemWidth(i), 30); l.contentsGravity = kCAGravityResize; l.zPosition = 10;
+		[host addSublayer: l]; layers[i] = l;
+		if (access("/tmp/cc_si_log", 0) == 0) { id w = [[it valueForKey: @"button"] valueForKey: @"window"]; fprintf(stderr, "CC: own item %d: %s window %s\n", i, object_getClassName(it), w ? object_getClassName(w) : "none"); }
+	}
+	return YES;
+}
 - (void)start
 {
 	[[NSNotificationCenter defaultCenter] addObserver: self selector: @selector(editModeChanged:) name: @"CCEditModeChanged" object: nil];
 	const SkyLightAPI *sl = SkyLightLoad(); const CCSkyLight *cc = CCSkyLightLoad();
 	if (!sl) return;
-	for (int i = 0; i < 3; i++) [self makeItem: i];
+	if (!getenv("CC_RAW_ITEMS") && [self makeStatusItems]) ;
+	else for (int i = 0; i < 3; i++) [self makeItem: i];
 	if (ccp_is_freebsd()) { FILE *pf = fopen("/tmp/.pearos-cc-statusbar", "w"); if (pf) { fprintf(pf, "%d\n", (int)getpid()); fclose(pf); } }	/* pearOS: SystemUIServer (apps/topbar) hides its own status items while this process draws them */
 	extras = [[CCExtras alloc] initWithAnchorX: itemFrame(ItemControl).origin.x]; [extras sync];
 	[self refresh];

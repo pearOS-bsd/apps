@@ -14,7 +14,7 @@ static CGEventRef onEvent(CGEventTapProxy proxy, CGEventType type, CGEventRef ev
 	if (getenv("CC_TRACE")) { static int n; if (n < 40) { n++; int fd = open("/Users/alex/cc-ev.txt", O_WRONLY | O_CREAT | O_APPEND, 0644); if (fd >= 0) { dprintf(fd, "event type %d at %.0f,%.0f\n", (int)type, p.x, p.y); close(fd); } } }
 	if (type == kCGEventLeftMouseDown) {
 		CCKind ek; CGFloat mid; if (self->bar && [[self->bar extras] kindAtPoint: p kind: &ek midX: &mid]) { self->swallowUp = YES; dispatch_async(dispatch_get_main_queue(), ^{ [panel toggleExtra: ek atX: mid]; }); return NULL; }
-		if (CGRectContainsPoint(self->item, p)) { self->swallowUp = YES; dispatch_async(dispatch_get_main_queue(), ^{ [panel toggle]; }); return NULL; }
+		if (CGRectContainsPoint([self->bar controlItemFrame], p)) {	/* asked now: AppKit moves the item when other applications' items come or go */ self->swallowUp = YES; dispatch_async(dispatch_get_main_queue(), ^{ [panel toggle]; }); return NULL; }
 		if (panel.visible && [panel containsScreenPoint: p]) { self->swallowUp = YES; dispatch_async(dispatch_get_main_queue(), ^{ [panel mouseDown: p]; }); return NULL; }
 		if (panel.visible && !panel.editing) dispatch_async(dispatch_get_main_queue(), ^{ [panel hide]; });
 	} else if (type == kCGEventMouseMoved) {

@@ -14,5 +14,19 @@
 	<key>CTIgnoreUserFonts</key><true/>
 	<key>LSRequiresNativeExecution</key><true/>
 	<key>LSUIElement</key><true/>
+	<key>BSServiceDomains</key>
+	<dict>
+		<key>com.apple.controlcenter</key>
+		<dict>
+			<key>MachName</key><string>com.apple.controlcenter.statusitems</string>
+			<key>Services</key>
+			<dict>
+				<key>com.apple.frontboard.system-service</key>
+				<dict><key>DefaultWorkspace</key><string>com.apple.controlcenter</string></dict>
+				<key>com.apple.frontboard.workspace-service</key>
+				<dict><key>Options</key><dict><key>RegisterWorkspaces</key><array><string>com.apple.controlcenter</string></array></dict></dict>
+			</dict>
+		</dict>
+	</dict>
 </dict>
 </plist>

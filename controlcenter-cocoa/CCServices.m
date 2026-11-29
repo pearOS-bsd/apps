@@ -87,7 +87,8 @@ static void listen(const char *name)
 	xpc("com.apple.backgroundtaskmanagement");
 	xpc("com.apple.sharingd.nsxpc");
 	listen("com.apple.controlcenter.controlcentermodule");
-	listen("com.apple.controlcenter.statusitems");
+	/* com.apple.controlcenter.statusitems is the Mach name of the BoardServices domain com.apple.controlcenter (Info.plist BSServiceDomains): BoardServices checks it in
+	 * for the status-item host (CCAppStatusItems.m); a listener here took it first and BoardServices aborted ("failed to get an xpcEndpoint") */
 	listen("com.apple.SystemBanner");
 	listen("com.apple.SystemBannerService");
 	xpc("com.apple.contactsd.persistence");

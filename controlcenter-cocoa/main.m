@@ -10,6 +10,7 @@
 #import "CCInput.h"
 #import "CCControls.h"
 #import "CCModuleWindow.h"
+#import "CCAppStatusItems.h"
 int main(int argc, const char *argv[])
 {
 	@autoreleasepool {
@@ -17,6 +18,7 @@ int main(int argc, const char *argv[])
 		[CCServices connectAll];
 		CCReadPreferences();
 		CCSkyLightStartup();
+		CCAppStatusItemsStart();		/* the status-item host first: our own items are scenes for it too (an item made before the listener reconnected, and FrontBoard aborts on a reconnect) */
 		CCStatusBar *bar = [CCStatusBar new]; if (!getenv("CC_NO_STATUSBAR")) [bar start];       /* CC_NO_STATUSBAR: the bar already shows the items (pearOS: SystemUIServer draws a strip with the same ones); only the clicks on them are taken */
 		CCPanel *panel = [CCPanel new]; CCInput *input = [[CCInput alloc] initWithPanel: panel controlItemFrame: [bar controlItemFrame] statusBar: bar]; (void)input;
 		CCNowPlayingStart();

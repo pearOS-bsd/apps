@@ -36,3 +36,25 @@ void CGGradientRelease(CGGradientRef gradient);
 + (NSData *)archivedDataWithRootObject:(id)object requiringSecureCoding:(BOOL)requiresSecureCoding error:(NSError **)error;
 + (void)setClassName:(NSString *)codedName forClass:(Class)cls;
 @end
+
+/* The clock (CCStatusBar.m): CoreText font features and NSDateFormatter / NSDistributedNotificationCenter methods that the open headers lack (Apple's API,
+ * declared here; the symbols bind at run time to the real frameworks) */
+#ifdef __OBJC__
+#import <Foundation/Foundation.h>
+@interface NSDateFormatter (CCCompatTemplate)
++ (NSString *)dateFormatFromTemplate:(NSString *)tmplate options:(NSUInteger)opts locale:(NSLocale *)locale;
+@end
+@interface NSNotificationCenter (CCCompatBlocks)
+- (id)addObserverForName:(NSString *)name object:(id)obj queue:(NSOperationQueue *)queue usingBlock:(void (^)(NSNotification *note))block;
+@end
+#endif
+#include <CoreFoundation/CoreFoundation.h>
+typedef const struct __CTFontDescriptor *CTFontDescriptorRef_CC;
+extern const CFStringRef kCTFontFeatureTypeIdentifierKey;
+extern const CFStringRef kCTFontFeatureSelectorIdentifierKey;
+extern const CFStringRef kCTFontFeatureSettingsAttribute;
+extern const void *CTFontDescriptorCreateWithAttributes(CFDictionaryRef attributes);
+extern const struct __CTFont *CTFontCreateCopyWithAttributes(const struct __CTFont *font, double size, const void *matrix, const void *attributes);
+#ifndef kNumberSpacingType
+enum { kNumberSpacingType = 6, kMonospacedNumbersSelector = 0 };		/* SFNTLayoutTypes.h */
+#endif

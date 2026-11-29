@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- pearOS: the job of the Mac's /System/Library/LaunchAgents/com.apple.controlcenter.plist (Label, MachServices, KeepAlive, ProcessType as there), for the
+	     console user (@USER@ is replaced by rc.d/wsbsd_macstack).  The names exist before ControlCenter checks in: the other applications' status items
+	     (FrontBoard scenes for the BoardServices domain com.apple.controlcenter, Mach name com.apple.controlcenter.statusitems) wait in the port. -->
+	<key>Label</key><string>com.apple.controlcenter</string>
+	<key>ProgramArguments</key><array><string>/usr/libexec/pearos/ControlCenter.app/Contents/MacOS/ControlCenter</string></array>
+	<key>UserName</key><string>@USER@</string>
+	<key>RunAtLoad</key><true/>
+	<key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+	<key>ThrottleInterval</key><integer>1</integer>
+	<key>ProcessType</key><string>App</string>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>HOME</key><string>/Users/@USER@</string>
+		<key>USER</key><string>@USER@</string>
+		<key>LOGNAME</key><string>@USER@</string>
+		<key>WS_SOCKET</key><string>/var/run/WindowServer.sock</string>
+		<key>CC_NO_SYSTEM_SERVICES</key><string>1</string>
+		<key>CC_LISTEN_ONLY</key><string>1</string>
+	</dict>
+	<key>StandardErrorPath</key><string>/var/log/ControlCenter.log</string>
+	<key>MachServices</key>
+	<dict>
+		<key>com.apple.controlcenter.ccutil</key><dict/>
+		<key>com.apple.SystemBannerService</key><dict/>
+		<key>com.apple.SystemBanner</key><dict/>
+		<key>com.apple.controlcenter.controlcentermodule</key><dict/>
+		<key>com.apple.controlcenter.show.toggles</key><dict><key>HideUntilCheckIn</key><true/></dict>
+		<key>com.apple.controlcenter.statusitems</key><dict/>
+	</dict>
+</dict>
+</plist>
