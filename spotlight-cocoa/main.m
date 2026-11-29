@@ -172,21 +172,26 @@ static void resigned(id self, SEL _cmd, id note) { (void)self; (void)_cmd; (void
 
 static void show(BOOL on)
 {
+	if (getenv("SPOTLIGHT_TRACE")) fprintf(stderr, "Spotlight: show %d\n", (int)on);
 	if (on) {
 		MSG(void, id, SEL, id)(gField, SEL_("setStringValue:"), @"");
 		search(@""); layoutForResults();
-		MSG(void, id, SEL, BOOL)(gApp, SEL_("activateIgnoringOtherApps:"), YES);
+		if (!getenv("SPOTLIGHT_NO_ACTIVATE")) MSG(void, id, SEL, BOOL)(gApp, SEL_("activateIgnoringOtherApps:"), YES);
+		if (getenv("SPOTLIGHT_TRACE")) fprintf(stderr, "Spotlight:   activated\n");
 		MSG(void, id, SEL, id)(gWin, SEL_("makeKeyAndOrderFront:"), nil);
+		if (getenv("SPOTLIGHT_TRACE")) fprintf(stderr, "Spotlight:   ordered front\n");
 		MSG(BOOL, id, SEL, id)(gWin, SEL_("makeFirstResponder:"), gField);
 	} else
 		MSG(void, id, SEL, id)(gWin, SEL_("orderOut:"), nil);
 }
 static BOOL shown(void) { return MSG(BOOL, id, SEL)(gWin, SEL_("isVisible")); }
+static void itemClicked(id self, SEL _cmd, id sender) { (void)self; (void)_cmd; (void)sender; show(!shown()); }
 
 /* Command-Space: a listen-only tap of the session (the Mac's Spotlight gets its symbolic hot key from the window server; pearOS' window server gives taps the same keys) */
 static CGEventRef onKey(CGEventTapProxy p, CGEventType t, CGEventRef e, void *ref)
 {
 	(void)p; (void)ref;
+	if (getenv("SPOTLIGHT_TRACE")) fprintf(stderr, "Spotlight: key event type %d code %lld flags 0x%llx, window visible %d\n", (int)t, (long long)CGEventGetIntegerValueField(e, kCGKeyboardEventKeycode), (unsigned long long)CGEventGetFlags(e), (int)shown());
 	if (t == kCGEventKeyDown && CGEventGetIntegerValueField(e, kCGKeyboardEventKeycode) == 49 && (CGEventGetFlags(e) & SP_FLAG_COMMAND) && !(CGEventGetFlags(e) & (SP_FLAG_CONTROL | SP_FLAG_OPTION)))
 		show(!shown());	/* the tap's source is on the main run loop: at once (the main queue was drained only at the next event on pearOS: Spotlight opened late or not at all) */
 	return e;
@@ -219,6 +224,7 @@ int main(void)
 		class_addMethod(DL, SEL_("controlTextDidChange:"), (IMP)textChanged, "v@:@");
 		class_addMethod(DL, SEL_("control:textView:doCommandBySelector:"), (IMP)doCommand, "c@:@@:");
 		class_addMethod(DL, SEL_("resigned:"), (IMP)resigned, "v@:@");
+		class_addMethod(DL, SEL_("itemClicked:"), (IMP)itemClicked, "v@:@");
 		objc_registerClassPair(DL);
 		id del = [DL new];
 
@@ -257,9 +263,20 @@ int main(void)
 		MSG(void, id, SEL, id)(root, SEL_("addSubview:"), gList);
 		[[NSNotificationCenter defaultCenter] addObserver: del selector: SEL_("resigned:") name: @"NSWindowDidResignKeyNotification" object: gWin];
 
+		/* the magnifier of the menu bar is Spotlight's own status item on macOS 26 (Spotlight.app: an NSStatusItem, hosted by ControlCenter like every application's): a click shows or hides the window */
+		if (getenv("SPOTLIGHT_ITEM")) {	/* off by default: hosting another process's item still blocks this program at its start (and ControlCenter on the lab VM), 2026-11-29 */
+			id item = MSG(id, id, SEL, CGFloat)(MSG(id, Class, SEL)(CLS("NSStatusBar"), SEL_("systemStatusBar")), SEL_("statusItemWithLength:"), -2 /* NSSquareStatusItemLength */);
+			id button = MSG(id, id, SEL)(item, SEL_("button"));
+			id img = MSG(id, Class, SEL, id, id)(CLS("NSImage"), SEL_("imageWithSystemSymbolName:accessibilityDescription:"), @"magnifyingglass", @"Spotlight");
+			if (img) { MSG(void, id, SEL, BOOL)(img, SEL_("setTemplate:"), YES); MSG(void, id, SEL, id)(button, SEL_("setImage:"), img); }
+			MSG(void, id, SEL, id)(button, SEL_("setTarget:"), del); MSG(void, id, SEL, SEL)(button, SEL_("setAction:"), SEL_("itemClicked:"));
+			MSG(void, id, SEL, id)(item, SEL_("setAutosaveName:"), @"com.apple.Spotlight");
+			objc_setAssociatedObject(del, "item", item, OBJC_ASSOCIATION_RETAIN);
+		}
 		CFMachPortRef tap = CGEventTapCreate(kCGSessionEventTap, kCGHeadInsertEventTap, kCGEventTapOptionListenOnly, CGEventMaskBit(kCGEventKeyDown), onKey, NULL);
 		if (tap) CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(NULL, tap, 0), kCFRunLoopCommonModes);
 		else fprintf(stderr, "Spotlight: no event tap: Command-Space does not reach this program\n");
+		if (getenv("SPOTLIGHT_TOGGLE_TEST")) [NSTimer scheduledTimerWithTimeInterval: atof(getenv("SPOTLIGHT_TOGGLE_TEST")) repeats: YES block: ^(NSTimer *t) { (void)t; show(!shown()); }];	/* debug: show and hide in turn */
 		if (getenv("SPOTLIGHT_SHOW")) dispatch_async(dispatch_get_main_queue(), ^{ show(YES); if (getenv("SPOTLIGHT_TYPE")) { MSG(void, id, SEL, id)(gField, SEL_("setStringValue:"), @(getenv("SPOTLIGHT_TYPE"))); textChanged(nil, NULL, nil); } });
 		MSG(void, id, SEL)(gApp, SEL_("run"));
 	}
