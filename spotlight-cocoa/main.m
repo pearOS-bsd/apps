@@ -188,7 +188,7 @@ static CGEventRef onKey(CGEventTapProxy p, CGEventType t, CGEventRef e, void *re
 {
 	(void)p; (void)ref;
 	if (t == kCGEventKeyDown && CGEventGetIntegerValueField(e, kCGKeyboardEventKeycode) == 49 && (CGEventGetFlags(e) & SP_FLAG_COMMAND) && !(CGEventGetFlags(e) & (SP_FLAG_CONTROL | SP_FLAG_OPTION)))
-		dispatch_async(dispatch_get_main_queue(), ^{ show(!shown()); });
+		show(!shown());	/* the tap's source is on the main run loop: at once (the main queue was drained only at the next event on pearOS: Spotlight opened late or not at all) */
 	return e;
 }
 
