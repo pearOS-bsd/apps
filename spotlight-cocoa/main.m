@@ -25,7 +25,7 @@ extern uint64_t CGEventGetFlags(CGEventRef event);	/* CGEventFlags */
 #define SEL_(n) sel_registerName(n)
 
 enum { W = 640, CAP = 56, PANEL = 467, PITCH = 57, NROWS = 7, PAD = 11 };
-static id gWin, gGlass, gField, gList, gApp;
+static id gWin, gGlass, gField, gList, gApp, gText;
 static CGFloat gScreenW = 1280, gScreenH = 800;
 static NSMutableArray<NSDictionary *> *gResults;	/* { name, path, kind (app/file), sub } */
 static NSInteger gSel;
@@ -112,6 +112,20 @@ static void listDraw(id self, SEL _cmd, CGRect dirty)
 	MSG(void, id, SEL)(white(1, 0.12), SEL_("setFill"));
 	MSG(void, Class, SEL, CGRect)(CLS("NSBezierPath"), SEL_("fillRect:"), CGRectMake(PAD + 5, 0, W - 2 * (PAD + 5), 1));
 }
+/* the text of the search field, drawn here in colour: the field itself draws with a clear colour (on pearOS the window server does not apply AppKit's
+ * text colour to an alpha-only text image yet: the field's own text came out black on the dark glass) */
+static void textDraw(id self, SEL _cmd, CGRect dirty)
+{
+	(void)self; (void)_cmd; (void)dirty;
+	NSString *t = MSG(id, id, SEL)(gField, SEL_("stringValue"));
+	id f = font(22, NO);
+	if (!t.length) MSG(void, id, SEL, CGPoint, id)(@"Spotlight Search", SEL_("drawAtPoint:withAttributes:"), CGPointMake(2, 1), @{ @"NSFont": f, @"NSColor": white(1, 0.45) });
+	else MSG(void, id, SEL, CGPoint, id)(t, SEL_("drawAtPoint:withAttributes:"), CGPointMake(2, 1), @{ @"NSFont": f, @"NSColor": white(1, 0.95) });
+	CGSize sz = t.length ? MSG(CGSize, id, SEL, id)(t, SEL_("sizeWithAttributes:"), @{ @"NSFont": f }) : CGSizeZero;
+	MSG(void, id, SEL)(white(1, 0.9), SEL_("setFill"));		/* the caret */
+	MSG(void, Class, SEL, CGRect)(CLS("NSBezierPath"), SEL_("fillRect:"), CGRectMake(2 + sz.width + 1, 3, 2, 26));
+}
+
 static BOOL yes(id self, SEL _cmd) { (void)self; (void)_cmd; return YES; }
 
 static void show(BOOL on);
@@ -123,6 +137,8 @@ static void layoutForResults(void)
 	MSG(void, id, SEL, CGRect)(gGlass, SEL_("setFrame:"), CGRectMake(0, 0, W, f.size.height));
 	MSG(void, id, SEL, CGFloat)(gGlass, SEL_("setCornerRadius:"), any ? 26 : CAP / 2.0);
 	MSG(void, id, SEL, CGRect)(gField, SEL_("setFrame:"), CGRectMake(60, f.size.height - CAP + 14, W - 80, 28));
+	MSG(void, id, SEL, CGRect)(gText, SEL_("setFrame:"), CGRectMake(58, f.size.height - CAP + 12, W - 76, 32));
+	MSG(void, id, SEL, BOOL)(gText, SEL_("setNeedsDisplay:"), YES);
 	MSG(void, id, SEL, CGRect)(gList, SEL_("setFrame:"), CGRectMake(0, 0, W, f.size.height - CAP));
 	MSG(void, id, SEL, BOOL)(gList, SEL_("setHidden:"), !any);
 	MSG(void, id, SEL, BOOL)(gList, SEL_("setNeedsDisplay:"), YES);
@@ -134,6 +150,7 @@ static void textChanged(id self, SEL _cmd, id note)
 	(void)self; (void)_cmd; (void)note;
 	search(MSG(id, id, SEL)(gField, SEL_("stringValue")));
 	layoutForResults();
+	MSG(void, id, SEL, BOOL)(gText, SEL_("setNeedsDisplay:"), YES);
 }
 static void openChosen(void)
 {
@@ -175,9 +192,13 @@ static CGEventRef onKey(CGEventTapProxy p, CGEventType t, CGEventRef e, void *re
 	return e;
 }
 
+extern void *os_log_set_hook(uint8_t level, void (^hook)(uint8_t type, void *msg));
+extern char *os_log_copy_message_string(void *msg);
+
 int main(void)
 {
 	@autoreleasepool {
+		if (getenv("SPOTLIGHT_OSLOG")) os_log_set_hook(2, ^(uint8_t t, void *m) { char *x = os_log_copy_message_string(m); if (x) { fprintf(stderr, "oslog[%u]: %s\n", t, x); free(x); } });	/* pearOS has no logd */
 		if (!CLS("NSApplication")) dlopen("/System/Library/Frameworks/AppKit.framework/AppKit", RTLD_LAZY | RTLD_GLOBAL);
 		if (!CLS("NSApplication") || !CLS("NSGlassEffectView")) { fprintf(stderr, "Spotlight: AppKit of macOS 26 is needed\n"); return 1; }
 		gApp = MSG(id, Class, SEL)(CLS("NSApplication"), SEL_("sharedApplication"));
@@ -191,6 +212,9 @@ int main(void)
 		Class LV = objc_allocateClassPair(CLS("NSView"), "SPList", 0);
 		class_addMethod(LV, SEL_("drawRect:"), (IMP)listDraw, "v@:{CGRect={CGPoint=dd}{CGSize=dd}}"); class_addMethod(LV, SEL_("isFlipped"), (IMP)yes, "c@:");
 		objc_registerClassPair(LV);
+		Class TV = objc_allocateClassPair(CLS("NSView"), "SPText", 0);
+		class_addMethod(TV, SEL_("drawRect:"), (IMP)textDraw, "v@:{CGRect={CGPoint=dd}{CGSize=dd}}"); class_addMethod(TV, SEL_("isFlipped"), (IMP)yes, "c@:");
+		objc_registerClassPair(TV);
 		Class DL = objc_allocateClassPair([NSObject class], "SPDelegate", 0);
 		class_addMethod(DL, SEL_("controlTextDidChange:"), (IMP)textChanged, "v@:@");
 		class_addMethod(DL, SEL_("control:textView:doCommandBySelector:"), (IMP)doCommand, "c@:@@:");
@@ -224,10 +248,11 @@ int main(void)
 		MSG(void, id, SEL, BOOL)(gField, SEL_("setDrawsBackground:"), NO);
 		MSG(void, id, SEL, long)(gField, SEL_("setFocusRingType:"), 1 /* none */);
 		MSG(void, id, SEL, id)(gField, SEL_("setFont:"), font(22, NO));
-		MSG(void, id, SEL, id)(gField, SEL_("setTextColor:"), white(1, 0.95));
-		MSG(void, id, SEL, id)(gField, SEL_("setPlaceholderAttributedString:"), [[NSAttributedString alloc] initWithString: @"Spotlight Search" attributes: @{ @"NSFont": font(22, NO), @"NSColor": white(1, 0.45) }]);
+		MSG(void, id, SEL, id)(gField, SEL_("setTextColor:"), MSG(id, Class, SEL)(CLS("NSColor"), SEL_("clearColor")));	/* drawn by SPText */
 		MSG(void, id, SEL, id)(gField, SEL_("setDelegate:"), del);
 		MSG(void, id, SEL, id)(root, SEL_("addSubview:"), gField);
+		gText = MSG(id, id, SEL, CGRect)([TV alloc], SEL_("initWithFrame:"), CGRectMake(58, 12, W - 76, 32));
+		MSG(void, id, SEL, id)(root, SEL_("addSubview:"), gText);
 		gList = MSG(id, id, SEL, CGRect)([LV alloc], SEL_("initWithFrame:"), CGRectZero);
 		MSG(void, id, SEL, id)(root, SEL_("addSubview:"), gList);
 		[[NSNotificationCenter defaultCenter] addObserver: del selector: SEL_("resigned:") name: @"NSWindowDidResignKeyNotification" object: gWin];
