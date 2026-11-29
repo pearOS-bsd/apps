@@ -23,6 +23,8 @@
 	[win orderIn]; [wall orderIn];
 	[wall setRootLayer: DockWallpaperLayer(_display.size)];
 	_root = DockBuildLayers(_model, _display.size); [win setRootLayer: _root];
+	/* the full-screen windows take the pointer only where the Dock is (the bar with its magnified icons): the rest of the screen belongs to the applications below (SLSSetWindowEventShape) */
+	[win setEventRect: CGRectInset(_model.hitRect, 0, -2)]; [wall setEventRect: CGRectMake(-4, -4, 1, 1)];	/* none (a rectangle outside the window: an empty region means "all of it" to some servers) */
 	if (getenv("DOCK_NOTIFY")) DockNotifyStart();       /* experiment: registers ~1500 notification types, logs them; off by default */
 	DockServerSetMinimizeHandler(^(uint32_t wid, NSString *title, BOOL animate) {
 		/* EXPERIMENT 1: can this Dock order out a window of another process? (the real one does; it has private SkyLight entitlements) */
@@ -46,6 +48,7 @@
 	_prefs = [[DockPrefs alloc] initFromPreferences];
 	_model = [[DockModel alloc] initWithPrefs: _prefs displayBounds: _display];
 	_root = DockBuildLayers(_model, _display.size); [win setRootLayer: _root];
+	[win setEventRect: CGRectInset(_model.hitRect, 0, -2)];
 	[hover modelChanged]; [magnify modelChanged];
 }
 - (void)setPreference:(id)value forKey:(NSString *)key { [DockPrefs setValue: value forKey: key]; [self reload]; }

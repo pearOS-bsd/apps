@@ -25,6 +25,14 @@
 	_level = level;
 	return self;
 }
+- (void)setEventRect:(CGRect)r
+{
+	if (!sl || !sl->SetWindowEventShape || !sl->NewRegionWithRect || !_windowID) return;
+	CFTypeRef region = NULL;
+	CGRect all = CGRectMake(0, 0, 100000, 100000);
+	sl->NewRegionWithRect(CGRectIsNull(r) ? &all : &r, &region);
+	if (region) { sl->SetWindowEventShape(sl->MainConnectionID(), _windowID, region); CFRelease(region); }
+}
 + (CGRect)mainDisplayBounds
 {
 	const SkyLightAPI *a = SkyLightLoad(); CGRect b = CGRectMake(0, 0, 1280, 800);
