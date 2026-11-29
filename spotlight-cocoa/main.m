@@ -1,0 +1,242 @@
+/* Spotlight of pearOS: the search window of macOS 26 (Spotlight.app, /System/Library/CoreServices), drawn with the Mac's own AppKit (loaded at run time, as ControlCenter does).
+ * Measured on the Mac VM (macOS 26.7.2, 1280 x 800, research/spotlight/README.md): a capsule of glass 640 wide and 56 high, centred, its top at 14 % of the screen height
+ * (y 112), the magnifier at the left, the text from x 60 ("Spotlight Search" in grey when empty); with results the glass grows to 467 high, a thin line under the search row,
+ * then rows on a pitch of 57: the chosen one a light rounded rectangle (11 from each side, radius 12), a 32-point icon at x 20, the title at x 71 (15 pt), a grey subtitle
+ * under it.  Command-Space (seen with a listen-only event tap, the key the Mac's symbolic hot key 64 gives) shows and hides it; Return opens the chosen item, Escape closes.
+ * The results are the applications (LaunchServices' search paths) and the files of the home folder whose name holds what was typed, applications first, the best one on top.
+ * Our own code (BSD-2-Clause). */
+#import <Foundation/Foundation.h>
+#import <objc/runtime.h>
+#import <objc/message.h>
+#import <ApplicationServices/ApplicationServices.h>
+#include <dlfcn.h>
+
+/* what the header tree of the FreeBSD build lacks (Apple's values) */
+#ifndef NSDiacriticInsensitiveSearch
+#define NSDiacriticInsensitiveSearch 128
+#endif
+extern uint64_t CGEventGetFlags(CGEventRef event);	/* CGEventFlags */
+#define SP_FLAG_COMMAND 0x00100000ULL	/* kCGEventFlagMaskCommand */
+#define SP_FLAG_CONTROL 0x00040000ULL	/* kCGEventFlagMaskControl */
+#define SP_FLAG_OPTION  0x00080000ULL	/* kCGEventFlagMaskAlternate */
+
+#define MSG(ret, ...) ((ret (*)(__VA_ARGS__))objc_msgSend)
+#define CLS(n) NSClassFromString(@n)
+#define SEL_(n) sel_registerName(n)
+
+enum { W = 640, CAP = 56, PANEL = 467, PITCH = 57, NROWS = 7, PAD = 11 };
+static id gWin, gGlass, gField, gList, gApp;
+static CGFloat gScreenW = 1280, gScreenH = 800;
+static NSMutableArray<NSDictionary *> *gResults;	/* { name, path, kind (app/file), sub } */
+static NSInteger gSel;
+static NSArray<NSDictionary *> *gApps;			/* every application: name, path */
+
+static CGRect frameFor(BOOL results)
+{
+	CGFloat h = results ? PANEL : CAP, top = floor(gScreenH * 0.14);
+	return CGRectMake(floor((gScreenW - W) / 2), gScreenH - top - h, W, h);	/* AppKit's coordinates: the origin at the bottom left */
+}
+
+/* the applications LaunchServices knows, in the places it looks (its seeding paths) */
+static void loadApps(void)
+{
+	NSMutableArray *a = [NSMutableArray array];
+	NSMutableSet *seen = [NSMutableSet set];
+	NSArray *roots = @[ @"/System/Applications", @"/System/Applications/Utilities", @"/Applications", @"/Applications/Utilities", [NSHomeDirectory() stringByAppendingPathComponent: @"Applications"], @"/System/Library/CoreServices/Applications" ];
+	for (NSString *r in roots) for (NSString *n in [[NSFileManager defaultManager] contentsOfDirectoryAtPath: r error: NULL]) {
+		if (![n.pathExtension isEqualToString: @"app"]) continue;
+		NSString *p = [r stringByAppendingPathComponent: n];
+		NSDictionary *info = [NSDictionary dictionaryWithContentsOfFile: [p stringByAppendingPathComponent: @"Contents/Info.plist"]];
+		NSString *bid = info[@"CFBundleIdentifier"] ?: p;
+		if ([seen containsObject: bid]) continue;
+		[seen addObject: bid];
+		NSString *name = info[@"CFBundleDisplayName"] ?: info[@"CFBundleName"] ?: n.stringByDeletingPathExtension;
+		[a addObject: @{ @"name": name, @"path": p, @"kind": @"app", @"sub": @"" }];
+	}
+	gApps = a;
+}
+
+static void search(NSString *q)
+{
+	gResults = [NSMutableArray array]; gSel = 0;
+	if (!q.length) return;
+	NSMutableArray *pre = [NSMutableArray array], *mid = [NSMutableArray array];
+	for (NSDictionary *a in gApps) {
+		NSRange r = [a[@"name"] rangeOfString: q options: NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch];
+		if (r.location == 0) [pre addObject: a]; else if (r.location != NSNotFound) [mid addObject: a];
+	}
+	NSSortDescriptor *byName = [NSSortDescriptor sortDescriptorWithKey: @"name" ascending: YES selector: @selector(localizedCaseInsensitiveCompare:)];
+	[gResults addObjectsFromArray: [pre sortedArrayUsingDescriptors: @[ byName ]]];
+	[gResults addObjectsFromArray: [mid sortedArrayUsingDescriptors: @[ byName ]]];
+	if (gResults.count < 32) {		/* files of the home folder (two levels), after the applications */
+		NSString *home = NSHomeDirectory();
+		NSDirectoryEnumerator *e = [[NSFileManager defaultManager] enumeratorAtPath: home];
+		NSUInteger looked = 0;
+		for (NSString *rel in e) {
+			if (++looked > 4000 || gResults.count >= 32) break;
+			if ([rel hasPrefix: @"."] || [rel rangeOfString: @"/."].location != NSNotFound || [rel hasPrefix: @"Library"]) { if ([[e fileAttributes][NSFileType] isEqual: NSFileTypeDirectory]) [e skipDescendants]; continue; }
+			if ([rel componentsSeparatedByString: @"/"].count > 2) { [e skipDescendants]; continue; }
+			NSString *n = rel.lastPathComponent;
+			if ([n rangeOfString: q options: NSCaseInsensitiveSearch].location == NSNotFound || [n.pathExtension isEqualToString: @"app"]) continue;
+			NSString *dir = rel.stringByDeletingLastPathComponent;
+			[gResults addObject: @{ @"name": n, @"path": [home stringByAppendingPathComponent: rel], @"kind": @"file", @"sub": dir.length ? dir.lastPathComponent : @"Home" }];
+		}
+	}
+}
+
+static id font(CGFloat size, BOOL bold) { return MSG(id, Class, SEL, CGFloat)(CLS("NSFont"), bold ? SEL_("boldSystemFontOfSize:") : SEL_("systemFontOfSize:"), size); }
+static id white(CGFloat w, CGFloat a) { return MSG(id, Class, SEL, CGFloat, CGFloat)(CLS("NSColor"), SEL_("colorWithWhite:alpha:"), w, a); }
+
+/* the rows: drawn by a view of a class made here (drawRect: of NSView), flipped: y goes down */
+static void listDraw(id self, SEL _cmd, CGRect dirty)
+{
+	(void)self; (void)_cmd; (void)dirty;
+	NSUInteger n = MIN(gResults.count, (NSUInteger)NROWS);
+	id ws = MSG(id, Class, SEL)(CLS("NSWorkspace"), SEL_("sharedWorkspace"));
+	for (NSUInteger i = 0; i < n; i++) {
+		CGFloat y = 12 + i * PITCH;
+		if ((NSInteger)i == gSel) {
+			id path = MSG(id, Class, SEL, CGRect, CGFloat, CGFloat)(CLS("NSBezierPath"), SEL_("bezierPathWithRoundedRect:xRadius:yRadius:"), CGRectMake(PAD - 3, y - 1, W - 2 * PAD + 6 - 14, PITCH - 2), 12, 12);
+			MSG(void, id, SEL)(white(1, 0.14), SEL_("setFill"));
+			MSG(void, id, SEL)(path, SEL_("fill"));
+		}
+		NSDictionary *r = gResults[i];
+		id icon = MSG(id, id, SEL, id)(ws, SEL_("iconForFile:"), r[@"path"]);
+		MSG(void, id, SEL, CGRect, CGRect, unsigned long, CGFloat, BOOL, id)(icon, SEL_("drawInRect:fromRect:operation:fraction:respectFlipped:hints:"), CGRectMake(20, y + (PITCH - 32) / 2 - 1, 32, 32), CGRectZero, 2 /* source over */, 1.0, YES, nil);
+		BOOL sub = [r[@"sub"] length] > 0;
+		NSDictionary *ta = @{ @"NSFont": font(15, NO), @"NSColor": white(1, 0.92) };
+		MSG(void, id, SEL, CGPoint, id)(r[@"name"], SEL_("drawAtPoint:withAttributes:"), CGPointMake(71, y + (sub ? 9 : 18)), ta);	/* NSString (NSStringDrawing) of AppKit */
+		if (sub) MSG(void, id, SEL, CGPoint, id)(r[@"sub"], SEL_("drawAtPoint:withAttributes:"), CGPointMake(71, y + 29), @{ @"NSFont": font(12, NO), @"NSColor": white(1, 0.45) });
+	}
+	/* the line under the search row */
+	MSG(void, id, SEL)(white(1, 0.12), SEL_("setFill"));
+	MSG(void, Class, SEL, CGRect)(CLS("NSBezierPath"), SEL_("fillRect:"), CGRectMake(PAD + 5, 0, W - 2 * (PAD + 5), 1));
+}
+static BOOL yes(id self, SEL _cmd) { (void)self; (void)_cmd; return YES; }
+
+static void show(BOOL on);
+static void layoutForResults(void)
+{
+	BOOL any = gResults.count > 0;
+	CGRect f = frameFor(any);
+	MSG(void, id, SEL, CGRect, BOOL)(gWin, SEL_("setFrame:display:"), f, YES);
+	MSG(void, id, SEL, CGRect)(gGlass, SEL_("setFrame:"), CGRectMake(0, 0, W, f.size.height));
+	MSG(void, id, SEL, CGFloat)(gGlass, SEL_("setCornerRadius:"), any ? 26 : CAP / 2.0);
+	MSG(void, id, SEL, CGRect)(gField, SEL_("setFrame:"), CGRectMake(60, f.size.height - CAP + 14, W - 80, 28));
+	MSG(void, id, SEL, CGRect)(gList, SEL_("setFrame:"), CGRectMake(0, 0, W, f.size.height - CAP));
+	MSG(void, id, SEL, BOOL)(gList, SEL_("setHidden:"), !any);
+	MSG(void, id, SEL, BOOL)(gList, SEL_("setNeedsDisplay:"), YES);
+}
+
+/* the field's delegate: text changes and the keys that move or open */
+static void textChanged(id self, SEL _cmd, id note)
+{
+	(void)self; (void)_cmd; (void)note;
+	search(MSG(id, id, SEL)(gField, SEL_("stringValue")));
+	layoutForResults();
+}
+static void openChosen(void)
+{
+	if (gSel < 0 || gSel >= (NSInteger)gResults.count) return;
+	id ws = MSG(id, Class, SEL)(CLS("NSWorkspace"), SEL_("sharedWorkspace"));
+	MSG(BOOL, id, SEL, id)(ws, SEL_("openURL:"), [NSURL fileURLWithPath: gResults[gSel][@"path"]]);
+	show(NO);
+}
+static BOOL doCommand(id self, SEL _cmd, id control, id textView, SEL cmd)
+{
+	(void)self; (void)_cmd; (void)control; (void)textView;
+	if (cmd == SEL_("moveDown:")) { if (gSel + 1 < (NSInteger)MIN(gResults.count, (NSUInteger)NROWS)) gSel++; MSG(void, id, SEL, BOOL)(gList, SEL_("setNeedsDisplay:"), YES); return YES; }
+	if (cmd == SEL_("moveUp:")) { if (gSel > 0) gSel--; MSG(void, id, SEL, BOOL)(gList, SEL_("setNeedsDisplay:"), YES); return YES; }
+	if (cmd == SEL_("insertNewline:")) { openChosen(); return YES; }
+	if (cmd == SEL_("cancelOperation:")) { show(NO); return YES; }
+	return NO;
+}
+static void resigned(id self, SEL _cmd, id note) { (void)self; (void)_cmd; (void)note; show(NO); }
+
+static void show(BOOL on)
+{
+	if (on) {
+		MSG(void, id, SEL, id)(gField, SEL_("setStringValue:"), @"");
+		search(@""); layoutForResults();
+		MSG(void, id, SEL, BOOL)(gApp, SEL_("activateIgnoringOtherApps:"), YES);
+		MSG(void, id, SEL, id)(gWin, SEL_("makeKeyAndOrderFront:"), nil);
+		MSG(BOOL, id, SEL, id)(gWin, SEL_("makeFirstResponder:"), gField);
+	} else
+		MSG(void, id, SEL, id)(gWin, SEL_("orderOut:"), nil);
+}
+static BOOL shown(void) { return MSG(BOOL, id, SEL)(gWin, SEL_("isVisible")); }
+
+/* Command-Space: a listen-only tap of the session (the Mac's Spotlight gets its symbolic hot key from the window server; pearOS' window server gives taps the same keys) */
+static CGEventRef onKey(CGEventTapProxy p, CGEventType t, CGEventRef e, void *ref)
+{
+	(void)p; (void)ref;
+	if (t == kCGEventKeyDown && CGEventGetIntegerValueField(e, kCGKeyboardEventKeycode) == 49 && (CGEventGetFlags(e) & SP_FLAG_COMMAND) && !(CGEventGetFlags(e) & (SP_FLAG_CONTROL | SP_FLAG_OPTION)))
+		dispatch_async(dispatch_get_main_queue(), ^{ show(!shown()); });
+	return e;
+}
+
+int main(void)
+{
+	@autoreleasepool {
+		if (!CLS("NSApplication")) dlopen("/System/Library/Frameworks/AppKit.framework/AppKit", RTLD_LAZY | RTLD_GLOBAL);
+		if (!CLS("NSApplication") || !CLS("NSGlassEffectView")) { fprintf(stderr, "Spotlight: AppKit of macOS 26 is needed\n"); return 1; }
+		gApp = MSG(id, Class, SEL)(CLS("NSApplication"), SEL_("sharedApplication"));
+		MSG(BOOL, id, SEL, long)(gApp, SEL_("setActivationPolicy:"), 1 /* accessory */);
+		CGRect sb = CGDisplayBounds(CGMainDisplayID()); if (sb.size.width > 0) { gScreenW = sb.size.width; gScreenH = sb.size.height; }
+		loadApps();
+
+		Class KW = objc_allocateClassPair(CLS("NSWindow"), "SPWindow", 0);		/* a borderless window that takes the keyboard */
+		class_addMethod(KW, SEL_("canBecomeKeyWindow"), (IMP)yes, "c@:"); class_addMethod(KW, SEL_("canBecomeMainWindow"), (IMP)yes, "c@:");
+		objc_registerClassPair(KW);
+		Class LV = objc_allocateClassPair(CLS("NSView"), "SPList", 0);
+		class_addMethod(LV, SEL_("drawRect:"), (IMP)listDraw, "v@:{CGRect={CGPoint=dd}{CGSize=dd}}"); class_addMethod(LV, SEL_("isFlipped"), (IMP)yes, "c@:");
+		objc_registerClassPair(LV);
+		Class DL = objc_allocateClassPair([NSObject class], "SPDelegate", 0);
+		class_addMethod(DL, SEL_("controlTextDidChange:"), (IMP)textChanged, "v@:@");
+		class_addMethod(DL, SEL_("control:textView:doCommandBySelector:"), (IMP)doCommand, "c@:@@:");
+		class_addMethod(DL, SEL_("resigned:"), (IMP)resigned, "v@:@");
+		objc_registerClassPair(DL);
+		id del = [DL new];
+
+		CGRect f = frameFor(NO);
+		gWin = MSG(id, id, SEL, CGRect, unsigned long, unsigned long, BOOL)([KW alloc], SEL_("initWithContentRect:styleMask:backing:defer:"), f, 0, 2, NO);
+		MSG(void, id, SEL, BOOL)(gWin, SEL_("setReleasedWhenClosed:"), NO);
+		MSG(void, id, SEL, BOOL)(gWin, SEL_("setOpaque:"), NO);
+		MSG(void, id, SEL, BOOL)(gWin, SEL_("setHasShadow:"), YES);
+		MSG(void, id, SEL, long)(gWin, SEL_("setLevel:"), 8 /* kCGModalPanelWindowLevel */);
+		MSG(void, id, SEL, unsigned long)(gWin, SEL_("setCollectionBehavior:"), (1 << 0) | (1 << 8));
+		MSG(void, id, SEL, id)(gWin, SEL_("setBackgroundColor:"), MSG(id, Class, SEL)(CLS("NSColor"), SEL_("clearColor")));
+		id root = MSG(id, id, SEL, CGRect)([CLS("NSView") alloc], SEL_("initWithFrame:"), CGRectMake(0, 0, W, CAP));
+		MSG(void, id, SEL, BOOL)(root, SEL_("setWantsLayer:"), YES);
+		MSG(void, id, SEL, id)(gWin, SEL_("setContentView:"), root);
+		gGlass = MSG(id, id, SEL, CGRect)([CLS("NSGlassEffectView") alloc], SEL_("initWithFrame:"), CGRectMake(0, 0, W, CAP));
+		MSG(void, id, SEL, CGFloat)(gGlass, SEL_("setCornerRadius:"), CAP / 2.0);
+		MSG(void, id, SEL, id)(root, SEL_("addSubview:"), gGlass);
+		/* the magnifier: the SF Symbol of the search field */
+		id mag = MSG(id, Class, SEL, id, id)(CLS("NSImage"), SEL_("imageWithSystemSymbolName:accessibilityDescription:"), @"magnifyingglass", nil);
+		id iv = MSG(id, id, SEL, CGRect)([CLS("NSImageView") alloc], SEL_("initWithFrame:"), CGRectMake(20, 15, 26, 26));
+		if (mag) { MSG(void, id, SEL, id)(iv, SEL_("setImage:"), mag); MSG(void, id, SEL, id)(iv, SEL_("setSymbolConfiguration:"), MSG(id, Class, SEL, CGFloat, CGFloat)(CLS("NSImageSymbolConfiguration"), SEL_("configurationWithPointSize:weight:"), 19, 0)); }
+		MSG(void, id, SEL, id)(iv, SEL_("setContentTintColor:"), white(1, 0.6));
+		MSG(void, id, SEL, unsigned long)(iv, SEL_("setAutoresizingMask:"), 8 /* min y margin: stays at the top */);
+		MSG(void, id, SEL, id)(root, SEL_("addSubview:"), iv);
+		gField = MSG(id, id, SEL, CGRect)([CLS("NSTextField") alloc], SEL_("initWithFrame:"), CGRectMake(60, 14, W - 80, 28));
+		MSG(void, id, SEL, BOOL)(gField, SEL_("setBordered:"), NO);
+		MSG(void, id, SEL, BOOL)(gField, SEL_("setDrawsBackground:"), NO);
+		MSG(void, id, SEL, long)(gField, SEL_("setFocusRingType:"), 1 /* none */);
+		MSG(void, id, SEL, id)(gField, SEL_("setFont:"), font(22, NO));
+		MSG(void, id, SEL, id)(gField, SEL_("setTextColor:"), white(1, 0.95));
+		MSG(void, id, SEL, id)(gField, SEL_("setPlaceholderAttributedString:"), [[NSAttributedString alloc] initWithString: @"Spotlight Search" attributes: @{ @"NSFont": font(22, NO), @"NSColor": white(1, 0.45) }]);
+		MSG(void, id, SEL, id)(gField, SEL_("setDelegate:"), del);
+		MSG(void, id, SEL, id)(root, SEL_("addSubview:"), gField);
+		gList = MSG(id, id, SEL, CGRect)([LV alloc], SEL_("initWithFrame:"), CGRectZero);
+		MSG(void, id, SEL, id)(root, SEL_("addSubview:"), gList);
+		[[NSNotificationCenter defaultCenter] addObserver: del selector: SEL_("resigned:") name: @"NSWindowDidResignKeyNotification" object: gWin];
+
+		CFMachPortRef tap = CGEventTapCreate(kCGSessionEventTap, kCGHeadInsertEventTap, kCGEventTapOptionListenOnly, CGEventMaskBit(kCGEventKeyDown), onKey, NULL);
+		if (tap) CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(NULL, tap, 0), kCFRunLoopCommonModes);
+		else fprintf(stderr, "Spotlight: no event tap: Command-Space does not reach this program\n");
+		if (getenv("SPOTLIGHT_SHOW")) dispatch_async(dispatch_get_main_queue(), ^{ show(YES); if (getenv("SPOTLIGHT_TYPE")) { MSG(void, id, SEL, id)(gField, SEL_("setStringValue:"), @(getenv("SPOTLIGHT_TYPE"))); textChanged(nil, NULL, nil); } });
+		MSG(void, id, SEL)(gApp, SEL_("run"));
+	}
+	return 0;
+}

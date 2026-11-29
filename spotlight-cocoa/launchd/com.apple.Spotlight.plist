@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- pearOS: the job of the Mac's /System/Library/LaunchAgents/com.apple.Spotlight.plist (Label, KeepAlive), for the console user (@USER@: rc.d/wsbsd_macstack) -->
+	<key>Label</key><string>com.apple.Spotlight</string>
+	<key>ProgramArguments</key><array><string>/usr/libexec/pearos/Spotlight.app/Contents/MacOS/Spotlight</string></array>
+	<key>UserName</key><string>@USER@</string>
+	<key>RunAtLoad</key><true/>
+	<key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+	<key>ProcessType</key><string>App</string>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>HOME</key><string>/Users/@USER@</string>
+		<key>USER</key><string>@USER@</string>
+		<key>WS_SOCKET</key><string>/var/run/WindowServer.sock</string>
+	</dict>
+	<key>StandardErrorPath</key><string>/var/log/Spotlight.log</string>
+</dict>
+</plist>
