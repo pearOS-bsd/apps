@@ -217,6 +217,12 @@ NSString *CCFocusName(NSString *mode)
 }
 /* Wi-Fi: CoreWLAN (CWWiFiClient.sharedWiFiClient.interface.powerOn / setPower:error:); nil interface on a machine without a Wi-Fi card */
 static id wifiInterface(void) { lib("/System/Library/Frameworks/CoreWLAN.framework/CoreWLAN"); Class C = NSClassFromString(@"CWWiFiClient"); id cl = C ? ((id (*)(Class, SEL))objc_msgSend)(C, sel_registerName("sharedWiFiClient")) : nil; return cl ? ((id (*)(id, SEL))objc_msgSend)(cl, sel_registerName("interface")) : nil; }
+/* the menu-bar Wi-Fi item's state: connected to a network (CoreWLAN: an SSID; FreeBSD: the wlan interface is up) */
+BOOL CCWiFiConnected(void)
+{
+	id i = wifiInterface(); if (i) return ((id (*)(id, SEL))objc_msgSend)(i, sel_registerName("ssid")) != nil;
+	return ccp_wifi_power() == 1;
+}
 /* Bluetooth: IOBluetooth's preference functions (IOBluetoothPreferenceGetControllerPowerState / ...Set...) */
 static int btGet(void) { void *h = lib("/System/Library/Frameworks/IOBluetooth.framework/IOBluetooth"); int (*f)(void) = h ? dlsym(h, "IOBluetoothPreferenceGetControllerPowerState") : NULL; if (f) return f(); int p = ccp_bluetooth_power(); return p > 0; }
 static void btSet(int on) { void *h = lib("/System/Library/Frameworks/IOBluetooth.framework/IOBluetooth"); void (*f)(int) = h ? dlsym(h, "IOBluetoothPreferenceSetControllerPowerState") : NULL; if (f) f(on); else ccp_bluetooth_set(on); }

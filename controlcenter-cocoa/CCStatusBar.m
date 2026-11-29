@@ -10,6 +10,9 @@
 #import <QuartzCore/QuartzCore.h>
 
 #import "CCSymbols.h"
+#import "CCControls.h"
+#import "CCPlatform.h"
+#include <unistd.h>
 
 /* The menu-bar items of the real ControlCenter (macOS 26.7.2, Mac VM 1280 x 800, read with layer-dump + sbdump in the real process and fitted pixel by pixel against
  * its screenshot, Solarium docs/TOPBAR.md): three NSStatusItems, right to left Clock, BentoBox-0 (the Control Center icon) and WiFi, each an NSStatusBarWindow of
@@ -52,7 +55,7 @@ static CGFloat itemWidth(int item)
 	if (item != ItemClock) return item == ItemControl ? 42 : 38;
 	CTLineRef l = clockLine(1, 1); CGFloat w = CTLineGetTypographicBounds(l, NULL, NULL, NULL); CFRelease(l); return ceil(w) + 26;
 }
-static BOOL haveNetwork(void) { return NO; }        /* TODO: the Wi-Fi state (CoreWLAN on the Mac, the interface on pearOS); the Mac VM has no Wi-Fi */
+static BOOL haveNetwork(void) { static BOOL v; static time_t at; time_t now = time(NULL); if (now != at) { at = now; v = CCWiFiConnected(); } return v; }       /* the Mac VM has no Wi-Fi: wifi.exclamationmark, as the real one shows */
 /* an SF Symbol drawn by AppKit's NSImage (loaded at run time: this program does not link AppKit), with a point size, weight, medium scale and palette colours */
 static BOOL drawSymbol(CGContextRef c, NSString *name, CGFloat pt, CGFloat weight, NSArray *palette, CGPoint o, CGFloat fraction)
 {
@@ -164,6 +167,7 @@ static CGRect itemFrame(int item)
 	const SkyLightAPI *sl = SkyLightLoad(); const CCSkyLight *cc = CCSkyLightLoad();
 	if (!sl) return;
 	for (int i = 0; i < 3; i++) [self makeItem: i];
+	if (ccp_is_freebsd()) { FILE *pf = fopen("/tmp/.pearos-cc-statusbar", "w"); if (pf) { fprintf(pf, "%d\n", (int)getpid()); fclose(pf); } }	/* pearOS: SystemUIServer (apps/topbar) hides its own status items while this process draws them */
 	extras = [[CCExtras alloc] initWithAnchorX: itemFrame(ItemControl).origin.x]; [extras sync];
 	[self refresh];
 	[NSTimer scheduledTimerWithTimeInterval: 1 repeats: YES block: ^(NSTimer *t) { (void)t; static BOOL last = YES; static int n; BOOL d = themeIsDark(); [extras sync]; if (d != last || ++n >= 10) { last = d; n = 0; [self refresh]; last = d; } }];       /* the clock every 10 s, the theme at once */

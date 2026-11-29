@@ -7,6 +7,8 @@
 #include <string.h>
 #include <dlfcn.h>
 #include <sys/sysctl.h>
+#include <signal.h>
+#include <stdio.h>
 
 #define BAR_H 30
 @interface NSObject (TBSymbols) + (BOOL)drawSymbol:(NSString *)name inRect:(NSRect)cell size:(CGFloat)pt weight:(int)weight color:(NSColor *)c; @end
@@ -28,7 +30,11 @@ void ToggleSpotlight(void); void ShowBatteryMenu(NSView *v, double rightEdge); v
 	timer = [NSTimer scheduledTimerWithTimeInterval: 1.0 target: self selector: @selector(tick:) userInfo: nil repeats: YES];
 	return self;
 }
-- (void)tick:(NSTimer *)t { int b = BatteryPercent(); BOOL c = BatteryCharging(); NSString *clk = [self clockString]; if (b == battery && c == charging && [clk isEqualToString: shownClock]) return; battery = b; charging = c; shownClock = clk; [self setNeedsDisplay: YES]; }       /* redrawn only when the battery or the clock text changed: the window server blends the whole bar again for every frame */
+/* the real menu bar's status items are ControlCenter's (Wi-Fi, Control Center, clock): while our ControlCenter (apps/controlcenter-cocoa) draws them, it writes its pid to
+ * /tmp/.pearos-cc-statusbar and this strip steps aside; without it (no Mac frameworks: no ControlCenter) the strip shows its own items */
+static BOOL CCDrawsItems(void) { FILE *f = fopen("/tmp/.pearos-cc-statusbar", "r"); int pid = 0; if (!f) return NO; if (fscanf(f, "%d", &pid) != 1) pid = 0; fclose(f); return pid > 0 && kill(pid, 0) == 0; }
+- (void)stepAside { BOOL cc = CCDrawsItems(); NSWindow *w = [self window]; if (cc && [w isVisible]) [w orderOut: nil]; else if (!cc && ![w isVisible]) [w orderFrontRegardless]; }
+- (void)tick:(NSTimer *)t { [self stepAside]; int b = BatteryPercent(); BOOL c = BatteryCharging(); NSString *clk = [self clockString]; if (b == battery && c == charging && [clk isEqualToString: shownClock]) return; battery = b; charging = c; shownClock = clk; [self setNeedsDisplay: YES]; }       /* redrawn only when the battery or the clock text changed: the window server blends the whole bar again for every frame */
 /* the centres of the items counted from the right edge, the same on every screen; a click on "cc" is answered by ControlCenter (apps/controlcenter-cocoa, an event tap) */
 - (NSArray *)centres { NSMutableArray *a = [NSMutableArray arrayWithObjects: @"siri", @149, @"cc", @186, @"search", @223, nil]; if (battery >= 0 || getenv("TOPBAR_FAKE_BATTERY")) { [a addObject: @"battery"]; [a addObject: @260]; } return a; }
 - (NSString *)clockString
