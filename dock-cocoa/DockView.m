@@ -36,9 +36,13 @@ CALayer *DockBuildLayers(DockModel *model, CGSize display)
 		l.frame = CGRectMake(px, py, a, a); l.cornerRadius = a * 0.22;
 		CGColorRef c = t.kind == DOCK_TRASH ? CGColorCreateGenericRGB(0.7, 0.7, 0.7, 1) : t.kind == DOCK_OTHER ? CGColorCreateGenericRGB(0.3, 0.6, 0.9, 1) : CGColorCreateGenericRGB(0.9, 0.9, 0.95, 1);
 		l.backgroundColor = c; CGColorRelease(c);
+		/* the icon is asked for again when IconServices gives nothing (its agent restarts: on pearOS a wedged agent exits and the requests it had are lost), three times, 3 s apart */
+		__block void (^load)(void); __block int tries = 0;
 		DockIconCompletion done = ^(CGImageRef im) {
 			if (getenv("DOCK_LOG")) NSLog(@"dock: icon %@ -> %@", t.path ?: @"(type)", im ? [NSString stringWithFormat: @"%zux%zu", CGImageGetWidth(im), CGImageGetHeight(im)] : @"NONE");
-			if (!im) return; CGImageRetain(im);
+			if (!im) { if (++tries <= 3 && load) { void (^again)(void) = load; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), again); } else load = nil; return; }
+			load = nil;	/* the block and its completion hold each other until the icon came */
+			CGImageRetain(im);
 			dispatch_async(dispatch_get_main_queue(), ^{
 				[CATransaction begin]; [CATransaction setDisableActions: YES];
 				l.contentsScale = scale; l.minificationFilter = kCAFilterTrilinear; l.magnificationFilter = kCAFilterLinear; l.contents = (__bridge id)im; l.backgroundColor = NULL; l.cornerRadius = 0; l.contentsGravity = kCAGravityResizeAspect;      /* the placeholder stays where IconServices gives nothing */
@@ -48,10 +52,15 @@ CALayer *DockBuildLayers(DockModel *model, CGSize display)
 		};
 		/* the Trash and the Downloads folder: icns of CoreTypes.bundle (ISTypeIcon with a trash type gives a "?" document: tried com.apple.trash and com.apple.trash-empty on 26.7.2); other folders: ISTypeIcon public.folder */
 		NSString *ct = @"/System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/";
-		if (t.kind == DOCK_TRASH) DockLoadIcnsIcon([ct stringByAppendingString: @"TrashIcon.icns"], a, scale, done);
-		else if (t.kind == DOCK_OTHER && [t.path.lastPathComponent isEqualToString: @"Downloads"]) DockLoadIcnsIcon([ct stringByAppendingString: @"DownloadsFolder.icns"], a, scale, done);
-		else if (t.kind == DOCK_OTHER) DockLoadTypeIcon(@"public.folder", a, scale, done);
-		else DockLoadBundleIcon(t.path, a, scale, done);
+		(void)ct;	/* the types that CoreTypes declares with these icons (com.apple.trash-empty: TrashIcon.icns, com.apple.downloads-folder: DownloadsFolder.icns); an ISIcnsIcon of the file reached the agent without its data */
+		NSString *tpath = t.path; int tkind = t.kind;
+		load = ^{
+			if (tkind == DOCK_TRASH) DockLoadTypeIcon(@"com.apple.trash-empty", a, scale, done);
+			else if (tkind == DOCK_OTHER && [tpath.lastPathComponent isEqualToString: @"Downloads"]) DockLoadTypeIcon(@"com.apple.downloads-folder", a, scale, done);
+			else if (tkind == DOCK_OTHER) DockLoadTypeIcon(@"public.folder", a, scale, done);
+			else DockLoadBundleIcon(tpath, a, scale, done);
+		};
+		load();
 		t.iconLayer = l; t.baseIcon = l.frame; [root addSublayer: l];
 		if (t.badge.length) {          /* the badge: measured on the real Dock (System Settings, 17 px red circle: x = icon right - 19, y = icon top, colour 244 63 53) */
 			CGFloat d = 17; CALayer *b = [CALayer layer]; b.frame = CGRectMake(px + a - d - 2, py, d, d); b.cornerRadius = d / 2;
