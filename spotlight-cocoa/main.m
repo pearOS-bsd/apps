@@ -171,7 +171,19 @@ static BOOL doCommand(id self, SEL _cmd, id control, id textView, SEL cmd)
 	if (cmd == SEL_("cancelOperation:")) { show(NO); return YES; }
 	return NO;
 }
-static void resigned(id self, SEL _cmd, id note) { (void)self; (void)_cmd; (void)note; show(NO); }
+/* the panel resigned key: it goes away when Spotlight is no longer the active application (a click in another one, as on the Mac).  On pearOS the panel also resigns key
+ * when it grows for the results of the first letter (AppKit, no event of the window server): it takes the key back and the text goes on */
+static void resigned(id self, SEL _cmd, id note)
+{
+	(void)self; (void)_cmd; (void)note;
+	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 150 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+		BOOL active = MSG(BOOL, id, SEL)(gApp, SEL_("isActive")), visible = MSG(BOOL, id, SEL)(gWin, SEL_("isVisible")), key = MSG(BOOL, id, SEL)(gWin, SEL_("isKeyWindow"));
+		if (getenv("SPOTLIGHT_TRACE")) fprintf(stderr, "Spotlight: resigned key: active %d visible %d key %d\n", active, visible, key);
+		if (key) return;
+		if (active && visible) { MSG(void, id, SEL)(gWin, SEL_("makeKeyWindow")); return; }	/* the field editor stays the first responder: the text is not selected again */
+		show(NO);
+	});
+}
 
 static void show(BOOL on)
 {
