@@ -29,6 +29,7 @@ CALayer *DockBuildLayers(DockModel *model, CGSize display)
 				[CATransaction begin]; [CATransaction setDisableActions: YES];
 				l.contentsScale = scale; l.minificationFilter = kCAFilterTrilinear; l.magnificationFilter = kCAFilterLinear; l.contents = (__bridge id)im; l.backgroundColor = NULL; l.cornerRadius = 0; l.contentsGravity = kCAGravityResizeAspect;      /* the placeholder stays where IconServices gives nothing */
 				[CATransaction commit]; [CATransaction flush]; CGImageRelease(im);
+				if (getenv("DOCK_LOG")) NSLog(@"dock: icon %@ applied", t.path ?: @"(type)");
 			});
 		};
 		/* the Trash and the Downloads folder: icns of CoreTypes.bundle (ISTypeIcon with a trash type gives a "?" document: tried com.apple.trash and com.apple.trash-empty on 26.7.2); other folders: ISTypeIcon public.folder */
