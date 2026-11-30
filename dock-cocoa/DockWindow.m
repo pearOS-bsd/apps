@@ -47,6 +47,12 @@
 	[CATransaction flush];
 }
 - (id)caContext { return context; }
+- (void)close
+{
+	if (context) { ((void (*)(id, SEL, id))objc_msgSend)(context, sel_registerName("setLayer:"), nil); [CATransaction flush]; ((void (*)(id, SEL))objc_msgSend)(context, sel_registerName("invalidate")); context = nil; }
+	if (sl && sl->ReleaseWindow && _windowID) sl->ReleaseWindow(cid, _windowID);
+	_windowID = 0;
+}
 - (void)orderIn
 {
 	if (!sl || !_windowID) return;

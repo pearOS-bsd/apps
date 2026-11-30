@@ -95,6 +95,11 @@ int main(int argc, char *argv[])
 		NSWindow *win = [[NSWindow alloc] initWithContentRect: NSMakeRect(scr.size.width - width, scr.size.height - BAR_H, width, BAR_H) styleMask: NSBorderlessWindowMask backing: NSBackingStoreBuffered defer: NO];
 		[win setOpaque: NO]; [win setBackgroundColor: [NSColor clearColor]]; [win setHasShadow: NO]; [win setLevel: 21]; [win setHidesOnDeactivate: NO]; [win setCanHide: NO];
 		BarView *v = [[BarView alloc] initWithFrame: NSMakeRect(0, 0, width, BAR_H)]; [win setContentView: v];
+		/* the screen changes size (a VM window resized, a monitor plugged): the bar stays at the right end of the top edge (it was left where the old screen ended, over the status items) */
+		[[NSNotificationCenter defaultCenter] addObserverForName: NSApplicationDidChangeScreenParametersNotification object: nil queue: nil usingBlock: ^(NSNotification *n) {
+			NSRect s = [[[NSScreen screens] firstObject] frame];
+			[win setFrame: NSMakeRect(s.size.width - width, s.size.height - BAR_H, width, BAR_H) display: YES];
+		}];
 		[win orderFrontRegardless]; NCStart(); SpotlightStart(); ForceQuitStart(); ApplicationsStart(); [app run];
 	}
 	return 0;

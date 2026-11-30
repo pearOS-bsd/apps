@@ -23,7 +23,7 @@ static NSString *DesktopPath(void) { return [NSHomeDirectory() stringByAppending
 	NSString *sig = [self _signature]; if (![sig isEqual: _volumeSig]) { _volumeSig = sig; [_view reloadKeepingSelectionOrFolder: DesktopPath()]; } }
 - (void)_showDesktop
 {
-	if (_window) return; NSScreen *screen = [NSScreen mainScreen]; NSLog(@"Finder: showDesktop screen %@ frame %@", screen, NSStringFromRect([screen frame])); _window = [[TDesktopWindow alloc] initWithScreen: screen];
+	if (_window) return; NSScreen *screen = [[NSScreen screens] firstObject]; NSLog(@"Finder: showDesktop screen %@ frame %@", screen, NSStringFromRect([screen frame])); _window = [[TDesktopWindow alloc] initWithScreen: screen];
 	{ TWallpaperView *wp = [[TWallpaperView alloc] initWithFrame: [[_window contentView] bounds]]; [wp setAutoresizingMask: NSViewWidthSizable | NSViewHeightSizable]; [_window setContentView: wp]; [_window setOpaque: TFWallpaperImage() != nil]; TFWriteWallpaperGrid([screen frame].size); }
 	_view = [[TIconView alloc] initWithFrame: [[_window contentView] bounds]]; _view->desktop = YES; _view->delegate = self; [_view setAutoresizingMask: NSViewWidthSizable | NSViewHeightSizable]; [[_window contentView] addSubview: _view];
 	[_view setMenu: [self _desktopMenu]];
@@ -32,7 +32,7 @@ static NSString *DesktopPath(void) { return [NSHomeDirectory() stringByAppending
 	[[NSNotificationCenter defaultCenter] addObserver: self selector: @selector(_prefs:) name: @"TFPrefsChanged" object: nil]; [[NSNotificationCenter defaultCenter] addObserver: self selector: @selector(_screenChanged:) name: NSApplicationDidChangeScreenParametersNotification object: nil]; } [_window orderBack: nil];
 }
 /* the screen changed size (a display reconfiguration): the desktop window covers the new screen, the wallpaper and the icon grid follow */
-- (void)_screenChanged:(NSNotification *)n { if (!_window) return; NSLog(@"Finder: screen changed to %@", NSStringFromRect([[NSScreen mainScreen] frame])); [_window orderOut: nil]; _window = nil; _view = nil; [self _showDesktop]; }
+- (void)_screenChanged:(NSNotification *)n { if (!_window) return; NSLog(@"Finder: screen changed to %@", NSStringFromRect([[[NSScreen screens] firstObject] frame])); [_window orderOut: nil]; _window = nil; _view = nil; [self _showDesktop]; }
 - (void)_prefs:(NSNotification *)n { _volumeSig = nil; [self _poll: nil]; [_window setOpaque: TFWallpaperImage() != nil]; TFWriteWallpaperGrid([[NSScreen mainScreen] frame].size); [[_window contentView] setNeedsDisplay: YES]; }
 - (void)iconViewOpenItem:(NSString *)path { BOOL d = NO; [[NSFileManager defaultManager] fileExistsAtPath: path isDirectory: &d]; if (d && !TFIsPackage(path)) [TBrowserWindowController newBrowserWithPath: path]; else if (TFIsArchive(path)) { TIconView *iv = _view; TFExtractArchive(path, ^(NSString *r) { [iv reloadKeepingSelectionOrFolder: DesktopPath()]; }); } else TFOpenPath(path); }
 - (void)iconViewSelectionChanged:(NSArray *)paths { _selection = paths; if ([paths count] == 1) TFQuickLookFollow(paths[0]); }

@@ -9,6 +9,18 @@
 #import "DockNotify.h"
 #import "SkyLightAPI.h"
 #import "layout/dock_layout.h"
+/* the display changed (a VM window resized, a monitor plugged): CoreGraphics calls this once with kCGDisplayBeginConfigurationFlag, then with what changed; the Dock lays itself out again on the
+ * new bounds, as the real one does (it registers a display reconfiguration callback; it is not restarted) */
+@interface DockController ()
+- (void)displayChanged;
+@end
+static void DockDisplayReconfigured(CGDirectDisplayID display, CGDisplayChangeSummaryFlags flags, void *ctx)
+{
+	(void)display;
+	if (flags & kCGDisplayBeginConfigurationFlag) return;
+	DockController *c = (__bridge DockController *)ctx;
+	dispatch_async(dispatch_get_main_queue(), ^{ [c displayChanged]; });
+}
 @implementation DockController
 { DockWindow *win, *wall; DockMagnify *magnify; DockHover *hover; DockInput *input; NSTimer *refresh; NSString *signature; }
 - (NSString *)runtimeSignature { NSMutableString *s = [NSMutableString string]; [s appendFormat: @"%@|%@|", _prefs.values[@"orientation"], _prefs.values[@"tilesize"]]; for (DockTile *t in _model.tiles) [s appendFormat: @"%@|%d|%@;", t.path, t.running, t.badge]; return s; }
@@ -24,6 +36,7 @@
 	[wall setRootLayer: DockWallpaperLayer(_display.size)];
 	_root = DockBuildLayers(_model, _display.size); [win setRootLayer: _root];
 	/* the full-screen windows take the pointer only where the Dock is (the bar with its magnified icons): the rest of the screen belongs to the applications below (SLSSetWindowEventShape) */
+	CGDisplayRegisterReconfigurationCallback(DockDisplayReconfigured, (__bridge void *)self);
 	[win setEventRect: CGRectInset(_model.hitRect, 0, -2)]; [wall setEventRect: CGRectMake(-4, -4, 1, 1)];	/* none (a rectangle outside the window: an empty region means "all of it" to some servers) */
 	if (getenv("DOCK_NOTIFY")) DockNotifyStart();       /* experiment: registers ~1500 notification types, logs them; off by default */
 	DockServerSetMinimizeHandler(^(uint32_t wid, NSString *title, BOOL animate) {
@@ -50,6 +63,20 @@
 	_root = DockBuildLayers(_model, _display.size); [win setRootLayer: _root];
 	[win setEventRect: CGRectInset(_model.hitRect, 0, -2)];
 	[hover modelChanged]; [magnify modelChanged];
+}
+- (void)displayChanged
+{
+	CGRect b = [DockWindow mainDisplayBounds];
+	if (CGRectEqualToRect(b, _display) || b.size.width <= 0 || b.size.height <= 0) return;
+	if (getenv("DOCK_LOG")) NSLog(@"dock: display %@ -> %@", NSStringFromRect(NSRectFromCGRect(_display)), NSStringFromRect(NSRectFromCGRect(b)));
+	_display = b;
+	[win close]; [wall close];
+	win = [[DockWindow alloc] initWithFrame: _display level: 20];
+	wall = [[DockWindow alloc] initWithFrame: _display level: -2147483624 options: 1];
+	[win orderIn]; [wall orderIn];
+	[wall setRootLayer: DockWallpaperLayer(_display.size)];
+	[wall setEventRect: CGRectMake(-4, -4, 1, 1)];
+	[self reload];
 }
 - (void)setPreference:(id)value forKey:(NSString *)key { [DockPrefs setValue: value forKey: key]; [self reload]; }
 - (NSArray<NSDictionary *> *)persistentApps
