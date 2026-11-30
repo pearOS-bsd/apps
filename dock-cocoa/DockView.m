@@ -36,12 +36,13 @@ CALayer *DockBuildLayers(DockModel *model, CGSize display)
 		l.frame = CGRectMake(px, py, a, a); l.cornerRadius = a * 0.22;
 		CGColorRef c = t.kind == DOCK_TRASH ? CGColorCreateGenericRGB(0.7, 0.7, 0.7, 1) : t.kind == DOCK_OTHER ? CGColorCreateGenericRGB(0.3, 0.6, 0.9, 1) : CGColorCreateGenericRGB(0.9, 0.9, 0.95, 1);
 		l.backgroundColor = c; CGColorRelease(c);
-		/* the icon is asked for again when IconServices gives nothing (its agent restarts: on pearOS a wedged agent exits and the requests it had are lost), three times, 3 s apart */
-		__block void (^load)(void); __block int tries = 0;
+		/* the icon is asked for again when IconServices gives nothing (its agent restarts: on pearOS a wedged agent exits and the requests it had are lost; at boot it can happen
+		 * several times while the services come up), every 4 s for two minutes */
+		__block void (^load)(void); __block int tries = 0; __block BOOL got = NO;
 		DockIconCompletion done = ^(CGImageRef im) {
 			if (getenv("DOCK_LOG")) NSLog(@"dock: icon %@ -> %@", t.path ?: @"(type)", im ? [NSString stringWithFormat: @"%zux%zu", CGImageGetWidth(im), CGImageGetHeight(im)] : @"NONE");
-			if (!im) { if (++tries <= 3 && load) { void (^again)(void) = load; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), again); } else load = nil; return; }
-			load = nil;	/* the block and its completion hold each other until the icon came */
+			if (!im) { if (++tries <= 30 && load) { void (^again)(void) = load; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 4 * NSEC_PER_SEC), dispatch_get_main_queue(), again); } else load = nil; return; }
+			got = YES; load = nil;	/* the block and its completion hold each other until the icon came */
 			CGImageRetain(im);
 			dispatch_async(dispatch_get_main_queue(), ^{
 				[CATransaction begin]; [CATransaction setDisableActions: YES];
@@ -55,6 +56,8 @@ CALayer *DockBuildLayers(DockModel *model, CGSize display)
 		(void)ct;	/* the types that CoreTypes declares with these icons (com.apple.trash-empty: TrashIcon.icns, com.apple.downloads-folder: DownloadsFolder.icns); an ISIcnsIcon of the file reached the agent without its data */
 		NSString *tpath = t.path; int tkind = t.kind;
 		load = ^{
+			/* a request that never answers (an agent that wedged with it) is made again after 8 s */
+			dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 8 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ if (!got && load && ++tries <= 30) load(); });
 			if (tkind == DOCK_TRASH) DockLoadTypeIcon(@"com.apple.trash-empty", a, scale, done);
 			else if (tkind == DOCK_OTHER && [tpath.lastPathComponent isEqualToString: @"Downloads"]) DockLoadTypeIcon(@"com.apple.downloads-folder", a, scale, done);
 			else if (tkind == DOCK_OTHER) DockLoadTypeIcon(@"public.folder", a, scale, done);

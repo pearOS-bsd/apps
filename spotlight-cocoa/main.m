@@ -138,10 +138,10 @@ static void layoutForResults(void)
 	MSG(void, id, SEL, CGRect, BOOL)(gWin, SEL_("setFrame:display:"), f, YES);
 	MSG(void, id, SEL, CGRect)(gGlass, SEL_("setFrame:"), CGRectMake(0, 0, W, f.size.height));
 	MSG(void, id, SEL, CGFloat)(gGlass, SEL_("setCornerRadius:"), any ? 26 : CAP / 2.0);
-	MSG(void, id, SEL, CGRect)(gField, SEL_("setFrame:"), CGRectMake(60, f.size.height - CAP + 14, W - 80, 28));
-	MSG(void, id, SEL, CGRect)(gText, SEL_("setFrame:"), CGRectMake(58, f.size.height - CAP + 12, W - 76, 32));
+	MSG(void, id, SEL, CGRect)(gField, SEL_("setFrame:"), CGRectMake(60, 14, W - 80, 28));	/* the root is flipped: from the top */
+	MSG(void, id, SEL, CGRect)(gText, SEL_("setFrame:"), CGRectMake(58, 12, W - 76, 32));
 	MSG(void, id, SEL, BOOL)(gText, SEL_("setNeedsDisplay:"), YES);
-	MSG(void, id, SEL, CGRect)(gList, SEL_("setFrame:"), CGRectMake(0, 0, W, f.size.height - CAP));
+	MSG(void, id, SEL, CGRect)(gList, SEL_("setFrame:"), CGRectMake(0, CAP, W, f.size.height - CAP));
 	MSG(void, id, SEL, BOOL)(gList, SEL_("setHidden:"), !any);
 	MSG(void, id, SEL, BOOL)(gList, SEL_("setNeedsDisplay:"), YES);
 }
@@ -180,7 +180,18 @@ static void resigned(id self, SEL _cmd, id note)
 		BOOL active = MSG(BOOL, id, SEL)(gApp, SEL_("isActive")), visible = MSG(BOOL, id, SEL)(gWin, SEL_("isVisible")), key = MSG(BOOL, id, SEL)(gWin, SEL_("isKeyWindow"));
 		if (getenv("SPOTLIGHT_TRACE")) fprintf(stderr, "Spotlight: resigned key: active %d visible %d key %d\n", active, visible, key);
 		if (key) return;
-		if (active && visible) { MSG(void, id, SEL)(gWin, SEL_("makeKeyWindow")); return; }	/* the field editor stays the first responder: the text is not selected again */
+		if (active && visible) {
+			MSG(void, id, SEL)(gWin, SEL_("makeKeyWindow"));
+			/* the field lost its field editor with the key: it edits again, the caret at the end of the text (becoming first responder selects all of it: the next key replaced it) */
+			id fr = MSG(id, id, SEL)(gWin, SEL_("firstResponder"));
+			if (!fr || ![fr isKindOfClass: CLS("NSTextView")]) {
+				MSG(BOOL, id, SEL, id)(gWin, SEL_("makeFirstResponder:"), gField);
+				id ed = MSG(id, id, SEL)(gField, SEL_("currentEditor"));
+				NSUInteger n = [MSG(id, id, SEL)(gField, SEL_("stringValue")) length];
+				if (ed) MSG(void, id, SEL, NSRange)(ed, SEL_("setSelectedRange:"), NSMakeRange(n, 0));
+			}
+			return;
+		}
 		show(NO);
 	});
 }
@@ -242,6 +253,11 @@ int main(void)
 		Class LV = objc_allocateClassPair(CLS("NSView"), "SPList", 0);
 		class_addMethod(LV, SEL_("drawRect:"), (IMP)listDraw, "v@:{CGRect={CGPoint=dd}{CGSize=dd}}"); class_addMethod(LV, SEL_("isFlipped"), (IMP)yes, "c@:");
 		objc_registerClassPair(LV);
+		/* the root view is flipped: the search row is measured from the top, so it stays there when the panel grows for the results (on pearOS the layers of a non-flipped
+		 * root came out upside down once the panel was taller than the search row: the row at the bottom, the results above it) */
+		Class RV = objc_allocateClassPair(CLS("NSView"), "SPRoot", 0);
+		class_addMethod(RV, SEL_("isFlipped"), (IMP)yes, "c@:");
+		objc_registerClassPair(RV);
 		Class TV = objc_allocateClassPair(CLS("NSView"), "SPText", 0);
 		class_addMethod(TV, SEL_("drawRect:"), (IMP)textDraw, "v@:{CGRect={CGPoint=dd}{CGSize=dd}}"); class_addMethod(TV, SEL_("isFlipped"), (IMP)yes, "c@:");
 		objc_registerClassPair(TV);
@@ -261,7 +277,7 @@ int main(void)
 		MSG(void, id, SEL, long)(gWin, SEL_("setLevel:"), 8 /* kCGModalPanelWindowLevel */);
 		MSG(void, id, SEL, unsigned long)(gWin, SEL_("setCollectionBehavior:"), (1 << 0) | (1 << 8));
 		MSG(void, id, SEL, id)(gWin, SEL_("setBackgroundColor:"), MSG(id, Class, SEL)(CLS("NSColor"), SEL_("clearColor")));
-		id root = MSG(id, id, SEL, CGRect)([CLS("NSView") alloc], SEL_("initWithFrame:"), CGRectMake(0, 0, W, CAP));
+		id root = MSG(id, id, SEL, CGRect)([RV alloc], SEL_("initWithFrame:"), CGRectMake(0, 0, W, CAP));
 		MSG(void, id, SEL, BOOL)(root, SEL_("setWantsLayer:"), YES);
 		MSG(void, id, SEL, id)(gWin, SEL_("setContentView:"), root);
 		gGlass = MSG(id, id, SEL, CGRect)([CLS("NSGlassEffectView") alloc], SEL_("initWithFrame:"), CGRectMake(0, 0, W, CAP));
@@ -272,7 +288,6 @@ int main(void)
 		id iv = MSG(id, id, SEL, CGRect)([CLS("NSImageView") alloc], SEL_("initWithFrame:"), CGRectMake(20, 15, 26, 26));
 		if (mag) { MSG(void, id, SEL, id)(iv, SEL_("setImage:"), mag); MSG(void, id, SEL, id)(iv, SEL_("setSymbolConfiguration:"), MSG(id, Class, SEL, CGFloat, CGFloat)(CLS("NSImageSymbolConfiguration"), SEL_("configurationWithPointSize:weight:"), 19, 0)); }
 		MSG(void, id, SEL, id)(iv, SEL_("setContentTintColor:"), white(1, 0.6));
-		MSG(void, id, SEL, unsigned long)(iv, SEL_("setAutoresizingMask:"), 8 /* min y margin: stays at the top */);
 		MSG(void, id, SEL, id)(root, SEL_("addSubview:"), iv);
 		gField = MSG(id, id, SEL, CGRect)([CLS("NSTextField") alloc], SEL_("initWithFrame:"), CGRectMake(60, 14, W - 80, 28));
 		MSG(void, id, SEL, BOOL)(gField, SEL_("setBordered:"), NO);
