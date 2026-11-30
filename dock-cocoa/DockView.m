@@ -1,3 +1,4 @@
+#import <objc/message.h>
 #import "DockView.h"
 #import "layout/dock_layout.h"
 #import "DockIcons.h"
@@ -9,7 +10,20 @@ CALayer *DockBuildLayers(DockModel *model, CGSize display)
 	CALayer *root = [CALayer layer]; root.frame = CGRectMake(0, 0, display.width, display.height); root.geometryFlipped = YES;       /* top-left origin like SkyLight */
 	BOOL side = model.orientation != 0;           /* the Dock on the left or on the right edge: tiles run top to bottom */
 	CALayer *bar = [CALayer layer]; bar.frame = model.barRect; bar.cornerRadius = side ? 16 : 20;       /* the side radius is a guess */
-	CGColorRef dark = CGColorCreateGenericRGB(0, 0, 0, 0.906);      /* matches the real bar over a white desktop (pixel 24); the real one is a blurred material, so on other backgrounds it differs */ bar.backgroundColor = dark; CGColorRelease(dark);
+	/* the bar is Liquid Glass (macOS 26): the layers NSGlassEffectView and SwiftUI's glassEffect give the render server (measured on the Mac for Control Center and Spotlight): a CABackdropLayer
+	 * with the glassBackground filter, a CASDFLayer under it and the shape, a CASDFElementLayer with the corner radius.  The window server draws the glass of every element layer under the window's content.
+	 * The real Dock's own glass variant (SwiftUI Material._GlassVariant.dock) and its filter values are not measured yet: the filter keeps QuartzCore's defaults.  DOCK_SOLID_BAR=1: the old dark bar. */
+	Class BD = NSClassFromString(@"CABackdropLayer"), SL = NSClassFromString(@"CASDFLayer"), EL = NSClassFromString(@"CASDFElementLayer"), FI = NSClassFromString(@"CAFilter");
+	id gf = FI ? ((id (*)(id, SEL, id))objc_msgSend)(FI, sel_registerName("filterWithType:"), @"glassBackground") : nil;
+	if (BD && SL && EL && gf && !getenv("DOCK_SOLID_BAR")) {
+		CGRect b = CGRectMake(0, 0, model.barRect.size.width, model.barRect.size.height);
+		CALayer *bd = [BD layer]; bd.frame = b; [bd setValue: @[ gf ] forKey: @"filters"];
+		CALayer *sdf = [SL layer]; sdf.frame = b;
+		CALayer *el = [EL layer]; el.frame = b; el.cornerRadius = bar.cornerRadius;
+		[sdf addSublayer: el]; [bd addSublayer: sdf]; [bar addSublayer: bd];
+	} else {
+		CGColorRef dark = CGColorCreateGenericRGB(0, 0, 0, 0.906);      /* matches the real bar over a white desktop (pixel 24); the real one is a blurred material, so on other backgrounds it differs */ bar.backgroundColor = dark; CGColorRelease(dark);
+	}
 	[root addSublayer: bar]; model.barLayer = bar;
 	for (DockTile *t in model.tiles) {
 		if (t.kind == DOCK_SEPARATOR) {

@@ -1,3 +1,5 @@
+#include <pthread.h>
+#include <signal.h>
 /* Spotlight of pearOS: the search window of macOS 26 (Spotlight.app, /System/Library/CoreServices), drawn with the Mac's own AppKit (loaded at run time, as ControlCenter does).
  * Measured on the Mac VM (macOS 26.7.2, 1280 x 800, research/spotlight/README.md): a capsule of glass 640 wide and 56 high, centred, its top at 14 % of the screen height
  * (y 112), the magnifier at the left, the text from x 60 ("Spotlight Search" in grey when empty); with results the glass grows to 467 high, a thin line under the search row,
@@ -148,6 +150,7 @@ static void layoutForResults(void)
 static void textChanged(id self, SEL _cmd, id note)
 {
 	(void)self; (void)_cmd; (void)note;
+	if (getenv("SPOTLIGHT_TRACE")) fprintf(stderr, "Spotlight: text \"%s\"\n", [MSG(id, id, SEL)(gField, SEL_("stringValue")) UTF8String]);
 	search(MSG(id, id, SEL)(gField, SEL_("stringValue")));
 	layoutForResults();
 	MSG(void, id, SEL, BOOL)(gText, SEL_("setNeedsDisplay:"), YES);
@@ -192,6 +195,7 @@ static CGEventRef onKey(CGEventTapProxy p, CGEventType t, CGEventRef e, void *re
 {
 	(void)p; (void)ref;
 	if (getenv("SPOTLIGHT_TRACE")) fprintf(stderr, "Spotlight: key event type %d code %lld flags 0x%llx, window visible %d\n", (int)t, (long long)CGEventGetIntegerValueField(e, kCGKeyboardEventKeycode), (unsigned long long)CGEventGetFlags(e), (int)shown());
+	if (getenv("SPOTLIGHT_TRACE")) { id kw = MSG(id, id, SEL)(gApp, SEL_("keyWindow")); id fr = MSG(id, id, SEL)(gWin, SEL_("firstResponder")); fprintf(stderr, "Spotlight:   active %d, key window %s (ours %d), first responder %s\n", (int)MSG(BOOL, id, SEL)(gApp, SEL_("isActive")), kw ? object_getClassName(kw) : "nil", kw == gWin, fr ? object_getClassName(fr) : "nil"); }
 	if (t == kCGEventKeyDown && CGEventGetIntegerValueField(e, kCGKeyboardEventKeycode) == 49 && (CGEventGetFlags(e) & SP_FLAG_COMMAND) && !(CGEventGetFlags(e) & (SP_FLAG_CONTROL | SP_FLAG_OPTION)))
 		show(!shown());	/* the tap's source is on the main run loop: at once (the main queue was drained only at the next event on pearOS: Spotlight opened late or not at all) */
 	return e;
@@ -199,6 +203,11 @@ static CGEventRef onKey(CGEventTapProxy p, CGEventType t, CGEventRef e, void *re
 
 extern void *os_log_set_hook(uint8_t level, void (^hook)(uint8_t type, void *msg));
 extern char *os_log_copy_message_string(void *msg);
+
+extern int backtrace(void **, int); extern void backtrace_symbols_fd(void *const *, int, int);
+static pthread_t gMainThread;
+static void dumpstack(int sig) { if (!pthread_equal(pthread_self(), gMainThread)) { pthread_kill(gMainThread, sig); return; } void *f[64]; int n = backtrace(f, 64); fprintf(stderr, "Spotlight: main thread (run loop mode %s):\n", [(__bridge_transfer NSString *)CFRunLoopCopyCurrentMode(CFRunLoopGetMain()) UTF8String] ?: "none"); backtrace_symbols_fd(f, n, 2); }	/* SPOTLIGHT_TRACE: kill -USR1 shows where the main thread is */
+static void crashed(int sig) { void *f[64]; int n = backtrace(f, 64); fprintf(stderr, "Spotlight: signal %d, backtrace:\n", sig); backtrace_symbols_fd(f, n, 2); signal(sig, SIG_DFL); raise(sig); }	/* SPOTLIGHT_TRACE: where a crash happens (pearOS keeps no crash reports) */
 
 int main(void)
 {
@@ -209,7 +218,11 @@ int main(void)
 		gApp = MSG(id, Class, SEL)(CLS("NSApplication"), SEL_("sharedApplication"));
 		MSG(BOOL, id, SEL, long)(gApp, SEL_("setActivationPolicy:"), 1 /* accessory */);
 		CGRect sb = CGDisplayBounds(CGMainDisplayID()); if (sb.size.width > 0) { gScreenW = sb.size.width; gScreenH = sb.size.height; }
+		gMainThread = pthread_self();
+		if (getenv("SPOTLIGHT_TRACE")) { signal(SIGUSR1, dumpstack); signal(SIGBUS, crashed); signal(SIGSEGV, crashed); signal(SIGILL, crashed); }
 		loadApps();
+		if (getenv("SPOTLIGHT_TRACE")) MSG(id, Class, SEL, unsigned long long, id)(CLS("NSEvent"), SEL_("addLocalMonitorForEventsMatchingMask:handler:"), (1ULL << 10) | (1ULL << 11), ^id(id ev) {	/* the key events that reach NSApplication (the tap sees them earlier) */
+			fprintf(stderr, "Spotlight: NSApp event type %d chars \"%s\" window %ld\n", (int)MSG(long, id, SEL)(ev, SEL_("type")), [MSG(id, id, SEL)(ev, SEL_("characters")) UTF8String] ?: "", (long)MSG(long, id, SEL)(ev, SEL_("windowNumber"))); return ev; });
 
 		Class KW = objc_allocateClassPair(CLS("NSWindow"), "SPWindow", 0);		/* a borderless window that takes the keyboard */
 		class_addMethod(KW, SEL_("canBecomeKeyWindow"), (IMP)yes, "c@:"); class_addMethod(KW, SEL_("canBecomeMainWindow"), (IMP)yes, "c@:");
