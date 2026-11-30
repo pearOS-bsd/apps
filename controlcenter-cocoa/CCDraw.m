@@ -164,9 +164,11 @@ CASpringAnimation *CCRawSpring(NSString *keyPath, double mass, double stiffness,
 
 CGFloat CCDX(void)
 {
-	static CGFloat dx = -1; if (dx >= 0) return dx;
-	if (getenv("CC_DX")) return dx = atof(getenv("CC_DX"));
-	CGRect b = CGDisplayBounds(CGMainDisplayID()); dx = b.size.width > 1280 ? b.size.width - 1280 : 0; return dx;
+	static CGFloat dx; static BOOL known; if (known) return dx;
+	known = YES; if (getenv("CC_DX")) return dx = atof(getenv("CC_DX"));
+	/* everything is laid out for the right edge of a 1280-wide screen (measured on the Mac VM) and moved by the difference: a wider screen moves it right, a narrower one left
+	 * (until 2026-11-30 only wider screens were taken: on the 640 x 480 screen of a fresh VM the panel opened at x 800, off the screen) */
+	CGRect b = CGDisplayBounds(CGMainDisplayID()); dx = b.size.width > 0 ? b.size.width - 1280 : 0; return dx;
 }
 
 BOOL CCGlassMode(void) { static int g = -1; if (g < 0) g = getenv("CC_GLASS") && !strcmp(getenv("CC_GLASS"), "0") ? 0 : 1; return g; }
