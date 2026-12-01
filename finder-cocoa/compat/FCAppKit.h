@@ -1,0 +1,73 @@
+/* The AppKit declarations that main.m uses, for the build on FreeBSD where no AppKit header tree is open (the run time has the real AppKit: it is the Mac's, in the shared cache).  Only API names, types and
+ * constants as Apple documents them; the bodies are the Mac's.  A build on a Mac does not use this file (it imports <Cocoa/Cocoa.h>). */
+#import <Foundation/Foundation.h>
+#import <CoreGraphics/CoreGraphics.h>
+typedef CGFloat NSFontWeight; extern const NSFontWeight NSFontWeightMedium;
+typedef NS_ENUM(NSInteger, NSBackingStoreType) { NSBackingStoreBuffered = 2 };
+typedef NS_OPTIONS(NSUInteger, NSWindowStyleMask) { NSWindowStyleMaskBorderless = 0 };
+typedef NS_OPTIONS(NSUInteger, NSWindowCollectionBehavior) { NSWindowCollectionBehaviorCanJoinAllSpaces = 1 << 0, NSWindowCollectionBehaviorStationary = 1 << 4, NSWindowCollectionBehaviorIgnoresCycle = 1 << 6 };
+typedef NS_OPTIONS(NSUInteger, NSEventModifierFlags) { NSEventModifierFlagShift = 1 << 17, NSEventModifierFlagCommand = 1 << 20 };
+typedef NS_ENUM(NSInteger, NSCompositingOperation) { NSCompositingOperationSourceOver = 2 };
+typedef NS_ENUM(NSInteger, NSTextAlignment) { NSTextAlignmentCenter = 2 };
+typedef NS_ENUM(NSInteger, NSLineBreakMode) { NSLineBreakByWordWrapping = 0 };
+typedef NS_OPTIONS(NSUInteger, NSStringDrawingOptions) { NSStringDrawingUsesLineFragmentOrigin = 1 << 0 };
+typedef NS_OPTIONS(NSUInteger, NSAutoresizingMaskOptions) { NSViewWidthSizable = 2, NSViewHeightSizable = 16 };
+typedef NS_ENUM(NSInteger, NSApplicationActivationPolicy) { NSApplicationActivationPolicyRegular = 0 };
+typedef NSInteger NSWindowLevel;
+typedef NSString *NSAccessibilityRole;
+extern NSAccessibilityRole const NSAccessibilityImageRole, NSAccessibilityGroupRole;
+extern NSString *const NSFontAttributeName, *const NSForegroundColorAttributeName, *const NSParagraphStyleAttributeName, *const NSShadowAttributeName;
+@class NSWindow, NSScreen, NSMenu, NSImage, NSColor, NSFont, NSEvent, NSNotification;
+@interface NSColor : NSObject
++ (NSColor *)colorWithWhite:(CGFloat)w alpha:(CGFloat)a; + (NSColor *)colorWithSRGBRed:(CGFloat)r green:(CGFloat)g blue:(CGFloat)b alpha:(CGFloat)a; + (NSColor *)whiteColor; + (NSColor *)clearColor;
+- (void)set; - (void)setFill; - (void)setStroke;
+@end
+@interface NSFont : NSObject + (NSFont *)systemFontOfSize:(CGFloat)s weight:(NSFontWeight)w; @end
+@interface NSShadow : NSObject @property NSSize shadowOffset; @property CGFloat shadowBlurRadius; @property (copy) NSColor *shadowColor; @end
+@interface NSParagraphStyle : NSObject @end
+@interface NSMutableParagraphStyle : NSParagraphStyle @property NSTextAlignment alignment; @property NSLineBreakMode lineBreakMode; @end
+@interface NSBezierPath : NSObject
++ (NSBezierPath *)bezierPathWithRoundedRect:(NSRect)r xRadius:(CGFloat)x yRadius:(CGFloat)y; @property CGFloat lineWidth; - (void)fill; - (void)stroke;
+@end
+@interface NSImage : NSObject
+- (instancetype)initWithCGImage:(CGImageRef)c size:(NSSize)s;
+- (void)drawInRect:(NSRect)dst fromRect:(NSRect)src operation:(NSCompositingOperation)op fraction:(CGFloat)f respectFlipped:(BOOL)flipped hints:(NSDictionary *)hints;
+@end
+@interface NSString (NSStringDrawing)
+- (NSRect)boundingRectWithSize:(NSSize)size options:(NSStringDrawingOptions)o attributes:(NSDictionary *)at;
+- (void)drawWithRect:(NSRect)r options:(NSStringDrawingOptions)o attributes:(NSDictionary *)at;
+@end
+void NSRectFillUsingOperation(NSRect r, NSCompositingOperation op); void NSFrameRect(NSRect r);
+@interface NSAccessibilityElement : NSObject
++ (instancetype)accessibilityElementWithRole:(NSAccessibilityRole)role frame:(NSRect)frame label:(NSString *)label parent:(id)parent;
+@property (copy) NSString *accessibilityTitle;
+@end
+@interface NSEvent : NSObject @property (readonly) NSPoint locationInWindow; @property (readonly) NSEventModifierFlags modifierFlags; @property (readonly) NSInteger clickCount; @property (readonly) unsigned short keyCode; @property (readonly, copy) NSString *charactersIgnoringModifiers; @end
+@interface NSScreen : NSObject + (NSScreen *)mainScreen; @property (readonly) NSRect frame; @end
+@interface NSMenuItem : NSObject
++ (NSMenuItem *)separatorItem; @property (assign) id target; @property (strong) NSMenu *submenu;
+@end
+@interface NSMenu : NSObject
+- (instancetype)initWithTitle:(NSString *)t; - (NSMenuItem *)addItemWithTitle:(NSString *)t action:(SEL)a keyEquivalent:(NSString *)k; - (void)addItem:(NSMenuItem *)i;
+@end
+@interface NSView : NSObject
+- (instancetype)initWithFrame:(NSRect)f; @property (readonly) NSRect bounds; @property (readonly, strong) NSWindow *window; @property NSAutoresizingMaskOptions autoresizingMask;
+- (void)setNeedsDisplay:(BOOL)f; - (NSPoint)convertPoint:(NSPoint)p fromView:(NSView *)v; - (NSRect)convertRect:(NSRect)r toView:(NSView *)v; - (void)viewDidMoveToWindow;
+- (BOOL)isFlipped; - (BOOL)isOpaque; - (void)drawRect:(NSRect)r; - (NSMenu *)menuForEvent:(NSEvent *)e; - (void)setNeedsDisplayInRect:(NSRect)r;
+@property (readonly, getter=isAccessibilityElement) BOOL accessibilityElement; @property (copy) NSString *accessibilityLabel; @property (copy) NSAccessibilityRole accessibilityRole;
+@end
+@interface NSResponder : NSObject @end
+@interface NSScrollView : NSView @property BOOL hasVerticalScroller, hasHorizontalScroller, drawsBackground; @property (strong) NSView *documentView; @end
+@interface NSWindow : NSObject
+- (instancetype)initWithContentRect:(NSRect)r styleMask:(NSWindowStyleMask)m backing:(NSBackingStoreType)b defer:(BOOL)d screen:(NSScreen *)s;
+@property NSWindowLevel level; @property (getter=isOpaque) BOOL opaque; @property (strong) NSColor *backgroundColor; @property BOOL hasShadow, releasedWhenClosed; @property (copy) NSString *title; @property NSWindowCollectionBehavior collectionBehavior; @property (strong) NSView *contentView;
+- (void)makeKeyAndOrderFront:(id)s; - (void)makeKeyWindow; - (NSRect)convertRectToScreen:(NSRect)r;
+@end
+@protocol NSApplicationDelegate <NSObject> @optional - (void)applicationDidFinishLaunching:(NSNotification *)n; @end
+@interface NSApplication : NSObject
++ (NSApplication *)sharedApplication; @property NSApplicationActivationPolicy activationPolicy; @property (assign) id<NSApplicationDelegate> delegate; @property (strong) NSMenu *mainMenu; - (void)run;
+@end
+extern NSApplication *NSApp;
+@interface NSWorkspace : NSObject + (NSWorkspace *)sharedWorkspace; - (NSImage *)iconForFile:(NSString *)p; - (BOOL)openURL:(NSURL *)u; @end
+@interface NSFileManager (FCTrash) - (BOOL)trashItemAtURL:(NSURL *)url resultingItemURL:(NSURL **)out error:(NSError **)err; @end
+@interface NSTimer (FCBlock) + (NSTimer *)scheduledTimerWithTimeInterval:(NSTimeInterval)i repeats:(BOOL)r block:(void (^)(NSTimer *t))b; @end

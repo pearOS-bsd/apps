@@ -5,13 +5,19 @@
  *   items fill a column top to bottom, columns from the right edge to the left;
  *   selected: the icon gets a box 72 x 72 (icon + 4 on every side), black at 28 %, with a 2 px white rim at 27 %; the label gets a pill (0, 89, 209), 17 high, text white.
  * Widgets are NOT the Finder's: on the Mac they are windows of Notification Center at level -2147483601 (docs/development/FINDER-REPLACEMENT.md). */
+#ifdef FC_OPEN_HEADERS
+#import "compat/FCAppKit.h"
+#else
 #import <Cocoa/Cocoa.h>
+#endif
 #include <sys/event.h>
+#include <dlfcn.h>
+#import "../dock-cocoa/DockIcons.h"
 
 static const CGFloat kIcon = 64, kPitchX = 124, kPitchY = 112, kRight = 34, kTop = 38, kDockReserve = 77, kLabelH = 17, kLabelGap = 6, kLabelWrap = 100;
 
 @interface FCItem : NSObject
-@property (copy) NSString *name; @property (copy) NSString *path; @property (strong) NSImage *icon; @property NSInteger col, row; @property BOOL selected;
+@property (copy) NSString *name; @property (copy) NSString *path; @property (strong) NSImage *icon; @property NSInteger col, row, tries; @property BOOL selected, asked;
 @end
 @implementation FCItem @end
 
@@ -48,7 +54,7 @@ static const CGFloat kIcon = 64, kPitchX = 124, kPitchY = 112, kRight = 34, kTop
 		if ([n hasPrefix: @"."]) continue;
 		NSString *p = [dir stringByAppendingPathComponent: n]; FCItem *it = old[p];
 		if (!it) { it = [FCItem new]; it.name = n; it.path = p; it.col = it.row = -1; }
-		it.icon = [[NSWorkspace sharedWorkspace] iconForFile: p]; [next addObject: it];
+		[next addObject: it]; if (!it.asked) [self loadIcon: it];
 		if (it.col >= 0) [used addObject: @(it.col * 1000 + it.row)];
 	}
 	/* a new item takes the first free cell: down a column, columns from the right edge */
@@ -56,6 +62,24 @@ static const CGFloat kIcon = 64, kPitchX = 124, kPitchY = 112, kRight = 34, kTop
 	items = next;
 	NSMutableArray *ax = [NSMutableArray array]; for (FCItem *it in items) { FCItemAX *a = [FCItemAX accessibilityElementWithRole: NSAccessibilityImageRole frame: NSZeroRect label: it.name parent: self]; a.view = self; a.item = it; a.accessibilityTitle = it.name; [ax addObject: a]; } axItems = ax;
 	[self setNeedsDisplay: YES];
+}
+/* the icon of an item through IconServices, as the Dock asks for its tiles (NSWorkspace's iconForFile: gave a placeholder that never changed on pearOS): the type icon of the file's UTI, the bundle icon of an application;
+ * asked again every 4 s when nothing comes (the agent may be starting) */
+- (void)loadIcon:(FCItem *)it
+{
+	it.asked = YES; NSString *uti = nil; NSURL *u = [NSURL fileURLWithPath: it.path]; [u getResourceValue: &uti forKey: NSURLTypeIdentifierKey error: NULL];
+	if (!uti.length) {	/* the file system's own answer is missing on pearOS: a folder, else the type the extension stands for (CoreServices) */
+		NSNumber *dir = nil; [u getResourceValue: &dir forKey: (__bridge NSString *)kCFURLIsDirectoryKey error: NULL];
+		if (dir.boolValue) uti = @"public.folder";
+		else if (it.path.pathExtension.length) { CFStringRef (*pref)(CFStringRef, CFStringRef, CFStringRef) = dlsym(RTLD_DEFAULT, "UTTypeCreatePreferredIdentifierForTag"); if (pref) { CFStringRef t = pref(CFSTR("public.filename-extension"), (__bridge CFStringRef)it.path.pathExtension, CFSTR("public.data")); uti = CFBridgingRelease(t); } }
+	}
+	BOOL app = [it.path.pathExtension isEqualToString: @"app"]; CGDirectDisplayID did = CGMainDisplayID(); CGFloat scale = CGDisplayBounds(did).size.width > 0 ? (CGFloat)CGDisplayPixelsWide(did) / CGDisplayBounds(did).size.width : 1; if (scale < 1) scale = 1;
+	__weak FCDesktopView *w = self; __weak FCItem *wi = it;
+	DockIconCompletion done = ^(CGImageRef im) {
+		if (!im) { if (wi && ++wi.tries < 30) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 4 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ if (wi) [w loadIcon: wi]; }); return; }
+		CGImageRetain(im); dispatch_async(dispatch_get_main_queue(), ^{ if (wi) { wi.icon = [[NSImage alloc] initWithCGImage: im size: NSMakeSize(kIcon, kIcon)]; [w setNeedsDisplay: YES]; } CGImageRelease(im); });
+	};
+	if (app) DockLoadBundleIcon(it.path, kIcon, scale, done); else DockLoadTypeIcon(uti.length && it.tries < 2 ? uti : @"public.data", kIcon, scale, done);       /* a type with no icon of its own: the generic document */
 }
 - (void)viewDidMoveToWindow
 {
@@ -78,7 +102,7 @@ static const CGFloat kIcon = 64, kPitchX = 124, kPitchY = 112, kRight = 34, kTop
 			NSBezierPath *box = [NSBezierPath bezierPathWithRoundedRect: NSInsetRect(ir, -4, -4) xRadius: 8 yRadius: 8]; [[NSColor colorWithWhite: 0 alpha: 0.28] setFill]; [box fill];
 			NSBezierPath *rim = [NSBezierPath bezierPathWithRoundedRect: NSInsetRect(ir, -3, -3) xRadius: 7 yRadius: 7]; rim.lineWidth = 2; [[NSColor colorWithWhite: 1 alpha: 0.27] setStroke]; [rim stroke];
 		}
-		[it.icon drawInRect: ir fromRect: NSZeroRect operation: NSCompositingOperationSourceOver fraction: 1 respectFlipped: YES hints: nil];
+		if (it.icon) [it.icon drawInRect: ir fromRect: NSZeroRect operation: NSCompositingOperationSourceOver fraction: 1 respectFlipped: YES hints: nil];
 		NSDictionary *at = [self labelAttributes: it.selected]; NSRect tb = [it.name boundingRectWithSize: NSMakeSize(kLabelWrap, 200) options: NSStringDrawingUsesLineFragmentOrigin attributes: at]; CGFloat w = ceil(NSWidth(tb)), h = ceil(NSHeight(tb));
 		NSRect lr = NSMakeRect(NSMidX(ir) - w / 2, NSMaxY(ir) + kLabelGap, w, MAX(h, 15));
 		if (it.selected) { NSRect pill = NSMakeRect(NSMinX(lr) - 6, NSMinY(lr) - 1, w + 12, MAX(kLabelH, h + 2)); [[NSColor colorWithSRGBRed: 0 green: 89 / 255.0 blue: 209 / 255.0 alpha: 1] setFill]; [[NSBezierPath bezierPathWithRoundedRect: pill xRadius: 5 yRadius: 5] fill]; }
