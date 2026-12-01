@@ -6,7 +6,10 @@ typedef CGFloat NSFontWeight; extern const NSFontWeight NSFontWeightMedium;
 typedef NS_ENUM(NSInteger, NSBackingStoreType) { NSBackingStoreBuffered = 2 };
 typedef NS_OPTIONS(NSUInteger, NSWindowStyleMask) { NSWindowStyleMaskBorderless = 0 };
 typedef NS_OPTIONS(NSUInteger, NSWindowCollectionBehavior) { NSWindowCollectionBehaviorCanJoinAllSpaces = 1 << 0, NSWindowCollectionBehaviorStationary = 1 << 4, NSWindowCollectionBehaviorIgnoresCycle = 1 << 6 };
-typedef NS_OPTIONS(NSUInteger, NSEventModifierFlags) { NSEventModifierFlagShift = 1 << 17, NSEventModifierFlagCommand = 1 << 20 };
+typedef NS_OPTIONS(NSUInteger, NSEventModifierFlags) { NSEventModifierFlagShift = 1 << 17, NSEventModifierFlagControl = 1 << 18, NSEventModifierFlagOption = 1 << 19, NSEventModifierFlagCommand = 1 << 20 };
+typedef NSInteger NSControlStateValue; enum { NSControlStateValueOff = 0, NSControlStateValueOn = 1 };
+typedef NS_OPTIONS(NSUInteger, NSURLBookmarkCreationOptions) { NSURLBookmarkCreationSuitableForBookmarkFile = 1UL << 10 };
+enum { NSAlertFirstButtonReturn = 1000 };
 typedef NS_ENUM(NSInteger, NSCompositingOperation) { NSCompositingOperationSourceOver = 2 };
 typedef NS_ENUM(NSInteger, NSTextAlignment) { NSTextAlignmentCenter = 2 };
 typedef NS_ENUM(NSInteger, NSLineBreakMode) { NSLineBreakByWordWrapping = 0 };
@@ -30,7 +33,7 @@ extern NSString *const NSFontAttributeName, *const NSForegroundColorAttributeNam
 + (NSBezierPath *)bezierPathWithRoundedRect:(NSRect)r xRadius:(CGFloat)x yRadius:(CGFloat)y; @property CGFloat lineWidth; - (void)fill; - (void)stroke;
 @end
 @interface NSImage : NSObject
-- (instancetype)initWithCGImage:(CGImageRef)c size:(NSSize)s;
+- (instancetype)initWithCGImage:(CGImageRef)c size:(NSSize)s; @property NSSize size;
 - (void)drawInRect:(NSRect)dst fromRect:(NSRect)src operation:(NSCompositingOperation)op fraction:(CGFloat)f respectFlipped:(BOOL)flipped hints:(NSDictionary *)hints;
 @end
 @interface NSString (NSStringDrawing)
@@ -45,10 +48,10 @@ void NSRectFillUsingOperation(NSRect r, NSCompositingOperation op); void NSFrame
 @interface NSEvent : NSObject @property (readonly) NSPoint locationInWindow; @property (readonly) NSEventModifierFlags modifierFlags; @property (readonly) NSInteger clickCount; @property (readonly) unsigned short keyCode; @property (readonly, copy) NSString *charactersIgnoringModifiers; @end
 @interface NSScreen : NSObject + (NSScreen *)mainScreen; @property (readonly) NSRect frame; @end
 @interface NSMenuItem : NSObject
-+ (NSMenuItem *)separatorItem; @property (assign) id target; @property (strong) NSMenu *submenu;
++ (NSMenuItem *)separatorItem; @property (assign) id target; @property (strong) NSMenu *submenu; @property SEL action; @property (copy) NSString *title; @property NSControlStateValue state; @property NSEventModifierFlags keyEquivalentModifierMask;
 @end
 @interface NSMenu : NSObject
-- (instancetype)initWithTitle:(NSString *)t; - (NSMenuItem *)addItemWithTitle:(NSString *)t action:(SEL)a keyEquivalent:(NSString *)k; - (void)addItem:(NSMenuItem *)i;
+- (instancetype)initWithTitle:(NSString *)t; - (NSMenuItem *)addItemWithTitle:(NSString *)t action:(SEL)a keyEquivalent:(NSString *)k; - (void)addItem:(NSMenuItem *)i; @property (readonly, copy) NSArray<NSMenuItem *> *itemArray; @property (copy) NSString *title; - (NSMenuItem *)itemWithTitle:(NSString *)t;
 @end
 @interface NSView : NSObject
 - (instancetype)initWithFrame:(NSRect)f; @property (readonly) NSRect bounds; @property (readonly, strong) NSWindow *window; @property NSAutoresizingMaskOptions autoresizingMask;
@@ -60,14 +63,34 @@ void NSRectFillUsingOperation(NSRect r, NSCompositingOperation op); void NSFrame
 @interface NSScrollView : NSView @property BOOL hasVerticalScroller, hasHorizontalScroller, drawsBackground; @property (strong) NSView *documentView; @end
 @interface NSWindow : NSObject
 - (instancetype)initWithContentRect:(NSRect)r styleMask:(NSWindowStyleMask)m backing:(NSBackingStoreType)b defer:(BOOL)d screen:(NSScreen *)s;
-@property NSWindowLevel level; @property (getter=isOpaque) BOOL opaque; @property (strong) NSColor *backgroundColor; @property BOOL hasShadow, releasedWhenClosed; @property (copy) NSString *title; @property NSWindowCollectionBehavior collectionBehavior; @property (strong) NSView *contentView;
+@property NSWindowLevel level; @property (getter=isOpaque) BOOL opaque; @property (strong) NSColor *backgroundColor; @property BOOL hasShadow, releasedWhenClosed; @property (copy) NSString *title; @property NSWindowCollectionBehavior collectionBehavior; @property (strong) NSView *contentView; @property (assign) id delegate;
 - (void)makeKeyAndOrderFront:(id)s; - (void)makeKeyWindow; - (NSRect)convertRectToScreen:(NSRect)r;
 @end
 @protocol NSApplicationDelegate <NSObject> @optional - (void)applicationDidFinishLaunching:(NSNotification *)n; @end
 @interface NSApplication : NSObject
-+ (NSApplication *)sharedApplication; @property NSApplicationActivationPolicy activationPolicy; @property (assign) id<NSApplicationDelegate> delegate; @property (strong) NSMenu *mainMenu; - (void)run;
++ (NSApplication *)sharedApplication; @property NSApplicationActivationPolicy activationPolicy; @property (assign) id<NSApplicationDelegate> delegate; @property (strong) NSMenu *mainMenu, *servicesMenu, *windowsMenu, *helpMenu; @property (readonly, strong) NSWindow *keyWindow; - (void)run; - (void)activateIgnoringOtherApps:(BOOL)f;
 @end
 extern NSApplication *NSApp;
 @interface NSWorkspace : NSObject + (NSWorkspace *)sharedWorkspace; - (NSImage *)iconForFile:(NSString *)p; - (BOOL)openURL:(NSURL *)u; @end
 @interface NSFileManager (FCTrash) - (BOOL)trashItemAtURL:(NSURL *)url resultingItemURL:(NSURL **)out error:(NSError **)err; @end
 @interface NSTimer (FCBlock) + (NSTimer *)scheduledTimerWithTimeInterval:(NSTimeInterval)i repeats:(BOOL)r block:(void (^)(NSTimer *t))b; @end
+@interface NSControl : NSView @property (assign) id target; @property SEL action; @property (copy) NSString *stringValue; @property (strong) NSFont *font; @property NSTextAlignment alignment; @property (assign) id delegate; @end
+@interface NSTextField : NSControl - (void)selectText:(id)sender; @end
+@protocol NSTextFieldDelegate <NSObject> @optional - (void)controlTextDidEndEditing:(NSNotification *)n; @end
+@interface NSWindow (FCResponder) - (BOOL)makeFirstResponder:(id)r; @end
+@interface NSPasteboard : NSObject + (NSPasteboard *)generalPasteboard; - (NSInteger)clearContents; - (BOOL)writeObjects:(NSArray *)o; - (NSArray *)readObjectsForClasses:(NSArray *)c options:(NSDictionary *)o; - (BOOL)canReadObjectForClasses:(NSArray *)c options:(NSDictionary *)o; @end
+extern NSString *const NSPasteboardURLReadingFileURLsOnlyKey;
+@class NSButton;
+@interface NSAlert : NSObject @property (copy) NSString *messageText, *informativeText; - (NSButton *)addButtonWithTitle:(NSString *)t; - (NSInteger)runModal; @end
+@interface NSButton : NSControl @end
+@interface NSURL (FCBookmark)
+- (NSData *)bookmarkDataWithOptions:(NSURLBookmarkCreationOptions)o includingResourceValuesForKeys:(NSArray *)k relativeToURL:(NSURL *)r error:(NSError **)e;
++ (BOOL)writeBookmarkData:(NSData *)d toURL:(NSURL *)u options:(NSURLBookmarkCreationOptions)o error:(NSError **)e;
+@end
+/* Foundation parts that the open Foundation headers lack */
+extern NSString *const NSURLIsDirectoryKey, *const NSURLIsPackageKey;
+@interface NSString (FCFoundation) - (NSComparisonResult)localizedStandardCompare:(NSString *)s; - (BOOL)containsString:(NSString *)s; @end
+#import <ImageIO/ImageIO.h>
+extern const CFStringRef kCGImageSourceCreateThumbnailFromImageAlways, kCGImageSourceCreateThumbnailWithTransform, kCGImageSourceThumbnailMaxPixelSize;
+CGImageRef CGImageSourceCreateThumbnailAtIndex(CGImageSourceRef isrc, size_t index, CFDictionaryRef options);
+@interface NSView (FCSubviews) - (void)addSubview:(NSView *)v; - (void)removeFromSuperview; - (void)keyDown:(NSEvent *)e; @end

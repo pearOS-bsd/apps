@@ -1,0 +1,54 @@
+/* Shared declarations of the Cocoa Finder.  On a Mac the real AppKit headers; on FreeBSD (pearOS build) compat/FCAppKit.h, the declarations of the API this program uses. */
+#ifdef FC_OPEN_HEADERS
+#import "compat/FCAppKit.h"
+#else
+#import <Cocoa/Cocoa.h>
+#endif
+#import "FCDSStore.h"
+
+/* what the menu commands act on: the desktop, or the browser window that is key */
+@protocol FCContext <NSObject>
+- (NSArray<NSString *> *)selectedPaths;
+- (NSString *)targetFolder;                              /* where a new folder or a paste goes */
+- (void)selectPaths:(NSArray<NSString *> *)paths;
+- (void)reloadContents;
+- (void)beginRename;
+- (void)selectAllItems;
+- (void)deselectAllItems;
+@end
+
+@interface FCController : NSObject <NSApplicationDelegate>
++ (FCController *)shared;
+@property (readonly) id<FCContext> activeContext;
+- (void)openFolder:(NSString *)path;                      /* a Finder window on a folder (browser windows) */
+- (void)openPath:(NSString *)path;                        /* a file: its application; a folder: a window; an application: launched */
+- (void)contextChanged;
+@end
+
+/* file operations */
+NSString *FCUniqueName(NSString *dir, NSString *name, NSString *suffix);
+NSString *FCNewFolderIn(NSString *dir);
+NSArray<NSString *> *FCDuplicatePaths(NSArray<NSString *> *paths);
+NSString *FCMakeAliasOf(NSString *path);
+BOOL FCTrashPaths(NSArray<NSString *> *paths);
+BOOL FCEmptyTrash(void);
+NSString *FCRenamePath(NSString *path, NSString *newName);
+NSArray<NSString *> *FCCopyPaths(NSArray<NSString *> *paths, NSString *dest, BOOL move);
+NSString *FCKindOfPath(NSString *path);
+NSString *FCSizeString(unsigned long long bytes);
+BOOL FCPathIsFolderLike(NSString *path);                  /* a folder that is not an application or another package */
+
+/* the menus */
+NSMenu *FCBuildMainMenu(id target);
+
+/* the desktop */
+@interface FCDesktopView : NSView <FCContext>
+- (NSRect)iconRect:(id)item;
+- (void)sortBy:(NSString *)key;
+- (void)setSnapToGrid:(BOOL)on;
+- (void)cleanUp;
+@property (readonly) BOOL snapToGrid;
+@property (readonly, copy) NSString *arrangeBy;
+@end
+FCDesktopView *FCTheDesktopView(void);
+void FCCreateDesktopWindows(void);

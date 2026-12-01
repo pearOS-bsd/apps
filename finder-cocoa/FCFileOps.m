@@ -1,0 +1,81 @@
+/* File operations of the Finder: names that do not collide, new folder, duplicate, alias, trash, rename, copy and move, kind and size strings. */
+#import "FCCommon.h"
+#include <dlfcn.h>
+#include <sys/stat.h>
+
+NSString *FCUniqueName(NSString *dir, NSString *name, NSString *suffix)
+{
+	NSFileManager *fm = [NSFileManager defaultManager]; NSString *base = name.stringByDeletingPathExtension, *ext = name.pathExtension;
+	NSString *stem = suffix.length ? [base stringByAppendingFormat: @" %@", suffix] : base;
+	NSString *first = suffix.length ? (ext.length ? [stem stringByAppendingPathExtension: ext] : stem) : name;
+	if (![fm fileExistsAtPath: [dir stringByAppendingPathComponent: first]]) return first;
+	for (int n = 2;; n++) { NSString *c = ext.length ? [[stem stringByAppendingFormat: @" %d", n] stringByAppendingPathExtension: ext] : [stem stringByAppendingFormat: @" %d", n]; if (![fm fileExistsAtPath: [dir stringByAppendingPathComponent: c]]) return c; }
+}
+NSString *FCNewFolderIn(NSString *dir)
+{
+	NSString *n = FCUniqueName(dir, @"untitled folder", nil), *p = [dir stringByAppendingPathComponent: n];
+	return [[NSFileManager defaultManager] createDirectoryAtPath: p withIntermediateDirectories: NO attributes: nil error: NULL] ? p : nil;
+}
+NSArray<NSString *> *FCCopyPaths(NSArray<NSString *> *paths, NSString *dest, BOOL move)
+{
+	NSFileManager *fm = [NSFileManager defaultManager]; NSMutableArray *out = [NSMutableArray array];
+	for (NSString *p in paths) {
+		NSString *n = p.lastPathComponent, *to = [dest stringByAppendingPathComponent: n];
+		if ([p.stringByDeletingLastPathComponent isEqualToString: dest]) { if (move) continue; to = [dest stringByAppendingPathComponent: FCUniqueName(dest, n, @"copy")]; }
+		else if ([fm fileExistsAtPath: to]) to = [dest stringByAppendingPathComponent: FCUniqueName(dest, n, nil)];
+		BOOL ok = move ? [fm moveItemAtPath: p toPath: to error: NULL] : [fm copyItemAtPath: p toPath: to error: NULL]; if (ok) [out addObject: to];
+	}
+	return out;
+}
+NSArray<NSString *> *FCDuplicatePaths(NSArray<NSString *> *paths)
+{
+	NSMutableArray *out = [NSMutableArray array]; for (NSString *p in paths) [out addObjectsFromArray: FCCopyPaths(@[ p ], p.stringByDeletingLastPathComponent, NO)]; return out;
+}
+NSString *FCMakeAliasOf(NSString *path)
+{
+	NSString *dir = path.stringByDeletingLastPathComponent, *n = FCUniqueName(dir, path.lastPathComponent, @"alias"), *to = [dir stringByAppendingPathComponent: n];
+	NSData *bm = [[NSURL fileURLWithPath: path] bookmarkDataWithOptions: NSURLBookmarkCreationSuitableForBookmarkFile includingResourceValuesForKeys: nil relativeToURL: nil error: NULL]; if (!bm) return nil;
+	return [NSURL writeBookmarkData: bm toURL: [NSURL fileURLWithPath: to] options: NSURLBookmarkCreationSuitableForBookmarkFile error: NULL] ? to : nil;
+}
+BOOL FCTrashPaths(NSArray<NSString *> *paths)
+{
+	BOOL all = YES; NSFileManager *fm = [NSFileManager defaultManager];
+	for (NSString *p in paths) {
+		NSError *e = nil; if ([fm trashItemAtURL: [NSURL fileURLWithPath: p] resultingItemURL: NULL error: &e]) continue;
+		NSString *trash = [NSHomeDirectory() stringByAppendingPathComponent: @".Trash"]; [fm createDirectoryAtPath: trash withIntermediateDirectories: YES attributes: nil error: NULL];       /* no trash service: the folder itself */
+		NSString *to = [trash stringByAppendingPathComponent: FCUniqueName(trash, p.lastPathComponent, nil)]; if (![fm moveItemAtPath: p toPath: to error: NULL]) all = NO;
+	}
+	return all;
+}
+BOOL FCEmptyTrash(void)
+{
+	NSFileManager *fm = [NSFileManager defaultManager]; NSString *trash = [NSHomeDirectory() stringByAppendingPathComponent: @".Trash"]; BOOL all = YES;
+	for (NSString *n in [fm contentsOfDirectoryAtPath: trash error: NULL]) if (![fm removeItemAtPath: [trash stringByAppendingPathComponent: n] error: NULL]) all = NO;
+	return all;
+}
+NSString *FCRenamePath(NSString *path, NSString *newName)
+{
+	if (!newName.length || [newName containsString: @"/"] || [newName isEqualToString: path.lastPathComponent]) return nil;
+	NSString *to = [path.stringByDeletingLastPathComponent stringByAppendingPathComponent: newName]; if ([[NSFileManager defaultManager] fileExistsAtPath: to]) return nil;
+	return [[NSFileManager defaultManager] moveItemAtPath: path toPath: to error: NULL] ? to : nil;
+}
+NSString *FCKindOfPath(NSString *path)
+{
+	NSURL *u = [NSURL fileURLWithPath: path]; NSNumber *dir = nil; [u getResourceValue: &dir forKey: NSURLIsDirectoryKey error: NULL];
+	if ([path.pathExtension isEqualToString: @"app"]) return @"Application";
+	if (dir.boolValue) return @"Folder";
+	NSString *uti = nil; [u getResourceValue: &uti forKey: NSURLTypeIdentifierKey error: NULL];
+	if (!uti.length && path.pathExtension.length) { CFStringRef (*pref)(CFStringRef, CFStringRef, CFStringRef) = dlsym(RTLD_DEFAULT, "UTTypeCreatePreferredIdentifierForTag"); if (pref) uti = CFBridgingRelease(pref(CFSTR("public.filename-extension"), (__bridge CFStringRef)path.pathExtension, CFSTR("public.data"))); }
+	CFStringRef (*desc)(CFStringRef) = dlsym(RTLD_DEFAULT, "UTTypeCopyDescription"); NSString *d = uti.length && desc ? CFBridgingRelease(desc((__bridge CFStringRef)uti)) : nil;
+	if (d.length) return d; return path.pathExtension.length ? [NSString stringWithFormat: @"%@ document", path.pathExtension.uppercaseString] : @"Document";
+}
+NSString *FCSizeString(unsigned long long b)
+{
+	if (b < 1000) return [NSString stringWithFormat: @"%llu bytes", b]; double v = b; const char *u[] = { "KB", "MB", "GB", "TB" }; int i = -1; while (v >= 1000 && i < 3) { v /= 1000; i++; }
+	return [NSString stringWithFormat: v < 10 ? @"%.1f %s" : @"%.0f %s", v, u[i]];
+}
+BOOL FCPathIsFolderLike(NSString *path)
+{
+	NSNumber *dir = nil, *pkg = nil; NSURL *u = [NSURL fileURLWithPath: path]; [u getResourceValue: &dir forKey: NSURLIsDirectoryKey error: NULL]; [u getResourceValue: &pkg forKey: NSURLIsPackageKey error: NULL];
+	return dir.boolValue && !pkg.boolValue && ![path.pathExtension isEqualToString: @"app"];
+}

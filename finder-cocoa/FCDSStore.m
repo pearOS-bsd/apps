@@ -1,12 +1,12 @@
 /* .DS_Store, the file the Finder keeps its folder settings in (icon places `Iloc`, icon view `icvp`, window `bwsp`, ...): a "buddy allocator" file holding a B-tree of records (file name, structure id, type, value).
  * Read and written here after the format as the Mac's own files show it; a file written by this code was opened by the real Finder on a Mac and its icon places were honoured (see docs/desktop/DSStore.md).
  * Every record is kept as read, so settings of programs we know nothing about survive a rewrite. */
-#import "TFinderViews.h"
+#import "FCDSStore.h"
 
 static uint32_t R32(const uint8_t *p) { return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
 static void W32(NSMutableData *d, uint32_t v) { uint8_t b[4] = { (uint8_t)(v >> 24), (uint8_t)(v >> 16), (uint8_t)(v >> 8), (uint8_t)v }; [d appendBytes: b length: 4]; }
 
-@implementation TDSStore
+@implementation FCDSStore
 - (instancetype)initWithPath:(NSString *)path
 {
 	if ((self = [super init])) { _path = [path copy]; _records = [NSMutableArray array]; NSData *d = [NSData dataWithContentsOfFile: path]; if ([d length] > 36) [self _parse: d]; }
