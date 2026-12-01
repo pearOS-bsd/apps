@@ -13,6 +13,7 @@
 
 static const CGFloat kIcon = 64, kPitchX = 124, kPitchY = 112, kRight = 34, kTop = 38, kDockReserve = 77, kLabelH = 17, kLabelGap = 6, kLabelWrap = 100;
 static NSString *const kFinderDomain = @"com.apple.finder";
+NSNumber *FCSettingsBool(NSString *key, BOOL def) { id v = CFBridgingRelease(CFPreferencesCopyAppValue((__bridge CFStringRef)key, (__bridge CFStringRef)kFinderDomain)); return @(v ? [v boolValue] : def); }
 
 @interface FCItem : FCEntry
 { @public NSPoint pos; BOOL placed; }
@@ -59,12 +60,16 @@ static NSString *const kFinderDomain = @"com.apple.finder";
 /* ---- the items ---- */
 - (void)reload
 {
-	NSFileManager *fm = [NSFileManager defaultManager]; NSString *dir = [self desktopPath]; NSArray *names = [[fm contentsOfDirectoryAtPath: dir error: NULL] sortedArrayUsingSelector: @selector(localizedStandardCompare:)];
+	NSFileManager *fm = [NSFileManager defaultManager]; NSString *dir = [self desktopPath]; NSMutableArray *names = [[[fm contentsOfDirectoryAtPath: dir error: NULL] sortedArrayUsingSelector: @selector(localizedStandardCompare:)] mutableCopy];
 	if (!arrange) [self loadSettings]; if (!items) items = [NSMutableArray array];
 	NSMutableDictionary *old = [NSMutableDictionary dictionary]; for (FCItem *it in items) old[it->path] = it; NSMutableArray *next = [NSMutableArray array]; FCDSStore *ds = [FCDSStore storeForFolder: dir];
+	/* the volumes that are mounted (what the Finder shows on the desktop for External disks and Connected servers, on by default): the folders of /Volumes that are not the startup disk */
+	NSMutableSet *volumes = [NSMutableSet set]; if ([FCSettingsBool(@"ShowExternalHardDrivesOnDesktop", YES) boolValue] && !getenv("FINDER_DESKTOP_DIR")) for (NSString *v in [fm contentsOfDirectoryAtPath: @"/Volumes" error: NULL]) {
+		NSString *vp = [@"/Volumes" stringByAppendingPathComponent: v]; NSString *link = [fm destinationOfSymbolicLinkAtPath: vp error: NULL]; if ([v hasPrefix: @"."] || [link isEqualToString: @"/"]) continue; [volumes addObject: vp]; [names addObject: vp];
+	}
 	for (NSString *n in names) {
-		if ([n hasPrefix: @"."]) continue; NSString *p = [dir stringByAppendingPathComponent: n]; FCItem *it = old[p];
-		if (!it) { it = [FCItem new]; it->name = n; it->path = p; int x, y; if ([ds iconLocationOfName: n x: &x y: &y]) { it->pos = NSMakePoint(x - kIcon / 2, y - kIcon / 2); it->placed = YES; } }
+		if ([n hasPrefix: @"."]) continue; BOOL vol = [volumes containsObject: n]; NSString *p = vol ? n : [dir stringByAppendingPathComponent: n]; FCItem *it = old[p];
+		if (!it) { it = [FCItem new]; it->name = vol ? n.lastPathComponent : n; it->path = p; int x, y; if ([ds iconLocationOfName: it->name x: &x y: &y]) { it->pos = NSMakePoint(x - kIcon / 2, y - kIcon / 2); it->placed = YES; } }
 		[it refreshAttributes];
 		[next addObject: it]; if (!it->asked) { __weak FCDesktopView *wv = self; [it loadIconPixels: kIcon changed: ^{ [wv setNeedsDisplay: YES]; }]; }
 	}

@@ -51,6 +51,8 @@ static FCController *gShared;
 	if (a == @selector(cmdToggleStatusBar:)) { FCBrowser *f = [FCBrowser frontBrowser]; item.title = f.statusBarShown ? @"Hide Status Bar" : @"Show Status Bar"; return f != nil; }
 	if (a == @selector(cmdTogglePathBar:)) { FCBrowser *f = [FCBrowser frontBrowser]; item.title = f.pathBarShown ? @"Hide Path Bar" : @"Show Path Bar"; return f != nil; }
 	if (a == @selector(cmdViewIcons:) || a == @selector(cmdViewList:) || a == @selector(cmdViewColumns:) || a == @selector(cmdViewGallery:) || a == @selector(cmdBack:) || a == @selector(cmdForward:) || a == @selector(cmdEnclosing:)) return [FCBrowser frontBrowser] != nil;
+	if (a == @selector(cmdEject:)) { for (NSString *p in [c selectedPaths]) if ([p hasPrefix: @"/Volumes/"]) return YES; return NO; }
+	if (a == @selector(cmdShowOriginal:)) return n > 0;
 	if (a == @selector(cmdSnapToGrid:)) { item.state = FCTheDesktopView().snapToGrid ? NSControlStateValueOn : NSControlStateValueOff; return c == FCTheDesktopView(); }
 	if (a == @selector(cmdSortNone:) || a == @selector(cmdSortName:) || a == @selector(cmdSortKind:) || a == @selector(cmdSortModified:) || a == @selector(cmdSortCreated:) || a == @selector(cmdSortSize:) || a == @selector(cmdCleanUp:) || a == @selector(cmdCleanUpName:) || a == @selector(cmdCleanUpKind:) || a == @selector(cmdCleanUpModified:) || a == @selector(cmdCleanUpSize:)) return c == FCTheDesktopView();
 	return YES;
@@ -90,6 +92,14 @@ static FCController *gShared;
 	for (NSURL *u in apps) { NSString *n = [[NSFileManager defaultManager] displayNameAtPath: u.path]; NSMenuItem *it = [sub addItemWithTitle: n.stringByDeletingPathExtension action: @selector(cmdOpenWith:) keyEquivalent: @""]; it.target = self; it.representedObject = u.path; }
 }
 - (void)cmdOpenWith:(NSMenuItem *)it { for (NSString *p in [self.activeContext selectedPaths]) [[NSWorkspace sharedWorkspace] openFile: p withApplication: it.representedObject]; }
+- (void)cmdEject:(id)s { for (NSString *p in [self.activeContext selectedPaths]) if ([p hasPrefix: @"/Volumes/"]) [[NSWorkspace sharedWorkspace] unmountAndEjectDeviceAtPath: p]; [self.activeContext reloadContents]; }
+- (void)cmdShowOriginal:(id)s { for (NSString *p in [self.activeContext selectedPaths]) { NSURL *u = [NSURL URLByResolvingAliasFileAtURL: [NSURL fileURLWithPath: p] options: NSURLBookmarkResolutionWithoutUI error: NULL]; if (u) [self openFolder: u.path.stringByDeletingLastPathComponent]; } }
+- (void)cmdCompress:(id)s
+{
+	id<FCContext> c = self.activeContext; NSArray *sel = [c selectedPaths]; if (!sel.count) return; NSString *dir = [sel[0] stringByDeletingLastPathComponent], *zip = FCUniqueName(dir, sel.count == 1 ? [[sel[0] lastPathComponent] stringByAppendingString: @".zip"] : @"Archive.zip", nil);
+	NSMutableArray *args = [NSMutableArray arrayWithObjects: @"-a", @"-c", @"-f", [dir stringByAppendingPathComponent: zip], @"-C", dir, nil]; for (NSString *p in sel) [args addObject: p.lastPathComponent];
+	NSTask *t = [NSTask new]; t.launchPath = @"/usr/bin/tar"; t.arguments = args; @try { [t launch]; [t waitUntilExit]; } @catch (id e) {} [c reloadContents]; [c selectPaths: @[ [dir stringByAppendingPathComponent: zip] ]];
+}
 - (void)cmdChangeBackground:(id)s { [[NSWorkspace sharedWorkspace] openURL: [NSURL URLWithString: @"x-apple.systempreferences:com.apple.Wallpaper-Settings.extension"]]; }
 
 /* ---- Edit ---- */

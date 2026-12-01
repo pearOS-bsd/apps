@@ -188,3 +188,7 @@ typedef NS_ENUM(NSInteger, NSDraggingContext) { NSDraggingContextOutsideApplicat
 @interface NSView (FCDragging) - (id)beginDraggingSessionWithItems:(NSArray *)items event:(NSEvent *)e source:(id<NSDraggingSource>)s; - (void)registerForDraggedTypes:(NSArray<NSString *> *)t; @end
 @interface NSEvent (FCModifiers) + (NSEventModifierFlags)modifierFlags; @end
 extern NSString *const NSPasteboardTypeFileURL;
+@interface NSWorkspace (FCEject) - (BOOL)unmountAndEjectDeviceAtPath:(NSString *)p; @end
+typedef NS_OPTIONS(NSUInteger, NSURLBookmarkResolutionOptions) { NSURLBookmarkResolutionWithoutUI = 1UL << 8 };
+@interface NSURL (FCAlias) + (NSURL *)URLByResolvingAliasFileAtURL:(NSURL *)u options:(NSURLBookmarkResolutionOptions)o error:(NSError **)e; @end
+@interface NSTask : NSObject @property (copy) NSString *launchPath; @property (copy) NSArray<NSString *> *arguments; - (void)launch; - (void)waitUntilExit; @end

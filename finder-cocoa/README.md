@@ -1,0 +1,21 @@
+# finder-cocoa
+
+The Finder for Cocoa: one Objective-C source on the real AppKit, a Mach-O on pearOS (the Mac's AppKit from the shared cache) and on macOS, where it can run beside the real Finder and be compared with it
+(`docs/development/FINDER-REPLACEMENT.md`).  It replaces the GNUstep Finder (`apps/finder`, removed).
+
+| file | what |
+|---|---|
+| `main.m` | the application, the menu commands (File, Edit, View, Go), Dock and Spotlight notifications (`com.wsbsd.dock.reopen`, `com.wsbsd.finder.open`), Open With |
+| `FCMenu.m` | the menu bar: titles, order and key equivalents of the real Finder's menus (read with the accessibility API) |
+| `FCDesktop.m` | the desktop: window at level -2147483603, 64 px icons on the Finder's grid, icon places in `~/Desktop/.DS_Store`, selection, rubber band, rename, drag and drop, sort / clean up, volumes, context menu, the accessibility tree (`AXScrollArea` > `AXGroup` > `AXImage` per item) |
+| `FCBrowser.m`, `FCBrowserViews.m`, `FCListView.m`, `FCColumnView.m`, `FCGalleryView.m` | Finder windows: toolbar (AppKit's), sidebar (the system material), the four views (icons: ours, list: `NSTableView`, columns: `NSBrowser`, gallery), status bar with the icon-size slider, path bar, search; the view mode and the window's bounds are kept in the folder's `.DS_Store` (`vstl`, `bwsp`) |
+| `FCPanels.m` | Get Info, Quick Look (a window), Settings |
+| `FCEntry.m` | a file's model and its icon: IconServices as the Dock asks for it (`../dock-cocoa/DockIcons.m`), a picture's thumbnail from ImageIO |
+| `FCFileOps.m` | names that do not collide, new folder, duplicate, alias (bookmark file), trash, rename, copy and move, kind and size strings, drop operations |
+| `FCDSStore.m` | the `.DS_Store` reader and writer (kept from the GNUstep Finder: a real Finder opened what it wrote) |
+| `compat/FCAppKit.h` | the AppKit (and a few Foundation / ImageIO) declarations the program uses, for the build on FreeBSD where no AppKit header tree is open; on a Mac the real headers are used |
+
+Build: `sh build-bsd.sh OUTDIR` on FreeBSD (clang for x86_64-apple-macosx + ld64.lld, the open header tree of `dyld/tools/sdk`; the ISO build does it), `clang -fobjc-arc *.m ../dock-cocoa/DockIcons.m ../controlcenter-cocoa/CCSymbols.m -framework Cocoa -framework ImageIO` on a Mac.
+Test aids (not for use): `/tmp/finder-open` holds a path (and a line with the view mode) to open a window; `FINDER_DESKTOP_DIR` points the desktop at another folder (TCC keeps a Mac program from `~/Desktop`); `/tmp/finder-debug` logs the layer tree and the grid.
+
+State and what is missing: see `docs/development/FINDER-REPLACEMENT.md`.
