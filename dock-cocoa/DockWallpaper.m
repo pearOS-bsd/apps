@@ -18,23 +18,23 @@ static void WriteWallpaperGrid(CGContextRef cg, size_t w, size_t h)
 	struct passwd *pw = getpwuid(getuid()); NSMutableSet *homes = [NSMutableSet setWithObject: NSHomeDirectory()]; if (pw && pw->pw_dir) [homes addObject: @(pw->pw_dir)];
 	for (NSString *home in homes) { NSString *dir = [home stringByAppendingPathComponent: @"Library/Caches/com.wsbsd.wallpaper"]; [[NSFileManager defaultManager] createDirectoryAtPath: dir withIntermediateDirectories: YES attributes: nil error: NULL]; [data writeToFile: [dir stringByAppendingPathComponent: @"grid.plist"] atomically: YES]; }
 }
-CALayer *DockWallpaperLayer(CGSize display)
+/* the picture to show: the one chosen in the Finder (Change Desktop Background…: the preference DesktopPicture of com.apple.finder, a path), the store of the Mac's wallpaper agent, else the defaults of pearOS */
+static CGImageRef PictureToShow(void)
 {
-	CALayer *root = [CALayer layer]; root.frame = CGRectMake(0, 0, display.width, display.height);
-	NSString *idx = [NSHomeDirectory() stringByAppendingPathComponent: @"Library/Application Support/com.apple.wallpaper/Store/Index.plist"];
-	NSDictionary *d = [NSDictionary dictionaryWithContentsOfFile: idx];
-	NSDictionary *content = d[@"AllSpacesAndDisplays"][@"Linked"][@"Content"] ?: d[@"SystemDefault"][@"Linked"][@"Content"];
-	NSDictionary *choice = [content[@"Choices"] firstObject];
+	CGImageRef img = NULL; NSString *chosen = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("DesktopPicture"), CFSTR("com.apple.finder")));
+	NSMutableArray *candidates = [NSMutableArray array]; if ([chosen isKindOfClass: [NSString class]] && chosen.length) [candidates addObject: chosen];
+	NSString *idx = [NSHomeDirectory() stringByAppendingPathComponent: @"Library/Application Support/com.apple.wallpaper/Store/Index.plist"]; NSDictionary *d = [NSDictionary dictionaryWithContentsOfFile: idx];
+	NSDictionary *content = d[@"AllSpacesAndDisplays"][@"Linked"][@"Content"] ?: d[@"SystemDefault"][@"Linked"][@"Content"]; NSDictionary *choice = [content[@"Choices"] firstObject];
 	NSString *file = [[choice[@"Files"] firstObject] isKindOfClass: [NSDictionary class]] ? [choice[@"Files"] firstObject][@"relative"] : nil;      /* shape of a file entry: UNVERIFIED (none on this Mac) */
-	CGImageRef img = NULL;
-	if (file.length) { NSURL *u = [NSURL URLWithString: file] ?: [NSURL fileURLWithPath: file]; CGImageSourceRef src = CGImageSourceCreateWithURL((__bridge CFURLRef)u, NULL); if (src) { img = CGImageSourceCreateImageAtIndex(src, 0, NULL); CFRelease(src); } }
-	if (!img) {	/* the default provider: pearOS keeps the two default pictures where the Mac keeps its own, and the one of the appearance is shown (the Mac's Wallpaper agent resolves its "default" provider to its own pictures) */
-		BOOL dark = [[[NSUserDefaults standardUserDefaults] stringForKey: @"AppleInterfaceStyle"] isEqualToString: @"Dark"];
-		for (NSString *n in @[ dark ? @"dark-mode.jpg" : @"light-mode.jpg", @"dark-mode.jpg" ]) {
-			CGImageSourceRef src = CGImageSourceCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath: [@"/System/Library/Desktop Pictures" stringByAppendingPathComponent: n]], NULL);
-			if (src) { img = CGImageSourceCreateImageAtIndex(src, 0, NULL); CFRelease(src); } if (img) break;
-		}
-	}
+	if (file.length) [candidates addObject: [NSURL URLWithString: file] ? [NSURL URLWithString: file].path : file];
+	BOOL dark = [[[NSUserDefaults standardUserDefaults] stringForKey: @"AppleInterfaceStyle"] isEqualToString: @"Dark"];
+	[candidates addObject: [@"/System/Library/Desktop Pictures" stringByAppendingPathComponent: dark ? @"dark-mode.jpg" : @"light-mode.jpg"]]; [candidates addObject: @"/System/Library/Desktop Pictures/dark-mode.jpg"];
+	for (NSString *path in candidates) { CGImageSourceRef src = CGImageSourceCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath: path], NULL); if (src) { img = CGImageSourceCreateImageAtIndex(src, 0, NULL); CFRelease(src); } if (img) break; }
+	return img;
+}
+static void ApplyPicture(CALayer *root, CGSize display)
+{
+	CGImageRef img = PictureToShow();
 	if (img) {
 		/* the picture scaled once to the display (fill), with a good filter: a large picture handed to the compositor as it is would be sampled down at every frame */
 		size_t w = (size_t)display.width, h = (size_t)display.height; CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB); CGContextRef cg = CGBitmapContextCreate(NULL, w, h, 8, 0, cs, kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little); CGColorSpaceRelease(cs);
@@ -43,8 +43,14 @@ CALayer *DockWallpaperLayer(CGSize display)
 			CGContextDrawImage(cg, CGRectMake((display.width - iw * k) / 2, (display.height - ih * k) / 2, iw * k, ih * k), img); CGImageRef scaled = CGBitmapContextCreateImage(cg); WriteWallpaperGrid(cg, w, h); CGContextRelease(cg);
 			if (scaled) { CGImageRelease(img); img = scaled; }
 		}
-		root.contents = (__bridge id)img; root.contentsGravity = kCAGravityResizeAspectFill; CGImageRelease(img);
+		root.contents = (__bridge id)img; root.contentsGravity = kCAGravityResizeAspectFill; root.backgroundColor = NULL; CGImageRelease(img);
 	}
-	else { CGColorRef w = CGColorCreateGenericRGB(1, 1, 1, 1); root.backgroundColor = w; CGColorRelease(w); }
+	else { CGColorRef w = CGColorCreateGenericRGB(1, 1, 1, 1); root.contents = nil; root.backgroundColor = w; CGColorRelease(w); }
+}
+CALayer *DockWallpaperLayer(CGSize display)
+{
+	CALayer *root = [CALayer layer]; root.frame = CGRectMake(0, 0, display.width, display.height); ApplyPicture(root, display);
+	/* the Finder says (Change Desktop Background…) that another picture was chosen: the same layer shows it */
+	__weak CALayer *wr = root; [[NSDistributedNotificationCenter defaultCenter] addObserverForName: @"com.wsbsd.wallpaper.changed" object: nil queue: NSOperationQueue.mainQueue usingBlock: ^(NSNotification *n) { CALayer *r = wr; if (r) { [CATransaction begin]; [CATransaction setDisableActions: YES]; ApplyPicture(r, display); [CATransaction commit]; [CATransaction flush]; } }];
 	return root;
 }

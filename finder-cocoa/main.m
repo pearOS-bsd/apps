@@ -54,7 +54,7 @@ static FCController *gShared;
 	if (a == @selector(cmdEject:)) { for (NSString *p in [c selectedPaths]) if ([p hasPrefix: @"/Volumes/"]) return YES; return NO; }
 	if (a == @selector(cmdShowOriginal:)) return n > 0;
 	if (a == @selector(cmdSnapToGrid:)) { item.state = FCTheDesktopView().snapToGrid ? NSControlStateValueOn : NSControlStateValueOff; return c == FCTheDesktopView(); }
-	if (a == @selector(cmdSortNone:) || a == @selector(cmdSortName:) || a == @selector(cmdSortKind:) || a == @selector(cmdSortModified:) || a == @selector(cmdSortCreated:) || a == @selector(cmdSortSize:) || a == @selector(cmdCleanUp:) || a == @selector(cmdCleanUpName:) || a == @selector(cmdCleanUpKind:) || a == @selector(cmdCleanUpModified:) || a == @selector(cmdCleanUpSize:)) return c == FCTheDesktopView();
+	if (a == @selector(cmdSortNone:) || a == @selector(cmdSortName:) || a == @selector(cmdSortKind:) || a == @selector(cmdSortModified:) || a == @selector(cmdSortCreated:) || a == @selector(cmdSortSize:) || a == @selector(cmdCleanUp:) || a == @selector(cmdCleanUpName:) || a == @selector(cmdCleanUpKind:) || a == @selector(cmdCleanUpModified:) || a == @selector(cmdCleanUpSize:)) return YES;
 	return YES;
 }
 
@@ -100,7 +100,13 @@ static FCController *gShared;
 	NSMutableArray *args = [NSMutableArray arrayWithObjects: @"-a", @"-c", @"-f", [dir stringByAppendingPathComponent: zip], @"-C", dir, nil]; for (NSString *p in sel) [args addObject: p.lastPathComponent];
 	NSTask *t = [NSTask new]; t.launchPath = @"/usr/bin/tar"; t.arguments = args; @try { [t launch]; [t waitUntilExit]; } @catch (id e) {} [c reloadContents]; [c selectPaths: @[ [dir stringByAppendingPathComponent: zip] ]];
 }
-- (void)cmdChangeBackground:(id)s { [[NSWorkspace sharedWorkspace] openURL: [NSURL URLWithString: @"x-apple.systempreferences:com.apple.Wallpaper-Settings.extension"]]; }
+- (void)cmdChangeBackground:(id)s
+{
+	NSOpenPanel *op = [NSOpenPanel openPanel]; op.allowedFileTypes = @[ @"png", @"jpg", @"jpeg", @"heic", @"tif", @"tiff", @"bmp", @"gif" ]; op.canChooseDirectories = NO; op.allowsMultipleSelection = NO; op.message = @"Choose a picture for the desktop"; op.directoryURL = [NSURL fileURLWithPath: @"/System/Library/Desktop Pictures"];
+	if ([op runModal] != NSModalResponseOK || !op.URL) return;
+	CFPreferencesSetAppValue(CFSTR("DesktopPicture"), (__bridge CFStringRef)op.URL.path, CFSTR("com.apple.finder")); CFPreferencesAppSynchronize(CFSTR("com.apple.finder"));
+	[[NSDistributedNotificationCenter defaultCenter] postNotificationName: @"com.wsbsd.wallpaper.changed" object: nil userInfo: nil deliverImmediately: YES];       /* the Dock draws the wallpaper */
+}
 
 /* ---- Edit ---- */
 - (void)copyPaths:(NSArray *)paths
@@ -121,13 +127,13 @@ static FCController *gShared;
 - (void)cmdDeselectAll:(id)s { [self.activeContext deselectAllItems]; }
 
 /* ---- View: the desktop's Sort By and Clean Up ---- */
-- (void)cmdSortNone:(id)s { [FCTheDesktopView() sortBy: @"none"]; }
+- (void)cmdSortNone:(id)s { FCBrowser *b = [FCBrowser frontBrowser]; if (self.activeContext != FCTheDesktopView() && b) [b setSortKey: @"none"]; else [FCTheDesktopView() sortBy: @"none"]; }
 - (void)cmdSnapToGrid:(id)s { [FCTheDesktopView() setSnapToGrid: !FCTheDesktopView().snapToGrid]; }
-- (void)cmdSortName:(id)s { [FCTheDesktopView() sortBy: @"name"]; }
-- (void)cmdSortKind:(id)s { [FCTheDesktopView() sortBy: @"kind"]; }
-- (void)cmdSortModified:(id)s { [FCTheDesktopView() sortBy: @"dateModified"]; }
-- (void)cmdSortCreated:(id)s { [FCTheDesktopView() sortBy: @"dateCreated"]; }
-- (void)cmdSortSize:(id)s { [FCTheDesktopView() sortBy: @"size"]; }
+- (void)cmdSortName:(id)s { FCBrowser *b = [FCBrowser frontBrowser]; if (self.activeContext != FCTheDesktopView() && b) [b setSortKey: @"name"]; else [FCTheDesktopView() sortBy: @"name"]; }
+- (void)cmdSortKind:(id)s { FCBrowser *b = [FCBrowser frontBrowser]; if (self.activeContext != FCTheDesktopView() && b) [b setSortKey: @"kind"]; else [FCTheDesktopView() sortBy: @"kind"]; }
+- (void)cmdSortModified:(id)s { FCBrowser *b = [FCBrowser frontBrowser]; if (self.activeContext != FCTheDesktopView() && b) [b setSortKey: @"modified"]; else [FCTheDesktopView() sortBy: @"dateModified"]; }
+- (void)cmdSortCreated:(id)s { FCBrowser *b = [FCBrowser frontBrowser]; if (self.activeContext != FCTheDesktopView() && b) [b setSortKey: @"created"]; else [FCTheDesktopView() sortBy: @"dateCreated"]; }
+- (void)cmdSortSize:(id)s { FCBrowser *b = [FCBrowser frontBrowser]; if (self.activeContext != FCTheDesktopView() && b) [b setSortKey: @"size"]; else [FCTheDesktopView() sortBy: @"size"]; }
 - (void)cmdCleanUp:(id)s { [FCTheDesktopView() cleanUp]; }
 - (void)cmdCleanUpName:(id)s { [FCTheDesktopView() sortBy: @"name"]; [FCTheDesktopView() sortBy: @"grid"]; }
 - (void)cmdCleanUpKind:(id)s { [FCTheDesktopView() sortBy: @"kind"]; [FCTheDesktopView() sortBy: @"grid"]; }

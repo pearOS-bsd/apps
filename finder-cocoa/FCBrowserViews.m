@@ -18,7 +18,7 @@ NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey)
 static const CGFloat kPad = 10;
 
 @interface FCIconGrid : NSView <NSTextFieldDelegate, NSDraggingSource, NSDraggingDestination>
-{ @public NSMutableArray<FCEntry *> *entries, *all; NSString *folder, *filter; CGFloat isize; __weak FCIconContent *content; NSTextField *editor; FCEntry *editing; NSPoint dragStart; NSRect rubber; BOOL rubbering; NSInteger dragCandidate; }
+{ @public NSMutableArray<FCEntry *> *entries, *all; NSString *folder, *filter, *sortKey; CGFloat isize; __weak FCIconContent *content; NSTextField *editor; FCEntry *editing; NSPoint dragStart; NSRect rubber; BOOL rubbering; NSInteger dragCandidate; }
 - (void)reload;
 @end
 
@@ -41,8 +41,11 @@ static const CGFloat kPad = 10;
 }
 - (void)applyFilter
 {
-	if (!filter.length) { entries = [all mutableCopy]; return; }
-	NSMutableArray *a = [NSMutableArray array]; for (FCEntry *e in all) if ([e->name rangeOfString: filter options: NSCaseInsensitiveSearch].location != NSNotFound) [a addObject: e]; entries = a;
+	NSMutableArray *a = [NSMutableArray array]; for (FCEntry *e in all) if (!filter.length || [e->name rangeOfString: filter options: NSCaseInsensitiveSearch].location != NSNotFound) [a addObject: e];
+	NSString *k = sortKey; if (k.length && ![k isEqualToString: @"none"] && ![k isEqualToString: @"name"]) [a sortUsingComparator: ^NSComparisonResult(FCEntry *x, FCEntry *y) {
+		NSComparisonResult r = NSOrderedSame; if ([k isEqualToString: @"kind"]) r = [[x kindString] localizedStandardCompare: [y kindString]]; else if ([k isEqualToString: @"modified"]) r = [y->modified compare: x->modified]; else if ([k isEqualToString: @"created"]) r = [y->created compare: x->created];
+		else if ([k isEqualToString: @"size"]) r = x->size > y->size ? NSOrderedAscending : x->size < y->size ? NSOrderedDescending : NSOrderedSame; return r ?: [x->name localizedStandardCompare: y->name]; }];
+	entries = a;
 }
 - (void)layoutSize
 {
@@ -163,6 +166,7 @@ static const CGFloat kPad = 10;
 }
 - (void)setFolder:(NSString *)path { grid->folder = [path copy]; grid->entries = nil; grid->all = nil; [grid reload]; [grid scrollPoint: NSZeroPoint]; }
 - (void)setFilter:(NSString *)t { grid->filter = [t copy]; [grid applyFilter]; [grid layoutSize]; [grid setNeedsDisplay: YES]; [owner selectionChanged]; }
+- (void)setSortKey:(NSString *)k { grid->sortKey = [k copy]; [grid applyFilter]; [grid setNeedsDisplay: YES]; }
 - (void)setIconSize:(CGFloat)s { grid->isize = MAX(16, MIN(128, s)); [grid layoutSize]; [grid setNeedsDisplay: YES]; }
 - (void)reload { [grid reload]; }
 - (void)resizeSubviewsWithOldSize:(NSSize)o { [super resizeSubviewsWithOldSize: o]; [grid layoutSize]; [grid setNeedsDisplay: YES]; }

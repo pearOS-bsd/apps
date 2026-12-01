@@ -16,6 +16,7 @@
 @optional
 - (void)setFilter:(NSString *)text;
 - (void)setIconSize:(CGFloat)size;
+- (void)setSortKey:(NSString *)key;       /* name, kind, modified, created, size, none */
 @end
 @interface FCIconContent : NSView <FCFolderContent> @end
 @interface FCListContent : NSView <FCFolderContent> @end
@@ -33,6 +34,7 @@
 - (NSInteger)viewMode;
 - (void)setIconSize:(CGFloat)s;
 - (void)setSearch:(NSString *)t;
+- (void)setSortKey:(NSString *)k;
 - (void)toggleStatusBar;
 - (void)toggleSidebar;
 - (void)togglePathBar;

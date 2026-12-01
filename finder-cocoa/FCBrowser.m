@@ -70,6 +70,7 @@ static NSArray *ViewCodes(void) { return @[ @"icnv", @"Nlsv", @"clmv", @"glyv" ]
 - (void)sliderMoved:(NSSlider *)s { [self setIconSize: s.doubleValue]; }
 - (void)setIconSize:(CGFloat)s { if ([content respondsToSelector: @selector(setIconSize:)]) [content setIconSize: s]; }
 - (void)setSearch:(NSString *)t { if ([content respondsToSelector: @selector(setFilter:)]) [content setFilter: t]; [self updateStatus]; }
+- (void)setSortKey:(NSString *)k { if ([content respondsToSelector: @selector(setSortKey:)]) [content setSortKey: k]; }
 - (void)searchChanged:(NSSearchField *)f { [self setSearch: f.stringValue]; }
 - (NSInteger)viewMode { return viewMode; }
 - (void)toggleStatusBar { statusShown = !statusShown; status.hidden = !statusShown; sizeSlider.hidden = !statusShown; [self relayout]; }

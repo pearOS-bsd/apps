@@ -38,6 +38,7 @@
 }
 - (void)applyFilter { if (!filter.length) { entries = [all mutableCopy]; return; } NSMutableArray *a = [NSMutableArray array]; for (FCEntry *e in all) if ([e->name rangeOfString: filter options: NSCaseInsensitiveSearch].location != NSNotFound) [a addObject: e]; entries = a; }
 - (void)setFilter:(NSString *)t { filter = [t copy]; [self reload]; }
+- (void)setSortKey:(NSString *)k { if ([k isEqualToString: @"none"]) k = @"name"; sortKey = [k copy]; ascending = YES; [self resortEntries]; [table reloadData]; }
 - (NSUInteger)itemCount { return entries.count; }
 - (NSArray<NSString *> *)selectedPaths { NSMutableArray *a = [NSMutableArray array]; [table.selectedRowIndexes enumerateIndexesUsingBlock: ^(NSUInteger i, BOOL *stop) { if (i < entries.count) [a addObject: entries[i]->path]; }]; return a; }
 - (void)selectPaths:(NSArray<NSString *> *)paths { NSMutableIndexSet *s = [NSMutableIndexSet indexSet]; for (NSUInteger i = 0; i < entries.count; i++) if ([paths containsObject: entries[i]->path]) [s addIndex: i]; [table selectRowIndexes: s byExtendingSelection: NO]; }
