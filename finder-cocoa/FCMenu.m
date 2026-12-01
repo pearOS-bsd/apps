@@ -41,12 +41,13 @@ NSMenu *FCBuildMainMenu(id target)
 		I(@"New Finder Window", @"cmdNewWindow:", @"n", MC), I(@"New Folder", @"cmdNewFolder:", @"n", MC | MS), I(@"New Folder with Selection", @"cmdNewFolderWithSelection:", @"n", MC | MK),
 		I(@"New Burn Folder", nil, nil, 0), I(@"New Smart Folder", nil, nil, 0), I(@"New Tab", @"cmdNewTab:", @"t", MC),
 		I(@"Open", @"cmdOpen:", @"o", MC), I(@"Open in New Window", @"cmdOpenInNewWindow:", @"o", MC | MK), I(@"Open in New Window and Close", nil, @"o", MC | MK | MO),
-		I(@"Open With", nil, nil, 0), I(@"Close Window", @"performClose:", @"w", MC), I(@"Close All", @"cmdCloseAll:", @"w", MC | MO), SEP,
+		S(@"Open With", @[]), I(@"Close Window", @"performClose:", @"w", MC), I(@"Close All", @"cmdCloseAll:", @"w", MC | MO), SEP,
 		I(@"Get Info", @"cmdGetInfo:", @"i", MC), I(@"Show Inspector", nil, @"i", MC | MO), I(@"Rename", @"cmdRename:", nil, 0), I(@"Compress", @"cmdCompress:", nil, 0),
 		I(@"Duplicate", @"cmdDuplicate:", @"d", MC), I(@"Make Alias", @"cmdMakeAlias:", @"a", MC | MK), I(@"Quick Look", @"cmdQuickLook:", @"y", MC), I(@"Print", nil, @"p", MC), SEP,
 		I(@"Share…", nil, nil, 0), SEP, I(@"Show Original", @"cmdShowOriginal:", @"r", MC), I(@"Add to Sidebar", @"cmdAddToSidebar:", @"t", MC | MK), I(@"Add to Dock", nil, @"t", MC | MK | MS), SEP,
 		I(@"Move to Trash", @"cmdTrash:", del, MC), I(@"Delete Immediately…", @"cmdDeleteImmediately:", del, MC | MO), I(@"Eject", @"cmdEject:", @"e", MC), SEP,
 		I(@"Find", @"cmdFind:", @"f", MC) ], target, NULL);
+	NSMenu *file = nil; for (NSMenuItem *it in bar.itemArray) if ([it.title isEqualToString: @"File"]) file = it.submenu; file.delegate = target;
 	Add(bar, @"Edit", @[
 		I(@"Undo", @"undo:", @"z", MC), I(@"Redo", @"redo:", @"z", MC | MS), SEP,
 		I(@"Cut", @"cmdCut:", @"x", MC), I(@"Copy", @"cmdCopy:", @"c", MC), I(@"Copy as Pathname", @"cmdCopyPathname:", @"c", MC | MO), I(@"Paste Item", @"cmdPaste:", @"v", MC), I(@"Move Items Here", @"cmdMoveHere:", @"v", MC | MO),

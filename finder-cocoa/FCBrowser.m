@@ -12,7 +12,7 @@ static NSMutableArray *gBrowsers;
 static NSString *const kBack = @"back", *const kViews = @"views", *const kShare = @"share", *const kTags = @"tags", *const kSearch = @"search", *const kTitle = @"title";
 
 @implementation FCBrowser
-{ NSWindow *window; NSString *folder; NSMutableArray<NSString *> *back, *forward; NSSegmentedControl *navControl, *viewControl; NSView<FCFolderContent> *content; NSTextField *status; NSView *pathBar; BOOL statusShown, pathShown, sidebarShown; NSView *container; FCSidebar *sidebar; NSInteger viewMode; dispatch_source_t watch; }
+{ NSWindow *window; NSString *folder; NSMutableArray<NSString *> *back, *forward; NSSegmentedControl *navControl, *viewControl; NSView<FCFolderContent> *content; NSTextField *status; NSSlider *sizeSlider; NSSearchField *searchField; NSView *pathBar; BOOL statusShown, pathShown, sidebarShown; NSView *container; FCSidebar *sidebar; NSInteger viewMode; dispatch_source_t watch; }
 @synthesize window = window, folder = folder;
 
 + (FCBrowser *)browserForFolder:(NSString *)path
@@ -38,14 +38,23 @@ extern NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey);
 	container = [[NSView alloc] initWithFrame: NSMakeRect(200, 0, 720, 436)]; container.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
 	statusShown = YES; sidebarShown = YES; content = [self makeContent: 0]; content.frame = NSMakeRect(0, 28, 720, 408); content.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
 	status = [[NSTextField alloc] initWithFrame: NSMakeRect(0, 5, 720, 18)]; status.alignment = NSTextAlignmentCenter; status.font = [NSFont systemFontOfSize: 11 weight: NSFontWeightRegular]; status.autoresizingMask = NSViewWidthSizable; status.editable = NO; status.bordered = NO; status.drawsBackground = NO; status.textColor = [NSColor secondaryLabelColor];
-	[container addSubview: content]; [container addSubview: status]; [root addSubview: sidebar]; [root addSubview: container]; window.contentView = root;
+	sizeSlider = [[NSSlider alloc] initWithFrame: NSMakeRect(720 - 98, 6, 82, 16)]; sizeSlider.minValue = 16; sizeSlider.maxValue = 128; sizeSlider.doubleValue = 64; sizeSlider.target = self; sizeSlider.action = @selector(sliderMoved:); sizeSlider.accessibilityLabel = @"resize icon"; sizeSlider.autoresizingMask = NSViewMinXMargin;
+	[container addSubview: content]; [container addSubview: status]; [container addSubview: sizeSlider]; [root addSubview: sidebar]; [root addSubview: container]; window.contentView = root;
 }
 
 /* ---- navigation ---- */
+static NSArray *ViewCodes(void) { return @[ @"icnv", @"Nlsv", @"clmv", @"glyv" ]; }
+- (NSInteger)savedViewMode { id v = [[FCDSStore storeForFolder: folder] valueForName: @"." sid: @"vstl"]; NSUInteger i = [v isKindOfClass: [NSString class]] ? [ViewCodes() indexOfObject: v] : NSNotFound; return i == NSNotFound ? 0 : (NSInteger)i; }
+- (void)saveFolderState
+{
+	if (!folder.length || [folder isEqualToString: @"/"]) return; FCDSStore *ds = [FCDSStore storeForFolder: folder]; [ds setValue: ViewCodes()[viewMode] type: @"type" forName: @"." sid: @"vstl"];
+	NSRect f = window.frame; NSRect sf = NSScreen.mainScreen.frame; NSMutableDictionary *bw = [ds plistForName: @"." sid: @"bwsp"] ?: [NSMutableDictionary dictionary];
+	bw[@"WindowBounds"] = [NSString stringWithFormat: @"{{%d, %d}, {%d, %d}}", (int)f.origin.x, (int)(sf.size.height - NSMaxY(f)), (int)f.size.width, (int)f.size.height]; bw[@"ShowSidebar"] = @(sidebarShown); bw[@"ShowStatusBar"] = @(statusShown); bw[@"ShowPathbar"] = @(pathShown); bw[@"ShowToolbar"] = @YES; [ds setPlist: bw forName: @"." sid: @"bwsp"]; [ds write];
+}
 - (void)navigateTo:(NSString *)path history:(BOOL)push
 {
 	if (push && folder && ![folder isEqualToString: path]) { [back addObject: folder]; [forward removeAllObjects]; }
-	folder = [path copy]; window.title = folder.lastPathComponent.length ? folder.lastPathComponent : @"Macintosh HD"; window.representedFilename = folder;
+	folder = [path copy]; { NSInteger m = [self savedViewMode]; if (m != viewMode) [self setViewMode: m]; } window.title = [folder isEqualToString: [NSHomeDirectory() stringByAppendingPathComponent: @".Trash"]] ? @"Trash" : folder.lastPathComponent.length ? folder.lastPathComponent : @"Macintosh HD"; window.representedFilename = folder;
 	[content setFolder: folder]; [sidebar setCurrent: folder]; if (pathShown) [(FCPathBar *)pathBar setFolder: folder owner: self]; [self updateStatus]; [self watchFolder]; [self updateNav];
 }
 - (NSView<FCFolderContent> *)makeContent:(NSInteger)mode
@@ -55,10 +64,15 @@ extern NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey);
 }
 - (void)setViewMode:(NSInteger)m
 {
-	if (m == viewMode && content) return; viewMode = m; viewControl.selectedSegment = m; NSArray *sel = [content selectedPaths]; NSRect fr = content.frame; NSUInteger mask = content.autoresizingMask; [content removeFromSuperview];
-	content = [self makeContent: m]; content.frame = fr; content.autoresizingMask = mask; [container addSubview: content]; [content setFolder: folder]; [content selectPaths: sel]; [self updateStatus]; [window makeFirstResponder: content];
+	if (m == viewMode && content) return; BOOL fresh = folder != nil; viewMode = m; viewControl.selectedSegment = m; NSArray *sel = [content selectedPaths]; NSRect fr = content.frame; NSUInteger mask = content.autoresizingMask; [content removeFromSuperview];
+	content = [self makeContent: m]; content.frame = fr; content.autoresizingMask = mask; [container addSubview: content]; [content setFolder: folder]; [content selectPaths: sel]; [self updateStatus]; [window makeFirstResponder: content]; if (fresh) [self saveFolderState];
 }
-- (void)toggleStatusBar { statusShown = !statusShown; status.hidden = !statusShown; [self relayout]; }
+- (void)sliderMoved:(NSSlider *)s { [self setIconSize: s.doubleValue]; }
+- (void)setIconSize:(CGFloat)s { if ([content respondsToSelector: @selector(setIconSize:)]) [content setIconSize: s]; }
+- (void)setSearch:(NSString *)t { if ([content respondsToSelector: @selector(setFilter:)]) [content setFilter: t]; [self updateStatus]; }
+- (void)searchChanged:(NSSearchField *)f { [self setSearch: f.stringValue]; }
+- (NSInteger)viewMode { return viewMode; }
+- (void)toggleStatusBar { statusShown = !statusShown; status.hidden = !statusShown; sizeSlider.hidden = !statusShown; [self relayout]; }
 - (void)toggleSidebar { sidebarShown = !sidebarShown; [self relayout]; }
 - (void)togglePathBar { pathShown = !pathShown; if (pathShown && !pathBar) { pathBar = [[FCPathBar alloc] initWithFrame: NSMakeRect(0, 0, 720, 24)]; pathBar.autoresizingMask = NSViewWidthSizable; [container addSubview: pathBar]; } pathBar.hidden = !pathShown; [(FCPathBar *)pathBar setFolder: folder owner: self]; [self relayout]; }
 - (BOOL)statusBarShown { return statusShown; } - (BOOL)pathBarShown { return pathShown; } - (BOOL)sidebarIsShown { return sidebarShown; }
@@ -93,7 +107,8 @@ static void DumpLayer(id layer, int depth)
 	NSLog(@"%@", l); for (id sub in [layer valueForKey: @"sublayers"] ?: @[]) DumpLayer(sub, depth + 1);
 }
 - (void)dumpLayers { id v = window.contentView; NSLog(@"layers: contentView %@ frame %@ flipped %d", [v class], NSStringFromRect([v frame]), (int)[v isFlipped]); DumpLayer([v valueForKey: @"layer"], 0); NSView *sv = window.contentView; while (sv.superview) sv = sv.superview; NSLog(@"layers: theme frame %@", [sv class]); DumpLayer([sv valueForKey: @"layer"], 0); }
-- (void)windowWillClose:(NSNotification *)n { if (watch) dispatch_source_cancel(watch); watch = nil; [gBrowsers removeObject: self]; }
+- (void)windowDidEndLiveResize:(NSNotification *)n { [self saveFolderState]; }
+- (void)windowWillClose:(NSNotification *)n { [self saveFolderState]; if (watch) dispatch_source_cancel(watch); watch = nil; [gBrowsers removeObject: self]; }
 - (void)windowDidBecomeKey:(NSNotification *)n { [[FCController shared] contextChanged]; }
 
 /* ---- the toolbar ---- */
@@ -110,7 +125,7 @@ static void DumpLayer(id layer, int depth)
 		viewControl.selectedSegment = viewMode; it.view = viewControl; it.label = @"View";
 	} else if ([ident isEqualToString: kShare]) { it.label = @"Share"; it.image = [self symbol: @"square.and.arrow.up" size: 15]; it.enabled = NO; }
 	else if ([ident isEqualToString: kTags]) { it.label = @"Edit Tags"; it.image = [self symbol: @"tag" size: 15]; it.enabled = NO; }
-	else if ([ident isEqualToString: kSearch]) { it.label = @"Search"; it.image = [self symbol: @"magnifyingglass" size: 15]; it.enabled = NO; }
+	else if ([ident isEqualToString: kSearch]) { it.label = @"Search"; searchField = [[NSSearchField alloc] initWithFrame: NSMakeRect(0, 0, 160, 28)]; searchField.target = self; searchField.action = @selector(searchChanged:); it.view = searchField; }
 	else if ([ident isEqualToString: kTitle]) { return nil; }
 	return it;
 }

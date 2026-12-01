@@ -167,3 +167,24 @@ typedef NS_ENUM(NSUInteger, NSBrowserColumnResizingType) { NSBrowserNoColumnResi
 @interface NSString (FCSize) - (NSSize)sizeWithAttributes:(NSDictionary *)a; @end
 @interface NSDateFormatter (FCStyle) @property NSUInteger dateStyle, timeStyle; @end
 @interface NSIndexSet (FCEnum) - (void)enumerateIndexesUsingBlock:(void (^)(NSUInteger idx, BOOL *stop))b; @end
+@interface NSSlider : NSControl @property double minValue, maxValue, doubleValue; @end
+@interface NSSearchField : NSTextField @end
+@interface NSButton (FCCheckbox) + (instancetype)checkboxWithTitle:(NSString *)t target:(id)target action:(SEL)a; @property NSControlStateValue state; @property (copy) NSString *identifier; @end
+@interface NSView (FCAccessibility2) @property (copy) NSString *identifier; @end
+@interface NSView (FCMargins) @end
+enum { NSViewMinXMargin = 1 };
+@protocol NSMenuDelegate <NSObject> @optional - (void)menuNeedsUpdate:(NSMenu *)m; @end
+@interface NSMenu (FCDelegate) @property (assign) id<NSMenuDelegate> delegate; - (void)removeAllItems; @end
+@interface NSMenuItem (FCRepresented) @property (strong) id representedObject; @end
+@interface NSWorkspace (FCOpenWith) - (BOOL)openFile:(NSString *)p withApplication:(NSString *)a; @end
+@interface NSFileManager (FCDisplayName) - (NSString *)displayNameAtPath:(NSString *)p; @end
+/* ---- drag and drop ---- */
+typedef NS_OPTIONS(NSUInteger, NSDragOperation) { NSDragOperationNone = 0, NSDragOperationCopy = 1, NSDragOperationMove = 16 };
+typedef NS_ENUM(NSInteger, NSDraggingContext) { NSDraggingContextOutsideApplication = 0, NSDraggingContextWithinApplication = 1 };
+@protocol NSDraggingInfo <NSObject> - (NSPasteboard *)draggingPasteboard; - (NSPoint)draggingLocation; - (NSDragOperation)draggingSourceOperationMask; @end
+@protocol NSDraggingSource <NSObject> - (NSDragOperation)draggingSession:(id)s sourceOperationMaskForDraggingContext:(NSDraggingContext)c; @end
+@protocol NSDraggingDestination <NSObject> @optional - (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)i; - (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)i; - (BOOL)performDragOperation:(id<NSDraggingInfo>)i; @end
+@interface NSDraggingItem : NSObject - (instancetype)initWithPasteboardWriter:(id)w; - (void)setDraggingFrame:(NSRect)f contents:(id)c; @end
+@interface NSView (FCDragging) - (id)beginDraggingSessionWithItems:(NSArray *)items event:(NSEvent *)e source:(id<NSDraggingSource>)s; - (void)registerForDraggedTypes:(NSArray<NSString *> *)t; @end
+@interface NSEvent (FCModifiers) + (NSEventModifierFlags)modifierFlags; @end
+extern NSString *const NSPasteboardTypeFileURL;

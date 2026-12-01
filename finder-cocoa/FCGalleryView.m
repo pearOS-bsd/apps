@@ -20,7 +20,7 @@
 @interface FCGalleryContent ()
 @end
 @implementation FCGalleryContent
-{ NSString *folder; NSMutableArray<FCEntry *> *entries; FCGalleryStrip *strip; NSImage *preview; NSTextField *caption; }
+{ NSString *folder, *filter; NSMutableArray<FCEntry *> *entries; FCGalleryStrip *strip; NSImage *preview; NSTextField *caption; }
 @synthesize owner;
 - (instancetype)initWithFrame:(NSRect)f
 {
@@ -40,10 +40,11 @@
 - (void)setFolder:(NSString *)path { folder = [path copy]; entries = nil; [self reload]; }
 - (void)reload
 {
-	entries = [[FCEntry entriesOfFolder: folder showHidden: NO] mutableCopy]; strip->entries = entries; if (strip->selected >= (NSInteger)entries.count) strip->selected = 0;
+	entries = [[FCEntry entriesOfFolder: folder showHidden: NO] mutableCopy]; if (filter.length) { NSMutableArray *a = [NSMutableArray array]; for (FCEntry *e in entries) if ([e->name rangeOfString: filter options: NSCaseInsensitiveSearch].location != NSNotFound) [a addObject: e]; entries = a; } strip->entries = entries; if (strip->selected >= (NSInteger)entries.count) strip->selected = 0;
 	for (FCEntry *e in entries) { __weak FCGalleryContent *w = self; [e loadIconPixels: 128 changed: ^{ FCGalleryContent *s = w; [s->strip setNeedsDisplay: YES]; [s setNeedsDisplay: YES]; }]; }
 	[strip setNeedsDisplay: YES]; [self stripChanged];
 }
+- (void)setFilter:(NSString *)t { filter = [t copy]; [self reload]; }
 - (NSUInteger)itemCount { return entries.count; }
 - (NSArray<NSString *> *)selectedPaths { FCEntry *e = strip->selected >= 0 && strip->selected < (NSInteger)entries.count ? entries[strip->selected] : nil; return e ? @[ e->path ] : @[]; }
 - (void)selectPaths:(NSArray<NSString *> *)paths { for (NSUInteger i = 0; i < entries.count; i++) if ([paths containsObject: entries[i]->path]) { strip->selected = (NSInteger)i; break; } [strip setNeedsDisplay: YES]; [self stripChanged]; }

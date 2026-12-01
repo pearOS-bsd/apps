@@ -15,10 +15,10 @@ NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey)
 	return nil;
 }
 
-static const CGFloat kCellW = 112, kCellH = 112, kPad = 10, kIcon = 64, kLabelW = 100;
+static const CGFloat kPad = 10;
 
-@interface FCIconGrid : NSView <NSTextFieldDelegate>
-{ @public NSMutableArray<FCEntry *> *entries; NSString *folder; __weak FCIconContent *content; NSTextField *editor; FCEntry *editing; NSPoint dragStart; NSRect rubber; BOOL rubbering; }
+@interface FCIconGrid : NSView <NSTextFieldDelegate, NSDraggingSource, NSDraggingDestination>
+{ @public NSMutableArray<FCEntry *> *entries, *all; NSString *folder, *filter; CGFloat isize; __weak FCIconContent *content; NSTextField *editor; FCEntry *editing; NSPoint dragStart; NSRect rubber; BOOL rubbering; NSInteger dragCandidate; }
 - (void)reload;
 @end
 
@@ -26,18 +26,27 @@ static const CGFloat kCellW = 112, kCellH = 112, kPad = 10, kIcon = 64, kLabelW 
 - (BOOL)isFlipped { return YES; }
 - (BOOL)acceptsFirstResponder { return YES; }
 - (BOOL)acceptsFirstMouse:(NSEvent *)e { return YES; }
-- (NSInteger)columns { return MAX(1, (NSInteger)floor((NSWidth(self.superview.bounds) - 2 * kPad) / kCellW)); }
-- (NSRect)cellRect:(NSUInteger)i { NSInteger c = [self columns]; return NSMakeRect(kPad + (i % c) * kCellW, kPad + (i / c) * kCellH, kCellW, kCellH); }
-- (NSRect)iconRect:(NSUInteger)i { NSRect r = [self cellRect: i]; return NSMakeRect(NSMinX(r) + 24, NSMinY(r) + 4, kIcon, kIcon); }
+- (void)viewDidMoveToWindow { [self registerForDraggedTypes: @[ NSPasteboardTypeFileURL ]]; }
+- (CGFloat)cellW { return isize + 48; }
+- (CGFloat)cellH { return isize + 48; }
+- (CGFloat)labelW { return isize + 36; }
+- (NSInteger)columns { return MAX(1, (NSInteger)floor((NSWidth(self.superview.bounds) - 2 * kPad) / [self cellW])); }
+- (NSRect)cellRect:(NSUInteger)i { NSInteger c = [self columns]; return NSMakeRect(kPad + (i % c) * [self cellW], kPad + (i / c) * [self cellH], [self cellW], [self cellH]); }
+- (NSRect)iconRect:(NSUInteger)i { NSRect r = [self cellRect: i]; return NSMakeRect(NSMinX(r) + 24, NSMinY(r) + 4, isize, isize); }
 - (void)reload
 {
 	NSArray *old = entries; NSMutableDictionary *byPath = [NSMutableDictionary dictionary]; for (FCEntry *e in old) byPath[e->path] = e; NSMutableArray *next = [NSMutableArray array];
-	for (FCEntry *e in [FCEntry entriesOfFolder: folder showHidden: NO]) { FCEntry *o = byPath[e->path]; FCEntry *x = o ?: e; if (o) [x refreshAttributes]; [next addObject: x]; if (!x->asked) { __weak FCIconGrid *w = self; [x loadIconPixels: kIcon changed: ^{ [w setNeedsDisplay: YES]; }]; } }
-	entries = next; [self layoutSize]; [self setNeedsDisplay: YES]; [content.owner selectionChanged];
+	for (FCEntry *e in [FCEntry entriesOfFolder: folder showHidden: NO]) { FCEntry *o = byPath[e->path]; FCEntry *x = o ?: e; if (o) [x refreshAttributes]; [next addObject: x]; if (!x->asked) { __weak FCIconGrid *w = self; [x loadIconPixels: 128 changed: ^{ [w setNeedsDisplay: YES]; }]; } }
+	all = next; [self applyFilter]; [self layoutSize]; [self setNeedsDisplay: YES]; [content.owner selectionChanged];
+}
+- (void)applyFilter
+{
+	if (!filter.length) { entries = [all mutableCopy]; return; }
+	NSMutableArray *a = [NSMutableArray array]; for (FCEntry *e in all) if ([e->name rangeOfString: filter options: NSCaseInsensitiveSearch].location != NSNotFound) [a addObject: e]; entries = a;
 }
 - (void)layoutSize
 {
-	if (NSWidth(self.superview.bounds) < 1) return; NSInteger c = [self columns]; NSUInteger rows = entries.count ? (entries.count + c - 1) / c : 0; CGFloat h = MAX(NSHeight(self.superview.bounds), kPad * 2 + rows * kCellH);
+	if (NSWidth(self.superview.bounds) < 1) return; NSInteger c = [self columns]; NSUInteger rows = entries.count ? (entries.count + c - 1) / c : 0; CGFloat h = MAX(NSHeight(self.superview.bounds), kPad * 2 + rows * [self cellH]);
 	if (access("/tmp/finder-debug", F_OK) == 0) NSLog(@"icon grid: %lu entries, %ld columns, %lu rows, clip %@, frame %@ -> height %.0f", (unsigned long)entries.count, (long)c, (unsigned long)rows, NSStringFromRect(self.superview.bounds), NSStringFromRect(self.frame), h);
 	[self setFrameSize: NSMakeSize(NSWidth(self.superview.bounds), h)];
 }
@@ -46,14 +55,14 @@ static const CGFloat kCellW = 112, kCellH = 112, kPad = 10, kIcon = 64, kLabelW 
 	NSMutableParagraphStyle *ps = [NSMutableParagraphStyle new]; ps.alignment = NSTextAlignmentCenter; ps.lineBreakMode = NSLineBreakByWordWrapping;
 	return @{ NSFontAttributeName: [NSFont systemFontOfSize: 12], NSForegroundColorAttributeName: sel ? NSColor.alternateSelectedControlTextColor : NSColor.labelColor, NSParagraphStyleAttributeName: ps };
 }
-- (NSRect)labelRect:(NSUInteger)i { NSRect ir = [self iconRect: i]; return NSMakeRect(NSMidX(ir) - kLabelW / 2, NSMaxY(ir) + 6, kLabelW, 32); }
+- (NSRect)labelRect:(NSUInteger)i { NSRect ir = [self iconRect: i]; return NSMakeRect(NSMidX(ir) - [self labelW] / 2, NSMaxY(ir) + 6, [self labelW], 32); }
 /* the name as the Finder shows it: wrapped to two lines; a name that needs more keeps its beginning and its end (and the extension) with an ellipsis in the middle */
 - (NSString *)shownName:(NSString *)n attributes:(NSDictionary *)at
 {
-	NSStringDrawingOptions o = NSStringDrawingUsesLineFragmentOrigin; CGFloat one = ceil([@"Ag" boundingRectWithSize: NSMakeSize(kLabelW, 100) options: o attributes: at].size.height);
-	if (ceil([n boundingRectWithSize: NSMakeSize(kLabelW, 100) options: o attributes: at].size.height) <= one * 2 + 1) return n;
+	NSStringDrawingOptions o = NSStringDrawingUsesLineFragmentOrigin; CGFloat one = ceil([@"Ag" boundingRectWithSize: NSMakeSize([self labelW], 100) options: o attributes: at].size.height);
+	if (ceil([n boundingRectWithSize: NSMakeSize([self labelW], 100) options: o attributes: at].size.height) <= one * 2 + 1) return n;
 	NSInteger keep = (NSInteger)n.length; while (keep > 4) { keep--; NSInteger tail = MIN(keep / 2, 12), head = keep - tail; NSString *t = [[n substringToIndex: head] stringByAppendingFormat: @"…%@", [n substringFromIndex: n.length - tail]];
-		if (ceil([t boundingRectWithSize: NSMakeSize(kLabelW, 100) options: o attributes: at].size.height) <= one * 2 + 1) return t; }
+		if (ceil([t boundingRectWithSize: NSMakeSize([self labelW], 100) options: o attributes: at].size.height) <= one * 2 + 1) return t; }
 	return n;
 }
 - (void)drawRect:(NSRect)dirty
@@ -64,8 +73,8 @@ static const CGFloat kCellW = 112, kCellH = 112, kPad = 10, kIcon = 64, kLabelW 
 		if (e->selected) { NSBezierPath *box = [NSBezierPath bezierPathWithRoundedRect: NSInsetRect(ir, -4, -4) xRadius: 8 yRadius: 8]; [(key ? [NSColor colorWithWhite: 0.5 alpha: 0.25] : [NSColor colorWithWhite: 0.5 alpha: 0.18]) setFill]; [box fill]; }
 		if (e->icon) { NSSize s = e->icon.size; NSRect dr = e->thumb ? NSMakeRect(NSMidX(ir) - s.width / 2, NSMidY(ir) - s.height / 2, s.width, s.height) : ir; [e->icon drawInRect: dr fromRect: NSZeroRect operation: NSCompositingOperationSourceOver fraction: 1 respectFlipped: YES hints: nil]; }
 		if (e == editing) continue;
-		NSDictionary *at = [self labelAttributes: e->selected && key]; NSRect lr = [self labelRect: i]; NSString *shown = [self shownName: e->name attributes: at]; NSRect tb = [shown boundingRectWithSize: NSMakeSize(kLabelW, 32) options: NSStringDrawingUsesLineFragmentOrigin attributes: at];
-		CGFloat w = MIN(kLabelW, ceil(NSWidth(tb))), h = MIN(32, ceil(NSHeight(tb)));
+		NSDictionary *at = [self labelAttributes: e->selected && key]; NSRect lr = [self labelRect: i]; NSString *shown = [self shownName: e->name attributes: at]; NSRect tb = [shown boundingRectWithSize: NSMakeSize([self labelW], 32) options: NSStringDrawingUsesLineFragmentOrigin attributes: at];
+		CGFloat w = MIN([self labelW], ceil(NSWidth(tb))), h = MIN(32, ceil(NSHeight(tb)));
 		if (e->selected) { NSRect pill = NSMakeRect(NSMidX(lr) - w / 2 - 4, NSMinY(lr) - 1, w + 8, h + 2); [(key ? NSColor.selectedContentBackgroundColor : [NSColor colorWithWhite: 0.5 alpha: 0.3]) setFill]; [[NSBezierPath bezierPathWithRoundedRect: pill xRadius: 5 yRadius: 5] fill]; }
 		[shown drawWithRect: lr options: NSStringDrawingUsesLineFragmentOrigin attributes: at];
 	}
@@ -87,16 +96,28 @@ static const CGFloat kCellW = 112, kCellH = 112, kPad = 10, kIcon = 64, kLabelW 
 	if (editor) [self endEditing]; [self.window makeFirstResponder: self];
 	NSPoint p = [self convertPoint: ev.locationInWindow fromView: nil]; NSInteger i = [self indexAt: p]; BOOL cmd = (ev.modifierFlags & NSEventModifierFlagCommand) != 0, shift = (ev.modifierFlags & NSEventModifierFlagShift) != 0;
 	if (i >= 0 && ev.clickCount == 2) { [content.owner openItem: entries[i]->path]; return; }
+	dragCandidate = i; dragStart = p;
 	if (i >= 0) { FCEntry *e = entries[i]; if (cmd) e->selected = !e->selected; else if (shift) e->selected = YES; else if (!e->selected) { for (FCEntry *o in entries) o->selected = NO; e->selected = YES; } }
 	else { if (!cmd && !shift) for (FCEntry *o in entries) o->selected = NO; dragStart = p; rubbering = YES; rubber = NSMakeRect(p.x, p.y, 0, 0); }
 	[self setNeedsDisplay: YES]; [content.owner selectionChanged];
 }
+- (NSDragOperation)draggingSession:(id)s sourceOperationMaskForDraggingContext:(NSDraggingContext)c { return NSDragOperationCopy | NSDragOperationMove; }
+- (NSString *)dropTargetAt:(NSPoint)p { NSInteger i = [self indexAt: p]; if (i >= 0 && FCPathIsFolderLike(entries[i]->path)) return entries[i]->path; return folder; }
+- (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)info { return FCDropOperation(info, [self dropTargetAt: [self convertPoint: info.draggingLocation fromView: nil]]); }
+- (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)info { return [self draggingEntered: info]; }
+- (BOOL)performDragOperation:(id<NSDraggingInfo>)info { BOOL ok = FCPerformDrop(info, [self dropTargetAt: [self convertPoint: info.draggingLocation fromView: nil]]); [self reload]; return ok; }
 - (void)mouseDragged:(NSEvent *)ev
 {
+	if (dragCandidate >= 0 && !rubbering) {
+		NSPoint p = [self convertPoint: ev.locationInWindow fromView: nil]; if (fabs(p.x - dragStart.x) < 4 && fabs(p.y - dragStart.y) < 4) return; dragCandidate = -1;
+		NSMutableArray *paths = [NSMutableArray array], *imgs = [NSMutableArray array], *frames = [NSMutableArray array];
+		for (NSUInteger i = 0; i < entries.count; i++) if (entries[i]->selected) { [paths addObject: entries[i]->path]; [imgs addObject: entries[i]->icon ?: (id)NSNull.null]; [frames addObject: [NSValue valueWithRect: [self iconRect: i]]]; }
+		FCStartDrag(self, paths, imgs, frames, ev, self); return;
+	}
 	if (!rubbering) return; NSPoint p = [self convertPoint: ev.locationInWindow fromView: nil]; rubber = NSMakeRect(MIN(p.x, dragStart.x), MIN(p.y, dragStart.y), fabs(p.x - dragStart.x), fabs(p.y - dragStart.y));
 	for (NSUInteger i = 0; i < entries.count; i++) entries[i]->selected = NSIntersectsRect(rubber, NSInsetRect([self iconRect: i], -4, -4)); [self setNeedsDisplay: YES]; [content.owner selectionChanged];
 }
-- (void)mouseUp:(NSEvent *)ev { rubbering = NO; [self setNeedsDisplay: YES]; }
+- (void)mouseUp:(NSEvent *)ev { dragCandidate = -1; rubbering = NO; [self setNeedsDisplay: YES]; }
 - (NSMenu *)menuForEvent:(NSEvent *)ev
 {
 	NSPoint p = [self convertPoint: ev.locationInWindow fromView: nil]; NSInteger i = [self indexAt: p]; if (i >= 0 && !entries[i]->selected) { for (FCEntry *o in entries) o->selected = NO; entries[i]->selected = YES; [self setNeedsDisplay: YES]; }
@@ -134,13 +155,15 @@ static const CGFloat kCellW = 112, kCellH = 112, kPad = 10, kIcon = 64, kLabelW 
 - (instancetype)initWithFrame:(NSRect)f
 {
 	if ((self = [super initWithFrame: f])) {
-		grid = [[FCIconGrid alloc] initWithFrame: NSMakeRect(0, 0, f.size.width, f.size.height)]; grid->content = self; self.accessibilityLabel = @"icon view";
+		grid = [[FCIconGrid alloc] initWithFrame: NSMakeRect(0, 0, f.size.width, f.size.height)]; grid->content = self; grid->isize = 64; self.accessibilityLabel = @"icon view";
 		if (access("/tmp/finder-noscroll", F_OK) == 0) { grid.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [self addSubview: grid]; }
 		else { scroll = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, f.size.width, f.size.height)]; scroll.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; scroll.hasVerticalScroller = YES; scroll.drawsBackground = NO; scroll.documentView = grid; [self addSubview: scroll]; }
 	}
 	return self;
 }
-- (void)setFolder:(NSString *)path { grid->folder = [path copy]; grid->entries = nil; [grid reload]; [grid scrollPoint: NSZeroPoint]; }
+- (void)setFolder:(NSString *)path { grid->folder = [path copy]; grid->entries = nil; grid->all = nil; [grid reload]; [grid scrollPoint: NSZeroPoint]; }
+- (void)setFilter:(NSString *)t { grid->filter = [t copy]; [grid applyFilter]; [grid layoutSize]; [grid setNeedsDisplay: YES]; [owner selectionChanged]; }
+- (void)setIconSize:(CGFloat)s { grid->isize = MAX(16, MIN(128, s)); [grid layoutSize]; [grid setNeedsDisplay: YES]; }
 - (void)reload { [grid reload]; }
 - (void)resizeSubviewsWithOldSize:(NSSize)o { [super resizeSubviewsWithOldSize: o]; [grid layoutSize]; [grid setNeedsDisplay: YES]; }
 - (NSUInteger)itemCount { return grid->entries.count; }

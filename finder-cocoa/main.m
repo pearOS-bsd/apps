@@ -2,6 +2,8 @@
  * docs/development/FINDER-REPLACEMENT.md.  This file: the application, its delegate and the menu commands.  The desktop is FCDesktop.m, the menus FCMenu.m, file operations FCFileOps.m. */
 #import "FCCommon.h"
 #import "FCBrowser.h"
+#include <dlfcn.h>
+void FCShowGetInfo(NSString *path); void FCShowQuickLook(NSString *path); void FCShowSettings(void);
 
 static FCController *gShared;
 
@@ -77,6 +79,17 @@ static FCController *gShared;
 	NSAlert *al = [NSAlert new]; al.messageText = @"Are you sure you want to permanently erase the items in the Trash?"; al.informativeText = @"You can’t undo this action."; [al addButtonWithTitle: @"Empty Trash"]; [al addButtonWithTitle: @"Cancel"];
 	if ([al runModal] == NSAlertFirstButtonReturn) FCEmptyTrash();
 }
+- (void)cmdGetInfo:(id)s { NSArray *sel = [self.activeContext selectedPaths]; if (!sel.count) sel = @[ [self.activeContext targetFolder] ]; for (NSString *p in sel) FCShowGetInfo(p); }
+- (void)cmdQuickLook:(id)s { NSArray *sel = [self.activeContext selectedPaths]; if (sel.count) FCShowQuickLook(sel[0]); }
+- (void)cmdSettings:(id)s { FCShowSettings(); }
+/* File > Open With: the applications that Launch Services knows for the first selected item */
+- (void)menuNeedsUpdate:(NSMenu *)menu
+{
+	NSMenuItem *ow = [menu itemWithTitle: @"Open With"]; if (!ow) return; NSMenu *sub = ow.submenu ?: [NSMenu new]; ow.submenu = sub; [sub removeAllItems]; NSArray *sel = [self.activeContext selectedPaths]; if (!sel.count) return;
+	CFArrayRef (*copy)(CFURLRef, uint32_t) = dlsym(RTLD_DEFAULT, "LSCopyApplicationURLsForURL"); if (!copy) return; NSArray *apps = CFBridgingRelease(copy((__bridge CFURLRef)[NSURL fileURLWithPath: sel[0]], 0xFFFFFFFF));
+	for (NSURL *u in apps) { NSString *n = [[NSFileManager defaultManager] displayNameAtPath: u.path]; NSMenuItem *it = [sub addItemWithTitle: n.stringByDeletingPathExtension action: @selector(cmdOpenWith:) keyEquivalent: @""]; it.target = self; it.representedObject = u.path; }
+}
+- (void)cmdOpenWith:(NSMenuItem *)it { for (NSString *p in [self.activeContext selectedPaths]) [[NSWorkspace sharedWorkspace] openFile: p withApplication: it.representedObject]; }
 - (void)cmdChangeBackground:(id)s { [[NSWorkspace sharedWorkspace] openURL: [NSURL URLWithString: @"x-apple.systempreferences:com.apple.Wallpaper-Settings.extension"]]; }
 
 /* ---- Edit ---- */

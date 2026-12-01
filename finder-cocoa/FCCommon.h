@@ -5,6 +5,7 @@
 #import <Cocoa/Cocoa.h>
 #endif
 #import "FCDSStore.h"
+#import <objc/runtime.h>
 
 /* what the menu commands act on: the desktop, or the browser window that is key */
 @protocol FCContext <NSObject>
@@ -17,7 +18,7 @@
 - (void)deselectAllItems;
 @end
 
-@interface FCController : NSObject <NSApplicationDelegate>
+@interface FCController : NSObject <NSApplicationDelegate, NSMenuDelegate>
 + (FCController *)shared;
 @property (readonly) id<FCContext> activeContext;
 - (void)openFolder:(NSString *)path;                      /* a Finder window on a folder (browser windows) */
@@ -52,3 +53,9 @@ NSMenu *FCBuildMainMenu(id target);
 @end
 FCDesktopView *FCTheDesktopView(void);
 void FCCreateDesktopWindows(void);
+
+/* drag and drop of files: the paths on the dragging pasteboard, and what a drop does (a move on the same volume, else a copy; Option copies) */
+NSArray<NSString *> *FCPathsOfDrag(id<NSDraggingInfo> info);
+NSDragOperation FCDropOperation(id<NSDraggingInfo> info, NSString *destFolder);
+BOOL FCPerformDrop(id<NSDraggingInfo> info, NSString *destFolder);
+void FCStartDrag(NSView *view, NSArray<NSString *> *paths, NSArray<NSImage *> *images, NSArray *frames, NSEvent *event, id<NSDraggingSource> source);

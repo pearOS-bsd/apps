@@ -6,7 +6,7 @@
 @end
 
 @implementation FCListContent
-{ NSScrollView *scroll; NSTableView *table; NSMutableArray<FCEntry *> *entries; NSString *folder; NSString *sortKey; BOOL ascending; NSDateFormatter *dates; }
+{ NSScrollView *scroll; NSTableView *table; NSMutableArray<FCEntry *> *entries, *all; NSString *filter; NSString *folder; NSString *sortKey; BOOL ascending; NSDateFormatter *dates; }
 @synthesize owner;
 - (instancetype)initWithFrame:(NSRect)f
 {
@@ -32,10 +32,12 @@
 - (void)setFolder:(NSString *)path { folder = [path copy]; entries = nil; [self reload]; }
 - (void)reload
 {
-	NSArray *sel = [self selectedPaths]; entries = [[FCEntry entriesOfFolder: folder showHidden: NO] mutableCopy];
+	NSArray *sel = [self selectedPaths]; all = [[FCEntry entriesOfFolder: folder showHidden: NO] mutableCopy]; entries = all;
 	for (FCEntry *e in entries) { __weak FCListContent *w = self; [e loadIconPixels: 16 changed: ^{ FCListContent *s = w; [s->table reloadData]; }]; }
-	[self resortEntries]; [table reloadData]; [self selectPaths: sel]; [owner selectionChanged];
+	[self applyFilter]; [self resortEntries]; [table reloadData]; [self selectPaths: sel]; [owner selectionChanged];
 }
+- (void)applyFilter { if (!filter.length) { entries = [all mutableCopy]; return; } NSMutableArray *a = [NSMutableArray array]; for (FCEntry *e in all) if ([e->name rangeOfString: filter options: NSCaseInsensitiveSearch].location != NSNotFound) [a addObject: e]; entries = a; }
+- (void)setFilter:(NSString *)t { filter = [t copy]; [self reload]; }
 - (NSUInteger)itemCount { return entries.count; }
 - (NSArray<NSString *> *)selectedPaths { NSMutableArray *a = [NSMutableArray array]; [table.selectedRowIndexes enumerateIndexesUsingBlock: ^(NSUInteger i, BOOL *stop) { if (i < entries.count) [a addObject: entries[i]->path]; }]; return a; }
 - (void)selectPaths:(NSArray<NSString *> *)paths { NSMutableIndexSet *s = [NSMutableIndexSet indexSet]; for (NSUInteger i = 0; i < entries.count; i++) if ([paths containsObject: entries[i]->path]) [s addIndex: i]; [table selectRowIndexes: s byExtendingSelection: NO]; }

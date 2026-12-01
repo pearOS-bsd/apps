@@ -22,7 +22,7 @@ static NSString *const kFinderDomain = @"com.apple.finder";
 @class FCDesktopView;
 @interface FCItemAX : NSAccessibilityElement { @public __weak FCDesktopView *view; __weak FCItem *item; } @end
 
-@interface FCDesktopView () <NSTextFieldDelegate>
+@interface FCDesktopView () <NSTextFieldDelegate, NSDraggingDestination>
 { NSMutableArray<FCItem *> *items; NSPoint dragStart, lastDrag; NSRect rubber; BOOL rubbering, moving, moved; NSArray *axItems; dispatch_source_t watch; NSTextField *editor; FCItem *editing; NSString *arrange; BOOL snap; }
 @end
 
@@ -102,9 +102,20 @@ static NSString *const kFinderDomain = @"com.apple.finder";
 	FCDSStore *ds = [FCDSStore storeForFolder: [self desktopPath]]; for (FCItem *it in items) if (it->placed) [ds setIconLocation: NSMakePoint(it->pos.x + kIcon / 2, it->pos.y + kIcon / 2) ofName: it->name]; [ds write];
 }
 
+- (NSString *)dropTargetAt:(NSPoint)p { FCItem *hit = [self itemAt: p]; if (hit && FCPathIsFolderLike(hit->path)) return hit->path; return [self desktopPath]; }
+- (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)info { return FCDropOperation(info, [self dropTargetAt: [self convertPoint: info.draggingLocation fromView: nil]]); }
+- (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)info { return [self draggingEntered: info]; }
+- (BOOL)performDragOperation:(id<NSDraggingInfo>)info
+{
+	NSPoint p = [self convertPoint: info.draggingLocation fromView: nil]; NSString *dest = [self dropTargetAt: p]; NSArray *src = FCPathsOfDrag(info); NSDragOperation op = FCDropOperation(info, dest); if (op == NSDragOperationNone) return NO;
+	NSArray *done = FCCopyPaths(src, dest, op == NSDragOperationMove);
+	if ([dest isEqualToString: [self desktopPath]]) { [self reload]; for (NSString *n in done) for (FCItem *i in items) if ([i->path isEqualToString: n]) { i->pos = snap ? [self snapped: NSMakePoint(p.x - 32, p.y - 32)] : NSMakePoint(p.x - 32, p.y - 32); i->placed = YES; } [self saveLocations]; }
+	else [self reload];
+	[self setNeedsDisplay: YES]; return done.count > 0;
+}
 - (void)viewDidMoveToWindow
 {
-	[self reload]; if (watch || !self.window) return;
+	[self registerForDraggedTypes: @[ NSPasteboardTypeFileURL ]]; [self reload]; if (watch || !self.window) return;
 	int fd = open([[self desktopPath] fileSystemRepresentation], O_EVTONLY); if (fd < 0) return;
 	watch = dispatch_source_create(DISPATCH_SOURCE_TYPE_VNODE, fd, DISPATCH_VNODE_WRITE | DISPATCH_VNODE_DELETE | DISPATCH_VNODE_RENAME, dispatch_get_main_queue());
 	__weak FCDesktopView *w = self; dispatch_source_set_event_handler(watch, ^{ [w reload]; }); dispatch_source_set_cancel_handler(watch, ^{ close(fd); }); dispatch_resume(watch);

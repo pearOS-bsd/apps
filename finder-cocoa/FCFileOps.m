@@ -79,3 +79,27 @@ BOOL FCPathIsFolderLike(NSString *path)
 	NSNumber *dir = nil, *pkg = nil; NSURL *u = [NSURL fileURLWithPath: path]; [u getResourceValue: &dir forKey: NSURLIsDirectoryKey error: NULL]; [u getResourceValue: &pkg forKey: NSURLIsPackageKey error: NULL];
 	return dir.boolValue && !pkg.boolValue && ![path.pathExtension isEqualToString: @"app"];
 }
+
+NSArray<NSString *> *FCPathsOfDrag(id<NSDraggingInfo> info)
+{
+	NSArray *urls = [[info draggingPasteboard] readObjectsForClasses: @[ [NSURL class] ] options: @{ NSPasteboardURLReadingFileURLsOnlyKey: @YES }]; NSMutableArray *p = [NSMutableArray array]; for (NSURL *u in urls) [p addObject: u.path]; return p;
+}
+static BOOL SameVolume(NSString *a, NSString *b) { struct stat sa, sb; return !stat(a.fileSystemRepresentation, &sa) && !stat(b.fileSystemRepresentation, &sb) && sa.st_dev == sb.st_dev; }
+NSDragOperation FCDropOperation(id<NSDraggingInfo> info, NSString *dest)
+{
+	NSArray *paths = FCPathsOfDrag(info); if (!paths.count || !FCPathIsFolderLike(dest)) return NSDragOperationNone;
+	for (NSString *p in paths) if ([dest isEqualToString: p] || [dest hasPrefix: [p stringByAppendingString: @"/"]]) return NSDragOperationNone;       /* not into itself */
+	if ([NSEvent modifierFlags] & NSEventModifierFlagOption) return NSDragOperationCopy;
+	return SameVolume(paths[0], dest) ? NSDragOperationMove : NSDragOperationCopy;
+}
+BOOL FCPerformDrop(id<NSDraggingInfo> info, NSString *dest)
+{
+	NSDragOperation op = FCDropOperation(info, dest); if (op == NSDragOperationNone) return NO; NSArray *paths = FCPathsOfDrag(info);
+	NSArray *done = FCCopyPaths(paths, dest, op == NSDragOperationMove); return done.count > 0;
+}
+void FCStartDrag(NSView *view, NSArray<NSString *> *paths, NSArray<NSImage *> *images, NSArray *frames, NSEvent *event, id<NSDraggingSource> source)
+{
+	NSMutableArray *items = [NSMutableArray array];
+	for (NSUInteger i = 0; i < paths.count; i++) { NSDraggingItem *di = [[NSDraggingItem alloc] initWithPasteboardWriter: [NSURL fileURLWithPath: paths[i]]]; NSImage *im = i < images.count && images[i] != (id)NSNull.null ? images[i] : nil; [di setDraggingFrame: [frames[i] rectValue] contents: im]; [items addObject: di]; }
+	if (items.count) [view beginDraggingSessionWithItems: items event: event source: source];
+}

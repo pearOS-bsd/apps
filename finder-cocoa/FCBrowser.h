@@ -13,6 +13,9 @@
 - (void)beginRename;
 - (void)selectAll;
 - (void)deselectAll;
+@optional
+- (void)setFilter:(NSString *)text;
+- (void)setIconSize:(CGFloat)size;
 @end
 @interface FCIconContent : NSView <FCFolderContent> @end
 @interface FCListContent : NSView <FCFolderContent> @end
@@ -27,6 +30,9 @@
 @interface FCBrowser : NSObject <NSWindowDelegate, NSToolbarDelegate, FCContext>
 - (void)dumpLayers;
 - (void)setViewMode:(NSInteger)m;
+- (NSInteger)viewMode;
+- (void)setIconSize:(CGFloat)s;
+- (void)setSearch:(NSString *)t;
 - (void)toggleStatusBar;
 - (void)toggleSidebar;
 - (void)togglePathBar;
