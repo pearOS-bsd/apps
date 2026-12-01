@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key><string>com.apple.finder</string>
+	<key>CFBundleName</key><string>Finder</string>
+	<key>CFBundleExecutable</key><string>Finder</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>26.7.2</string>
+	<!-- Apple's version of macOS 26.7.2: Launch Services refuses an application with an Apple identifier whose version is older than it knows (-10664) -->
+	<key>CFBundleVersion</key><string>1113.5.3</string>
+	<key>LSMinimumSystemVersion</key><string>14.0</string>
+	<key>NSPrincipalClass</key><string>NSApplication</string>
+</dict>
+</plist>
