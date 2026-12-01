@@ -194,3 +194,17 @@ static const CGFloat kCellW = 112, kCellH = 112, kPad = 10, kIcon = 64, kLabelW 
 - (void)setOwner:(FCBrowser *)o { owner = o; list->owner = o; }
 - (void)setCurrent:(NSString *)path { list->current = [path copy]; [list setNeedsDisplay: YES]; }
 @end
+
+/* ---- the path bar: the folders from the root to the window's folder, a click goes there ---- */
+@implementation FCPathBar
+{ NSString *folder; __weak FCBrowser *owner; NSMutableArray<NSValue *> *rects; NSMutableArray<NSString *> *paths; }
+- (BOOL)isFlipped { return YES; }
+- (void)setFolder:(NSString *)path owner:(FCBrowser *)b { folder = [path copy]; owner = b; [self setNeedsDisplay: YES]; }
+- (void)drawRect:(NSRect)dirty
+{
+	rects = [NSMutableArray array]; paths = [NSMutableArray array]; NSMutableArray *parts = [NSMutableArray array]; NSString *p = folder; while (p.length && ![p isEqualToString: @"/"]) { [parts insertObject: p atIndex: 0]; p = p.stringByDeletingLastPathComponent; } [parts insertObject: @"/" atIndex: 0];
+	NSDictionary *at = @{ NSFontAttributeName: [NSFont systemFontOfSize: 11], NSForegroundColorAttributeName: NSColor.secondaryLabelColor }; CGFloat x = 12;
+	for (NSString *q in parts) { NSString *t = [q isEqualToString: @"/"] ? @"Macintosh HD" : q.lastPathComponent; NSSize s = [t sizeWithAttributes: at]; [t drawAtPoint: NSMakePoint(x, 5) withAttributes: at]; [rects addObject: [NSValue valueWithRect: NSMakeRect(x, 0, s.width, 24)]]; [paths addObject: q]; x += s.width; if (q != parts.lastObject) { [@"  ›  " drawAtPoint: NSMakePoint(x, 5) withAttributes: at]; x += [@"  ›  " sizeWithAttributes: at].width; } }
+}
+- (void)mouseDown:(NSEvent *)e { NSPoint p = [self convertPoint: e.locationInWindow fromView: nil]; for (NSUInteger i = 0; i < rects.count; i++) if (NSPointInRect(p, rects[i].rectValue)) { [owner navigateTo: paths[i] history: YES]; return; } }
+@end

@@ -11,8 +11,8 @@ typedef NSInteger NSControlStateValue; enum { NSControlStateValueOff = 0, NSCont
 typedef NS_OPTIONS(NSUInteger, NSURLBookmarkCreationOptions) { NSURLBookmarkCreationSuitableForBookmarkFile = 1UL << 10 };
 enum { NSAlertFirstButtonReturn = 1000 };
 typedef NS_ENUM(NSInteger, NSCompositingOperation) { NSCompositingOperationSourceOver = 2 };
-typedef NS_ENUM(NSInteger, NSTextAlignment) { NSTextAlignmentCenter = 2 };
-typedef NS_ENUM(NSInteger, NSLineBreakMode) { NSLineBreakByWordWrapping = 0 };
+typedef NS_ENUM(NSInteger, NSTextAlignment) { NSTextAlignmentLeft = 0, NSTextAlignmentRight = 1, NSTextAlignmentCenter = 2 };
+typedef NS_ENUM(NSInteger, NSLineBreakMode) { NSLineBreakByWordWrapping = 0, NSLineBreakByTruncatingMiddle = 5 };
 typedef NS_OPTIONS(NSUInteger, NSStringDrawingOptions) { NSStringDrawingUsesLineFragmentOrigin = 1 << 0 };
 typedef NS_OPTIONS(NSUInteger, NSAutoresizingMaskOptions) { NSViewWidthSizable = 2, NSViewHeightSizable = 16 };
 typedef NS_ENUM(NSInteger, NSApplicationActivationPolicy) { NSApplicationActivationPolicyRegular = 0 };
@@ -135,3 +135,35 @@ extern NSString *const NSToolbarFlexibleSpaceItemIdentifier;
 @interface NSView (FCScroll) - (void)scrollPoint:(NSPoint)p; @end
 @interface NSScrollView (FCTile) - (void)tile; @end
 @interface NSView (FCResize) - (void)resizeSubviewsWithOldSize:(NSSize)o; @end
+/* ---- the list view, the column view, the gallery ---- */
+typedef NS_ENUM(NSUInteger, NSBrowserColumnResizingType) { NSBrowserNoColumnResizing = 0 };
+@class NSTableView, NSTableColumn, NSBrowser, NSTableCellView, NSIndexPath;
+@interface NSImageView : NSView @property (strong) NSImage *image; @end
+@interface NSTableCellView : NSView @property (strong) NSImageView *imageView; @property (strong) NSTextField *textField; @property (copy) NSString *identifier; @end
+@interface NSTableColumn : NSObject - (instancetype)initWithIdentifier:(NSString *)i; @property (copy) NSString *title; @property CGFloat width, minWidth; @property (copy, readonly) NSString *identifier; @end
+@protocol NSTableViewDataSource <NSObject> @optional - (NSInteger)numberOfRowsInTableView:(NSTableView *)t; @end
+@protocol NSTableViewDelegate <NSObject> @optional
+- (NSView *)tableView:(NSTableView *)t viewForTableColumn:(NSTableColumn *)c row:(NSInteger)r; - (void)tableView:(NSTableView *)t didClickTableColumn:(NSTableColumn *)c; - (void)tableViewSelectionDidChange:(NSNotification *)n;
+@end
+@interface NSTableView : NSControl
+@property (assign) id<NSTableViewDataSource> dataSource; @property (assign) id<NSTableViewDelegate> delegate; @property BOOL allowsMultipleSelection, usesAlternatingRowBackgroundColors; @property CGFloat rowHeight; @property SEL doubleAction;
+@property (readonly, copy) NSIndexSet *selectedRowIndexes; @property (readonly) NSInteger selectedRow, clickedRow;
+- (void)addTableColumn:(NSTableColumn *)c; - (void)reloadData; - (void)selectRowIndexes:(NSIndexSet *)i byExtendingSelection:(BOOL)e; - (void)selectAll:(id)s; - (void)deselectAll:(id)s;
+- (id)viewAtColumn:(NSInteger)c row:(NSInteger)r makeIfNecessary:(BOOL)m; - (id)makeViewWithIdentifier:(NSString *)i owner:(id)o; - (void)editColumn:(NSInteger)c row:(NSInteger)r withEvent:(NSEvent *)e select:(BOOL)s; - (NSInteger)rowForView:(NSView *)v;
+@end
+@protocol NSBrowserDelegate <NSObject> @optional
+- (id)rootItemForBrowser:(NSBrowser *)b; - (NSInteger)browser:(NSBrowser *)b numberOfChildrenOfItem:(id)i; - (id)browser:(NSBrowser *)b child:(NSInteger)ix ofItem:(id)i; - (BOOL)browser:(NSBrowser *)b isLeafItem:(id)i; - (id)browser:(NSBrowser *)b objectValueForItem:(id)i; - (void)browserSelectionDidChange:(NSBrowser *)b;
+@end
+@interface NSBrowser : NSControl
+@property (assign) id<NSBrowserDelegate> delegate; @property BOOL allowsMultipleSelection, hasHorizontalScroller; @property SEL doubleAction; @property (copy) NSArray<NSIndexPath *> *selectionIndexPaths;
+- (void)loadColumnZero; - (void)reloadColumn:(NSInteger)c; - (id)itemAtIndexPath:(NSIndexPath *)p; - (NSIndexSet *)selectedRowIndexesInColumn:(NSInteger)c;
+@end
+@interface NSControl (FCLineBreak) @property NSLineBreakMode lineBreakMode; @end
+@interface NSIndexPath (FCIndex) + (instancetype)indexPathWithIndex:(NSUInteger)i; @end
+@interface NSDateFormatter (FCRelative) @property BOOL doesRelativeDateFormatting; @end
+@interface NSScrollView (FCScroller) @property BOOL hasVerticalScroller; @end
+@interface NSBezierPath (FCLine) @end
+@interface NSView (FCHidden) @property (getter=isHidden) BOOL hidden; @end
+@interface NSString (FCSize) - (NSSize)sizeWithAttributes:(NSDictionary *)a; @end
+@interface NSDateFormatter (FCStyle) @property NSUInteger dateStyle, timeStyle; @end
+@interface NSIndexSet (FCEnum) - (void)enumerateIndexesUsingBlock:(void (^)(NSUInteger idx, BOOL *stop))b; @end

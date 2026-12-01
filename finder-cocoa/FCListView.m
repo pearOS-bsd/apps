@@ -1,0 +1,71 @@
+/* The list view: AppKit's NSTableView with the Finder's columns (Name, Date Modified, Size, Kind), sorted by a click on a header. */
+#import "FCBrowser.h"
+#import "FCEntry.h"
+
+@interface FCListContent () <NSTableViewDataSource, NSTableViewDelegate, NSTextFieldDelegate>
+@end
+
+@implementation FCListContent
+{ NSScrollView *scroll; NSTableView *table; NSMutableArray<FCEntry *> *entries; NSString *folder; NSString *sortKey; BOOL ascending; NSDateFormatter *dates; }
+@synthesize owner;
+- (instancetype)initWithFrame:(NSRect)f
+{
+	if ((self = [super initWithFrame: f])) {
+		sortKey = @"name"; ascending = YES; dates = [NSDateFormatter new]; dates.dateStyle = NSDateFormatterMediumStyle; dates.timeStyle = NSDateFormatterShortStyle; dates.doesRelativeDateFormatting = YES;
+		scroll = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, f.size.width, f.size.height)]; scroll.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; scroll.hasVerticalScroller = YES; scroll.drawsBackground = NO;
+		table = [[NSTableView alloc] initWithFrame: scroll.bounds]; table.dataSource = self; table.delegate = self; table.allowsMultipleSelection = YES; table.usesAlternatingRowBackgroundColors = YES; table.rowHeight = 24;
+		for (NSArray *c in @[ @[ @"name", @"Name", @280 ], @[ @"modified", @"Date Modified", @180 ], @[ @"size", @"Size", @90 ], @[ @"kind", @"Kind", @160 ] ]) { NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: c[0]]; col.title = c[1]; col.width = [c[2] doubleValue]; col.minWidth = 60; [table addTableColumn: col]; }
+		table.target = self; table.doubleAction = @selector(doubleClicked:); scroll.documentView = table; [self addSubview: scroll]; self.accessibilityLabel = @"list view";
+	}
+	return self;
+}
+- (void)resortEntries
+{
+	NSString *k = sortKey; BOOL asc = ascending;
+	[entries sortUsingComparator: ^NSComparisonResult(FCEntry *a, FCEntry *b) {
+		NSComparisonResult r = NSOrderedSame;
+		if ([k isEqualToString: @"modified"]) r = [a->modified compare: b->modified]; else if ([k isEqualToString: @"size"]) r = a->size < b->size ? NSOrderedAscending : a->size > b->size ? NSOrderedDescending : NSOrderedSame;
+		else if ([k isEqualToString: @"kind"]) r = [[a kindString] localizedStandardCompare: [b kindString]]; else r = [a->name localizedStandardCompare: b->name];
+		if (r == NSOrderedSame) r = [a->name localizedStandardCompare: b->name]; return asc ? r : (NSComparisonResult)-r;
+	}];
+}
+- (void)setFolder:(NSString *)path { folder = [path copy]; entries = nil; [self reload]; }
+- (void)reload
+{
+	NSArray *sel = [self selectedPaths]; entries = [[FCEntry entriesOfFolder: folder showHidden: NO] mutableCopy];
+	for (FCEntry *e in entries) { __weak FCListContent *w = self; [e loadIconPixels: 16 changed: ^{ FCListContent *s = w; [s->table reloadData]; }]; }
+	[self resortEntries]; [table reloadData]; [self selectPaths: sel]; [owner selectionChanged];
+}
+- (NSUInteger)itemCount { return entries.count; }
+- (NSArray<NSString *> *)selectedPaths { NSMutableArray *a = [NSMutableArray array]; [table.selectedRowIndexes enumerateIndexesUsingBlock: ^(NSUInteger i, BOOL *stop) { if (i < entries.count) [a addObject: entries[i]->path]; }]; return a; }
+- (void)selectPaths:(NSArray<NSString *> *)paths { NSMutableIndexSet *s = [NSMutableIndexSet indexSet]; for (NSUInteger i = 0; i < entries.count; i++) if ([paths containsObject: entries[i]->path]) [s addIndex: i]; [table selectRowIndexes: s byExtendingSelection: NO]; }
+- (void)selectAll { [table selectAll: nil]; }
+- (void)deselectAll { [table deselectAll: nil]; }
+- (void)beginRename
+{
+	NSInteger r = table.selectedRow; if (r < 0) return; NSTableCellView *cv = [table viewAtColumn: 0 row: r makeIfNecessary: YES]; cv.textField.editable = YES; cv.textField.delegate = self; [table editColumn: 0 row: r withEvent: nil select: YES];
+}
+- (void)controlTextDidEndEditing:(NSNotification *)n
+{
+	NSTextField *tf = n.object; NSInteger r = [table rowForView: tf]; if (r < 0 || r >= (NSInteger)entries.count) return; FCEntry *e = entries[r]; NSString *to = FCRenamePath(e->path, tf.stringValue); tf.editable = NO; if (to) { e->path = to; e->name = tf.stringValue; }
+	[self reload];
+}
+- (void)doubleClicked:(id)s { NSInteger r = table.clickedRow; if (r >= 0 && r < (NSInteger)entries.count) [owner openItem: entries[r]->path]; }
+- (NSInteger)numberOfRowsInTableView:(NSTableView *)t { return (NSInteger)entries.count; }
+- (NSView *)tableView:(NSTableView *)t viewForTableColumn:(NSTableColumn *)c row:(NSInteger)row
+{
+	FCEntry *e = entries[row]; NSString *id_ = c.identifier; NSTableCellView *cv = [t makeViewWithIdentifier: id_ owner: self];
+	if (!cv) {
+		cv = [[NSTableCellView alloc] initWithFrame: NSMakeRect(0, 0, c.width, 24)]; cv.identifier = id_; NSTextField *tf = [[NSTextField alloc] initWithFrame: NSZeroRect]; tf.bordered = NO; tf.drawsBackground = NO; tf.editable = NO; tf.font = [NSFont systemFontOfSize: 13]; tf.lineBreakMode = NSLineBreakByTruncatingMiddle;
+		if ([id_ isEqualToString: @"name"]) { NSImageView *iv = [[NSImageView alloc] initWithFrame: NSMakeRect(6, 4, 16, 16)]; [cv addSubview: iv]; cv.imageView = iv; tf.frame = NSMakeRect(28, 3, c.width - 32, 18); } else { tf.frame = NSMakeRect(2, 3, c.width - 4, 18); tf.textColor = NSColor.secondaryLabelColor; if ([id_ isEqualToString: @"size"]) tf.alignment = NSTextAlignmentRight; }
+		tf.autoresizingMask = NSViewWidthSizable; [cv addSubview: tf]; cv.textField = tf;
+	}
+	if ([id_ isEqualToString: @"name"]) { cv.textField.stringValue = e->name; cv.imageView.image = e->icon; }
+	else if ([id_ isEqualToString: @"modified"]) cv.textField.stringValue = e->modified ? [dates stringFromDate: e->modified] : @"--";
+	else if ([id_ isEqualToString: @"size"]) cv.textField.stringValue = FCPathIsFolderLike(e->path) ? @"--" : FCSizeString(e->size);
+	else cv.textField.stringValue = [e kindString];
+	return cv;
+}
+- (void)tableView:(NSTableView *)t didClickTableColumn:(NSTableColumn *)c { NSString *k = c.identifier; if ([k isEqualToString: sortKey]) ascending = !ascending; else { sortKey = k; ascending = YES; } NSArray *sel = [self selectedPaths]; [self resortEntries]; [table reloadData]; [self selectPaths: sel]; }
+- (void)tableViewSelectionDidChange:(NSNotification *)n { [owner selectionChanged]; }
+@end

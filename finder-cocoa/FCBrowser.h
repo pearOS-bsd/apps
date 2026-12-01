@@ -2,7 +2,8 @@
 #import "FCCommon.h"
 @class FCBrowser;
 
-@interface FCIconContent : NSView
+/* what a folder's view (icons, list, columns, gallery) offers the window */
+@protocol FCFolderContent <NSObject>
 @property (weak) FCBrowser *owner;
 - (void)setFolder:(NSString *)path;
 - (void)reload;
@@ -13,6 +14,10 @@
 - (void)selectAll;
 - (void)deselectAll;
 @end
+@interface FCIconContent : NSView <FCFolderContent> @end
+@interface FCListContent : NSView <FCFolderContent> @end
+@interface FCColumnContent : NSView <FCFolderContent> @end
+@interface FCGalleryContent : NSView <FCFolderContent> @end
 
 @interface FCSidebar : NSVisualEffectView
 @property (weak) FCBrowser *owner;
@@ -21,6 +26,13 @@
 
 @interface FCBrowser : NSObject <NSWindowDelegate, NSToolbarDelegate, FCContext>
 - (void)dumpLayers;
+- (void)setViewMode:(NSInteger)m;
+- (void)toggleStatusBar;
+- (void)toggleSidebar;
+- (void)togglePathBar;
+- (BOOL)statusBarShown;
+- (BOOL)pathBarShown;
+- (BOOL)sidebarIsShown;
 @property (readonly) NSWindow *window;
 @property (readonly, copy) NSString *folder;
 + (FCBrowser *)browserForFolder:(NSString *)path;
@@ -32,4 +44,8 @@
 - (void)goEnclosing;
 - (void)openItem:(NSString *)path;
 - (void)selectionChanged;
+@end
+
+@interface FCPathBar : NSView
+- (void)setFolder:(NSString *)path owner:(FCBrowser *)b;
 @end

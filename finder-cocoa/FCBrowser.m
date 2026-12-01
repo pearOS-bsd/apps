@@ -12,7 +12,7 @@ static NSMutableArray *gBrowsers;
 static NSString *const kBack = @"back", *const kViews = @"views", *const kShare = @"share", *const kTags = @"tags", *const kSearch = @"search", *const kTitle = @"title";
 
 @implementation FCBrowser
-{ NSWindow *window; NSString *folder; NSMutableArray<NSString *> *back, *forward; NSSegmentedControl *navControl, *viewControl; FCIconContent *icons; NSTextField *status; NSView *container; FCSidebar *sidebar; NSInteger viewMode; dispatch_source_t watch; }
+{ NSWindow *window; NSString *folder; NSMutableArray<NSString *> *back, *forward; NSSegmentedControl *navControl, *viewControl; NSView<FCFolderContent> *content; NSTextField *status; NSView *pathBar; BOOL statusShown, pathShown, sidebarShown; NSView *container; FCSidebar *sidebar; NSInteger viewMode; dispatch_source_t watch; }
 @synthesize window = window, folder = folder;
 
 + (FCBrowser *)browserForFolder:(NSString *)path
@@ -36,9 +36,9 @@ extern NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey);
 	NSView *root = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 920, 436)]; root.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
 	sidebar = [[FCSidebar alloc] initWithFrame: NSMakeRect(0, 0, 200, 436)]; sidebar.owner = self; sidebar.autoresizingMask = NSViewHeightSizable;
 	container = [[NSView alloc] initWithFrame: NSMakeRect(200, 0, 720, 436)]; container.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-	icons = [[FCIconContent alloc] initWithFrame: NSMakeRect(0, 28, 720, 408)]; icons.owner = self; icons.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+	statusShown = YES; sidebarShown = YES; content = [self makeContent: 0]; content.frame = NSMakeRect(0, 28, 720, 408); content.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
 	status = [[NSTextField alloc] initWithFrame: NSMakeRect(0, 5, 720, 18)]; status.alignment = NSTextAlignmentCenter; status.font = [NSFont systemFontOfSize: 11 weight: NSFontWeightRegular]; status.autoresizingMask = NSViewWidthSizable; status.editable = NO; status.bordered = NO; status.drawsBackground = NO; status.textColor = [NSColor secondaryLabelColor];
-	[container addSubview: icons]; [container addSubview: status]; [root addSubview: sidebar]; [root addSubview: container]; window.contentView = root;
+	[container addSubview: content]; [container addSubview: status]; [root addSubview: sidebar]; [root addSubview: container]; window.contentView = root;
 }
 
 /* ---- navigation ---- */
@@ -46,7 +46,27 @@ extern NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey);
 {
 	if (push && folder && ![folder isEqualToString: path]) { [back addObject: folder]; [forward removeAllObjects]; }
 	folder = [path copy]; window.title = folder.lastPathComponent.length ? folder.lastPathComponent : @"Macintosh HD"; window.representedFilename = folder;
-	[icons setFolder: folder]; [sidebar setCurrent: folder]; [self updateStatus]; [self watchFolder]; [self updateNav];
+	[content setFolder: folder]; [sidebar setCurrent: folder]; if (pathShown) [(FCPathBar *)pathBar setFolder: folder owner: self]; [self updateStatus]; [self watchFolder]; [self updateNav];
+}
+- (NSView<FCFolderContent> *)makeContent:(NSInteger)mode
+{
+	NSView<FCFolderContent> *v = mode == 1 ? [[FCListContent alloc] initWithFrame: NSZeroRect] : mode == 2 ? [[FCColumnContent alloc] initWithFrame: NSZeroRect] : mode == 3 ? [[FCGalleryContent alloc] initWithFrame: NSZeroRect] : [[FCIconContent alloc] initWithFrame: NSZeroRect];
+	v.owner = self; return v;
+}
+- (void)setViewMode:(NSInteger)m
+{
+	if (m == viewMode && content) return; viewMode = m; viewControl.selectedSegment = m; NSArray *sel = [content selectedPaths]; NSRect fr = content.frame; NSUInteger mask = content.autoresizingMask; [content removeFromSuperview];
+	content = [self makeContent: m]; content.frame = fr; content.autoresizingMask = mask; [container addSubview: content]; [content setFolder: folder]; [content selectPaths: sel]; [self updateStatus]; [window makeFirstResponder: content];
+}
+- (void)toggleStatusBar { statusShown = !statusShown; status.hidden = !statusShown; [self relayout]; }
+- (void)toggleSidebar { sidebarShown = !sidebarShown; [self relayout]; }
+- (void)togglePathBar { pathShown = !pathShown; if (pathShown && !pathBar) { pathBar = [[FCPathBar alloc] initWithFrame: NSMakeRect(0, 0, 720, 24)]; pathBar.autoresizingMask = NSViewWidthSizable; [container addSubview: pathBar]; } pathBar.hidden = !pathShown; [(FCPathBar *)pathBar setFolder: folder owner: self]; [self relayout]; }
+- (BOOL)statusBarShown { return statusShown; } - (BOOL)pathBarShown { return pathShown; } - (BOOL)sidebarIsShown { return sidebarShown; }
+- (void)relayout
+{
+	NSRect b = container.superview.bounds; CGFloat sw = sidebarShown ? 200 : 0; sidebar.hidden = !sidebarShown; sidebar.frame = NSMakeRect(0, 0, sw, b.size.height); container.frame = NSMakeRect(sw, 0, b.size.width - sw, b.size.height);
+	CGFloat bottom = 0; if (pathShown) { pathBar.frame = NSMakeRect(0, 0, container.bounds.size.width, 24); bottom += 24; } if (statusShown) { status.frame = NSMakeRect(0, bottom + 5, container.bounds.size.width, 18); bottom += 28; }
+	content.frame = NSMakeRect(0, bottom, container.bounds.size.width, container.bounds.size.height - bottom);
 }
 - (void)updateNav { [navControl setEnabled: back.count > 0 forSegment: 0]; [navControl setEnabled: forward.count > 0 forSegment: 1]; }
 - (void)goBack { if (!back.count) return; NSString *p = back.lastObject; [back removeLastObject]; [forward addObject: folder]; [self navigateTo: p history: NO]; }
@@ -55,7 +75,7 @@ extern NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey);
 - (void)openItem:(NSString *)path { if (FCPathIsFolderLike(path)) [self navigateTo: path history: YES]; else [[FCController shared] openPath: path]; }
 - (void)updateStatus
 {
-	NSUInteger n = icons.itemCount, sel = [icons selectedPaths].count; NSDictionary *fs = [[NSFileManager defaultManager] attributesOfFileSystemForPath: folder error: NULL]; unsigned long long free = [fs[NSFileSystemFreeSize] unsignedLongLongValue];
+	NSUInteger n = content.itemCount, sel = [content selectedPaths].count; NSDictionary *fs = [[NSFileManager defaultManager] attributesOfFileSystemForPath: folder error: NULL]; unsigned long long free = [fs[NSFileSystemFreeSize] unsignedLongLongValue];
 	status.stringValue = sel ? [NSString stringWithFormat: @"%lu of %lu selected", (unsigned long)sel, (unsigned long)n] : [NSString stringWithFormat: @"%lu item%@, %@ available", (unsigned long)n, n == 1 ? @"" : @"s", FCSizeString(free)];
 }
 - (void)selectionChanged { [self updateStatus]; [[FCController shared] contextChanged]; }
@@ -63,7 +83,7 @@ extern NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey);
 {
 	if (watch) { dispatch_source_cancel(watch); watch = nil; } int fd = open(folder.fileSystemRepresentation, O_EVTONLY); if (fd < 0) return;
 	watch = dispatch_source_create(DISPATCH_SOURCE_TYPE_VNODE, fd, DISPATCH_VNODE_WRITE | DISPATCH_VNODE_DELETE | DISPATCH_VNODE_RENAME, dispatch_get_main_queue());
-	__weak FCBrowser *w = self; dispatch_source_set_event_handler(watch, ^{ FCBrowser *s = w; if (s) { [s->icons reload]; [s updateStatus]; } }); dispatch_source_set_cancel_handler(watch, ^{ close(fd); }); dispatch_resume(watch);
+	__weak FCBrowser *w = self; dispatch_source_set_event_handler(watch, ^{ FCBrowser *s = w; if (s) { [s->content reload]; [s updateStatus]; } }); dispatch_source_set_cancel_handler(watch, ^{ close(fd); }); dispatch_resume(watch);
 }
 /* a debugging aid (/tmp/finder-debug): the layer tree of the window's content, to compare what AppKit builds on a Mac and on pearOS */
 static void DumpLayer(id layer, int depth)
@@ -95,14 +115,14 @@ static void DumpLayer(id layer, int depth)
 	return it;
 }
 - (void)navClicked:(NSSegmentedControl *)c { if (c.selectedSegment == 0) [self goBack]; else [self goForward]; }
-- (void)viewClicked:(NSSegmentedControl *)c { viewMode = c.selectedSegment; }
+- (void)viewClicked:(NSSegmentedControl *)c { [self setViewMode: c.selectedSegment]; }
 
 /* ---- FCContext ---- */
-- (NSArray<NSString *> *)selectedPaths { return [icons selectedPaths]; }
+- (NSArray<NSString *> *)selectedPaths { return [content selectedPaths]; }
 - (NSString *)targetFolder { return folder; }
-- (void)selectPaths:(NSArray<NSString *> *)paths { [icons selectPaths: paths]; [self updateStatus]; }
-- (void)reloadContents { [icons reload]; [self updateStatus]; }
-- (void)beginRename { [icons beginRename]; }
-- (void)selectAllItems { [icons selectAll]; [self updateStatus]; }
-- (void)deselectAllItems { [icons deselectAll]; [self updateStatus]; }
+- (void)selectPaths:(NSArray<NSString *> *)paths { [content selectPaths: paths]; [self updateStatus]; }
+- (void)reloadContents { [content reload]; [self updateStatus]; }
+- (void)beginRename { [content beginRename]; }
+- (void)selectAllItems { [content selectAll]; [self updateStatus]; }
+- (void)deselectAllItems { [content deselectAll]; [self updateStatus]; }
 @end

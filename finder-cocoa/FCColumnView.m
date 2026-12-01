@@ -1,0 +1,42 @@
+/* The column view: AppKit's NSBrowser (item based: the items are paths), a column per folder and a preview of the file at the end. */
+#import "FCBrowser.h"
+#import "FCEntry.h"
+
+@interface FCColumnContent () <NSBrowserDelegate>
+@end
+
+@implementation FCColumnContent
+{ NSBrowser *browser; NSString *folder; NSMutableDictionary<NSString *, NSArray *> *kids; NSMutableDictionary<NSString *, NSImage *> *icons; }
+@synthesize owner;
+- (instancetype)initWithFrame:(NSRect)f
+{
+	if ((self = [super initWithFrame: f])) {
+		kids = [NSMutableDictionary dictionary]; icons = [NSMutableDictionary dictionary];
+		browser = [[NSBrowser alloc] initWithFrame: NSMakeRect(0, 0, f.size.width, f.size.height)]; browser.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; browser.delegate = self; browser.allowsMultipleSelection = YES; browser.hasHorizontalScroller = YES;
+		browser.target = self; browser.doubleAction = @selector(doubleClicked:); [self addSubview: browser]; self.accessibilityLabel = @"column view";
+	}
+	return self;
+}
+- (void)setFolder:(NSString *)path { folder = [path copy]; [kids removeAllObjects]; [browser loadColumnZero]; }
+- (void)reload { [kids removeAllObjects]; [browser reloadColumn: 0]; }
+- (NSUInteger)itemCount { NSArray *k = [self childrenOf: [browser selectedRowIndexesInColumn: 0].count ? nil : folder]; return k.count; }
+- (NSArray *)childrenOf:(NSString *)dir
+{
+	NSArray *c = kids[dir]; if (c) return c; NSMutableArray *a = [NSMutableArray array];
+	for (NSString *n in [[[NSFileManager defaultManager] contentsOfDirectoryAtPath: dir error: NULL] sortedArrayUsingSelector: @selector(localizedStandardCompare:)]) if (![n hasPrefix: @"."]) [a addObject: [dir stringByAppendingPathComponent: n]];
+	kids[dir] = a; return a;
+}
+- (NSArray<NSString *> *)selectedPaths { NSMutableArray *a = [NSMutableArray array]; for (NSIndexPath *ip in browser.selectionIndexPaths) { id item = [browser itemAtIndexPath: ip]; if ([item isKindOfClass: [NSString class]]) [a addObject: item]; } return a; }
+- (void)selectPaths:(NSArray<NSString *> *)paths { NSMutableArray *ips = [NSMutableArray array]; for (NSString *p in paths) { NSArray *c = [self childrenOf: p.stringByDeletingLastPathComponent]; NSUInteger i = [c indexOfObject: p]; if (i != NSNotFound && [p.stringByDeletingLastPathComponent isEqualToString: folder]) [ips addObject: [NSIndexPath indexPathWithIndex: i]]; } if (ips.count) browser.selectionIndexPaths = ips; }
+- (void)beginRename { }
+- (void)selectAll { }
+- (void)deselectAll { browser.selectionIndexPaths = @[]; }
+- (void)doubleClicked:(id)s { for (NSString *p in [self selectedPaths]) [owner openItem: p]; }
+/* the delegate: the root is the window's folder; a child is a path; a folder is not a leaf */
+- (id)rootItemForBrowser:(NSBrowser *)b { return folder; }
+- (NSInteger)browser:(NSBrowser *)b numberOfChildrenOfItem:(id)item { return (NSInteger)[self childrenOf: item].count; }
+- (id)browser:(NSBrowser *)b child:(NSInteger)index ofItem:(id)item { return [self childrenOf: item][index]; }
+- (BOOL)browser:(NSBrowser *)b isLeafItem:(id)item { return !FCPathIsFolderLike(item); }
+- (id)browser:(NSBrowser *)b objectValueForItem:(id)item { return [item lastPathComponent]; }
+- (void)browserSelectionDidChange:(NSBrowser *)b { [owner selectionChanged]; }
+@end

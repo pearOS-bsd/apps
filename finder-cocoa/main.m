@@ -22,7 +22,7 @@ static FCController *gShared;
 	[dc addObserver: self selector: @selector(dockReopen:) name: @"com.wsbsd.dock.reopen" object: nil];
 	[dc addObserver: self selector: @selector(finderOpen:) name: @"com.wsbsd.finder.open" object: nil];
 	/* a test aid: a path written to /tmp/finder-open opens a window on it (the Finder's own commands over a VNC session are hard to drive) */
-	[NSTimer scheduledTimerWithTimeInterval: 1 repeats: YES block: ^(NSTimer *t) { NSString *p = [NSString stringWithContentsOfFile: @"/tmp/finder-open" encoding: NSUTF8StringEncoding error: NULL]; if (p.length) { [[NSFileManager defaultManager] removeItemAtPath: @"/tmp/finder-open" error: NULL]; [self openFolder: [p stringByTrimmingCharactersInSet: NSCharacterSet.whitespaceAndNewlineCharacterSet]]; } }];
+	[NSTimer scheduledTimerWithTimeInterval: 1 repeats: YES block: ^(NSTimer *t) { NSString *p = [NSString stringWithContentsOfFile: @"/tmp/finder-open" encoding: NSUTF8StringEncoding error: NULL]; if (p.length) { [[NSFileManager defaultManager] removeItemAtPath: @"/tmp/finder-open" error: NULL]; NSArray *parts = [[p stringByTrimmingCharactersInSet: NSCharacterSet.whitespaceAndNewlineCharacterSet] componentsSeparatedByString: @"\n"]; [self openFolder: parts[0]]; if (parts.count > 1) [[FCBrowser frontBrowser] setViewMode: [parts[1] integerValue]]; } }];       /* "PATH" or "PATH\nMODE" (0 icons, 1 list, 2 columns, 3 gallery) */
 	const char *open_ = getenv("FINDER_OPEN"); if (open_) [self openFolder: @(open_)];       /* a test: a window on this folder at launch */
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)a { return NO; }
@@ -45,6 +45,10 @@ static FCController *gShared;
 	if (a == @selector(cmdOpen:) || a == @selector(cmdRename:) || a == @selector(cmdGetInfo:) || a == @selector(cmdDuplicate:) || a == @selector(cmdMakeAlias:) || a == @selector(cmdTrash:) || a == @selector(cmdCopy:) || a == @selector(cmdCopyPathname:) || a == @selector(cmdQuickLook:) || a == @selector(cmdDeleteImmediately:) || a == @selector(cmdCut:)) return n > 0;
 	if (a == @selector(cmdRename:)) return n == 1;
 	if (a == @selector(cmdPaste:) || a == @selector(cmdMoveHere:)) return [NSPasteboard.generalPasteboard canReadObjectForClasses: @[ [NSURL class] ] options: @{ NSPasteboardURLReadingFileURLsOnlyKey: @YES }];
+	if (a == @selector(cmdToggleSidebar:)) { FCBrowser *f = [FCBrowser frontBrowser]; item.title = f.sidebarIsShown ? @"Hide Sidebar" : @"Show Sidebar"; return f != nil; }
+	if (a == @selector(cmdToggleStatusBar:)) { FCBrowser *f = [FCBrowser frontBrowser]; item.title = f.statusBarShown ? @"Hide Status Bar" : @"Show Status Bar"; return f != nil; }
+	if (a == @selector(cmdTogglePathBar:)) { FCBrowser *f = [FCBrowser frontBrowser]; item.title = f.pathBarShown ? @"Hide Path Bar" : @"Show Path Bar"; return f != nil; }
+	if (a == @selector(cmdViewIcons:) || a == @selector(cmdViewList:) || a == @selector(cmdViewColumns:) || a == @selector(cmdViewGallery:) || a == @selector(cmdBack:) || a == @selector(cmdForward:) || a == @selector(cmdEnclosing:)) return [FCBrowser frontBrowser] != nil;
 	if (a == @selector(cmdSnapToGrid:)) { item.state = FCTheDesktopView().snapToGrid ? NSControlStateValueOn : NSControlStateValueOff; return c == FCTheDesktopView(); }
 	if (a == @selector(cmdSortNone:) || a == @selector(cmdSortName:) || a == @selector(cmdSortKind:) || a == @selector(cmdSortModified:) || a == @selector(cmdSortCreated:) || a == @selector(cmdSortSize:) || a == @selector(cmdCleanUp:) || a == @selector(cmdCleanUpName:) || a == @selector(cmdCleanUpKind:) || a == @selector(cmdCleanUpModified:) || a == @selector(cmdCleanUpSize:)) return c == FCTheDesktopView();
 	return YES;
@@ -109,6 +113,13 @@ static FCController *gShared;
 
 /* ---- Go ---- */
 - (void)goTo:(NSString *)p { FCBrowser *b = [FCBrowser frontBrowser]; if (b) { [b navigateTo: p history: YES]; [b.window makeKeyAndOrderFront: nil]; } else [self openFolder: p]; }
+- (void)cmdViewIcons:(id)s { [[FCBrowser frontBrowser] setViewMode: 0]; }
+- (void)cmdViewList:(id)s { [[FCBrowser frontBrowser] setViewMode: 1]; }
+- (void)cmdViewColumns:(id)s { [[FCBrowser frontBrowser] setViewMode: 2]; }
+- (void)cmdViewGallery:(id)s { [[FCBrowser frontBrowser] setViewMode: 3]; }
+- (void)cmdToggleSidebar:(id)s { [[FCBrowser frontBrowser] toggleSidebar]; }
+- (void)cmdToggleStatusBar:(id)s { [[FCBrowser frontBrowser] toggleStatusBar]; }
+- (void)cmdTogglePathBar:(id)s { [[FCBrowser frontBrowser] togglePathBar]; }
 - (void)cmdBack:(id)s { [[FCBrowser frontBrowser] goBack]; }
 - (void)cmdForward:(id)s { [[FCBrowser frontBrowser] goForward]; }
 - (void)cmdEnclosing:(id)s { [[FCBrowser frontBrowser] goEnclosing]; }
