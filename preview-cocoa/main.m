@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause
 /*
- * Preview.app for pearOS: a Mach-O AppKit program that shows images and PDF documents, one titled window per file (Apple's AppKit: NSImageView; PDFKit: PDFView).
+ * Preview.app for pearOS: a Mach-O AppKit program that shows images and PDF documents, one titled window per file (Apple's AppKit: NSImageView; PDFKit: PDFDocument and PDFPage).
  *   Preview [FILE ...]          the files given and those AppKit asks to open (application:openFile:) are shown; File > Open (Command-O) asks for more
  * AppKit and PDFKit are loaded at run time (the build has no Mac SDK), so classes are looked up by name and messages sent through objc_msgSend, as in Spotlight (../spotlight-cocoa).
  * PREVIEW_TRACE=1 writes what was opened and where its window is to stderr.
@@ -16,6 +16,7 @@
 #define MSG(ret, ...) ((ret (*)(__VA_ARGS__))objc_msgSend)
 #define CLS(n) NSClassFromString(@n)
 #define SEL_(n) sel_registerName(n)
+extern void objc_msgSend_stret(void);	/* x86_64: a CGRect comes back through memory */
 
 enum { STYLE = 1 | 2 | 4 | 8 /* titled, closable, miniaturizable, resizable */ };
 static id gApp;
@@ -79,25 +80,82 @@ static void show(NSString *path, id content, CGSize size)
 	trace([NSString stringWithFormat: @"opened %@ (%.0f x %.0f) in a window %.0f x %.0f", path.lastPathComponent, size.width, size.height, w, h]);
 }
 
+/*
+ * A PDF: its pages (PDFKit's PDFPage) drawn into bitmaps on the processor, one under the other in a scroll view.  PDFView is not used: it draws through Metal, which the image has only with the
+ * helper started by hand, and then the page stayed white (without it the program died).
+ */
+static id pageImage(id page, CGFloat *width, CGFloat *height)
+{
+	CGRect box = ((CGRect (*)(id, SEL, long))objc_msgSend_stret)(page, SEL_("boundsForBox:"), 0 /* media box */);
+	CGFloat scale = 2, w = box.size.width > 0 ? box.size.width : 612, h = box.size.height > 0 ? box.size.height : 792;
+	CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+	CGContextRef c = CGBitmapContextCreate(NULL, (size_t)(w * scale), (size_t)(h * scale), 8, 0, cs, kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
+
+	CGColorSpaceRelease(cs);
+	if (c == NULL) return nil;
+	CGContextSetRGBFillColor(c, 1, 1, 1, 1);
+	CGContextFillRect(c, CGRectMake(0, 0, w * scale, h * scale));
+	CGContextScaleCTM(c, scale, scale);
+	MSG(void, id, SEL, long, CGContextRef)(page, SEL_("drawWithBox:toContext:"), 0, c);
+	CGImageRef cg = CGBitmapContextCreateImage(c);
+	CGContextRelease(c);
+	if (cg == NULL) return nil;
+	id image = MSG(id, id, SEL, CGImageRef, CGSize)([CLS("NSImage") alloc], SEL_("initWithCGImage:size:"), cg, CGSizeMake(w, h));
+	CGImageRelease(cg);
+	*width = w; *height = h;
+	return image;
+}
+
+static BOOL showPDF(NSString *path, id doc, NSUInteger n)
+{
+	enum { GAP = 8, MAXPAGES = 200 };
+	NSMutableArray *views = [NSMutableArray array];
+	CGFloat total = 0, widest = 0, first = 0;
+
+	for (NSUInteger i = 0; i < n && i < MAXPAGES; i++) {
+		CGFloat w = 0, h = 0;
+		id image = pageImage(MSG(id, id, SEL, NSUInteger)(doc, SEL_("pageAtIndex:"), i), &w, &h);
+
+		if (!image) continue;
+		id view = MSG(id, id, SEL, CGRect)([CLS("NSImageView") alloc], SEL_("initWithFrame:"), CGRectMake(0, 0, w, h));
+		MSG(void, id, SEL, id)(view, SEL_("setImage:"), image);
+		MSG(void, id, SEL, long)(view, SEL_("setImageScaling:"), 3 /* proportionally up or down */);
+		[views addObject: view];
+		if (first == 0) first = h;
+		total += h + (total > 0 ? GAP : 0);
+		widest = MAX(widest, w);
+	}
+	if (views.count == 0) return NO;
+	/* the first page at the top: the document view is not flipped, so the pages are placed from its top edge down */
+	id column = MSG(id, id, SEL, CGRect)([CLS("NSView") alloc], SEL_("initWithFrame:"), CGRectMake(0, 0, widest, total));
+	CGFloat y = total;
+	for (id view in views) {
+		CGRect f = ((CGRect (*)(id, SEL))objc_msgSend_stret)(view, SEL_("frame"));
+		y -= f.size.height;
+		MSG(void, id, SEL, CGRect)(view, SEL_("setFrame:"), CGRectMake((widest - f.size.width) / 2, y, f.size.width, f.size.height));
+		MSG(void, id, SEL, id)(column, SEL_("addSubview:"), view);
+		y -= GAP;
+	}
+	id scroll = MSG(id, id, SEL, CGRect)([CLS("NSScrollView") alloc], SEL_("initWithFrame:"), CGRectMake(0, 0, widest, first));
+	MSG(void, id, SEL, BOOL)(scroll, SEL_("setHasVerticalScroller:"), YES);
+	MSG(void, id, SEL, id)(scroll, SEL_("setDocumentView:"), column);
+	trace([NSString stringWithFormat: @"%@: %lu pages drawn", path.lastPathComponent, (unsigned long)views.count]);
+	show(path, scroll, CGSizeMake(widest, first));
+	MSG(void, id, SEL, CGPoint)(column, SEL_("scrollPoint:"), CGPointMake(0, total));	/* to the top of the first page */
+	return YES;
+}
+
 static BOOL openFile(NSString *path)
 {
 	trace([NSString stringWithFormat: @"opening %@", path]);
 	NSString *full = path.isAbsolutePath ? path : [[[NSFileManager defaultManager] currentDirectoryPath] stringByAppendingPathComponent: path];
 
 	if ([full.pathExtension.lowercaseString isEqualToString: @"pdf"]) {
-		Class V = CLS("PDFView"), D = CLS("PDFDocument");
+		Class D = CLS("PDFDocument");
 		id doc = D ? MSG(id, id, SEL, id)([D alloc], SEL_("initWithURL:"), [NSURL fileURLWithPath: full]) : nil;
-		if (V && doc) {
-			id view = MSG(id, id, SEL, CGRect)([V alloc], SEL_("initWithFrame:"), CGRectMake(0, 0, 612, 792));
-			MSG(void, id, SEL, id)(view, SEL_("setDocument:"), doc);
-			MSG(void, id, SEL, BOOL)(view, SEL_("setAutoScales:"), YES);
-			/* PDFKit's text recognition of the page (Live Text) ends in an illegal instruction inside TextRecognition on pearOS: off until that is understood */
-			if (class_respondsToSelector(V, SEL_("setDocumentAnalysisEnabled:"))) MSG(void, id, SEL, BOOL)(view, SEL_("setDocumentAnalysisEnabled:"), NO);
-			trace([NSString stringWithFormat: @"%@: %lu pages", full.lastPathComponent, (unsigned long)MSG(NSUInteger, id, SEL)(doc, SEL_("pageCount"))]);
-			show(full, view, CGSizeMake(612, 792));
-			return YES;
-		}
-		trace(V && D ? @"the PDF document could not be read" : @"PDFKit is not there");
+		NSUInteger n = doc ? MSG(NSUInteger, id, SEL)(doc, SEL_("pageCount")) : 0;
+		if (n > 0) return showPDF(full, doc, n);
+		trace(D ? @"the PDF document could not be read" : @"PDFKit is not there");
 	}
 	id image = MSG(id, id, SEL, id)([CLS("NSImage") alloc], SEL_("initWithContentsOfFile:"), full);
 	trace(image ? @"image object made" : @"no image object");
