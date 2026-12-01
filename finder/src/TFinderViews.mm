@@ -432,7 +432,7 @@ static CGFloat TFDeskTab(const CGFloat *t, CGFloat text) { int i = (int)lround(t
 		if (sel && desktop) { NSBezierPath *ring = [NSBezierPath bezierPathWithRoundedRect: NSInsetRect(ir, -3, -3) xRadius: 8 yRadius: 8]; [ring setLineWidth: 2]; [TFRGB(77, 77, 84) setStroke]; [ring stroke]; }       /* the desktop: a 2 pt ring 72 x 72 round the 64 pt icon, no fill (Mac AX + pixels) */
 		else if (sel) FillRound(NSInsetRect(ir, -4, -4), 6, TFDark() ? (key ? TFRGBA(255, 255, 255, 0.14) : TFRGB(52, 52, 52)) : TFRGBA(0, 0, 0, 0.09));
 		NSImage *thumb = _showPreview ? Thumb(it[@"path"]) : nil;
-		if (thumb) { NSSize z = [thumb size]; CGFloat k = MIN(_isz / z.width, _isz / z.height); NSRect tr = NSMakeRect(NSMidX(ir) - z.width * k / 2, NSMidY(ir) - z.height * k / 2, z.width * k, z.height * k); [TFRGBA(0, 0, 0, 0.35) setFill]; NSRectFill(NSOffsetRect(tr, 0, 1)); [thumb drawInRect: tr fromRect: NSZeroRect operation: NSCompositeSourceOver fraction: 1]; }
+		if (thumb) { NSSize z = [thumb size]; CGFloat k = MIN(_isz / z.width, _isz / z.height); NSRect tr = NSMakeRect(NSMidX(ir) - z.width * k / 2, NSMidY(ir) - z.height * k / 2, z.width * k, z.height * k); [TFRGBA(0, 0, 0, 0.35) setFill]; NSRectFill(NSOffsetRect(tr, 0, 1)); DrawUpright(thumb, tr); }
 		else TFDrawIcon(it[@"path"], ir);
 		NSArray *lines = it[@"lines"]; if (!lines) { lines = WrapLabel(it[@"name"], lab, [self cw] - 6.5, 2); it[@"lines"] = lines; }
 		CGFloat y = c.origin.y + (desktop ? 4 + _isz + 6 + _isz / 16.0 + 0.375 * _textSize : 17 + _isz); CGFloat lh = 16;      /* the desktop's first line: its ascenders start 6 + size / 16 under the icon (Mac, size 16..128), centre 0.375 of the text size lower */
