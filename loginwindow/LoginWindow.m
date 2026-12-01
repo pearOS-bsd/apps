@@ -45,12 +45,6 @@ static NSArray *Accounts(void)
 }
 @end
 /* a text drawn directly in a colour with alpha (the label cells of the theme draw their text opaque) */
-/* the content view of the clock's window: erases what was drawn before (the window is clear, so the old digits stayed under the new ones: 18:46 over 18:47) */
-@interface LWClear : NSView @end
-@implementation LWClear
-- (BOOL)isOpaque { return NO; }
-- (void)drawRect:(NSRect)r { NSRectFillUsingOperation(r, NSCompositeClear); }
-@end
 @interface LWText : NSView { @public NSString *text; NSFont *font; NSColor *color; } @end
 @implementation LWText
 - (void)drawRect:(NSRect)d { NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init]; [ps setAlignment: NSCenterTextAlignment]; NSDictionary *at = @{ NSFontAttributeName: font, NSForegroundColorAttributeName: color, NSParagraphStyleAttributeName: ps }; NSSize z = [text sizeWithAttributes: at]; [text drawInRect: NSMakeRect(0, ([self bounds].size.height - z.height) / 2, [self bounds].size.width, z.height) withAttributes: at]; }
@@ -95,7 +89,7 @@ static NSArray *Accounts(void)
 - (void)keyDown:(NSEvent *)e { if (!(nav && [nav keyNav: e])) [super keyDown: e]; }       /* the arrow keys choose an account, Return takes it, Escape goes back to the accounts */
 @end
 
-@interface LWController : NSObject { NSWindow *win, *back, *clockWin; NSArray *accounts; NSInteger chosen, focus; LWSecure *pw; LWPill *pill; LWText *dateL, *timeL; NSTextField *msg; NSMutableArray *faces, *names; BOOL lock; CGFloat sc; NSRect sf; }
+@interface LWController : NSObject { NSWindow *win, *back, *clockWin; NSString *clockShown; NSArray *accounts; NSInteger chosen, focus; LWSecure *pw; LWPill *pill; LWText *dateL, *timeL; NSTextField *msg; NSMutableArray *faces, *names; BOOL lock; CGFloat sc; NSRect sf; }
 - (instancetype)initLock:(NSString *)user;
 - (void)show;
 @end
@@ -110,6 +104,17 @@ static NSArray *Accounts(void)
 - (NSRect)rectCX:(CGFloat)cx cy:(CGFloat)cy w:(CGFloat)w h:(CGFloat)h { return NSMakeRect(cx * sc * 1.0 - w * sc / 2 + (sf.size.width - 1920 * sc) / 2, sf.size.height - cy * sc - h * sc / 2, w * sc, h * sc); }
 /* the screen changed size (a display reconfiguration): the windows are made again for the new size */
 - (void)screenChanged:(NSNotification *)n { [win orderOut: nil]; [back orderOut: nil]; [clockWin orderOut: nil]; [self show]; }
+/* The clock is a window of its own; it is made again whenever the text changes: a clear window keeps what was drawn in it (the pixels are not erased before a redraw), and the digits of every minute
+ * stayed under the next ones (19:35 over 19:36). */
+- (void)buildClock
+{
+	[clockWin orderOut: nil];
+	clockWin = [[NSWindow alloc] initWithContentRect: sf styleMask: NSBorderlessWindowMask backing: NSBackingStoreBuffered defer: NO]; [clockWin setLevel: 2000]; [clockWin setOpaque: NO]; [clockWin setBackgroundColor: [NSColor clearColor]]; [clockWin setIgnoresMouseEvents: YES]; NSView *clockCv = [clockWin contentView];       /* the clock is translucent as a whole: a window of its own with an alpha (the glyphs ignore the alpha of their colour) */
+	NSColor *clockColor = [NSColor whiteColor];
+	dateL = [[LWText alloc] initWithFrame: NSZeroRect]; dateL->font = [NSFont systemFontOfSize: sf.size.height * 0.028]; dateL->color = clockColor; [dateL setFrame: NSMakeRect(0, sf.size.height - 300 * sc + 166 * sc * 0.86, sf.size.width, 36 * sc)]; [clockCv addSubview: dateL];
+	timeL = [[LWText alloc] initWithFrame: NSZeroRect]; timeL->font = [NSFont boldSystemFontOfSize: sf.size.height * 0.14]; timeL->color = clockColor; [timeL setFrame: NSMakeRect(0, sf.size.height - 300 * sc, sf.size.width, 166 * sc)]; [clockCv addSubview: timeL];
+	[clockWin setAlphaValue: 0.42]; [clockWin orderFront: nil];
+}
 - (void)show
 {
 	static BOOL observing; if (!observing) { observing = YES; [[NSNotificationCenter defaultCenter] addObserver: self selector: @selector(screenChanged:) name: NSApplicationDidChangeScreenParametersNotification object: nil]; }
@@ -120,11 +125,7 @@ static NSArray *Accounts(void)
 	NSImage *wall = [[NSImage alloc] initWithContentsOfFile: @"/System/Library/Desktop Pictures/dark-mode.jpg"];
 	if (wall) { [wall setSize: sf.size]; back = [[NSWindow alloc] initWithContentRect: sf styleMask: NSBorderlessWindowMask backing: NSBackingStoreBuffered defer: NO]; [back setLevel: 1999]; [back setOpaque: YES]; NSImageView *iv = [[NSImageView alloc] initWithFrame: NSMakeRect(0, 0, sf.size.width, sf.size.height)]; [iv setImage: wall]; [iv setImageScaling: NSImageScaleAxesIndependently]; [back setContentView: iv]; [back orderFront: nil]; }
 	else { [win setOpaque: YES]; [win setBackgroundColor: [NSColor blackColor]]; }
-	clockWin = [[NSWindow alloc] initWithContentRect: sf styleMask: NSBorderlessWindowMask backing: NSBackingStoreBuffered defer: NO]; [clockWin setLevel: 2000]; [clockWin setOpaque: NO]; [clockWin setBackgroundColor: [NSColor clearColor]]; [clockWin setIgnoresMouseEvents: YES]; [clockWin setContentView: [[LWClear alloc] initWithFrame: sf]]; NSView *clockCv = [clockWin contentView];       /* the clock is translucent as a whole: a window of its own with an alpha (the glyphs ignore the alpha of their colour) */
-	NSColor *clockColor = [NSColor whiteColor];
-	dateL = [[LWText alloc] initWithFrame: NSZeroRect]; dateL->font = [NSFont systemFontOfSize: sf.size.height * 0.028]; dateL->color = clockColor; [dateL setFrame: NSMakeRect(0, sf.size.height - 300 * sc + 166 * sc * 0.86, sf.size.width, 36 * sc)]; [clockCv addSubview: dateL];
-	timeL = [[LWText alloc] initWithFrame: NSZeroRect]; timeL->font = [NSFont boldSystemFontOfSize: sf.size.height * 0.14]; timeL->color = clockColor; [timeL setFrame: NSMakeRect(0, sf.size.height - 300 * sc, sf.size.width, 166 * sc)]; [clockCv addSubview: timeL];
-	[clockWin setAlphaValue: 0.42]; [clockWin orderFront: nil]; [self tick: nil]; [NSTimer scheduledTimerWithTimeInterval: 1.0 target: self selector: @selector(tick:) userInfo: nil repeats: YES];
+	clockShown = nil; [self tick: nil]; [NSTimer scheduledTimerWithTimeInterval: 1.0 target: self selector: @selector(tick:) userInfo: nil repeats: YES];
 	faces = [NSMutableArray array]; names = [NSMutableArray array]; NSUInteger n = [accounts count]; CGFloat pitch = 150;
 	for (NSUInteger i = 0; i < n; i++) {
 		CGFloat cx = 960 + ((CGFloat)i - (n - 1) / 2.0) * pitch;
@@ -165,7 +166,13 @@ static NSArray *Accounts(void)
 - (void)noop:(id)s {}
 - (void)switchUser:(id)s { exit(3); }       /* Switch User: the session keeps running, the console goes to the login window (the session script sees the exit status 3) */
 
-- (void)tick:(NSTimer *)t { NSDateFormatter *f = [[NSDateFormatter alloc] init]; [f setLocale: [[NSLocale alloc] initWithLocaleIdentifier: @"en_US"]]; [f setDateFormat: @"EEEE, MMMM d"]; dateL->text = [f stringFromDate: [NSDate date]]; [dateL setNeedsDisplay: YES]; [f setDateFormat: @"HH:mm"]; timeL->text = [f stringFromDate: [NSDate date]]; [timeL setNeedsDisplay: YES]; }
+- (void)tick:(NSTimer *)t
+{
+	NSDateFormatter *f = [[NSDateFormatter alloc] init]; [f setLocale: [[NSLocale alloc] initWithLocaleIdentifier: @"en_US"]];
+	[f setDateFormat: @"EEEE, MMMM d"]; NSString *ds = [f stringFromDate: [NSDate date]]; [f setDateFormat: @"HH:mm"]; NSString *ts = [f stringFromDate: [NSDate date]];
+	NSString *now = [NSString stringWithFormat: @"%@|%@", ds, ts]; if ([now isEqual: clockShown]) return;
+	clockShown = now; [self buildClock]; dateL->text = ds; timeL->text = ts; [dateL setNeedsDisplay: YES]; [timeL setNeedsDisplay: YES];
+}
 - (void)refresh
 {
 	BOOL one = chosen >= 0; [pill setHidden: !one]; [msg setHidden: !one];
