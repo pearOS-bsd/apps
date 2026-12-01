@@ -1,0 +1,110 @@
+#import "NCHost.h"
+#import "NCDraw.h"
+
+static const NSWindowLevel kWidgetLevel = -2147483601;       /* two above the desktop icons' -2147483603, measured on the Mac */
+
+/* a widget's window never becomes key or main: a click on a widget does not take the focus from the application in front */
+@interface NCWidgetWindow : NSWindow @end
+@implementation NCWidgetWindow
+- (BOOL)canBecomeKeyWindow { return NO; }
+- (BOOL)canBecomeMainWindow { return NO; }
+@end
+
+@implementation NCHost
+{ NCStore *_store; NSMutableDictionary<NSString *, NSWindow *> *_windows; NCGallery *_gallery; BOOL _color, _own; int _forced; }
+@synthesize store = _store, colorStyle = _color, ownMaterial = _own;
+
+- (void)applicationDidFinishLaunching:(NSNotification *)n
+{
+	NSRect sf = NSScreen.mainScreen.frame; _store = [[NCStore alloc] initWithVisibleSize: NSMakeSize(sf.size.width, sf.size.height - NCMenuBar)]; [_store load]; _windows = [NSMutableDictionary dictionary];
+	const char *st = getenv("NC_STYLE"); _forced = st ? (strcmp(st, "color") == 0 ? 1 : 2) : 0; _color = _forced != 2; _own = NSClassFromString(@"NSGlassEffectView") == Nil;
+	[self syncWindows];
+	[self scheduleTick]; [NSTimer scheduledTimerWithTimeInterval: 2 repeats: YES block: ^(NSTimer *t) { [self updateStyle]; }];
+	if (getenv("NC_OPEN_GALLERY")) [self editWidgets: nil];
+}
+
+/* the clock: a redraw on every minute boundary (the month changes at midnight, the clocks' hands at each minute) */
+- (void)scheduleTick
+{
+	double now = [[NSDate date] timeIntervalSince1970]; double wait = 60 - fmod(now, 60) + 0.05;
+	[NSTimer scheduledTimerWithTimeInterval: wait repeats: NO block: ^(NSTimer *t) { [self redrawAll]; [self scheduleTick]; }];
+}
+- (void)redrawAll { for (NSWindow *w in _windows.allValues) [w.contentView setNeedsDisplay: YES]; for (NSWindow *w in _windows.allValues) for (NSView *v in [w.contentView subviews]) [v setNeedsDisplay: YES]; }
+
+/* "Automatic" widget style of the Mac: colour while the desktop is in front (the Finder is the active application), monochrome while another application is */
+- (void)updateStyle
+{
+	if (_forced) return;
+	NSString *front = nil; @try { front = [[NSWorkspace sharedWorkspace] valueForKeyPath: @"frontmostApplication.bundleIdentifier"]; } @catch (id e) {}
+	BOOL color = front == nil || [front isEqual: @"com.apple.finder"]; if (color != _color) { _color = color; [self redrawAll]; }
+}
+
+/* ---- windows */
+- (NSString *)titleFor:(NCWidget *)w
+{
+	NSString *d = w.info.drawer;
+	if ([d isEqual: @"weather"]) return @"com.apple.weather::com.apple.weather.widget:com.apple.weather";       /* what the Mac's window list shows */
+	if ([d isEqual: @"photos"]) return @"Featured";
+	return w.info.name ?: w.extension;
+}
+- (id)newGlassWithFrame:(NSRect)f
+{
+	Class G = NSClassFromString(@"NSGlassEffectView"); if (!G) return nil;
+	id g = NC_MSG(id, NSRect)([G alloc], sel_registerName("initWithFrame:"), f);
+	NC_MSG(void, CGFloat)(g, sel_registerName("setCornerRadius:"), NCCardRadius);
+	/* the glass of the widgets: SwiftUI's Material._GlassVariant list is regular, clear, dock, appIcons, widgets ... and NSGlassEffectView._variant counts it from 1 (controlCenter, the ninth, is variant 9) */
+	long variant = getenv("NC_VARIANT") ? atol(getenv("NC_VARIANT")) : 5;
+	if ([g respondsToSelector: sel_registerName("set_variant:")]) NC_MSG(void, long)(g, sel_registerName("set_variant:"), variant);
+	return g;
+}
+- (NSRect)appKitFrameOf:(NCWidget *)w
+{
+	NSRect f = w.frame, sf = NSScreen.mainScreen.frame; return NSMakeRect(f.origin.x, sf.size.height - NCMenuBar - f.origin.y - f.size.height, f.size.width, f.size.height);       /* the placement counts from the top left below the menu bar */
+}
+- (NSWindow *)makeWindowFor:(NCWidget *)w
+{
+	NSRect fr = [self appKitFrameOf: w];
+	NSWindow *win = [[NCWidgetWindow alloc] initWithContentRect: fr styleMask: NSWindowStyleMaskBorderless backing: NSBackingStoreBuffered defer: NO screen: NSScreen.mainScreen];
+	win.level = kWidgetLevel; win.opaque = NO; win.backgroundColor = NSColor.clearColor; win.hasShadow = NO; win.releasedWhenClosed = NO; win.title = [self titleFor: w];
+	win.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorStationary | NSWindowCollectionBehaviorIgnoresCycle;
+	/* the content is a plain view holding the glass and the drawing: a visual effect view as the content view of this window leaves it unplaced (level 0, centred) on pearOS */
+	NSView *box = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, fr.size.width, fr.size.height)];
+	id glass = [self newGlassWithFrame: NSInsetRect(box.bounds, NCCardInset, NCCardInset)]; if (glass) [box addSubview: glass];
+	NCWidgetView *v = [[NCWidgetView alloc] initWithFrame: box.bounds]; v->widget = w; v->host = self; v.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [box addSubview: v];
+	win.contentView = box; [win orderFront: nil]; return win;
+}
+- (void)syncWindows
+{
+	NSMutableSet *live = [NSMutableSet set]; for (NCWidget *w in _store.widgets) [live addObject: w.uuid];
+	for (NSString *u in [_windows.allKeys copy]) if (![live containsObject: u]) { NSWindow *win = _windows[u]; [win orderOut: nil]; [win close]; [_windows removeObjectForKey: u]; }
+	for (NCWidget *w in _store.widgets) {
+		NSWindow *win = _windows[w.uuid]; NSRect fr = [self appKitFrameOf: w];
+		if (win && (fabs(win.frame.size.width - fr.size.width) > 0.5 || fabs(win.frame.size.height - fr.size.height) > 0.5)) { [win orderOut: nil]; [win close]; [_windows removeObjectForKey: w.uuid]; win = nil; }       /* another size: a new window */
+		if (!win) _windows[w.uuid] = [self makeWindowFor: w]; else if (!NSEqualRects(win.frame, fr)) [win setFrame: fr display: YES];
+	}
+}
+
+/* ---- the menu of a widget */
+- (NSMenu *)menuForWidget:(NCWidget *)w
+{
+	NSMenu *m = [[NSMenu alloc] initWithTitle: @""]; m.autoenablesItems = NO;
+	for (NCSize s = NCSizeSmall; s <= NCSizeLarge; s++) {
+		if (w.info && ![w.info supports: s]) continue;
+		NSMenuItem *it = [[NSMenuItem alloc] initWithTitle: NCSizeTitle(s) action: @selector(chooseSize:) keyEquivalent: @""]; it.target = self; it.representedObject = w; it.tag = s; it.state = w.size == s ? NSControlStateValueOn : NSControlStateValueOff; [m addItem: it];
+	}
+	[m addItem: [NSMenuItem separatorItem]];
+	NSMenuItem *rm = [[NSMenuItem alloc] initWithTitle: @"Remove Widget" action: @selector(removeWidget:) keyEquivalent: @""]; rm.target = self; rm.representedObject = w; [m addItem: rm];
+	NSMenuItem *ed = [[NSMenuItem alloc] initWithTitle: @"Edit Widgets…" action: @selector(editWidgets:) keyEquivalent: @""]; ed.target = self; [m addItem: ed];
+	return m;
+}
+- (void)chooseSize:(NSMenuItem *)it { NCWidget *w = it.representedObject; if ([_store resize: w to: (NCSize)it.tag]) { [_store save]; [self syncWindows]; } else NSBeep(); }
+- (void)removeWidget:(NSMenuItem *)it { [_store remove: it.representedObject]; [_store save]; [self syncWindows]; }
+- (void)editWidgets:(id)sender { if (!_gallery) _gallery = [[NCGallery alloc] initWithHost: self]; [_gallery show]; }
+
+/* ---- moving and adding */
+- (void)widget:(NCWidget *)w droppedAtPoint:(NSPoint)p
+{
+	[_store move: w toPoint: p]; [_store save]; NSWindow *win = _windows[w.uuid]; if (win) [win setFrame: [self appKitFrameOf: w] display: YES];       /* snaps to the nearest free cell, back to the old one when nothing is free */
+}
+- (NCWidget *)addKind:(NCKind *)k size:(NCSize)s { NCWidget *w = [_store addKind: k size: s]; if (w) { [_store save]; [self syncWindows]; } return w; }
+@end
