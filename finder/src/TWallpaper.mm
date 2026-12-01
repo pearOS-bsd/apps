@@ -45,7 +45,8 @@ void TFWriteWallpaperGrid(NSSize screen)
 		}
 		for (int k = 0; k < 3; k++) o[(gy * gw + gx) * 3 + k] = n ? (unsigned char)(sum[k] / n + 0.5) : 0;
 	}
-	[fm createDirectoryAtPath: dir withIntermediateDirectories: YES attributes: nil error: NULL]; [@{ @"w": @(gw), @"h": @(gh), @"rgb": out } writeToFile: f atomically: YES];
+	[fm createDirectoryAtPath: dir withIntermediateDirectories: YES attributes: nil error: NULL]; /* a binary plist: GNUstep's own text format (<*I64>, <[base64]>) cannot be read by the Mac programs (ControlCenter colours its menu-bar text from this file) */
+	[[NSPropertyListSerialization dataWithPropertyList: @{ @"w": @(gw), @"h": @(gh), @"rgb": out } format: NSPropertyListBinaryFormat_v1_0 options: 0 error: NULL] writeToFile: f atomically: YES];
 }
 
 @implementation TWallpaperView

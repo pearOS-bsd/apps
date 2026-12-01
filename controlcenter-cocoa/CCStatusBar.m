@@ -26,6 +26,26 @@ static const uint32_t kKeys[3] = { 1000, 0x7fffffe1, 0x7ffffff5 };
 static NSString *const kTitles[3] = { @"WiFi", @"BentoBox-0", @"Clock" };
 
 static BOOL themeIsDark(void) { return CCDarkTheme(); }       /* cached: every query is a round trip to the window server */
+/* The colour of the menu bar's text follows the picture under the bar, not the appearance (a light appearance over a dark wallpaper has white text on the Mac).
+ * pearOS: the Finder keeps a coarse grid of the wallpaper's colours (~/Library/Caches/com.wsbsd.wallpaper/grid.plist: w, h, rgb); the rule is the one of
+ * AppKit/back-wsd WsdBarWantsLightText, which SystemUIServer uses (a native library this Mach-O program cannot call): mean luminance of the rows under the bar
+ * below 140 = light text.  Without the grid, and on a Mac, the appearance decides. */
+static BOOL barWantsLightText(void)
+{
+	static BOOL last; static time_t at; time_t now = time(NULL);
+	if (now == at) return last;
+	at = now; last = themeIsDark();
+	if (!ccp_is_freebsd()) return last;
+	NSDictionary *g = [NSDictionary dictionaryWithContentsOfFile: [NSHomeDirectory() stringByAppendingPathComponent: @"Library/Caches/com.wsbsd.wallpaper/grid.plist"]];
+	int w = [g[@"w"] intValue], h = [g[@"h"] intValue]; NSData *rgb = g[@"rgb"];
+	if (w <= 0 || h <= 0 || ![rgb isKindOfClass: [NSData class]] || rgb.length < (NSUInteger)w * h * 3) return last;
+	static CGRect (*bounds)(uint32_t); static uint32_t (*mainDisplay)(void);
+	if (!bounds) { bounds = dlsym(RTLD_DEFAULT, "CGDisplayBounds"); mainDisplay = dlsym(RTLD_DEFAULT, "CGMainDisplayID"); }
+	double screen = bounds && mainDisplay ? bounds(mainDisplay()).size.height : 800; if (screen <= 0) screen = 800;
+	int rows = MIN(h, MAX(1, (int)ceil(30.0 / screen * h))); const uint8_t *p = rgb.bytes; double sum = 0;
+	for (int i = 0; i < rows * w; i++) sum += 0.2126 * p[3 * i] + 0.7152 * p[3 * i + 1] + 0.0722 * p[3 * i + 2];
+	return last = sum / (rows * w) < 140;
+}
 /* The clock follows the settings of the Mac (Control Center > Clock in System Settings; Date & Time > 24-hour time).  Read on the Mac VM from the real ControlCenter with a date
  * format logger injected (research/cc-trace/fmtlog.m, clockmatrix.sh): it reads the domain com.apple.menuextra.clock (ShowSeconds, ShowAMPM, ShowDayOfWeek, ShowDate 0 when space
  * allows / 1 always / 2 never, IsAnalog, FlashDateSeparators) and follows a change at once; it formats the date and the time apart and joins them with two spaces:
@@ -160,13 +180,20 @@ static BOOL drawSymbol(CGContextRef c, NSString *name, CGFloat pt, CGFloat weigh
 	((void (*)(id, SEL))objc_msgSend)(GC, sel_registerName("restoreGraphicsState"));
 	return YES;
 }
+static BOOL symbolsAvailable(void)
+{
+	CGImageRef g = CCSymbolImage(@"switch.2", 14, 255, 1); if (g) return YES;	/* CoreUI's catalog (not released: the cache of CCSymbolImage) */
+	dlopen("/System/Library/Frameworks/AppKit.framework/AppKit", RTLD_LAZY);
+	Class I = NSClassFromString(@"NSImage");
+	return I && ((id (*)(id, SEL, id, id))objc_msgSend)(I, sel_registerName("imageWithSystemSymbolName:accessibilityDescription:"), @"switch.2", nil) != nil;
+}
 static id grey(CGFloat w, CGFloat a) { Class C = NSClassFromString(@"NSColor"); return C ? ((id (*)(id, SEL, double, double))objc_msgSend)(C, sel_registerName("colorWithWhite:alpha:"), w, a) : nil; }
 static CGImageRef render(int item, CGSize s)
 {
 	double wifiPt = 14.5, wifiW = 0.3, wifiSec = 0.25;
 	CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
 	CGContextRef c = CGBitmapContextCreate(NULL, s.width, s.height, 8, 0, cs, kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
-	BOOL dark = themeIsDark(); CGFloat ink = dark ? 1 : 0, alpha = dark ? 0.9 : 0.85;
+	BOOL dark = barWantsLightText(); CGFloat ink = dark ? 1 : 0, alpha = dark ? 0.9 : 0.85;
 	if (item == ItemClock && clockPrefs().analog) drawAnalog(c, ink, alpha, s.height);
 	else if (item == ItemClock) {	/* NSString drawAtPoint (8, 8) of AppKit: measured, the baseline is 1 + the descent above that point */
 		CTLineRef l = clockLine(ink, alpha); CGContextSetTextPosition(c, 8, 9 + CTFontGetDescent(clockFont())); CTLineDraw(l, c); CFRelease(l);
@@ -209,6 +236,11 @@ static CGRect itemFrame(int item)
 			CGFloat w = itemWidth(i) - kItemPad;
 			if (((CGFloat (*)(id, SEL))objc_msgSend)(gItems[i], sel_registerName("length")) != w) ((void (*)(id, SEL, CGFloat))objc_msgSend)(gItems[i], sel_registerName("setLength:"), w);
 			CGRect f = CGRectMake(0, 0, w, 30);
+			/* AppKit composes a status item's layers by the appearance of its window (light: darkening, white would not show; dark: lightening): the appearance of the
+			 * menu bar, which on the Mac follows the picture under it like the text's colour */
+			Class A = NSClassFromString(@"NSAppearance"); id win = [[gItems[i] valueForKey: @"button"] valueForKey: @"window"];
+			id look = A ? ((id (*)(id, SEL, id))objc_msgSend)(A, sel_registerName("appearanceNamed:"), barWantsLightText() ? @"NSAppearanceNameVibrantDark" : @"NSAppearanceNameVibrantLight") : nil;
+			if (win && look) ((void (*)(id, SEL, id))objc_msgSend)(win, sel_registerName("setAppearance:"), look);
 			[CATransaction begin]; [CATransaction setDisableActions: YES]; layers[i].frame = f;
 			CGImageRef img = render(i, f.size); layers[i].contents = (__bridge id)img; CGImageRelease(img); [CATransaction commit];
 		}
@@ -250,6 +282,9 @@ static CGRect itemFrame(int item)
 {
 	const SkyLightAPI *sl = SkyLightLoad(); const CCSkyLight *cc = CCSkyLightLoad();
 	if (!sl) return;
+	/* The items are SF Symbols (macdeps/framework-resources.sh brings them from the owner's Mac).  On a machine without them the Control Center item would be
+	 * invisible: on pearOS SystemUIServer's strip, which has its own icons, then stays and only the clicks are taken here (as with CC_NO_STATUSBAR). */
+	if (ccp_is_freebsd() && !symbolsAvailable()) { fprintf(stderr, "CC: no SF Symbols on this system: the menu bar stays SystemUIServer's\n"); return; }
 		/* the Spotlight magnifier is Spotlight's own menu-bar item, not ControlCenter's */
 		CGRect kf = itemFrame(i); frames[i] = kf;
 		wins[i] = [[DockWindow alloc] initWithFrame: kf level: 25 options: 0x10000];
@@ -309,12 +344,15 @@ static CGRect itemFrame(int item)
 	[[NSNotificationCenter defaultCenter] addObserver: self selector: @selector(editModeChanged:) name: @"CCEditModeChanged" object: nil];
 	const SkyLightAPI *sl = SkyLightLoad(); const CCSkyLight *cc = CCSkyLightLoad();
 	if (!sl) return;
+	/* The items are SF Symbols (macdeps/framework-resources.sh brings them from the owner's Mac).  On a machine without them the Control Center item would be
+	 * invisible: on pearOS SystemUIServer's strip, which has its own icons, then stays and only the clicks are taken here (as with CC_NO_STATUSBAR). */
+	if (ccp_is_freebsd() && !symbolsAvailable()) { fprintf(stderr, "CC: no SF Symbols on this system: the menu bar stays SystemUIServer's\n"); return; }
 	if (!getenv("CC_RAW_ITEMS") && [self makeStatusItems]) ;
 	else for (int i = 0; i < 3; i++) [self makeItem: i];
 	if (ccp_is_freebsd()) { FILE *pf = fopen("/tmp/.pearos-cc-statusbar", "w"); if (pf) { fprintf(pf, "%d\n", (int)getpid()); fclose(pf); } }	/* pearOS: SystemUIServer (apps/topbar) hides its own status items while this process draws them */
 	extras = [[CCExtras alloc] initWithAnchorX: itemFrame(ItemControl).origin.x]; [extras sync];
 	[self refresh];
-	[NSTimer scheduledTimerWithTimeInterval: 1 repeats: YES block: ^(NSTimer *t) { (void)t; static BOOL last = YES; static NSString *shown; BOOL d = themeIsDark(); [extras sync];
+	[NSTimer scheduledTimerWithTimeInterval: 1 repeats: YES block: ^(NSTimer *t) { (void)t; static BOOL last = YES; static NSString *shown; BOOL d = barWantsLightText(); [extras sync];
 		ClockPrefs p = clockPrefs(); NSString *now = p.analog ? [NSString stringWithFormat: @"analog %ld", (long)(time(NULL) / 60)] : [NSString stringWithFormat: @"%@ %d", clockText(), p.flash ? (int)(time(NULL) & 1) : 0];
 		if (d != last || ![now isEqual: shown]) { last = d; shown = now; [self refresh]; } }];       /* the clock when its text changes (a setting, a second, a minute), the theme at once */
 	[[NSDistributedNotificationCenter defaultCenter] addObserverForName: @"AppleTimePreferencesChangedNotification" object: nil queue: [NSOperationQueue mainQueue] usingBlock: ^(NSNotification *n) { (void)n; [self refresh]; }];   /* the global time settings changed (System Settings) */

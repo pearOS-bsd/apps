@@ -21,7 +21,8 @@ static int runp(const char *path, const char *args, char *out, size_t size) { ch
 static int sys_int(const char *name, int *v) { size_t n = sizeof *v; return sysctlbyname(name, v, &n, NULL, 0) == 0; }
 static int set_int(const char *name, int v) { return sysctlbyname(name, NULL, NULL, &v, sizeof v) == 0; }
 
-int ccp_is_freebsd(void) { struct utsname u; return uname(&u) == 0 && !strcmp(u.sysname, "FreeBSD"); }
+/* A Mach-O program on pearOS is told "Darwin" by uname, as on a Mac (darwinator's kern.ostype): there the FreeBSD kernel's file says what is underneath. */
+int ccp_is_freebsd(void) { struct utsname u; if (uname(&u) == 0 && !strcmp(u.sysname, "FreeBSD")) return 1; return access("/boot/kernel/kernel", F_OK) == 0; }
 
 /* mixer(8): "mixer -s vol" prints "vol:0.50:0.50" (FreeBSD 14: "vol = 0.50:0.50" with -s too); the first number is the left channel */
 static double first_float(const char *s)

@@ -7,7 +7,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-int  ccp_is_freebsd(void);                       /* 1 when uname says FreeBSD */
+int  ccp_is_freebsd(void);                       /* 1 when FreeBSD is underneath (a native program, or a Mach-O one on darwinator) */
 double ccp_volume_get(void);                     /* 0..1, -1: no mixer */
 int  ccp_volume_set(double v);                   /* 1 done */
 double ccp_brightness_get(void);                 /* 0..1, -1: no backlight */
