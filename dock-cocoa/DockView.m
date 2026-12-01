@@ -3,23 +3,44 @@
 #import "layout/dock_layout.h"
 #import "DockIcons.h"
 #import <CoreText/CoreText.h>
+#import <ImageIO/ImageIO.h>
+#include <sys/stat.h>
+#include <unistd.h>
 CALayer *DockBuildLayers(DockModel *model, CGSize display)
 {
 	/* the backing scale of the display: the icons are asked for at that scale (2x images squeezed into 1x pixels look jagged) */
 	CGDirectDisplayID did = CGMainDisplayID(); CGFloat scale = CGDisplayBounds(did).size.width > 0 ? (CGFloat)CGDisplayPixelsWide(did) / CGDisplayBounds(did).size.width : 1; if (scale < 1) scale = 1;
 	CALayer *root = [CALayer layer]; root.frame = CGRectMake(0, 0, display.width, display.height); root.geometryFlipped = YES;       /* top-left origin like SkyLight */
 	BOOL side = model.orientation != 0;           /* the Dock on the left or on the right edge: tiles run top to bottom */
-	CALayer *bar = [CALayer layer]; bar.frame = model.barRect; bar.cornerRadius = side ? 16 : 20;       /* the side radius is a guess */
+	CALayer *bar = [CALayer layer]; bar.frame = model.barRect; bar.cornerRadius = side ? 16 : 22;       /* the side radius is a guess */
 	/* the bar is Liquid Glass (macOS 26): the layers NSGlassEffectView and SwiftUI's glassEffect give the render server (measured on the Mac for Control Center and Spotlight): a CABackdropLayer
 	 * with the glassBackground filter, a CASDFLayer under it and the shape, a CASDFElementLayer with the corner radius.  The window server draws the glass of every element layer under the window's content.
-	 * The real Dock's own glass variant (SwiftUI Material._GlassVariant.dock) and its filter values are not measured yet: the filter keeps QuartzCore's defaults.  DOCK_SOLID_BAR=1: the old dark bar. */
+	 * The filter's values and the shape are the real Dock's (read from its layers with lldb on the Mac VM 26.7.2, dark appearance, 2026-12-01: DockCore.ModernFloorLayer > CALayer > CABackdropLayer
+	 * (glassBackground, filters of QuartzCore's defaults changed as below) > CASDFLayer > CALayer > CASDFElementLayer, cornerRadius 22, cornerCurve continuous).  DOCK_SOLID_BAR=1: the old dark bar. */
 	Class BD = NSClassFromString(@"CABackdropLayer"), SL = NSClassFromString(@"CASDFLayer"), EL = NSClassFromString(@"CASDFElementLayer"), FI = NSClassFromString(@"CAFilter");
 	id gf = FI ? ((id (*)(id, SEL, id))objc_msgSend)(FI, sel_registerName("filterWithType:"), @"glassBackground") : nil;
 	if (BD && SL && EL && gf && !getenv("DOCK_SOLID_BAR")) {
+		{	/* the values of the real Dock's glassBackground filter that differ from the defaults of the class are all written: a key that this QuartzCore lacks is ignored */
+			NSDictionary *v = @{ @"inputInnerRefractionAmount": @-60, @"inputInnerRefractionHeight": @20, @"inputOuterRefractionAmount": @0, @"inputOuterRefractionHeight": @0,
+				@"inputRefractionDistance0": @-1, @"inputRefractionDistance1": @0, @"inputRefractionOpacity": @0.2, @"inputBlurRadius": @3,
+				@"inputBlurOpacity0": @1, @"inputBlurOpacity1": @0.5, @"inputBlurOpacity2": @0.5, @"inputBlurOpacity3": @1, @"inputBlurOpacity4": @1,
+				@"inputBlurDistance0": @-83, @"inputBlurDistance1": @-1, @"inputBlurDistance2": @0, @"inputBlurDistance3": @0, @"inputBlurDistance4": @0,
+				@"inputFaceOpacity": @1, @"inputFaceColorMatrixWhite": @0.9, @"inputFaceColorMatrixBlack": @0.075, @"inputFaceColorMatrixSaturation": @1.06,
+				@"inputBleedAmount": @0, @"inputBleedHeight": @0, @"inputBleedBlurRadius": @0, @"inputBleedDistance0": @1, @"inputBleedDistance1": @0, @"inputBleedOpacity": @0, @"inputBleedDarkenBlend": @1,
+				@"inputBleedColorMatrixWhite": @1, @"inputBleedColorMatrixBlack": @0.75, @"inputBleedColorMatrixSaturation": @1.2,
+				@"inputShadowOffset": [NSValue valueWithSize: NSMakeSize(0, 8)], @"inputShadowAmount": @75, @"inputShadowHeight": @66.4, @"inputShadowOpacity": @0.05,
+				@"inputShadowColorMatrixWhite": @1, @"inputShadowColorMatrixBlack": @0, @"inputShadowColorMatrixSaturation": @1.2, @"inputShadowDistanceOffset": @0, @"inputShadowBlurRadius": @0, @"inputShadowRadius": @24,
+				@"inputSDRHoldingToneEnabled": @1, @"inputSDRHoldingToneWhite": @0.97, @"inputSDRGradientDistance0": @-2, @"inputSDRGradientDistance1": @-1, @"inputSDRShadowOpacity": @0.24,
+				@"inputMaxHeadroom": @9999, @"inputShadowVibrancyContribution": @0, @"inputClamp": @1, @"inputClampPreserveHue": @0 };
+			for (NSString *k in v) @try { [gf setValue: v[k] forKey: k]; } @catch (id e) {}
+			CGColorRef fill = CGColorCreateGenericRGB(0, 0, 0, 0.1);
+			for (NSString *k in @[ @"inputFaceColorMatrixFillColor", @"inputShadowColorMatrixFillColor" ]) @try { [gf setValue: (__bridge id)fill forKey: k]; } @catch (id e) {}
+			CGColorRelease(fill);
+		}
 		CGRect b = CGRectMake(0, 0, model.barRect.size.width, model.barRect.size.height);
 		CALayer *bd = [BD layer]; bd.frame = b; [bd setValue: @[ gf ] forKey: @"filters"];
 		CALayer *sdf = [SL layer]; sdf.frame = b;
-		CALayer *el = [EL layer]; el.frame = b; el.cornerRadius = bar.cornerRadius;
+		CALayer *el = [EL layer]; el.frame = b; el.cornerRadius = bar.cornerRadius; [el setValue: @"continuous" forKey: @"cornerCurve"];
 		[sdf addSublayer: el]; [bd addSublayer: sdf]; [bar addSublayer: bd];
 	} else {
 		CGColorRef dark = CGColorCreateGenericRGB(0, 0, 0, 0.906);      /* matches the real bar over a white desktop (pixel 24); the real one is a blurred material, so on other backgrounds it differs */ bar.backgroundColor = dark; CGColorRelease(dark);
@@ -27,7 +48,8 @@ CALayer *DockBuildLayers(DockModel *model, CGSize display)
 	[root addSublayer: bar]; model.barLayer = bar;
 	for (DockTile *t in model.tiles) {
 		if (t.kind == DOCK_SEPARATOR) {
-			CALayer *l = [CALayer layer]; l.frame = side ? CGRectMake(CGRectGetMinX(model.barRect) + 8, CGRectGetMidY(t.frame) - 0.5, model.barRect.size.width - 16, 1) : CGRectMake(CGRectGetMidX(t.frame) - 0.5, CGRectGetMinY(t.frame) + 10, 1, t.frame.size.height - 20);
+			CALayer *l = [CALayer layer]; /* the real separator (lldb): 1 pt wide, tile size + 2 high, 14 below the bar's top edge at tile size 46 (4 above its bottom edge), grey 0.255 added to the glass (compositing filter plusL) */
+			CGFloat sh = model.tileSize + 2; l.frame = side ? CGRectMake(CGRectGetMinX(model.barRect) + 8, CGRectGetMidY(t.frame) - 0.5, model.barRect.size.width - 16, 1) : CGRectMake(CGRectGetMidX(t.frame) - 0.5, CGRectGetMinY(model.barRect) + model.barRect.size.height - sh - 4, 1, sh);
 			CGColorRef c = CGColorCreateGenericRGB(1, 1, 1, 0.25); l.backgroundColor = c; CGColorRelease(c); [root addSublayer: l]; t.sepLayer = l; continue;
 		}
 		CALayer *l = [CALayer layer]; CGFloat a = model.tileSize;      /* the icon image is tilesize wide; its artwork is ~0.81 of it (measured: 38 px visible at tile size 46) */
@@ -43,6 +65,12 @@ CALayer *DockBuildLayers(DockModel *model, CGSize display)
 			if (getenv("DOCK_LOG")) NSLog(@"dock: icon %@ -> %@", t.path ?: @"(type)", im ? [NSString stringWithFormat: @"%zux%zu", CGImageGetWidth(im), CGImageGetHeight(im)] : @"NONE");
 			if (!im) { if (++tries <= 30 && load) { void (^again)(void) = load; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 4 * NSEC_PER_SEC), dispatch_get_main_queue(), again); } else load = nil; return; }
 			got = YES; load = nil;	/* the block and its completion hold each other until the icon came */
+			if (access("/tmp/dock-debug", F_OK) == 0) {	/* a debugging aid: the image IconServices gave, as a file (what size and quality arrive) */
+				mkdir("/tmp/dock-icons", 0777); NSString *f = [NSString stringWithFormat: @"/tmp/dock-icons/%@-%zux%zu.png", t.path.lastPathComponent ?: @"type", CGImageGetWidth(im), CGImageGetHeight(im)];
+				CGImageDestinationRef dst = CGImageDestinationCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath: f], CFSTR("public.png"), 1, NULL);
+				if (dst) { CGImageDestinationAddImage(dst, im, NULL); CGImageDestinationFinalize(dst); CFRelease(dst); }
+				NSLog(@"dock: icon %@ is %zux%zu, asked %.2f points at scale %.1f, layer %.0f", t.path.lastPathComponent, CGImageGetWidth(im), CGImageGetHeight(im), (double)model.tileSize, (double)scale, (double)a);
+			}
 			CGImageRetain(im);
 			dispatch_async(dispatch_get_main_queue(), ^{
 				[CATransaction begin]; [CATransaction setDisableActions: YES];

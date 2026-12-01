@@ -52,8 +52,9 @@ static DockTile *TileFromDict(NSDictionary *d, int kind)
 	{ int sec = 0; for (DockTile *t in list) { if (t.kind == DOCK_SEPARATOR) { sec++; t.section = sec; continue; } t.section = (t.kind == DOCK_OTHER || t.kind == DOCK_TRASH) ? 2 : sec; } }
 	{ NSMutableDictionary *runPaths = [NSMutableDictionary dictionary]; for (NSDictionary *a in DockRunningApplications()) runPaths[[a[@"path"] stringByStandardizingPath]] = a;
 	  for (DockTile *t in list) { NSDictionary *a = t.path ? runPaths[t.path.stringByStandardizingPath] : nil; if (a) { t.running = YES; if ([a[@"badge"] length]) t.badge = a[@"badge"]; } } }
-	/* sizes: the preferences when set; our defaults are measurements on a 1280x800 display, NOT the real Dock's registered defaults (still unknown) */
-	DockMetrics m = { 58, 99, 0, (int)display.size.width };
+	/* sizes: the preferences when set.  The default tile size is the real Dock's on a 1280 x 800 display at 1x, measured on the Mac VM (2026-12-01, 17 apps + Downloads + Trash with no recents: bar 1100 wide,
+	 * items 56.2 apart, art 42 high, so tile size 52); on other displays it is scaled with the height (a guess: the rule of the real Dock is not known). */
+	DockMetrics m = { (int)lround(52.0 * display.size.height / 800.0), 99, 0, (int)display.size.width };
 	if ([prefs.values[@"tilesize"] intValue] > 0) m.tilesize = [prefs.values[@"tilesize"] intValue];
 	if ([prefs.values[@"largesize"] intValue] > 0) m.largesize = [prefs.values[@"largesize"] intValue];
 	m.magnification = [prefs.values[@"magnification"] boolValue];

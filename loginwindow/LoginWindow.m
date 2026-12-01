@@ -45,6 +45,12 @@ static NSArray *Accounts(void)
 }
 @end
 /* a text drawn directly in a colour with alpha (the label cells of the theme draw their text opaque) */
+/* the content view of the clock's window: erases what was drawn before (the window is clear, so the old digits stayed under the new ones: 18:46 over 18:47) */
+@interface LWClear : NSView @end
+@implementation LWClear
+- (BOOL)isOpaque { return NO; }
+- (void)drawRect:(NSRect)r { NSRectFillUsingOperation(r, NSCompositeClear); }
+@end
 @interface LWText : NSView { @public NSString *text; NSFont *font; NSColor *color; } @end
 @implementation LWText
 - (void)drawRect:(NSRect)d { NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init]; [ps setAlignment: NSCenterTextAlignment]; NSDictionary *at = @{ NSFontAttributeName: font, NSForegroundColorAttributeName: color, NSParagraphStyleAttributeName: ps }; NSSize z = [text sizeWithAttributes: at]; [text drawInRect: NSMakeRect(0, ([self bounds].size.height - z.height) / 2, [self bounds].size.width, z.height) withAttributes: at]; }
@@ -114,7 +120,7 @@ static NSArray *Accounts(void)
 	NSImage *wall = [[NSImage alloc] initWithContentsOfFile: @"/System/Library/Desktop Pictures/dark-mode.jpg"];
 	if (wall) { [wall setSize: sf.size]; back = [[NSWindow alloc] initWithContentRect: sf styleMask: NSBorderlessWindowMask backing: NSBackingStoreBuffered defer: NO]; [back setLevel: 1999]; [back setOpaque: YES]; NSImageView *iv = [[NSImageView alloc] initWithFrame: NSMakeRect(0, 0, sf.size.width, sf.size.height)]; [iv setImage: wall]; [iv setImageScaling: NSImageScaleAxesIndependently]; [back setContentView: iv]; [back orderFront: nil]; }
 	else { [win setOpaque: YES]; [win setBackgroundColor: [NSColor blackColor]]; }
-	clockWin = [[NSWindow alloc] initWithContentRect: sf styleMask: NSBorderlessWindowMask backing: NSBackingStoreBuffered defer: NO]; [clockWin setLevel: 2000]; [clockWin setOpaque: NO]; [clockWin setBackgroundColor: [NSColor clearColor]]; [clockWin setIgnoresMouseEvents: YES]; NSView *clockCv = [clockWin contentView];       /* the clock is translucent as a whole: a window of its own with an alpha (the glyphs ignore the alpha of their colour) */
+	clockWin = [[NSWindow alloc] initWithContentRect: sf styleMask: NSBorderlessWindowMask backing: NSBackingStoreBuffered defer: NO]; [clockWin setLevel: 2000]; [clockWin setOpaque: NO]; [clockWin setBackgroundColor: [NSColor clearColor]]; [clockWin setIgnoresMouseEvents: YES]; [clockWin setContentView: [[LWClear alloc] initWithFrame: sf]]; NSView *clockCv = [clockWin contentView];       /* the clock is translucent as a whole: a window of its own with an alpha (the glyphs ignore the alpha of their colour) */
 	NSColor *clockColor = [NSColor whiteColor];
 	dateL = [[LWText alloc] initWithFrame: NSZeroRect]; dateL->font = [NSFont systemFontOfSize: sf.size.height * 0.028]; dateL->color = clockColor; [dateL setFrame: NSMakeRect(0, sf.size.height - 300 * sc + 166 * sc * 0.86, sf.size.width, 36 * sc)]; [clockCv addSubview: dateL];
 	timeL = [[LWText alloc] initWithFrame: NSZeroRect]; timeL->font = [NSFont boldSystemFontOfSize: sf.size.height * 0.14]; timeL->color = clockColor; [timeL setFrame: NSMakeRect(0, sf.size.height - 300 * sc, sf.size.width, 166 * sc)]; [clockCv addSubview: timeL];
