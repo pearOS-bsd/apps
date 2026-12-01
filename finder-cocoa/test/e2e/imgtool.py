@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""imgtool.py: small image checks for the Finder end-to-end tests.
+
+  ocr IMG [X Y W H]            text found in the region (tesseract, region scaled 3x)
+  diff A B [X Y W H]           fraction (0..1) of pixels that differ; the VM's FPS overlay (top right) is ignored
+  blue IMG [X Y W H]           number of selection-blue pixels (the label pill of a selected icon, a selected row)
+  count IMG R G B TOL [X Y W H]  number of pixels within TOL of the colour
+  bbox IMG R G B TOL [X Y W H]   bounding box "x0 y0 x1 y1" of those pixels, or "none"
+  mean IMG X Y W H             mean "R G B" of the region
+"""
+import subprocess, sys, tempfile, os
+import numpy as np
+from PIL import Image
+
+def load(p): return np.asarray(Image.open(p).convert("RGB")).astype(int)
+def region(a, r):
+    if r: x, y, w, h = r; return a[y:y + h, x:x + w], (x, y)
+    return a, (0, 0)
+def ints(l): return [int(v) for v in l]
+
+def ocr(path, r=None):
+    im = Image.open(path).convert("RGB")
+    if r: x, y, w, h = r; im = im.crop((x, y, x + w, y + h))
+    im = im.resize((im.width * 3, im.height * 3), Image.LANCZOS)
+    f = tempfile.NamedTemporaryFile(suffix=".png", delete=False); f.close(); im.save(f.name)
+    out = subprocess.run(["tesseract", f.name, "stdout", "--psm", "6"], capture_output=True, text=True).stdout
+    os.unlink(f.name); return " ".join(out.split())
+
+def diff(pa, pb, r=None):
+    a, b = load(pa), load(pb)
+    a, b = a.copy(), b.copy()
+    for m in (a, b): m[28:60, 1060:1280] = 0          # FPS overlay
+    a, _ = region(a, r); b, _ = region(b, r)
+    return float((np.abs(a - b).max(axis=2) > 24).mean())
+
+def mask_color(a, rgb, tol): return (np.abs(a - np.array(rgb)).max(axis=2) <= tol)
+
+def blue(path, r=None):
+    a, _ = region(load(path), r)
+    return int(((a[..., 2] > 195) & (a[..., 0] < 45) & (a[..., 1] > 70) & (a[..., 1] < 130)).sum())
+
+def main(v):
+    c = v[0]
+    if c == "ocr": print(ocr(v[1], ints(v[2:6]) if len(v) > 2 else None))
+    elif c == "diff": print("%.4f" % diff(v[1], v[2], ints(v[3:7]) if len(v) > 3 else None))
+    elif c == "blue": print(blue(v[1], ints(v[2:6]) if len(v) > 2 else None))
+    elif c in ("count", "bbox"):
+        a, (ox, oy) = region(load(v[1]), ints(v[7:11]) if len(v) > 7 else None)
+        m = mask_color(a, ints(v[2:5]), int(v[5]))
+        if c == "count": print(int(m.sum()))
+        else:
+            ys, xs = np.nonzero(m)
+            print("none" if not len(xs) else "%d %d %d %d" % (xs.min() + ox, ys.min() + oy, xs.max() + ox, ys.max() + oy))
+    elif c == "mean":
+        a, _ = region(load(v[1]), ints(v[2:6])); print(*[int(t) for t in a.reshape(-1, 3).mean(axis=0)])
+    else: raise SystemExit("unknown " + c)
+
+if __name__ == "__main__": main(sys.argv[1:])

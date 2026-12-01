@@ -191,8 +191,8 @@ extern NSString *const NSPasteboardTypeFileURL;
 @interface NSWorkspace (FCEject) - (BOOL)unmountAndEjectDeviceAtPath:(NSString *)p; @end
 typedef NS_OPTIONS(NSUInteger, NSURLBookmarkResolutionOptions) { NSURLBookmarkResolutionWithoutUI = 1UL << 8 };
 @interface NSURL (FCAlias) + (NSURL *)URLByResolvingAliasFileAtURL:(NSURL *)u options:(NSURLBookmarkResolutionOptions)o error:(NSError **)e; @end
-@interface NSTask : NSObject @property (copy) NSString *launchPath; @property (copy) NSArray<NSString *> *arguments; - (void)launch; - (void)waitUntilExit; @end
 enum { NSModalResponseOK = 1 };
 @interface NSSavePanel : NSObject - (NSInteger)runModal; @property (copy) NSString *message; @property (copy) NSURL *directoryURL; @property (readonly, copy) NSURL *URL; @end
 @interface NSOpenPanel : NSSavePanel + (NSOpenPanel *)openPanel; @property BOOL canChooseDirectories, allowsMultipleSelection; @property (copy) NSArray<NSString *> *allowedFileTypes; @end
 @interface NSDistributedNotificationCenter (FCPost) - (void)postNotificationName:(NSString *)n object:(NSString *)o userInfo:(NSDictionary *)u deliverImmediately:(BOOL)d; @end
+@interface NSWindow (FCFrame) @property (readonly) NSRect frame; - (void)setFrame:(NSRect)f display:(BOOL)d; @end
