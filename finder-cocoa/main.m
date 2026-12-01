@@ -1,6 +1,7 @@
 /* Finder (Cocoa).  One Objective-C source on the real AppKit, for pearOS (a Mach-O on the Mac's frameworks) and for macOS, to be put next to the real Finder and compared;
  * docs/development/FINDER-REPLACEMENT.md.  This file: the application, its delegate and the menu commands.  The desktop is FCDesktop.m, the menus FCMenu.m, file operations FCFileOps.m. */
 #import "FCCommon.h"
+#import "FCBrowser.h"
 
 static FCController *gShared;
 
@@ -20,15 +21,18 @@ static FCController *gShared;
 	NSDistributedNotificationCenter *dc = [NSDistributedNotificationCenter defaultCenter];
 	[dc addObserver: self selector: @selector(dockReopen:) name: @"com.wsbsd.dock.reopen" object: nil];
 	[dc addObserver: self selector: @selector(finderOpen:) name: @"com.wsbsd.finder.open" object: nil];
+	/* a test aid: a path written to /tmp/finder-open opens a window on it (the Finder's own commands over a VNC session are hard to drive) */
+	[NSTimer scheduledTimerWithTimeInterval: 1 repeats: YES block: ^(NSTimer *t) { NSString *p = [NSString stringWithContentsOfFile: @"/tmp/finder-open" encoding: NSUTF8StringEncoding error: NULL]; if (p.length) { [[NSFileManager defaultManager] removeItemAtPath: @"/tmp/finder-open" error: NULL]; [self openFolder: [p stringByTrimmingCharactersInSet: NSCharacterSet.whitespaceAndNewlineCharacterSet]]; } }];
+	const char *open_ = getenv("FINDER_OPEN"); if (open_) [self openFolder: @(open_)];       /* a test: a window on this folder at launch */
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)a { return NO; }
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)a hasVisibleWindows:(BOOL)flag { if (![self hasBrowser]) [self cmdNewWindow: nil]; return YES; }
 - (void)dockReopen:(NSNotification *)n { if ([n.userInfo[@"pid"] intValue] != (int)getpid()) return; [NSApp activateIgnoringOtherApps: YES]; if (![self hasBrowser]) [self cmdNewWindow: nil]; }
 - (void)finderOpen:(NSNotification *)n { NSString *p = n.userInfo[@"path"]; if (p.length) [self openFolder: p.stringByDeletingLastPathComponent.length && !FCPathIsFolderLike(p) ? p.stringByDeletingLastPathComponent : p]; }
-- (BOOL)hasBrowser { return NO; }
+- (BOOL)hasBrowser { return [FCBrowser hasBrowsers]; }
 
 /* ---- opening ---- */
-- (void)openFolder:(NSString *)path { [[NSWorkspace sharedWorkspace] openURL: [NSURL fileURLWithPath: path]]; }       /* browser windows: not written yet */
+- (void)openFolder:(NSString *)path { [NSApp activateIgnoringOtherApps: YES]; [FCBrowser browserForFolder: path]; }
 - (void)openPath:(NSString *)path
 {
 	if (FCPathIsFolderLike(path)) [self openFolder: path]; else [[NSWorkspace sharedWorkspace] openURL: [NSURL fileURLWithPath: path]];
@@ -104,7 +108,18 @@ static FCController *gShared;
 - (void)cmdCleanUpSize:(id)s { [FCTheDesktopView() sortBy: @"size"]; [FCTheDesktopView() sortBy: @"grid"]; }
 
 /* ---- Go ---- */
-- (void)goTo:(NSString *)p { [self openFolder: p]; }
+- (void)goTo:(NSString *)p { FCBrowser *b = [FCBrowser frontBrowser]; if (b) { [b navigateTo: p history: YES]; [b.window makeKeyAndOrderFront: nil]; } else [self openFolder: p]; }
+- (void)cmdBack:(id)s { [[FCBrowser frontBrowser] goBack]; }
+- (void)cmdForward:(id)s { [[FCBrowser frontBrowser] goForward]; }
+- (void)cmdEnclosing:(id)s { [[FCBrowser frontBrowser] goEnclosing]; }
+- (void)cmdCloseAll:(id)s { for (NSWindow *w in [NSApp.windows copy]) if (w.delegate && [w.delegate isKindOfClass: [FCBrowser class]]) [w close]; }
+- (void)cmdMinimizeAll:(id)s { for (NSWindow *w in NSApp.windows) if (w.isVisible && [w.delegate isKindOfClass: [FCBrowser class]]) [w miniaturize: nil]; }
+- (void)cmdCycleWindows:(id)s { }
+- (void)cmdGoToFolder:(id)s
+{
+	NSAlert *al = [NSAlert new]; al.messageText = @"Go to the folder:"; NSTextField *f = [[NSTextField alloc] initWithFrame: NSMakeRect(0, 0, 300, 22)]; f.stringValue = @"~/"; al.accessoryView = f; [al addButtonWithTitle: @"Go"]; [al addButtonWithTitle: @"Cancel"];
+	if ([al runModal] != NSAlertFirstButtonReturn) return; NSString *p = f.stringValue.stringByExpandingTildeInPath; BOOL dir = NO; if ([[NSFileManager defaultManager] fileExistsAtPath: p isDirectory: &dir] && dir) [self goTo: p];
+}
 - (void)cmdGoHome:(id)s { [self goTo: NSHomeDirectory()]; }
 - (void)cmdGoDesktop:(id)s { [self goTo: [NSHomeDirectory() stringByAppendingPathComponent: @"Desktop"]]; }
 - (void)cmdGoDocuments:(id)s { [self goTo: [NSHomeDirectory() stringByAppendingPathComponent: @"Documents"]]; }

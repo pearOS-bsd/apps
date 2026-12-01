@@ -2,9 +2,9 @@
  * constants as Apple documents them; the bodies are the Mac's.  A build on a Mac does not use this file (it imports <Cocoa/Cocoa.h>). */
 #import <Foundation/Foundation.h>
 #import <CoreGraphics/CoreGraphics.h>
-typedef CGFloat NSFontWeight; extern const NSFontWeight NSFontWeightMedium;
+typedef CGFloat NSFontWeight; extern const NSFontWeight NSFontWeightMedium, NSFontWeightRegular, NSFontWeightSemibold;
 typedef NS_ENUM(NSInteger, NSBackingStoreType) { NSBackingStoreBuffered = 2 };
-typedef NS_OPTIONS(NSUInteger, NSWindowStyleMask) { NSWindowStyleMaskBorderless = 0 };
+typedef NS_OPTIONS(NSUInteger, NSWindowStyleMask) { NSWindowStyleMaskBorderless = 0, NSWindowStyleMaskTitled = 1 << 0, NSWindowStyleMaskClosable = 1 << 1, NSWindowStyleMaskMiniaturizable = 1 << 2, NSWindowStyleMaskResizable = 1 << 3 };
 typedef NS_OPTIONS(NSUInteger, NSWindowCollectionBehavior) { NSWindowCollectionBehaviorCanJoinAllSpaces = 1 << 0, NSWindowCollectionBehaviorStationary = 1 << 4, NSWindowCollectionBehaviorIgnoresCycle = 1 << 6 };
 typedef NS_OPTIONS(NSUInteger, NSEventModifierFlags) { NSEventModifierFlagShift = 1 << 17, NSEventModifierFlagControl = 1 << 18, NSEventModifierFlagOption = 1 << 19, NSEventModifierFlagCommand = 1 << 20 };
 typedef NSInteger NSControlStateValue; enum { NSControlStateValueOff = 0, NSControlStateValueOn = 1 };
@@ -94,3 +94,44 @@ extern NSString *const NSURLIsDirectoryKey, *const NSURLIsPackageKey;
 extern const CFStringRef kCGImageSourceCreateThumbnailFromImageAlways, kCGImageSourceCreateThumbnailWithTransform, kCGImageSourceThumbnailMaxPixelSize;
 CGImageRef CGImageSourceCreateThumbnailAtIndex(CGImageSourceRef isrc, size_t index, CFDictionaryRef options);
 @interface NSView (FCSubviews) - (void)addSubview:(NSView *)v; - (void)removeFromSuperview; - (void)keyDown:(NSEvent *)e; @end
+/* ---- windows with toolbars, the sidebar's material, controls ---- */
+typedef NS_ENUM(NSUInteger, NSToolbarDisplayMode) { NSToolbarDisplayModeDefault, NSToolbarDisplayModeIconAndLabel, NSToolbarDisplayModeIconOnly, NSToolbarDisplayModeLabelOnly };
+typedef NS_ENUM(NSInteger, NSSegmentSwitchTracking) { NSSegmentSwitchTrackingSelectOne = 0, NSSegmentSwitchTrackingSelectAny = 1, NSSegmentSwitchTrackingMomentary = 2 };
+typedef NS_ENUM(NSInteger, NSVisualEffectMaterial) { NSVisualEffectMaterialSidebar = 7 };
+typedef NS_ENUM(NSInteger, NSVisualEffectBlendingMode) { NSVisualEffectBlendingModeBehindWindow = 0 };
+typedef NS_ENUM(NSInteger, NSVisualEffectState) { NSVisualEffectStateFollowsWindowActiveState = 0 };
+typedef NSString *NSToolbarItemIdentifier;
+extern NSString *const NSToolbarFlexibleSpaceItemIdentifier;
+@class NSToolbar;
+@interface NSToolbarItem : NSObject
+- (instancetype)initWithItemIdentifier:(NSString *)i; @property (copy) NSString *label, *toolTip; @property (strong) NSImage *image; @property (strong) NSView *view; @property (assign) id target; @property SEL action; @property (getter=isEnabled) BOOL enabled;
+@end
+@protocol NSToolbarDelegate <NSObject>
+- (NSArray<NSString *> *)toolbarDefaultItemIdentifiers:(NSToolbar *)t; - (NSArray<NSString *> *)toolbarAllowedItemIdentifiers:(NSToolbar *)t;
+- (NSToolbarItem *)toolbar:(NSToolbar *)t itemForItemIdentifier:(NSString *)i willBeInsertedIntoToolbar:(BOOL)f;
+@end
+@interface NSToolbar : NSObject - (instancetype)initWithIdentifier:(NSString *)i; @property (assign) id<NSToolbarDelegate> delegate; @property NSToolbarDisplayMode displayMode; @end
+@interface NSSegmentedControl : NSControl
++ (instancetype)segmentedControlWithImages:(NSArray<NSImage *> *)images trackingMode:(NSSegmentSwitchTracking)m target:(id)t action:(SEL)a;
+@property NSInteger selectedSegment; - (void)setEnabled:(BOOL)e forSegment:(NSInteger)s;
+@end
+@interface NSVisualEffectView : NSView @property NSVisualEffectMaterial material; @property NSVisualEffectBlendingMode blendingMode; @property NSVisualEffectState state; @end
+@protocol NSWindowDelegate <NSObject> @optional - (void)windowWillClose:(NSNotification *)n; - (void)windowDidBecomeKey:(NSNotification *)n; @end
+@interface NSWindow (FCBrowserWindow)
+@property (strong) NSToolbar *toolbar; @property NSSize minSize; @property (copy) NSString *representedFilename; @property (readonly, getter=isKeyWindow) BOOL keyWindow; @property (readonly, getter=isVisible) BOOL visible;
+- (void)close; - (void)miniaturize:(id)s;
+@end
+@interface NSApplication (FCWindows) @property (readonly, copy) NSArray<NSWindow *> *windows; @end
+@interface NSControl (FCText) @property (strong) NSColor *textColor; @property (getter=isEditable) BOOL editable; @property (getter=isBordered) BOOL bordered; @end
+@interface NSColor (FCSystem) + (NSColor *)secondaryLabelColor; + (NSColor *)labelColor; + (NSColor *)alternateSelectedControlTextColor; + (NSColor *)selectedContentBackgroundColor; @end
+@interface NSImage (FCTemplate) - (void)setTemplate:(BOOL)t; @end
+@interface NSAlert (FCAccessory) @property (strong) NSView *accessoryView; @end
+@interface NSView (FCGeometry) @property (readonly, assign) NSView *superview; - (void)setFrameSize:(NSSize)s; @property NSRect frame; @end
+@interface NSFont (FCSize) + (NSFont *)systemFontOfSize:(CGFloat)s; @end
+@interface NSWindow (FCInit) - (instancetype)initWithContentRect:(NSRect)r styleMask:(NSWindowStyleMask)m backing:(NSBackingStoreType)b defer:(BOOL)d; @end
+@interface NSControl (FCBackground) @property BOOL drawsBackground; @end
+@interface NSView (FCLayout) - (void)layout; @end
+@interface NSString (FCDrawAt) - (void)drawAtPoint:(NSPoint)p withAttributes:(NSDictionary *)a; @end
+@interface NSView (FCScroll) - (void)scrollPoint:(NSPoint)p; @end
+@interface NSScrollView (FCTile) - (void)tile; @end
+@interface NSView (FCResize) - (void)resizeSubviewsWithOldSize:(NSSize)o; @end

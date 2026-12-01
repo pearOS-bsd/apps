@@ -5,17 +5,17 @@
  *   the label a pill (0, 89, 209) 17 high with white text.
  * The places of the icons are the Iloc records of ~/Desktop/.DS_Store (centre of the icon, screen coordinates), as the Finder keeps them. */
 #import "FCCommon.h"
+#import "FCEntry.h"
 #include <sys/event.h>
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <dlfcn.h>
-#import "../dock-cocoa/DockIcons.h"
 
 static const CGFloat kIcon = 64, kPitchX = 124, kPitchY = 112, kRight = 34, kTop = 38, kDockReserve = 77, kLabelH = 17, kLabelGap = 6, kLabelWrap = 100;
 static NSString *const kFinderDomain = @"com.apple.finder";
 
-@interface FCItem : NSObject
-{ @public NSString *name, *path, *kind; NSImage *icon; NSPoint pos; BOOL placed, selected, asked, thumb; NSInteger tries; NSDate *modified, *created; unsigned long long size; }
+@interface FCItem : FCEntry
+{ @public NSPoint pos; BOOL placed; }
 @end
 @implementation FCItem @end
 
@@ -65,14 +65,14 @@ static NSString *const kFinderDomain = @"com.apple.finder";
 	for (NSString *n in names) {
 		if ([n hasPrefix: @"."]) continue; NSString *p = [dir stringByAppendingPathComponent: n]; FCItem *it = old[p];
 		if (!it) { it = [FCItem new]; it->name = n; it->path = p; int x, y; if ([ds iconLocationOfName: n x: &x y: &y]) { it->pos = NSMakePoint(x - kIcon / 2, y - kIcon / 2); it->placed = YES; } }
-		struct stat sb; if (!stat(p.fileSystemRepresentation, &sb)) { it->size = (unsigned long long)sb.st_size; it->modified = [NSDate dateWithTimeIntervalSince1970: sb.st_mtime]; it->created = [NSDate dateWithTimeIntervalSince1970: sb.st_ctime]; }
-		[next addObject: it]; if (!it->asked) [self loadIcon: it];
+		[it refreshAttributes];
+		[next addObject: it]; if (!it->asked) { __weak FCDesktopView *wv = self; [it loadIconPixels: kIcon changed: ^{ [wv setNeedsDisplay: YES]; }]; }
 	}
 	items = next; [self arrangeNewItems]; [self rebuildAX]; [self setNeedsDisplay: YES];
 }
 - (NSComparisonResult)compare:(FCItem *)a with:(FCItem *)b by:(NSString *)key
 {
-	if ([key isEqualToString: @"kind"]) { if (!a->kind) a->kind = FCKindOfPath(a->path); if (!b->kind) b->kind = FCKindOfPath(b->path); NSComparisonResult r = [a->kind localizedStandardCompare: b->kind]; if (r) return r; }
+	if ([key isEqualToString: @"kind"]) { NSComparisonResult r = [[a kindString] localizedStandardCompare: [b kindString]]; if (r) return r; }
 	else if ([key isEqualToString: @"dateModified"]) { NSComparisonResult r = [b->modified compare: a->modified]; if (r) return r; }
 	else if ([key isEqualToString: @"dateCreated"]) { NSComparisonResult r = [b->created compare: a->created]; if (r) return r; }
 	else if ([key isEqualToString: @"size"]) { if (a->size != b->size) return a->size > b->size ? NSOrderedAscending : NSOrderedDescending; }
@@ -102,37 +102,6 @@ static NSString *const kFinderDomain = @"com.apple.finder";
 	FCDSStore *ds = [FCDSStore storeForFolder: [self desktopPath]]; for (FCItem *it in items) if (it->placed) [ds setIconLocation: NSMakePoint(it->pos.x + kIcon / 2, it->pos.y + kIcon / 2) ofName: it->name]; [ds write];
 }
 
-/* the icon of an item through IconServices, as the Dock asks for its tiles; a picture gets its own thumbnail.  Asked again every 4 s when nothing comes (the agent may be starting). */
-- (void)loadIcon:(FCItem *)it
-{
-	it->asked = YES; NSString *uti = nil; NSURL *u = [NSURL fileURLWithPath: it->path]; [u getResourceValue: &uti forKey: NSURLTypeIdentifierKey error: NULL];
-	if (!uti.length) {
-		NSNumber *dir = nil; [u getResourceValue: &dir forKey: NSURLIsDirectoryKey error: NULL];
-		if (dir.boolValue) uti = @"public.folder";
-		else if (it->path.pathExtension.length) { CFStringRef (*pref)(CFStringRef, CFStringRef, CFStringRef) = dlsym(RTLD_DEFAULT, "UTTypeCreatePreferredIdentifierForTag"); if (pref) uti = CFBridgingRelease(pref(CFSTR("public.filename-extension"), (__bridge CFStringRef)it->path.pathExtension, CFSTR("public.data"))); }
-	}
-	BOOL app = [it->path.pathExtension isEqualToString: @"app"]; CGDirectDisplayID did = CGMainDisplayID(); CGFloat scale = CGDisplayBounds(did).size.width > 0 ? (CGFloat)CGDisplayPixelsWide(did) / CGDisplayBounds(did).size.width : 1; if (scale < 1) scale = 1;
-	Boolean (*conforms)(CFStringRef, CFStringRef) = dlsym(RTLD_DEFAULT, "UTTypeConformsTo");
-	/* a picture: by its type, or by its extension where the type table does not know it */
-	BOOL image = uti.length && conforms && conforms((__bridge CFStringRef)uti, CFSTR("public.image")); if (!image) image = [@[ @"png", @"jpg", @"jpeg", @"gif", @"tif", @"tiff", @"bmp", @"heic", @"webp", @"ico", @"icns" ] containsObject: it->path.pathExtension.lowercaseString];
-	if (!app && image) [self loadThumbnail: it scale: scale];
-	__weak FCDesktopView *w = self; __weak FCItem *wi = it;
-	DockIconCompletion done = ^(CGImageRef im) {
-		FCItem *s0 = wi; if (!im) { if (s0 && ++s0->tries < 30) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 4 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ FCItem *s1 = wi; if (s1) [w loadIcon: s1]; }); return; }
-		CGImageRetain(im); dispatch_async(dispatch_get_main_queue(), ^{ FCItem *s1 = wi; if (s1 && !s1->thumb) { s1->icon = [[NSImage alloc] initWithCGImage: im size: NSMakeSize(kIcon, kIcon)]; [w setNeedsDisplay: YES]; } CGImageRelease(im); });
-	};
-	if (app) DockLoadBundleIcon(it->path, kIcon, scale, done); else DockLoadTypeIcon(uti.length && it->tries < 2 ? uti : @"public.data", kIcon, scale, done);       /* a type with no icon of its own: the generic document */
-}
-- (void)loadThumbnail:(FCItem *)it scale:(CGFloat)scale
-{
-	__weak FCDesktopView *w = self; __weak FCItem *wi = it; NSString *path = it->path;
-	dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
-		CGImageSourceRef src = CGImageSourceCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath: path], NULL); if (!src) return;
-		NSDictionary *o = @{ (__bridge id)kCGImageSourceCreateThumbnailFromImageAlways: @YES, (__bridge id)kCGImageSourceCreateThumbnailWithTransform: @YES, (__bridge id)kCGImageSourceThumbnailMaxPixelSize: @(kIcon * scale) };
-		CGImageRef t = CGImageSourceCreateThumbnailAtIndex(src, 0, (__bridge CFDictionaryRef)o); CFRelease(src); if (!t) return;
-		dispatch_async(dispatch_get_main_queue(), ^{ FCItem *s1 = wi; if (s1) { s1->icon = [[NSImage alloc] initWithCGImage: t size: NSMakeSize(CGImageGetWidth(t) / scale, CGImageGetHeight(t) / scale)]; s1->thumb = YES; [w setNeedsDisplay: YES]; } CGImageRelease(t); });
-	});
-}
 - (void)viewDidMoveToWindow
 {
 	[self reload]; if (watch || !self.window) return;
