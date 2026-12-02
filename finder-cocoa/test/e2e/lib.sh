@@ -40,6 +40,8 @@ ckx() { d="$1"; shift; CHECKS_TOTAL=$((CHECKS_TOTAL + 1))
 	if "$@" >/dev/null 2>&1; then echo "    ok   $d" >> "$E2E_OUT/checks.txt"; else echo "    FAIL $d" | tee -a "$E2E_OUT/checks.txt" >&2; CHECKS_FAILED=$((CHECKS_FAILED + 1)); fi; }
 # has TEXT STRING: STRING contains TEXT (case-insensitive)
 has() { local _a; _a=$(printf '%s' "$1" | tr -d ' \n'); printf '%s' "$2" | tr -d ' \n' | grep -qiF -- "$_a"; }
+# has_not TEXT STRING: STRING does not contain TEXT
+has_not() { ! has "$@"; }
 # ghas TEST...: "test" in the guest (as root), e.g. ghas -e '/Users/alex/Desktop/untitled folder'
 gtest() { local _q; _q=$(printf '%q ' "$@"); g "test $_q"; }
 # gone: a path does not exist in the guest

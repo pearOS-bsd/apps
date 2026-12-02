@@ -156,7 +156,7 @@ s11() { # context menus on the desktop and on an icon (a popup menu: the VM may 
 	vm_check; reset
 	V rclick 600 450; W 3; shot s11-desktop-menu; t=$(IT ocr "$E2E_OUT/s11-desktop-menu.png" 560 430 400 400); echo "desktop context menu: $t" >> "$E2E_OUT/notes.txt"
 	ckx "right click on the desktop opens a menu with 'New Folder'" has "New Folder" "$t"
-	ckx "the desktop menu has 'Change Desktop Background'" has Background "$t"
+	ckx "the desktop menu has 'Change Wallpaper'" has Wallpaper "$t"
 	V key Escape; W 2; V click 600 300; W 2
 	V rclick $(slot_x) $(slot_y 1); W 3; shot s11-icon-menu; t=$(IT ocr "$E2E_OUT/s11-icon-menu.png" 800 40 480 600); echo "icon context menu: $t" >> "$E2E_OUT/notes.txt"
 	ckx "right click on an icon opens a menu with 'Get Info'" has "Get Info" "$t"
@@ -205,5 +205,32 @@ s15() { # the menus of the menu bar (popup menus: see s11)
 	done
 	V click $M_FILE 15; W 3; V click 170 72; W 4; shot s15-newfolder-item
 	ckx "File > New Folder (menu item click) creates 'untitled folder'" GWAIT -d "/Users/alex/Desktop/untitled folder"
+	g 'rm -rf "/Users/alex/Desktop/untitled folder"'; vm_ok || vm_recover
+}
+
+s16() { # the menus of the bar draw their content, close with Escape and an outside click; many openings in a row; Help; desktop context menu rows; File > New Folder by click
+	vm_check; reset
+	V click $M_FILE 15; W 3; shot s16-file; t=$(IT ocr "$E2E_OUT/s16-file.png" 0 28 520 760); echo "File menu: $t" >> "$E2E_OUT/notes.txt"
+	ckx "File menu content is drawn: New Smart Folder" has "New Smart Folder" "$t"
+	ckx "File menu content is drawn: Move to Trash" has "Move to Trash" "$t"
+	V key Escape; W 2; shot s16-file-esc; t2=$(IT ocr "$E2E_OUT/s16-file-esc.png" 0 28 520 760)
+	ckx "Escape closes the File menu" has_not "New Smart Folder" "$t2"
+	V click $M_GO 15; W 3; V click 640 600; W 2; shot s16-go-outside; t2=$(IT ocr "$E2E_OUT/s16-go-outside.png" 0 28 520 760)
+	ckx "a click outside closes the Go menu" has_not "Utilities" "$t2"
+	for i in 1 2 3 4 5 6 7 8 9 10 11 12; do V click $M_FILE 15; W 2; V key Escape; W 1; V click $M_GO 15; W 2; V key Escape; W 1; done
+	V click $M_FILE 15; W 3; shot s16-file-again; t=$(IT ocr "$E2E_OUT/s16-file-again.png" 0 28 520 760)
+	ckx "File menu still has content after 24 openings (one render context per menu opening)" has "New Smart Folder" "$t"
+	V key Escape; W 2
+	V click $M_HELP 15; W 3; shot s16-help; t=$(IT ocr "$E2E_OUT/s16-help.png" 0 28 520 400); echo "Help menu: $t" >> "$E2E_OUT/notes.txt"
+	ckx "Help menu has Mac User Guide" has "Mac User Guide" "$t"
+	ckx "Help menu has Tips for Your Mac" has "Tips for Your Mac" "$t"
+	V key Escape; W 2
+	V rclick 600 450; W 3; shot s16-desk-menu; t=$(IT ocr "$E2E_OUT/s16-desk-menu.png" 560 430 400 400); echo "desktop menu: $t" >> "$E2E_OUT/notes.txt"
+	ckx "desktop context menu has Change Wallpaper" has "Wallpaper" "$t"
+	ckx "desktop context menu has Edit Widgets" has "Edit Widgets" "$t"
+	V key Escape; W 2; V click 600 300; W 2
+	g 'rm -rf "/Users/alex/Desktop/untitled folder" /tmp/finder-crash.txt'; V click $M_FILE 15; W 3; V click 170 72; W 4; shot s16-newfolder-item
+	ckx "File > New Folder by menu click creates the folder" GWAIT -d "/Users/alex/Desktop/untitled folder"
+	ck "no crash file after File > New Folder" "gnot -e /tmp/finder-crash.txt"
 	g 'rm -rf "/Users/alex/Desktop/untitled folder"'; vm_ok || vm_recover
 }

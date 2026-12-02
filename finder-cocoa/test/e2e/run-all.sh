@@ -10,8 +10,8 @@ if [ $LOCK = 1 ] && [ -z "$E2E_LOCKED" ]; then E2E_LOCKED=1 exec flock -w 900 /t
 ensure_ssh || { echo "no ssh to the VM (port $E2E_SSHPORT)"; exit 2; }
 g "pkill -x NotificationCenter" || true   # the widgets of the Notification Center move around and cover the icon column
 mkdir -p ~/.pear/tmp; scp -q $SSHK -P "$E2E_SSHPORT" root@localhost:/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder "$E2E_FINDER" 2>/dev/null
-ALL="01 02 03 04 05 06 07 08 09 12 13 11 15 10 14"; SEL="${*:-$ALL}"
-NAMES="01 desktop shows files and menu bar|02 selection: click, rubber band, cmd-click|03 double click opens folder window / application|04 New Folder and rename|05 duplicate, trash, empty trash|06 toolbar view buttons|07 sidebar, back/forward, enclosing folder|08 path bar, status bar, icon size|09 search field|10 Get Info|11 context menus (popups)|12 drag and drop between windows and desktop|13 close windows, Dock tile|14 stability|15 menus of the menu bar"
+ALL="01 02 03 04 05 06 07 08 09 12 13 11 15 16 10 14"; SEL="${*:-$ALL}"
+NAMES="01 desktop shows files and menu bar|02 selection: click, rubber band, cmd-click|03 double click opens folder window / application|04 New Folder and rename|05 duplicate, trash, empty trash|06 toolbar view buttons|07 sidebar, back/forward, enclosing folder|08 path bar, status bar, icon size|09 search field|10 Get Info|11 context menus (popups)|12 drag and drop between windows and desktop|13 close windows, Dock tile|14 stability|15 menus of the menu bar|16 menu bar menus: content, actions, escape, repeated openings, help, context menu"
 mkdir -p "$E2E_OUT"; echo "e2e output: $E2E_OUT"; : > "$E2E_OUT/results.txt"
 # the Finder's desktop must be the test fixture; remember the original files
 gs <<'EOF3'
