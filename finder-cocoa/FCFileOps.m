@@ -64,6 +64,8 @@ NSString *FCKindOfPath(NSString *path)
 	NSURL *u = [NSURL fileURLWithPath: path]; NSNumber *dir = nil; [u getResourceValue: &dir forKey: NSURLIsDirectoryKey error: NULL];
 	if ([path.pathExtension isEqualToString: @"app"]) return @"Application";
 	if (dir.boolValue) return @"Folder";
+	/* the Kind of Get Info and of the list: Launch Services' localized description ("Plain Text Document", "CSV Document"); UTTypeCopyDescription alone says "text" and "comma-separated values" (measured on the Mac VM, where the real Finder shows the former) */
+	NSString *loc = nil; [u getResourceValue: &loc forKey: @"NSURLLocalizedTypeDescriptionKey" error: NULL]; if ([loc isKindOfClass: [NSString class]] && loc.length) return loc;
 	NSString *uti = nil; [u getResourceValue: &uti forKey: NSURLTypeIdentifierKey error: NULL];
 	if (!uti.length && path.pathExtension.length) { CFStringRef (*pref)(CFStringRef, CFStringRef, CFStringRef) = dlsym(RTLD_DEFAULT, "UTTypeCreatePreferredIdentifierForTag"); if (pref) uti = CFBridgingRelease(pref(CFSTR("public.filename-extension"), (__bridge CFStringRef)path.pathExtension, CFSTR("public.data"))); }
 	CFStringRef (*desc)(CFStringRef) = dlsym(RTLD_DEFAULT, "UTTypeCopyDescription"); NSString *d = uti.length && desc ? CFBridgingRelease(desc((__bridge CFStringRef)uti)) : nil;

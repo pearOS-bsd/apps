@@ -20,4 +20,6 @@ Test aids (not for use): `/tmp/finder-open` holds a path (and a line with the vi
 
 Drag and drop (`beginDraggingSessionWithItems:`) is Apple's real NSDraggingSession; what it needs from the system (HIToolbox's theme file, the pasteboard server `pboard`, the pointer buttons in the event scoreboard, a window server that lets events through the drag window) is in `docs/development/DRAG-AND-DROP.md`.
 
+On the Mac VM (the real Finder's pictures, the replacement of the real Finder, the end-to-end scenarios against it): `test/ref/README.md`, `docs/development/FINDER-MAC-TEST.md`.
+
 State and what is missing: see `docs/development/FINDER-REPLACEMENT.md`.
