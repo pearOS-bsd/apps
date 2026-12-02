@@ -1,47 +1,62 @@
-/* The list view (columns 310 / 181 / 97 / 131 in a 720 wide list, rows 20 high, as measured on the real Finder): AppKit's NSTableView with the Finder's columns (Name, Date Modified, Size, Kind), sorted by a click on a header. */
+/* The list view (columns 310 / 181 / 97 / 131 in a 720 wide list, rows 20 high, as measured on the real Finder): AppKit's NSOutlineView (folders have disclosure triangles) with the Finder's columns (Name, Date Modified, Size, Kind), sorted by a click on a header. */
 #import "FCBrowser.h"
 #import "FCEntry.h"
 
-@interface FCListContent () <NSTableViewDataSource, NSTableViewDelegate, NSTextFieldDelegate>
+@interface FCListContent () <NSOutlineViewDataSource, NSOutlineViewDelegate, NSTextFieldDelegate>
 @end
 
 @implementation FCListContent
-{ NSScrollView *scroll; NSTableView *table; NSMutableArray<FCEntry *> *entries, *all; NSString *filter; NSString *folder; NSString *sortKey; BOOL ascending; NSDateFormatter *dates; }
+{ NSScrollView *scroll; NSOutlineView *table; NSMutableArray<FCEntry *> *entries, *all; NSString *filter; NSString *folder; NSString *sortKey; BOOL ascending; NSMutableDictionary<NSString *, FCEntry *> *byPath; NSMutableSet<NSString *> *expanded; }
 @synthesize owner;
 - (instancetype)initWithFrame:(NSRect)f
 {
 	if ((self = [super initWithFrame: f])) {
-		sortKey = @"name"; ascending = YES; dates = [NSDateFormatter new]; dates.dateStyle = NSDateFormatterMediumStyle; dates.timeStyle = NSDateFormatterShortStyle; dates.doesRelativeDateFormatting = YES;
+		sortKey = @"name"; ascending = YES; byPath = [NSMutableDictionary dictionary]; expanded = [NSMutableSet set];
 		scroll = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, f.size.width, f.size.height)]; scroll.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; scroll.hasVerticalScroller = YES; scroll.drawsBackground = NO;
-		table = [[NSTableView alloc] initWithFrame: scroll.bounds]; table.dataSource = self; table.delegate = self; table.allowsMultipleSelection = YES; table.usesAlternatingRowBackgroundColors = YES; table.rowSizeStyle = NSTableViewRowSizeStyleCustom; table.rowHeight = 20; table.intercellSpacing = NSMakeSize(0, 0);
-		for (NSArray *c in @[ @[ @"name", @"Name", @310 ], @[ @"modified", @"Date Modified", @181 ], @[ @"size", @"Size", @97 ], @[ @"kind", @"Kind", @131 ] ]) { NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: c[0]]; col.title = c[1]; col.width = [c[2] doubleValue]; col.minWidth = 60; [table addTableColumn: col]; }
+		table = [[NSOutlineView alloc] initWithFrame: scroll.bounds]; table.dataSource = self; table.delegate = self; table.allowsMultipleSelection = YES; table.usesAlternatingRowBackgroundColors = YES; table.rowSizeStyle = NSTableViewRowSizeStyleCustom; table.rowHeight = 20; table.intercellSpacing = NSMakeSize(0, 0);
+		for (NSArray *c in @[ @[ @"name", @"Name", @310 ], @[ @"modified", @"Date Modified", @181 ], @[ @"size", @"Size", @97 ], @[ @"kind", @"Kind", @131 ] ]) { NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: c[0]]; col.title = c[1]; col.width = [c[2] doubleValue]; col.minWidth = 60; [table addTableColumn: col]; if (!table.outlineTableColumn || [c[0] isEqualToString: @"name"]) table.outlineTableColumn = col; }
 		table.target = self; table.doubleAction = @selector(doubleClicked:); scroll.documentView = table; [self addSubview: scroll]; self.accessibilityLabel = @"list view";
 	}
 	return self;
 }
-- (void)resortEntries
+- (void)sortArray:(NSMutableArray<FCEntry *> *)a
 {
 	NSString *k = sortKey; BOOL asc = ascending;
-	[entries sortUsingComparator: ^NSComparisonResult(FCEntry *a, FCEntry *b) {
+	[a sortUsingComparator: ^NSComparisonResult(FCEntry *x, FCEntry *y) {
 		NSComparisonResult r = NSOrderedSame;
-		if ([k isEqualToString: @"modified"]) r = [a->modified compare: b->modified]; else if ([k isEqualToString: @"size"]) r = a->size < b->size ? NSOrderedAscending : a->size > b->size ? NSOrderedDescending : NSOrderedSame;
-		else if ([k isEqualToString: @"kind"]) r = [[a kindString] localizedStandardCompare: [b kindString]]; else r = [a->name localizedStandardCompare: b->name];
-		if (r == NSOrderedSame) r = [a->name localizedStandardCompare: b->name]; return asc ? r : (NSComparisonResult)-r;
+		if ([k isEqualToString: @"modified"]) r = [x->modified compare: y->modified]; else if ([k isEqualToString: @"size"]) r = x->size < y->size ? NSOrderedAscending : x->size > y->size ? NSOrderedDescending : NSOrderedSame;
+		else if ([k isEqualToString: @"kind"]) r = [FCListKindString(x->path) localizedStandardCompare: FCListKindString(y->path)]; else r = [x->name localizedStandardCompare: y->name];
+		if (r == NSOrderedSame) r = [x->name localizedStandardCompare: y->name]; return asc ? r : (NSComparisonResult)-r;
 	}];
+	for (FCEntry *e in a) if (e->children) [self sortArray: e->children];
 }
-- (void)setFolder:(NSString *)path { folder = [path copy]; entries = nil; [self reload]; }
+- (void)resortEntries { [self sortArray: entries]; }
+- (void)loadIcon:(FCEntry *)e { __weak FCListContent *w = self; [e loadIconPixels: 16 changed: ^{ FCListContent *s = w; [s->table reloadData]; }]; }
+- (NSMutableArray<FCEntry *> *)childrenOf:(FCEntry *)e
+{
+	if (!e->children) { e->children = [[FCEntry entriesOfFolder: e->path showHidden: NO] mutableCopy]; for (FCEntry *c in e->children) { byPath[c->path] = c; [self loadIcon: c]; } [self sortArray: e->children]; }
+	return e->children;
+}
+- (void)setFolder:(NSString *)path { folder = [path copy]; entries = nil; [expanded removeAllObjects]; [self reload]; }
 - (void)reload
 {
-	NSArray *sel = [self selectedPaths]; all = [[FCEntry entriesOfFolder: folder showHidden: NO] mutableCopy]; entries = all;
-	for (FCEntry *e in entries) { __weak FCListContent *w = self; [e loadIconPixels: 16 changed: ^{ FCListContent *s = w; [s->table reloadData]; }]; }
-	[self applyFilter]; [self resortEntries]; [table reloadData]; [self selectPaths: sel]; [owner selectionChanged];
+	NSArray *sel = [self selectedPaths]; all = [[FCEntry entriesOfFolder: folder showHidden: NO] mutableCopy]; entries = all; [byPath removeAllObjects];
+	for (FCEntry *e in entries) { byPath[e->path] = e; [self loadIcon: e]; }
+	[self applyFilter]; [self resortEntries]; [table reloadData];
+	/* folders that were open stay open */
+	for (NSString *p in [[expanded allObjects] sortedArrayUsingComparator: ^NSComparisonResult(NSString *x, NSString *y) { return x.length < y.length ? NSOrderedAscending : x.length > y.length ? NSOrderedDescending : NSOrderedSame; }]) { FCEntry *e = byPath[p]; if (e) [table expandItem: e]; }
+	[self selectPaths: sel]; [owner selectionChanged];
 }
 - (void)applyFilter { if (!filter.length) { entries = [all mutableCopy]; return; } NSMutableArray *a = [NSMutableArray array]; for (FCEntry *e in all) if ([e->name rangeOfString: filter options: NSCaseInsensitiveSearch].location != NSNotFound) [a addObject: e]; entries = a; }
 - (void)setFilter:(NSString *)t { filter = [t copy]; [self reload]; }
 - (void)setSortKey:(NSString *)k { if ([k isEqualToString: @"none"]) k = @"name"; sortKey = [k copy]; ascending = YES; [self resortEntries]; [table reloadData]; }
 - (NSUInteger)itemCount { return entries.count; }
-- (NSArray<NSString *> *)selectedPaths { NSMutableArray *a = [NSMutableArray array]; [table.selectedRowIndexes enumerateIndexesUsingBlock: ^(NSUInteger i, BOOL *stop) { if (i < entries.count) [a addObject: entries[i]->path]; }]; return a; }
-- (void)selectPaths:(NSArray<NSString *> *)paths { NSMutableIndexSet *s = [NSMutableIndexSet indexSet]; for (NSUInteger i = 0; i < entries.count; i++) if ([paths containsObject: entries[i]->path]) [s addIndex: i]; [table selectRowIndexes: s byExtendingSelection: NO]; }
+- (NSArray<NSString *> *)selectedPaths { NSMutableArray *a = [NSMutableArray array]; [table.selectedRowIndexes enumerateIndexesUsingBlock: ^(NSUInteger i, BOOL *stop) { FCEntry *e = [table itemAtRow: (NSInteger)i]; if (e) [a addObject: e->path]; }]; return a; }
+- (void)selectPaths:(NSArray<NSString *> *)paths
+{
+	NSMutableIndexSet *s = [NSMutableIndexSet indexSet]; for (NSString *p in paths) { FCEntry *e = byPath[p]; NSInteger r = e ? [table rowForItem: e] : -1; if (r >= 0) [s addIndex: (NSUInteger)r]; }
+	[table selectRowIndexes: s byExtendingSelection: NO];
+}
 - (void)selectAll { [table selectAll: nil]; }
 - (void)deselectAll { [table deselectAll: nil]; }
 - (void)beginRename
@@ -50,17 +65,22 @@
 }
 - (void)controlTextDidEndEditing:(NSNotification *)n
 {
-	NSTextField *tf = n.object; NSInteger r = [table rowForView: tf]; if (r < 0 || r >= (NSInteger)entries.count) return; FCEntry *e = entries[r]; NSString *to = FCRenamePath(e->path, tf.stringValue); tf.editable = NO; if (to) { e->path = to; e->name = tf.stringValue; }
+	NSTextField *tf = n.object; NSInteger r = [table rowForView: tf]; FCEntry *e = r >= 0 ? [table itemAtRow: r] : nil; if (!e) return; NSString *to = FCRenamePath(e->path, tf.stringValue); tf.editable = NO; if (to) { e->path = to; e->name = tf.stringValue; }
 	[self reload];
 }
-- (void)doubleClicked:(id)s { NSInteger r = table.clickedRow; if (r >= 0 && r < (NSInteger)entries.count) [owner openItem: entries[r]->path]; }
-- (NSInteger)numberOfRowsInTableView:(NSTableView *)t { return (NSInteger)entries.count; }
-- (NSView *)tableView:(NSTableView *)t viewForTableColumn:(NSTableColumn *)c row:(NSInteger)row
+- (void)doubleClicked:(id)s { NSInteger r = table.clickedRow; FCEntry *e = r >= 0 ? [table itemAtRow: r] : nil; if (e) [owner openItem: e->path]; }
+/* the outline's data: the items are FCEntry; a folder's children are read when it is first opened */
+- (NSInteger)outlineView:(NSOutlineView *)o numberOfChildrenOfItem:(id)item { return item ? (NSInteger)[self childrenOf: item].count : (NSInteger)entries.count; }
+- (id)outlineView:(NSOutlineView *)o child:(NSInteger)i ofItem:(id)item { return item ? [self childrenOf: item][i] : entries[i]; }
+- (BOOL)outlineView:(NSOutlineView *)o isItemExpandable:(id)item { return FCPathIsFolderLike(((FCEntry *)item)->path); }
+- (void)outlineViewItemDidExpand:(NSNotification *)n { FCEntry *e = n.userInfo[@"NSObject"]; if (e) [expanded addObject: e->path]; }
+- (void)outlineViewItemDidCollapse:(NSNotification *)n { FCEntry *e = n.userInfo[@"NSObject"]; if (e) [expanded removeObject: e->path]; }
+- (NSView *)outlineView:(NSOutlineView *)t viewForTableColumn:(NSTableColumn *)c item:(id)item
 {
-	FCEntry *e = entries[row]; NSString *id_ = c.identifier; NSTableCellView *cv = [t makeViewWithIdentifier: id_ owner: self];
+	FCEntry *e = item; NSString *id_ = c.identifier; NSTableCellView *cv = [t makeViewWithIdentifier: id_ owner: self];
 	if (!cv) {
 		cv = [[NSTableCellView alloc] initWithFrame: NSMakeRect(0, 0, c.width, 20)]; cv.identifier = id_; NSTextField *tf = [[NSTextField alloc] initWithFrame: NSZeroRect]; tf.bordered = NO; tf.drawsBackground = NO; tf.editable = NO; tf.font = [NSFont systemFontOfSize: 13]; tf.lineBreakMode = NSLineBreakByTruncatingMiddle;
-		if ([id_ isEqualToString: @"name"]) { NSImageView *iv = [[NSImageView alloc] initWithFrame: NSMakeRect(6, 2, 16, 16)]; [cv addSubview: iv]; cv.imageView = iv; tf.frame = NSMakeRect(28, 1, c.width - 32, 17); } else { tf.frame = NSMakeRect(2, 1, c.width - 12, 17); tf.textColor = NSColor.secondaryLabelColor; if ([id_ isEqualToString: @"size"]) tf.alignment = NSTextAlignmentRight; }
+		if ([id_ isEqualToString: @"name"]) { NSImageView *iv = [[NSImageView alloc] initWithFrame: NSMakeRect(2, 2, 16, 16)]; [cv addSubview: iv]; cv.imageView = iv; tf.frame = NSMakeRect(24, 1, c.width - 28, 17); } else { tf.frame = NSMakeRect(2, 1, c.width - 12, 17); tf.textColor = NSColor.secondaryLabelColor; if ([id_ isEqualToString: @"size"]) tf.alignment = NSTextAlignmentRight; }
 		tf.autoresizingMask = NSViewWidthSizable; [cv addSubview: tf]; cv.textField = tf;
 	}
 	if ([id_ isEqualToString: @"name"]) { cv.textField.stringValue = e->name; cv.imageView.image = e->icon; }
@@ -69,6 +89,8 @@
 	else cv.textField.stringValue = FCListKindString(e->path);
 	return cv;
 }
+- (void)outlineView:(NSOutlineView *)o didClickTableColumn:(NSTableColumn *)c { [self tableView: o didClickTableColumn: c]; }
 - (void)tableView:(NSTableView *)t didClickTableColumn:(NSTableColumn *)c { NSString *k = c.identifier; if ([k isEqualToString: sortKey]) ascending = !ascending; else { sortKey = k; ascending = YES; } NSArray *sel = [self selectedPaths]; [self resortEntries]; [table reloadData]; [self selectPaths: sel]; }
+- (void)outlineViewSelectionDidChange:(NSNotification *)n { [owner selectionChanged]; }
 - (void)tableViewSelectionDidChange:(NSNotification *)n { [owner selectionChanged]; }
 @end

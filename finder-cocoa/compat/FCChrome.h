@@ -38,7 +38,7 @@ typedef NS_ENUM(NSInteger, NSTableViewSelectionHighlightStyle) { NSTableViewSele
 @end
 @protocol NSOutlineViewDelegate <NSObject> @optional
 - (NSView *)outlineView:(NSOutlineView *)o viewForTableColumn:(NSTableColumn *)c item:(id)item; - (BOOL)outlineView:(NSOutlineView *)o isGroupItem:(id)item; - (BOOL)outlineView:(NSOutlineView *)o shouldSelectItem:(id)item;
-- (void)outlineViewSelectionDidChange:(NSNotification *)n; - (CGFloat)outlineView:(NSOutlineView *)o heightOfRowByItem:(id)item; - (BOOL)outlineView:(NSOutlineView *)o shouldShowOutlineCellForItem:(id)item;
+- (void)outlineViewSelectionDidChange:(NSNotification *)n; - (void)outlineView:(NSOutlineView *)o didClickTableColumn:(NSTableColumn *)c; - (void)outlineViewItemDidExpand:(NSNotification *)n; - (void)outlineViewItemDidCollapse:(NSNotification *)n; - (CGFloat)outlineView:(NSOutlineView *)o heightOfRowByItem:(id)item; - (BOOL)outlineView:(NSOutlineView *)o shouldShowOutlineCellForItem:(id)item;
 @end
 @interface NSOutlineView : NSTableView
 @property (assign) id<NSOutlineViewDataSource> dataSource; @property (assign) id<NSOutlineViewDelegate> delegate;
