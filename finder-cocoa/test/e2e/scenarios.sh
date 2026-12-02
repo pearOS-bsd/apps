@@ -51,7 +51,7 @@ s03() { # double click: folder opens a window titled with its name; files open a
 	ck "the Finder survived opening a text file" "[ '$(finder_pid)' = '$P0' ]"
 	g 'pkill -x TextEdit; pkill -x Preview; pkill -x Stickies'; W 2
 	V dclick $(slot_x) $(slot_y 2); W 12; shot s03-png; ck "the Finder survived opening a png" "[ '$(finder_pid)' = '$P0' ]"
-	ck "double click on Delta.png starts Preview" GWAIT -n "\"\$(pgrep -x Preview)\""
+	ck "double click on Delta.png starts Preview" GWAIT -n "\"\$(pgrep -x Preview)\""; echo "Finder log after opening files:" >> "$E2E_OUT/notes.txt"; g 'tail -6 /tmp/Finder.log' >> "$E2E_OUT/notes.txt"
 	g 'pkill -x Preview; pkill -x TextEdit'; W 2; V click 600 450; W 1
 }
 
@@ -84,6 +84,7 @@ s05() { # Cmd-D duplicate, Cmd-Delete trash, Empty Trash
 	ckx "Cmd-Delete removes Beta.txt from the desktop" gnot -e "/Users/alex/Desktop/Beta.txt"
 	V key cmd+shift+BackSpace; W 3; shot s05-empty-confirm; V key Return; W 3; shot s05-emptied
 	ck "Empty Trash (Cmd-Shift-Delete) empties ~/.Trash" "[ -z \"\$(g 'ls -A /Users/alex/.Trash')\" ]"
+	echo "Finder log after Empty Trash:" >> "$E2E_OUT/notes.txt"; g 'tail -4 /tmp/Finder.log' >> "$E2E_OUT/notes.txt"
 	ck "the Finder is still running after emptying" "[ -n '$(finder_pid)' ]"
 	V click 600 450; W 1
 }

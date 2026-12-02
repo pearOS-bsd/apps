@@ -9,6 +9,7 @@ if [ $LOCK = 1 ] && [ -z "$E2E_LOCKED" ]; then E2E_LOCKED=1 exec flock -w 900 /t
 . ./lib.sh; . ./scenarios.sh
 ensure_ssh || { echo "no ssh to the VM (port $E2E_SSHPORT)"; exit 2; }
 wait_boot_reports
+g "touch /tmp/finder-debug; chmod 666 /tmp/finder-debug" || true   # the Finder logs clicks, drags and file opens to /tmp/Finder.log (FCDebug); the scenarios copy the tail into notes.txt
 g "pkill -x NotificationCenter" || true   # the widgets of the Notification Center move around and cover the icon column
 mkdir -p ~/.pear/tmp; scp -q $SSHK -P "$E2E_SSHPORT" root@localhost:/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder "$E2E_FINDER" 2>/dev/null
 ALL="01 02 03 04 05 06 07 08 09 13 11 15 16 10 14 12"       # 12 (drag and drop) last: a drag session that does not end leaves the Finder in its modal loop; SEL="${*:-$ALL}"
