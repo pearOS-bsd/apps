@@ -53,9 +53,13 @@ int main(int argc, char **argv)
 			return 0;
 		}
 		if ([cmd isEqualToString: @"type"] && argc > 2) {
+			/* a letter, digit, space or punctuation that has a key goes out with its key code (AppKit text fields take the code, not the unicode string); the rest as unicode */
 			NSString *s = @(argv[2]);
-			for (NSUInteger i = 0; i < s.length; i++) { UniChar ch = [s characterAtIndex: i];
-				for (int dn = 1; dn >= 0; dn--) { CGEventRef e = CGEventCreateKeyboardEvent(NULL, 0, dn); CGEventKeyboardSetUnicodeString(e, 1, &ch); Post(e); usleep(30000); } usleep(40000); }
+			for (NSUInteger i = 0; i < s.length; i++) { UniChar ch = [s characterAtIndex: i]; BOOL up = ch >= 'A' && ch <= 'Z'; NSString *k = ch == ' ' ? @"space" : [[NSString stringWithCharacters: &ch length: 1] lowercaseString];
+				int c = Code(k); if (ch == '.') c = 47; if (ch == '-') c = 27;
+				for (int dn = 1; dn >= 0; dn--) { CGEventRef e = CGEventCreateKeyboardEvent(NULL, c >= 0 ? c : 0, dn);
+					if (c >= 0) CGEventSetFlags(e, up ? kCGEventFlagMaskShift : 0); else CGEventKeyboardSetUnicodeString(e, 1, &ch);
+					Post(e); usleep(30000); } usleep(40000); }
 			return 0;
 		}
 		return 2;

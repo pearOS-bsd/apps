@@ -24,7 +24,7 @@ NSNumber *FCSettingsBool(NSString *key, BOOL def) { id v = CFBridgingRelease(CFP
 @interface FCItemAX : NSAccessibilityElement { @public __weak FCDesktopView *view; __weak FCItem *item; } @end
 
 @interface FCDesktopView () <NSTextFieldDelegate, NSDraggingDestination>
-{ NSMutableArray<FCItem *> *items; NSPoint dragStart, lastDrag; NSRect rubber; BOOL rubbering, moving, moved; NSArray *axItems; dispatch_source_t watch; NSTextField *editor; FCItem *editing; NSString *arrange; BOOL snap; }
+{ NSMutableArray<FCItem *> *items; NSPoint dragStart, lastDrag; NSRect rubber; BOOL rubbering, moving, moved; NSArray *axItems; dispatch_source_t watch; NSTextField *editor; FCItem *editing; BOOL startingEdit; NSString *arrange; BOOL snap; }
 @end
 
 @implementation FCItemAX
@@ -256,9 +256,10 @@ NSNumber *FCSettingsBool(NSString *key, BOOL def) { id v = CFBridgingRelease(CFP
 	FCItem *it = nil; for (FCItem *i in items) if (i->selected) { it = i; break; } if (!it) return; [self endEditing];
 	NSRect lr = [self labelRect: it]; NSRect fr = NSMakeRect(NSMidX(lr) - 52, NSMinY(lr) - 2, 104, MAX(NSHeight(lr) + 4, 19)); editor = [[NSTextField alloc] initWithFrame: fr]; editing = it;
 	editor.stringValue = it->name; editor.font = [NSFont systemFontOfSize: 12 weight: NSFontWeightMedium]; editor.alignment = NSTextAlignmentCenter; editor.delegate = self; editor.target = self; editor.action = @selector(endEditing);
-	[self addSubview: editor]; [self.window makeFirstResponder: editor]; [editor selectText: nil]; [self setNeedsDisplay: YES];
+	/* making the field the first responder replaces the window's field editor: on a Mac that posts controlTextDidEndEditing of the field itself (movement 0) before the editing has begun, which ended the rename at once */
+	startingEdit = YES; [self addSubview: editor]; BOOL ok = [self.window makeFirstResponder: editor]; [editor selectText: nil]; startingEdit = NO; [self setNeedsDisplay: YES]; FCDebug(@"desktop beginRename: field %@ first responder %d key %d app active %d", NSStringFromRect(fr), ok, self.window.isKeyWindow, NSApp.isActive);
 }
-- (void)controlTextDidEndEditing:(NSNotification *)n { [self endEditing]; }
+- (void)controlTextDidEndEditing:(NSNotification *)n { if (startingEdit) return; [self endEditing]; }
 
 /* ---- the accessibility tree ---- */
 - (BOOL)isAccessibilityElement { return YES; }
