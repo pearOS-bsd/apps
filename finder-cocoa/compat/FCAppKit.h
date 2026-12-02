@@ -178,6 +178,7 @@ typedef NS_ENUM(NSUInteger, NSBrowserColumnResizingType) { NSBrowserNoColumnResi
 @interface NSView (FCMargins) @end
 enum { NSViewMinXMargin = 1 };
 @protocol NSMenuDelegate <NSObject> @optional - (void)menuNeedsUpdate:(NSMenu *)m; @end
+@interface NSMenu (FCInsert) - (void)insertItem:(NSMenuItem *)i atIndex:(NSInteger)n; @end
 @interface NSMenu (FCDelegate) @property BOOL autoenablesItems; - (void)cancelTracking; @property (assign) id<NSMenuDelegate> delegate; - (void)removeAllItems; @end
 @interface NSMenuItem (FCRepresented) @property (strong) id representedObject; @property (getter=isAlternate) BOOL alternate; @property (strong) NSImage *image; @property (readonly, getter=isSeparatorItem) BOOL separatorItem; @property (strong) NSView *view; @property (readonly) NSMenu *menu; @end
 @interface NSWorkspace (FCOpenWith) - (BOOL)openFile:(NSString *)p withApplication:(NSString *)a; @end
@@ -202,3 +203,7 @@ enum { NSModalResponseOK = 1 };
 @interface NSWindow (FCFrame) @property (readonly) NSRect frame; - (void)setFrame:(NSRect)f display:(BOOL)d; @end
 @interface NSURL (FCTags) - (BOOL)setResourceValue:(id)value forKey:(NSString *)key error:(NSError **)error; @end
 @interface NSView (FCMenuItem) @property (readonly) NSMenuItem *enclosingMenuItem; @end
+@interface NSMenuItem (FCHidden) @property (getter=isHidden) BOOL hidden; @end
+@interface NSSearchField (FCPlaceholder) @property (copy) NSString *placeholderString; @end
+@interface NSCharacterSet (FCURL) + (NSCharacterSet *)URLQueryAllowedCharacterSet; @end
+@interface NSString (FCPercent) - (NSString *)stringByAddingPercentEncodingWithAllowedCharacters:(NSCharacterSet *)set; @end

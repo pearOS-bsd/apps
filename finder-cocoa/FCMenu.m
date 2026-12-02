@@ -115,7 +115,7 @@ NSMenu *FCBuildMainMenu(id target)
 		I(@"Cut", @"cmdCut:", @"x", 0), I(@"Copy", @"cmdCopy:", @"c", 0), I(@"Copy as Pathname", @"cmdCopyPathname:", @"c", O2 | ALT), I(@"Copy as Link", nil, @"c", O2 | K4 | ALT),
 		I(@"Paste", @"cmdPaste:", @"v", 0), I(@"Move Item Here", @"cmdMoveHere:", @"v", O2 | ALT), I(@"Paste Exactly", @"cmdPaste:", @"v", S1 | O2 | ALT),
 		I(@"Select All", @"cmdSelectAll:", @"a", 0), I(@"Deselect All", @"cmdDeselectAll:", @"a", O2 | ALT), SEP,
-		I(@"Show Clipboard", nil, nil, N8), SEP, S(@"AutoFill", @[]), I(@"Start Dictation…", @"startDictation:", @"d", N8 | F16), I(@"Emoji & Symbols", @"orderFrontCharacterPalette:", @"e", N8 | F16) ], target);
+		I(@"Show Clipboard", nil, nil, N8) ], target);       /* AutoFill, Start Dictation… and Emoji & Symbols are added by AppKit itself (a second copy of ours showed up twice) */
 	Add(bar, @"View", @[
 		I(@"as Icons", @"cmdViewIcons:", @"1", 0), I(@"as List", @"cmdViewList:", @"2", 0), I(@"as Columns", @"cmdViewColumns:", @"3", 0), I(@"as Gallery", @"cmdViewGallery:", @"4", 0), SEP,
 		I(@"Use Stacks", nil, @"0", K4),
@@ -133,18 +133,20 @@ NSMenu *FCBuildMainMenu(id target)
 		I(@"Back", @"cmdBack:", @"[", 0), I(@"Forward", @"cmdForward:", @"]", 0), I(@"Enclosing Folder", @"cmdEnclosing:", up, 0), I(@"Enclosing Folder", @"cmdEnclosing:", up, O2 | ALT),
 		I(@"Enclosing Folder in New Window", @"cmdEnclosingInNewWindow:", up, K4 | ALT), I(@"Select Startup Disk", @"cmdGoComputer:", up, S1 | ALT), SEP,
 		I(@"Recents", nil, @"f", S1), I(@"Documents", @"cmdGoDocuments:", @"o", S1), I(@"Desktop", @"cmdGoDesktop:", @"d", S1), I(@"Downloads", @"cmdGoDownloads:", @"l", O2), I(@"Home", @"cmdGoHome:", @"h", S1),
-		I(@"Library", @"cmdGoLibrary:", nil, O2 | ALT), I(@"Computer", @"cmdGoComputer:", @"c", S1), I(@"AirDrop", nil, @"r", S1), I(@"Network", nil, @"k", S1), I(@"iCloud Drive", nil, @"i", S1),
+		I(@"Library", @"cmdGoLibrary:", nil, O2), I(@"Computer", @"cmdGoComputer:", @"c", S1), I(@"AirDrop", nil, @"r", S1), I(@"Network", nil, @"k", S1), I(@"iCloud Drive", nil, @"i", S1),
 		I(@"Shared", nil, @"s", S1), I(@"Applications", @"cmdGoApplications:", @"a", S1), I(@"Utilities", @"cmdGoUtilities:", @"u", S1), SEP,
 		S(@"Recent Folders", @[]), SEP, I(@"Go to Folder…", @"cmdGoToFolder:", @"g", S1), I(@"Connect to Server…", nil, @"k", 0) ], target);
 	NSMenu *window = Add(bar, @"Window", @[
 		I(@"Minimize", @"performMiniaturize:", @"m", 0), I(@"Minimize All", @"cmdMinimizeAll:", @"m", O2 | ALT), I(@"Zoom", @"performZoom:", nil, N8), I(@"Zoom All", nil, nil, O2 | ALT),
-		I(@"Fill", nil, @"f", N8 | K4 | F16), I(@"Center", nil, @"c", N8 | K4 | F16), SEP,
-		S(@"Move & Resize", @[]), I(@"Full Screen Tile", nil, nil, N8), SEP,
-		I(@"Remove Window from Set", nil, nil, N8), I(@"Cycle Through Windows", @"cmdCycleWindows:", @"`", 0), I(@"Show Progress Window", nil, nil, N8), SEP,
+		SEP,       /* Fill, Center, Move & Resize, Full Screen Tile and Remove Window from Set are added by AppKit (windowsMenu) */
+		I(@"Cycle Through Windows", @"cmdCycleWindows:", @"`", 0), I(@"Show Progress Window", nil, nil, N8), SEP,
 		I(@"Bring All to Front", @"arrangeInFront:", nil, N8), I(@"Arrange in Front", @"arrangeInFront:", nil, O2 | ALT), SEP,
 		I(@"Show Previous Tab", @"selectPreviousTab:", @"\t", S1 | K4 | N8), I(@"Show Next Tab", @"selectNextTab:", @"\t", K4 | N8), I(@"Move Tab to New Window", @"moveTabToNewWindow:", nil, N8), I(@"Merge All Windows", @"mergeAllWindows:", nil, N8), SEP ], target);
 	NSMenu *help = Add(bar, @"Help", @[ I(@"Mac User Guide", @"cmdHelp:", nil, N8), I(@"Tips for Your Mac", @"cmdTips:", nil, N8) ], target);
 	for (NSMenuItem *it in bar.itemArray) if ([it.title isEqualToString: @"Finder"]) NSApp.servicesMenu = [[it.submenu itemWithTitle: @"Services"] submenu];
+	/* the search field at the top of the Help menu (the "-" row of the real dump that has no title and is enabled): a view item; Return searches Apple's support pages */
+	NSSearchField *sf = [[NSSearchField alloc] initWithFrame: NSMakeRect(10, 4, 230, 22)]; sf.placeholderString = @"Search"; sf.target = target; sf.action = NSSelectorFromString(@"cmdHelpSearch:");
+	NSView *box = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 250, 30)]; [box addSubview: sf]; NSMenuItem *si = [NSMenuItem new]; si.view = box; [help insertItem: si atIndex: 0];
 	NSApp.windowsMenu = window; NSApp.helpMenu = help;
 	return bar;
 }

@@ -61,6 +61,7 @@ static BOOL FCHandOn(SEL text, id sender) { NSText *t = FCFieldEditor(); if (!t)
 	if (a == @selector(cmdTogglePathBar:)) { FCBrowser *f = [FCBrowser frontBrowser]; item.title = f.pathBarShown ? @"Hide Path Bar" : @"Show Path Bar"; return f != nil; }
 	if (a == @selector(cmdViewIcons:) || a == @selector(cmdViewList:) || a == @selector(cmdViewColumns:) || a == @selector(cmdViewGallery:) || a == @selector(cmdBack:) || a == @selector(cmdForward:)) return [FCBrowser frontBrowser] != nil;
 	if (a == @selector(cmdEnclosing:) || a == @selector(cmdEnclosingInNewWindow:)) return YES;
+	if (a == @selector(cmdEmptyTrash:) || a == @selector(cmdEmptyTrashNow:)) return [[[NSFileManager defaultManager] contentsOfDirectoryAtPath: [NSHomeDirectory() stringByAppendingPathComponent: @".Trash"] error: NULL] count] > 0;       /* disabled while the Trash is empty, as the real one */
 	if (a == @selector(cmdFind:)) return [FCBrowser frontBrowser] != nil;
 	if (a == @selector(cmdEject:)) { for (NSString *p in [c selectedPaths]) if ([p hasPrefix: @"/Volumes/"]) return YES; return NO; }
 	if (a == @selector(cmdShowOriginal:)) return n > 0;
@@ -83,6 +84,7 @@ static BOOL FCHandOn(SEL text, id sender) { NSText *t = FCFieldEditor(); if (!t)
 - (void)cmdFind:(id)s { [[FCBrowser frontBrowser] focusSearch]; }
 - (void)cmdEmptyTrashNow:(id)s { FCEmptyTrash(); }
 - (void)cmdHelp:(id)s { [[NSWorkspace sharedWorkspace] openURL: [NSURL URLWithString: @"https://support.apple.com/guide/mac-help/"]]; }
+- (void)cmdHelpSearch:(NSSearchField *)f { NSString *q = [f.stringValue stringByAddingPercentEncodingWithAllowedCharacters: NSCharacterSet.URLQueryAllowedCharacterSet]; if (q.length) [[NSWorkspace sharedWorkspace] openURL: [NSURL URLWithString: [@"https://support.apple.com/kb/index?page=search&type=organic&q=" stringByAppendingString: q]]]; [f.enclosingMenuItem.menu cancelTracking]; }
 - (void)cmdTips:(id)s { [[NSWorkspace sharedWorkspace] openURL: [NSURL URLWithString: @"https://support.apple.com/guide/tips/"]]; }
 - (void)cmdEnclosingInNewWindow:(id)s { id<FCContext> c = self.activeContext; NSString *f = [c targetFolder]; NSString *up = f.stringByDeletingLastPathComponent; if (up.length) [self openFolder: up]; }
 - (void)cmdOpen:(id)s { for (NSString *p in [self.activeContext selectedPaths]) [self openPath: p]; }
@@ -131,6 +133,9 @@ static NSString *FCSelName(NSArray *sel) { return sel.count == 1 ? [NSString str
 			else if (i.action == @selector(cmdPaste:) && !i.isAlternate) i.title = nf == 1 ? @"Paste Item" : nf ? [NSString stringWithFormat: @"Paste %lu Items", (unsigned long)nf] : @"Paste";
 			else if (i.action == @selector(cmdMoveHere:)) i.title = nf > 1 ? @"Move Items Here" : @"Move Item Here";
 		}
+	} else if ([menu.title isEqualToString: @"Go"]) {
+		BOOL opt = (NSEvent.modifierFlags & NSEventModifierFlagOption) != 0;       /* Library is shown while Option is held (the dump of the real menu lists it without a key equivalent) */
+		for (NSMenuItem *i in menu.itemArray) if (i.action == @selector(cmdGoLibrary:)) { i.alternate = NO; i.hidden = !opt; }
 	} else if ([menu.title isEqualToString: @"View"]) {
 		for (NSMenuItem *i in menu.itemArray) if (i.action == NULL && [i.title hasPrefix: @"Use "]) i.title = desk ? @"Use Stacks" : @"Use Groups";
 	}
