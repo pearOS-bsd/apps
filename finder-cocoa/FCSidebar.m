@@ -93,7 +93,7 @@ static FCSidebarNode *Group(NSString *title) { FCSidebarNode *n = [FCSidebarNode
 {
 	[self buildModel];
 	scroll = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 200, 436)]; scroll.hasVerticalScroller = YES; scroll.drawsBackground = NO; scroll.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-	outline = [[NSOutlineView alloc] initWithFrame: scroll.bounds]; outline.headerView = nil; outline.style = NSTableViewStyleSourceList; outline.rowSizeStyle = NSTableViewRowSizeStyleLarge;       /* 32 pt rows as in the real window (Default gave 28 on pearOS) */ outline.floatsGroupRows = NO; outline.backgroundColor = NSColor.clearColor;
+	outline = [[NSOutlineView alloc] initWithFrame: scroll.bounds]; outline.headerView = nil; outline.style = NSTableViewStyleSourceList; outline.rowSizeStyle = NSTableViewRowSizeStyleDefault;       /* the real window has 32 pt rows; Large (3) left the whole window unpainted on pearOS (2026-12-02), Default gives 28 pt */ outline.floatsGroupRows = NO; outline.backgroundColor = NSColor.clearColor;
 	outline.selectionHighlightStyle = NSTableViewSelectionHighlightStyleSourceList; outline.allowsEmptySelection = YES;
 	NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: @"sidebar"]; col.width = 180; [outline addTableColumn: col]; outline.outlineTableColumn = col;
 	outline.dataSource = self; outline.delegate = self; outline.accessibilityLabel = @"sidebar"; scroll.documentView = outline; self.view = scroll;
