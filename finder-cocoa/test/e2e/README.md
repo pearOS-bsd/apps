@@ -21,7 +21,7 @@ Things learned about the VM (they shape the client):
 
 * Command is the keysym `Super_L`.
 * The VM draws 9-20 frames per second: a click needs the button held for 0.45 s and a key 0.16 s, otherwise the press is lost.
-  A double click is two presses of 0.45 s with 0.12 s between them (presses of 0.22 s with 0.04 s between were NOT taken as a double click).
+  A double click is two presses of 0.22 s with 0.05 s between them: the window server counts clicks (same button, same window, within 0.5 s, press to press), so the 0.45 s + 0.12 s of a single click is too slow for the second press to continue the series.
 * The guest handles input late (up to several seconds) unless pointer events keep arriving: every action is followed by a
   one-pixel pointer wiggle (`settle`), and every screenshot is preceded by one.
 * Even so some events are lost or late, so checks poll and actions are repeated (`try`); every repeat is written to

@@ -126,7 +126,11 @@ GWAIT() { local _k=0 _q; _q=$(printf '%q ' "$@"); while [ $_k -lt 14 ]; do g "te
 # the Finder under test back.  The binary is kept in $E2E_FINDER (fetched from the guest at the start of a run).
 : "${E2E_FINDER:=$HOME/.pear/tmp/e2e-finder}"
 vm_ok() { g true 2>/dev/null || return 1; cur; has Finder "$(IT ocr "$E2E_OUT/cur.png" 0 0 420 30)" && has Help "$(IT ocr "$E2E_OUT/cur.png" 0 0 420 30)"; }
-vm_recover() { echo "VM not healthy: rebooting it" >> "$E2E_OUT/notes.txt"; FINDER="$E2E_FINDER" bash "$E2E_DIR/vmboot.sh" >> "$E2E_OUT/vmboot.log" 2>&1; g "pkill -x NotificationCenter" || true; fixture; }
+vm_recover() { echo "VM not healthy: rebooting it" >> "$E2E_OUT/notes.txt"; FINDER="${E2E_MINE:-$E2E_FINDER}" bash "$E2E_DIR/vmboot.sh" >> "$E2E_OUT/vmboot.log" 2>&1; g "pkill -x NotificationCenter" || true; fixture; }
+# ensure_vm: the desktop is up (menu bar drawn); otherwise wait a little, then reboot the VM (the login window and a wedged window server are what other work on the shared VM leaves behind)
+ensure_vm() { vm_ok && return 0; sleep 20; vm_ok && return 0; vm_recover; vm_ok; }
+# wait_boot_reports: the guest copies its reports onto the Desktop every 5 s for ten minutes after a boot (/etc/rc.d/macdesktop): wait until that is over
+wait_boot_reports() { local up; up=$(g 'echo $(( $(date +%s) - $(sysctl -n kern.boottime | sed "s/.*sec = \([0-9]*\),.*/\1/") ))'); [ -n "$up" ] && [ "$up" -lt 720 ] 2>/dev/null && { echo "VM up $up s: waiting for the guest's report copying to stop"; sleep $((720 - up)); }; true; }
 vm_check() { vm_ok || { vm_ok || vm_recover; }; }
 
 # in_order TEXT W1 W2 ...: the words occur in TEXT in this order (OCR text, spaces ignored)

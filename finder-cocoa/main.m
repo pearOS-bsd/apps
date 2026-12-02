@@ -99,8 +99,9 @@ static BOOL FCHandOn(SEL text, id sender) { NSText *t = FCFieldEditor(); if (!t)
 }
 - (void)cmdEmptyTrash:(id)s
 {
+	FCDebug(@"cmdEmptyTrash: asking");
 	NSAlert *al = [NSAlert new]; al.messageText = @"Are you sure you want to permanently erase the items in the Trash?"; al.informativeText = @"You can’t undo this action."; [al addButtonWithTitle: @"Empty Trash"]; [al addButtonWithTitle: @"Cancel"];
-	if ([al runModal] == NSAlertFirstButtonReturn) FCEmptyTrash();
+	NSModalResponse r = [al runModal]; FCDebug(@"cmdEmptyTrash: alert answered %ld", (long)r); if (r == NSAlertFirstButtonReturn) FCEmptyTrash();
 }
 - (void)cmdGetInfo:(id)s { NSArray *sel = [self.activeContext selectedPaths]; if (!sel.count) sel = @[ [self.activeContext targetFolder] ]; for (NSString *p in sel) FCShowGetInfo(p); }
 - (void)cmdQuickLook:(id)s { NSArray *sel = [self.activeContext selectedPaths]; if (sel.count) FCShowQuickLook(sel[0]); }
