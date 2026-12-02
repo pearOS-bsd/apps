@@ -20,7 +20,7 @@ BOUNDS="180, 64, 1100, 584"
 
 fixture() {
 	SCPM "$FIX" alex@localhost:/tmp/fixture-photo.png
-	M 'cd ~/Desktop && for f in *; do [ "$f" = "Alpha Folder" ] || rm -rf "$f"; done; mkdir -p "Alpha Folder"; echo hello > "Alpha Folder/inside.txt"; echo b > Beta.txt; echo "a,b" > Gamma.csv; cp /tmp/fixture-photo.png Delta.png; echo e > Epsilon.txt
+	M 'pkill -x Numbers; pkill -x TextEdit; pkill -x Preview; cd ~/Desktop && for f in *; do rm -rf "$f"; done; rm -f .DS_Store; sleep 1; mkdir "Alpha Folder"; echo hello > "Alpha Folder/inside.txt"; echo b > Beta.txt; cp /tmp/fixture-photo.png Delta.png; echo e > Epsilon.txt; echo "a,b" > Gamma.csv
 D=~/Documents/ftest; rm -rf $D; mkdir -p $D/Folder1/Sub $D/Folder2; for f in Alpha.txt "Beta document.txt" Gamma.csv "A rather long file name that wraps.txt"; do echo x > "$D/$f"; done
 cp /tmp/fixture-photo.png $D/pic.png; echo y > $D/Folder1/inner.txt
 defaults write com.apple.WindowManager StandardHideWidgets -bool true; defaults write com.apple.WindowManager StageManagerHideWidgets -bool true'
@@ -70,13 +70,16 @@ main() {
 	if [ "$TAG" = real ]; then osa 'tell application "Finder" to close every window' >/dev/null; else cg key cmd+alt+w; fi; sleep 1
 	cg rclick 640 300; sleep 2; shot 04 desktop-contextmenu; cg key esc; sleep 1
 	# Get Info of Beta document.txt (window folder) : its own window
-	if [ "$TAG" != real ]; then open_window_cocoa 0 670 165; cg key cmd+i; sleep 4; shot 05 getinfo; cg key cmd+alt+w; echo "done: $OUT"; return; fi
+	if [ "$TAG" != real ]; then open_window_cocoa 0 670 165; cg key cmd+i; sleep 4; shot 05 getinfo; cg key cmd+alt+w
+		SCPM "$HERE/dump-menus.applescript" alex@localhost:/tmp/dump-menus.applescript && M 'osascript /tmp/dump-menus.applescript' > "$OUT/$TAG-06-menus.txt" 2>&1; echo "done: $OUT"; return; fi
 	osa 'tell application "Finder"
 	set f to (POSIX file "/Users/alex/Documents/ftest/Beta document.txt" as alias)
 	open information window of f
 	activate
 end tell' >/dev/null; sleep 4; shot 05 getinfo
 	osa 'tell application "Finder" to close every information window' >/dev/null 2>&1
+	# every menu of the menu bar, titles and key equivalents, from the accessibility tree (text, for diff)
+	SCPM "$HERE/dump-menus.applescript" alex@localhost:/tmp/dump-menus.applescript && M 'osascript /tmp/dump-menus.applescript' > "$OUT/$TAG-06-menus.txt" 2>&1
 	echo "done: $OUT"
 }
 case "$1" in --fixture) fixture;; *) main "$@";; esac

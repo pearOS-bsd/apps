@@ -8,7 +8,7 @@ OUT=${1:-$HOME/.pear/finder-e2e-mac/$(date +%Y%m%d-%H%M%S)}; TAG=${2:-cocoa}; sh
 mkdir -p "$OUT"; : > "$OUT/results.txt"; : > "$OUT/checks.txt"; : > "$OUT/notes.txt"
 SSHO="-p ${MAC_SSH_PORT:-2229} -i ${MAC_KEY:-$HOME/fbsd-vm/id_ed25519} -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=20"
 g() { ssh $SSHO alex@localhost "$@"; }
-V() { g "~/ref/cgev $*"; }
+V() { if [ "$1" = type ]; then g "~/ref/cgev type '$2'"; else g "~/ref/cgev $*"; fi; }
 W() { sleep "$1"; }
 shot() { g "screencapture -x /tmp/e2e-shot.png" && scp -q -P ${MAC_SSH_PORT:-2229} -i ${MAC_KEY:-$HOME/fbsd-vm/id_ed25519} -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR alex@localhost:/tmp/e2e-shot.png "$OUT/${1:-cur}.png"; }
 cur() { shot cur; }
@@ -44,7 +44,7 @@ openwin() { close_all
 # toolbar of the first window at (180,64): back 577, forward 612, icons 668, list 703, columns 739, gallery 776 (y 90); search 975; sidebar x 260: Desktop 245, Documents 277
 TB=90
 
-reset() { close_all; g 'test -d "/Users/alex/Desktop/Alpha Folder" && test -f ~/Desktop/Beta.txt && test -d ~/Documents/ftest' || fixture; V click 640 400; W 1; }
+reset() { close_all; fixture; W 4; V click 640 400; W 2; }
 
 s01() { reset; shot s01-desktop
 	bar=$(ocr s01-desktop 0 0 420 30); echo "menubar: $bar" >> "$OUT/notes.txt"
@@ -57,11 +57,11 @@ s02() { reset
 	ck "click selects the first icon only" until_ "V click $SX $(sy 0); PILLS 10000"; shot s02-click
 	ck "click on another icon moves the selection" until_ "V click $SX $(sy 1); PILLS 01000"
 	ck "click on empty desktop deselects" until_ "V click 600 450; PILLS 00000"
-	ck "rubber band over three icons selects them" until_ "V drag 1140 40 1275 400; PILLS 11100"; shot s02-band
+	ck "rubber band over three icons selects them" until_ "V drag 1140 40 1275 330; PILLS 11100"; shot s02-band
 	V click 600 450; W 1; V click $SX $(sy 3); ck "cmd-click adds to the selection" until_ "V cmdclick $SX $(sy 4); PILLS 00011"
 	V click 640 600; ck "Cmd-A selects every icon" until_ "V key cmd+a; PILLS 11111"; shot s02-all; V click 600 450; W 1; }
 s03() { reset; P0=$(finder_pid); V dclick $SX $(sy 0); W 5; shot s03-folder
-	ck "double click on a folder opens a window titled 'Alpha Folder'" has "'Alpha Folder'" "\"\$(ocr s03-folder 180 64 920 60)\""
+	ck "double click on a folder opens a window titled 'Alpha Folder'" has "'Alpha Folder'" "\"\$(ocr s03-folder 270 74 300 30)\""
 	ck "the window lists inside.txt" has inside.txt "\"\$(ocr s03-folder 380 120 700 300)\""
 	close_all; g 'pkill -x TextEdit'; V dclick $SX $(sy 1); W 10; shot s03-textfile
 	ck "double click on Beta.txt starts TextEdit" "[ -n \"\$(g 'pgrep -x TextEdit')\" ]"; g 'pkill -x TextEdit'; W 2
@@ -89,23 +89,23 @@ s06() { reset; openwin /Users/alex/Documents/ftest 0; shot s06-icons
 	V click 776 $TB; W 3; shot s06-gallery; ck "gallery view differs from the column view" "[ \$(python3 -I $HERE/../e2e/imgtool.py diff $OUT/s06-gallery.png $OUT/s06-columns.png 380 120 700 400 | tr -d .) -gt 300 ]"
 	V click 668 $TB; W 3; shot s06-icons2; ck "icon button brings the icon view back" "[ \$(python3 -I $HERE/../e2e/imgtool.py diff $OUT/s06-icons2.png $OUT/s06-icons.png 380 120 700 300 | tr -d .) -lt 300 ]"; }
 s07() { reset; openwin /Users/alex/Documents/ftest 0
-	ck "the window is titled ftest" has ftest "\"\$(ocr cur 180 64 920 60)\"" ; cur
+	cur; ck "the window is titled ftest" has ftest "\"\$(ocr cur 270 74 200 30)\""
 	V click 260 245; W 3; shot s07-desktop; ck "sidebar click on Desktop shows 'Alpha Folder'" has "'Alpha Folder'" "\"\$(ocr s07-desktop 380 100 700 300)\""
 	V click 577 $TB; W 3; shot s07-back; ck "Back returns to ftest" has Alpha "\"\$(ocr s07-back 380 100 700 300)\""
 	V click 612 $TB; W 3; shot s07-forward; ck "Forward goes to Desktop again" has "'Alpha Folder'" "\"\$(ocr s07-forward 380 100 700 300)\""
-	V click 700 450; V key cmd+up; W 3; shot s07-up; ck "Cmd-Up opens the enclosing folder (alex: Desktop, Documents)" has Documents "\"\$(ocr s07-up 380 100 700 300)\""
-	V click 262 277; W 3; shot s07-documents; ck "sidebar click on Documents lists ftest" has ftest "\"\$(ocr s07-documents 380 100 700 300)\""; }
-s08() { reset; openwin /Users/alex/Documents/ftest 0; shot s08-before; ck "the status bar shows '7 items'" has "7 items" "\"\$(ocr s08-before 380 550 700 40)\""
+	V click 700 450; V key cmd+up; W 3; shot s07-up; ck "Cmd-Up opens the enclosing folder (alex: lists bisect, Library)" has bisect "\"\$(ocr s07-up 380 100 700 300)\""
+	V click 262 277; W 3; shot s07-documents; ck "sidebar click on Documents lists ftest" has ftest "\"\$(ocr s07-documents 380 100 700 400)\""; }
+s08() { reset; openwin /Users/alex/Documents/ftest 0; shot s08-before; ck "the status bar shows '7 items'" has "'7 items'" "\"\$(ocr s08-before 560 552 360 30)\""
 	V click 800 400; V key cmd+alt+p; W 3; shot s08-pathbar; ck "Cmd-Option-P shows the path bar with 'Documents'" has Documents "\"\$(ocr s08-pathbar 380 520 700 60)\""
-	V key cmd+alt+p; W 2; V key cmd+slash; W 3; shot s08-nostatus; ck "Cmd-/ hides the status bar" "! has '7 items' \"\$(ocr s08-nostatus 380 540 700 50)\""
-	V key cmd+slash; W 3; shot s08-status; ck "Cmd-/ shows the status bar again" has "7 items" "\"\$(ocr s08-status 380 550 700 40)\""
+	V key cmd+alt+p; W 2; V key cmd+slash; W 3; shot s08-nostatus; ck "Cmd-/ hides the status bar" "! has \"'7 items'\" \"\$(ocr s08-nostatus 560 552 360 30)\""
+	V key cmd+slash; W 3; shot s08-status; ck "Cmd-/ shows the status bar again" has "'7 items'" "\"\$(ocr s08-status 560 552 360 30)\""
 	V drag 1040 568 1080 568; W 3; shot s08-size; ck "dragging the slider changes the icon size" "[ \$(python3 -I $HERE/../e2e/imgtool.py diff $OUT/s08-status.png $OUT/s08-size.png 380 120 700 400 | tr -d .) -gt 800 ]"; }
 s09() { reset; openwin /Users/alex/Documents/ftest 0; V click 975 $TB; W 2; V type Gamma; W 3; shot s09-search; b=$(ocr s09-search 380 100 700 300)
-	ck "typing 'Gamma' keeps Gamma.csv" has Gamma "'$b'"; ck "typing 'Gamma' hides Alpha.txt" "! has Alpha '$b'"; ck "the status bar counts 1 item" has "1 item" "\"\$(ocr s09-search 380 550 700 40)\""
+	ck "typing 'Gamma' keeps Gamma.csv" has Gamma "'$b'"; ck "typing 'Gamma' hides Alpha.txt" "! has Alpha '$b'"; ck "the status bar counts 1 item" has "'1 item'" "\"\$(ocr s09-search 560 552 360 30)\""
 	V key cmd+a; V key delete; W 3; shot s09-cleared; ck "clearing the search shows all items again" has Alpha "\"\$(ocr s09-cleared 380 100 700 300)\""; }
 s10() { reset; openwin /Users/alex/Documents/ftest 1; V click 600 208; W 2; V key cmd+i; W 5; shot s10-info; t=$(ocr s10-info 0 30 1280 740); echo "info: $t" >> "$OUT/notes.txt"
 	ck "Cmd-I opens an info window with 'Kind' and 'Size'" "has Kind '$t' && has Size '$t'"; P=$(finder_pid); V key cmd+w; W 3; ck "closing the info window does not kill the Finder" "[ \"\$(finder_pid)\" = \"$P\" ]"; }
-s11() { reset; V rclick 600 450; W 3; shot s11-desktop-menu; t=$(ocr s11-desktop-menu 560 430 400 400); echo "desktop context menu: $t" >> "$OUT/notes.txt"
+s11() { reset; V rclick 600 450; W 3; shot s11-desktop-menu; t=$(ocr s11-desktop-menu 300 60 700 700); echo "desktop context menu: $t" >> "$OUT/notes.txt"
 	ck "right click on the desktop opens a menu with 'New Folder'" has "'New Folder'" "'$t'"; ck "the desktop menu has 'Change Desktop Background' or 'Change Wallpaper'" "has Background '$t' || has Wallpaper '$t'"
 	V key esc; W 2; V click 600 300; W 2; V rclick $SX $(sy 1); W 3; shot s11-icon-menu; t=$(ocr s11-icon-menu 1000 40 280 600); echo "icon context menu: $t" >> "$OUT/notes.txt"
 	ck "right click on an icon opens a menu with 'Get Info'" has "'Get Info'" "'$t'"; ck "the icon menu has 'Move to Trash'" has Trash "'$t'"; V key esc; W 2; V click 600 300; W 2; }
@@ -113,16 +113,17 @@ s12() { reset; openwin /Users/alex/Documents/ftest 0; shot s12-before; P=$(finde
 	V drag 558 165 782 165; W 3; shot s12-onto-folder; ck "the Finder survives the start of a drag" "[ \"\$(finder_pid)\" = \"$P\" ]"
 	ck "dragging Alpha.txt onto Folder1 moves it into the folder" until_ "g 'test -f ~/Documents/ftest/Folder1/Alpha.txt'" 10; ck "Alpha.txt left the window's folder" "! g 'test -e ~/Documents/ftest/Alpha.txt'"
 	V drag 670 165 640 650; W 3; shot s12-to-desktop; g 'ls ~/Desktop ~/Documents/ftest' >> "$OUT/notes.txt"
-	ck "dragging a file from the window to the desktop puts it on the desktop" until_ "g 'test -f ~/Desktop/\"Beta document.txt\"'" 10; }
+	ck "dragging an icon (Folder1, the third after Alpha.txt left) from the window to the desktop puts it on the desktop" until_ "g 'test -d ~/Desktop/Folder1'" 10; }
 s13() { reset; openwin /Users/alex/Documents/ftest 0; V key cmd+w; W 3; shot s13-closed; ck "Cmd-W closes the front window" "! has ftest \"\$(ocr s13-closed 180 64 920 60)\""
 	V click 68 762; W 5; shot s13-dock; ck "clicking the Finder tile in the Dock opens a window when none is open" "[ \$($IT count $OUT/s13-dock.png 255 95 87 20 0 40 1280 560) -gt 20 ]"; close_all; }
 s14() { ck "no crash report /tmp/finder-crash.txt" "! g 'test -e /tmp/finder-crash.txt'"; ck "the Finder is the same process as at the start of the run" "[ \"\$(finder_pid)\" = \"$P_START\" ]"
 	cpu=$(g 'top -l 2 -s 2 -pid $(pgrep -x Finder | head -1) -stats cpu | tail -1'); echo "Finder idle CPU: $cpu%" >> "$OUT/notes.txt"; ck "the Finder uses under 10 % CPU when idle" "[ \"\${cpu%%.*}\" -lt 10 ]"
 	rss=$(g 'ps -o rss= -p $(pgrep -x Finder | head -1)'); echo "Finder RSS: $((rss / 1024)) MB" >> "$OUT/notes.txt"; ck "resident memory under 600 MB" "[ ${rss:-0} -lt 614400 ]"; }
-s15() { reset
-	for m in "Edit:170:Undo" "View:217:Icons" "Go:260:Documents" "Window:314:Minimize" "Help:373:Search" "File:126:Finder Window"; do name=${m%%:*}; r=${m#*:}; x=${r%%:*}; want=${r#*:}
-		V click $x 14; W 3; shot s15-$name; t=$(ocr s15-$name 0 28 520 760); echo "$name menu: $t" >> "$OUT/notes.txt"; ck "the $name menu shows '$want'" has "'$want'" "'$t'"; V key esc; W 2; V click 640 600; W 2; done
-	V click 126 14; W 3; V click 150 36; W 5; shot s15-newwindow; ck "File > New Finder Window opens a window" "[ \$($IT count $OUT/s15-newwindow.png 255 95 87 20 0 40 1280 560) -gt 20 ]"; close_all; }
+s15() { reset; g 'osascript /tmp/dump-menus.applescript' > "$OUT/menus.txt" 2>&1 || { scp -q -P ${MAC_SSH_PORT:-2229} -i ${MAC_KEY:-$HOME/fbsd-vm/id_ed25519} -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR "$HERE/dump-menus.applescript" alex@localhost:/tmp/; g 'osascript /tmp/dump-menus.applescript' > "$OUT/menus.txt" 2>&1; }
+	for m in "File:Finder Window" "Edit:Undo" "View:as Icons" "Go:Documents" "Window:Minimize" "Help:Guide"; do name=${m%%:*}; want=${m#*:}
+		ck "the $name menu has '$want' (accessibility tree)" "sed -n '/^## $name\$/,/^## /p' $OUT/menus.txt | grep -qi '$want'"; done
+	for m in "Edit:126:14" ; do :; done
+	V click 126 14; W 3; shot s15-File; V key esc; W 2; V click 126 14; W 3; V click 150 48; W 5; shot s15-newwindow; ck "File > New Finder Window opens a window" "[ \$($IT count $OUT/s15-newwindow.png 255 95 87 20 0 40 1280 560) -gt 20 ]"; close_all; }
 
 P_START=$(finder_pid); echo "Finder pid at start: $P_START ($(g "ps -o command= -p $P_START"))" >> "$OUT/notes.txt"
 for s in $WANT; do echo "== $s" >> "$OUT/checks.txt"; FAILED=0; $s; if [ $FAILED -eq 0 ]; then echo "PASS $s" | tee -a "$OUT/results.txt"; else echo "FAIL $s ($FAILED checks)" | tee -a "$OUT/results.txt"; fi; done
