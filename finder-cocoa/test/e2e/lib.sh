@@ -68,13 +68,15 @@ PY
 }
 # winfind SHOT: position of the active Finder window as "RX RY" (centre of its red close button), empty if none (x < 120 is skipped: the red "today" dot of the calendar widget at 76,107 is not a window button)
 winfind() { b=$(IT bbox "$1" 255 95 87 20 120 40 1160 560); [ "$b" = none ] && return 1; set -- $b; echo $((($1 + $3) / 2)) $((($2 + $4) / 2)); }
-# window-relative offsets from the red button (measured on the pearOS ISO): toolbar and sidebar of a Finder window
-W_BACK=240; W_FWD=277; W_ICON=319; W_LIST=358; W_COL=398; W_GAL=440; W_SEARCH=734; W_SIDE=59; W_STAT=474; W_SLIDER=834
-W_Y_APPS=123; W_Y_DESK=155; W_Y_DOCS=187; W_Y_DOWN=219; W_Y_HOME=251; W_CONT_X=174; W_CONT_Y=26
+# window-relative offsets from the red button (measured on the pearOS ISO, 2026-12-02, window 920 x 436 with the full-height sidebar and the toolbar of FCBrowser.m):
+# the toolbar shows Back, Forward, the view popup ("as Icons / as List / as Columns / as Gallery": its menu items are 24 px apart, the first one under the popup), Group By, Share, Edit Tags, Action and the search
+# magnifier (a click on it opens the search field); the sidebar rows are 28 px apart; the title sits right of the sidebar
+W_BACK=529; W_FWD=571; W_VIEW=627; W_SEARCH=867; W_SIDE=57; W_SLIDER=833
+W_Y_RECENTS=41; W_Y_APPS=130; W_Y_DESK=157; W_Y_DOCS=185; W_Y_DOWN=213; W_Y_HOME=301; W_CONT_X=174; W_CONT_Y=26
 # click on a window-relative point (needs RX RY)
 wclick() { V click $((RX + $1)) $((RY + $2)); }
 # title of the active window (OCR of the title band)
-wtitle() { IT ocr "$1" $((RX + 40)) $((RY - 14)) 160 28; }
+wtitle() { IT ocr "$1" $((RX + 185)) $((RY - 14)) 300 28; }
 
 # wait N seconds (slow software compositor: 9 FPS)
 W() { V settle "${1:-2}"; }

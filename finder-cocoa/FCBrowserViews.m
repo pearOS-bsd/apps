@@ -18,7 +18,7 @@ NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey)
 static const CGFloat kPad = 10;
 
 @interface FCIconGrid : NSView <NSTextFieldDelegate, NSDraggingSource, NSDraggingDestination>
-{ @public NSMutableArray<FCEntry *> *entries, *all; NSString *folder, *filter, *sortKey; CGFloat isize; __weak FCIconContent *content; NSTextField *editor; FCEntry *editing; NSPoint dragStart; NSRect rubber; BOOL rubbering; NSInteger dragCandidate; }
+{ @public NSMutableArray<FCEntry *> *entries, *all; NSString *folder, *filter, *sortKey; CGFloat isize; __weak FCIconContent *content; NSTextField *editor; FCEntry *editing; BOOL startingEdit; NSPoint dragStart; NSRect rubber; BOOL rubbering; NSInteger dragCandidate; }
 - (void)reload;
 @end
 
@@ -145,9 +145,10 @@ static const CGFloat kPad = 10;
 {
 	FCEntry *e = nil; NSUInteger idx = 0; for (NSUInteger i = 0; i < entries.count; i++) if (entries[i]->selected) { e = entries[i]; idx = i; break; } if (!e) return; [self endEditing];
 	NSRect lr = [self labelRect: idx]; editor = [[NSTextField alloc] initWithFrame: NSMakeRect(NSMidX(lr) - 54, NSMinY(lr) - 2, 108, 32)]; editing = e; editor.stringValue = e->name; editor.font = [NSFont systemFontOfSize: 12]; editor.alignment = NSTextAlignmentCenter; editor.delegate = self; editor.target = self; editor.action = @selector(endEditing);
-	[self addSubview: editor]; [self.window makeFirstResponder: editor]; [editor selectText: nil]; [self setNeedsDisplay: YES];
+	/* making the field the first responder replaces the window's field editor, which posts controlTextDidEndEditing of the field itself before the editing has begun (as on the desktop): ignore that one */
+	startingEdit = YES; [self addSubview: editor]; [self.window makeFirstResponder: editor]; [editor selectText: nil]; startingEdit = NO; [self setNeedsDisplay: YES];
 }
-- (void)controlTextDidEndEditing:(NSNotification *)n { [self endEditing]; }
+- (void)controlTextDidEndEditing:(NSNotification *)n { if (startingEdit) return; [self endEditing]; }
 - (void)setFrameSize:(NSSize)s { [super setFrameSize: s]; }
 @end
 

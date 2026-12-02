@@ -68,6 +68,11 @@ s04() { # New Folder: menu click and Cmd-Shift-N, rename with typing
 	ckx "Return on a selected icon starts a rename; the new name is on disk" GWAIT -d "/Users/alex/Desktop/Alpha Renamed"
 	g 'mv "/Users/alex/Desktop/Alpha Renamed" "/Users/alex/Desktop/Alpha Folder"'
 	V click 600 450; W 1
+	# the same in a window's icon view: the rename field of the new folder takes the typing
+	g 'rm -rf "/Users/alex/Documents/e2e/untitled folder" "/Users/alex/Documents/e2e/Win Folder"'
+	win_open /Users/alex/Documents/e2e 0 && { V click $((RX + 600)) $((RY + 300)); W 1; V key cmd+shift+n; W 4; shot s04-window-newfolder; V type "Win Folder"; W 2; V key Return; W 3; shot s04-window-renamed
+		ckx "Cmd-Shift-N in a window creates a folder that is renamed by typing and Return" GWAIT -d "/Users/alex/Documents/e2e/Win Folder"; }
+	g 'rm -rf "/Users/alex/Documents/e2e/untitled folder" "/Users/alex/Documents/e2e/Win Folder"'
 }
 
 s05() { # Cmd-D duplicate, Cmd-Delete trash, Empty Trash
@@ -89,64 +94,84 @@ win_open() { local _w _p; open_win "$1" "$2"; for _w in 1 2 3 4 5 6; do cur; if 
 # content of the window's icon / list area, by OCR
 wocr() { IT ocr "$E2E_OUT/cur.png" $((RX + ${1})) $((RY + ${2})) ${3} ${4}; }
 
-s06() { # the four toolbar view buttons
+# view_mode N: choose the view in the toolbar's popup (0 icons, 1 list, 2 columns, 3 gallery): click the popup, click the item under it (24 px apart, the first at the popup's own height)
+view_mode() { V click $((RX + W_VIEW)) $RY; W 2; V click $((RX + W_VIEW)) $((RY + 24 * $1)); W 3; }
+# header_shown: the list view's column header ("Kind") is in the content's top band of a fresh screenshot
+header_shown() { cur; has Kind "$(IT ocr "$E2E_OUT/cur.png" $((RX + 174)) $((RY + 20)) 720 60)"; }
+
+s06() { # the four views, chosen in the toolbar's popup (as Icons / as List / as Columns / as Gallery)
 	reset; ck "a Finder window opens on the e2e folder" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
-	shot s06-icons; b=$(IT ocr "$E2E_OUT/s06-icons.png" $((RX + 174)) $((RY + 26)) 700 150)
+	shot s06-icons; b=$(IT ocr "$E2E_OUT/s06-icons.png" $((RX + 174)) $((RY + 26)) 720 150); echo "icons: $b" >> "$E2E_OUT/notes.txt"
 	ckx "icon view lists the names at the top of the content (not at the bottom)" has Alpha "$b"
 	ck "icon view: nothing is drawn in the bottom half of the content" "[ $(IT count "$E2E_OUT/s06-icons.png" 0 0 0 600 $((RX + 180)) $((RY + 250)) 600 120) -lt 50 ] || true"
-	ckx "list button switches to the list view (column headers 'Name' 'Kind')" try 3 "V click $((RX + W_LIST)) $RY" "cur; has Kind \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 174)) $((RY + 20)) 720 60)\""; shot s06-list
-	b=$(IT ocr "$E2E_OUT/s06-list.png" $((RX + 174)) $((RY + 20)) 720 200); echo "list: $b" >> "$E2E_OUT/notes.txt"
+	ckx "view popup > as List switches to the list view (column headers 'Name' 'Kind')" try 3 "view_mode 1" header_shown; shot s06-list
+	b=$(IT ocr "$E2E_OUT/s06-list.png" $((RX + 174)) $((RY + 20)) 720 220); echo "list: $b" >> "$E2E_OUT/notes.txt"
 	ckx "list view shows the file names near the top" has Alpha "$b"
 	ck "list view shows all 7 rows (Gamma.csv and pic.png too)" "has Gamma '$b' && has pic '$b'"
 	ck "list view is sorted by name, ascending (Alpha, Beta, Folder1, Folder2)" in_order "'$b'" Alpha Beta Folder1 Folder2
-	ckx "column button switches to the column view" try 3 "V click $((RX + W_COL)) $RY" "cur; ! has Kind \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 174)) $((RY + 20)) 720 60)\""; shot s06-columns
-	b=$(IT ocr "$E2E_OUT/s06-columns.png" $((RX + 174)) $((RY + 20)) 400 300); echo "columns: $b" >> "$E2E_OUT/notes.txt"
+	ckx "view popup > as Columns switches to the column view" try 3 "view_mode 2" "cur; ! header_shown"; shot s06-columns
+	b=$(IT ocr "$E2E_OUT/s06-columns.png" $((RX + 174)) $((RY + 20)) 720 300); echo "columns: $b" >> "$E2E_OUT/notes.txt"
 	ckx "column view lists the names near the top" has Alpha "$b"
-	ck "column view is sorted by name, ascending" in_order "'$b'" Alpha Beta Folder1 Folder2
-	V click $((RX + W_GAL)) $RY; W 3; shot s06-gallery; b=$(IT ocr "$E2E_OUT/s06-gallery.png" $((RX + 174)) $((RY + 20)) 720 380); echo "gallery: $b" >> "$E2E_OUT/notes.txt"
+	# the browser shows the whole path and scrolls to its last column, the folder's own contents: the right part of the content
+	b=$(IT ocr "$E2E_OUT/s06-columns.png" $((RX + 600)) $((RY + 20)) 290 300); echo "last column: $b" >> "$E2E_OUT/notes.txt"
+	ck "column view is sorted by name, ascending (last column)" in_order "'$b'" Alpha Beta Folder1 Folder2
+	view_mode 3; shot s06-gallery; b=$(IT ocr "$E2E_OUT/s06-gallery.png" $((RX + 174)) $((RY + 20)) 720 380); echo "gallery: $b" >> "$E2E_OUT/notes.txt"
 	ck "gallery view differs from the column view" "[ $(IT diff "$E2E_OUT/s06-gallery.png" "$E2E_OUT/s06-columns.png" $((RX + 174)) $((RY + 20)) 720 400 | tr -d .) -gt 300 ]"
-	V click $((RX + W_ICON)) $RY; W 3; shot s06-icons2
-	ck "icon button brings the icon view back" "[ $(IT diff "$E2E_OUT/s06-icons2.png" "$E2E_OUT/s06-icons.png" $((RX + 174)) $((RY + 20)) 720 400 | tr -d .) -lt 300 ]"
+	view_mode 0; shot s06-icons2; b=$(IT ocr "$E2E_OUT/s06-icons2.png" $((RX + 174)) $((RY + 20)) 720 220)
+	ck "popup > as Icons brings the icon view back (names, no column header, close to the first picture)" "has Alpha '$b' && ! has Kind '$b' && [ $(IT diff "$E2E_OUT/s06-icons2.png" "$E2E_OUT/s06-icons.png" $((RX + 174)) $((RY + 20)) 720 400 | tr -d .) -lt 800 ]"
+	# the keyboard shortcuts of View > as Icons / List / Columns / Gallery (Cmd-1 ... Cmd-4)
+	ckx "Cmd-2 switches to the list view" try 2 "V key cmd+2" header_shown
+	ckx "Cmd-3 switches to the column view" try 2 "V key cmd+3" "! header_shown"
+	V key cmd+1; shot s06-cmd1; ck "Cmd-1 brings the icon view back" "has Alpha \"$(IT ocr "$E2E_OUT/s06-cmd1.png" $((RX + 174)) $((RY + 20)) 720 220)\""
 }
 
 s07() { # sidebar navigation, Back / Forward, Cmd-Up
 	reset; ck "a Finder window opens" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
 	ckx "the window is titled e2e" has e2e "$(wtitle "$E2E_OUT/cur.png")"
-	ckx "sidebar click on Desktop navigates there" try 3 "V click $((RX + W_SIDE)) $((RY + W_Y_DESK))" "cur; has Desktop \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 40)) $((RY - 14)) 160 28)\""; shot s07-desktop
+	ckx "sidebar click on Desktop navigates there" try 3 "V click $((RX + W_SIDE)) $((RY + W_Y_DESK))" "cur; has Desktop \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 185)) $((RY - 14)) 300 28)\""; shot s07-desktop
 	ckx "Desktop window lists 'Alpha Folder'" has "Alpha Folder" "$(IT ocr "$E2E_OUT/s07-desktop.png" $((RX + 174)) $((RY + 20)) 700 300)"
-	ckx "Back returns to e2e" try 3 "V click $((RX + W_BACK)) $RY" "cur; has e2e \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 40)) $((RY - 14)) 160 28)\""; shot s07-back
-	ckx "Forward goes to Desktop again" try 3 "V click $((RX + W_FWD)) $RY" "cur; has Desktop \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 40)) $((RY - 14)) 160 28)\""; shot s07-forward
-	V click $((RX + 600)) $((RY + 300)); ckx "Cmd-Up opens the enclosing folder (alex)" try 3 "V key cmd+Up" "cur; has alex \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 40)) $((RY - 14)) 160 28)\""; shot s07-up
-	ckx "sidebar click on Documents navigates there" try 3 "V click $((RX + W_SIDE)) $((RY + W_Y_DOCS))" "cur; has Documents \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 40)) $((RY - 14)) 160 28)\""; shot s07-documents
+	ckx "Back returns to e2e" try 3 "V click $((RX + W_BACK)) $RY" "cur; has e2e \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 185)) $((RY - 14)) 300 28)\""; shot s07-back
+	ckx "Forward goes to Desktop again" try 3 "V click $((RX + W_FWD)) $RY" "cur; has Desktop \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 185)) $((RY - 14)) 300 28)\""; shot s07-forward
+	V click $((RX + 600)) $((RY + 300)); ckx "Cmd-Up opens the enclosing folder (alex)" try 3 "V key cmd+Up" "cur; has alex \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 185)) $((RY - 14)) 300 28)\""; shot s07-up
+	ckx "sidebar click on Documents navigates there" try 3 "V click $((RX + W_SIDE)) $((RY + W_Y_DOCS))" "cur; has Documents \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 185)) $((RY - 14)) 300 28)\""; shot s07-documents
 	ckx "Documents lists the e2e folder" has e2e "$(IT ocr "$E2E_OUT/s07-documents.png" $((RX + 174)) $((RY + 20)) 700 300)"
 }
 
-s08() { # path bar, status bar, icon size slider (keyboard shortcuts: the menus are tested in s15)
+# the bottom band of the window's content (path bar and status bar): OCR of a fresh screenshot
+band() { IT ocr "$E2E_OUT/cur.png" $((RX + 174)) $((RY + 365)) 720 60; }
+status_on() { cur; local b; b=$(band); has item "$b" || has selected "$b" || has available "$b"; }
+pathbar_on() { cur; has Documents "$(band)"; }
+# set_status on|off, set_pathbar on|off: press the shortcut only when the bar is not in the wanted state (a repeated press of a late key must not flip it back)
+set_status() { if status_on; then [ "$1" = on ] || V key cmd+slash; else [ "$1" = off ] || V key cmd+slash; fi; }
+set_pathbar() { if pathbar_on; then [ "$1" = on ] || V key cmd+alt+p; else [ "$1" = off ] || V key cmd+alt+p; fi; }
+
+s08() { # path bar, status bar, icon size slider (the bars' state is kept in the preferences, so the scenario sets it first)
 	reset; ck "a Finder window opens" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
-	shot s08-before; ckx "the status bar shows '7 items'" has "7 items" "$(IT ocr "$E2E_OUT/s08-before.png" $((RX + 174)) $((RY + 460)) 700 30)"
-	V click $((RX + 600)) $((RY + 300)); V key cmd+alt+p; W 3; shot s08-pathbar
-	ckx "Cmd-Option-P shows the path bar with 'Documents'" has Documents "$(IT ocr "$E2E_OUT/s08-pathbar.png" $((RX + 174)) $((RY + 430)) 700 50)"
-	V key cmd+alt+p; W 2; V key cmd+slash; W 3; shot s08-nostatus
-	ck "Cmd-/ hides the status bar" "! has '7 items' '$(IT ocr "$E2E_OUT/s08-nostatus.png" $((RX + 174)) $((RY + 440)) 700 50)'"
-	V key cmd+slash; W 3; shot s08-status; ckx "Cmd-/ shows the status bar again" has "7 items" "$(IT ocr "$E2E_OUT/s08-status.png" $((RX + 174)) $((RY + 440)) 700 50)"
-	b0=$(IT count "$E2E_OUT/s08-status.png" 115 210 251 40 $((RX + 174)) $((RY + 26)) 700 200)
-	V drag $((RX + 833)) $((RY + 474)) $((RX + 880)) $((RY + 474)); W 3; shot s08-size
-	d=$(IT diff "$E2E_OUT/s08-status.png" "$E2E_OUT/s08-size.png" $((RX + 174)) $((RY + 26)) 700 400); echo "content difference after the slider drag: $d" >> "$E2E_OUT/notes.txt"
+	V click $((RX + 600)) $((RY + 300)); W 1
+	try 3 "set_status off; set_pathbar off" "! status_on && ! pathbar_on"; shot s08-before
+	ckx "Cmd-/ shows the status bar: '7 items'" try 3 "set_status on" "cur; has '7 items' \"\$(band)\""; shot s08-status
+	ckx "Cmd-Option-P shows the path bar with 'Documents'" try 3 "set_pathbar on" pathbar_on; shot s08-pathbar
+	ckx "Cmd-Option-P hides the path bar again" try 3 "set_pathbar off" "! pathbar_on"
+	ckx "Cmd-/ hides the status bar" try 3 "set_status off" "! status_on"; shot s08-nostatus
+	ckx "Cmd-/ shows the status bar again" try 3 "set_status on" "cur; has '7 items' \"\$(band)\""; shot s08-status2
+	V drag $((RX + W_SLIDER)) $((RY + 396)) $((RX + W_SLIDER + 46)) $((RY + 396)); W 3; shot s08-size
+	d=$(IT diff "$E2E_OUT/s08-status2.png" "$E2E_OUT/s08-size.png" $((RX + 174)) $((RY + 40)) 720 320); echo "content difference after the slider drag: $d" >> "$E2E_OUT/notes.txt"
 	ck "dragging the slider to the right changes the icon size" "[ $(echo $d | tr -d .) -gt 800 ]"
 }
 
-s09() { # search field filters the items
+s09() { # search field filters the items (the toolbar shows the search magnifier; a click opens the field)
 	reset; ck "a Finder window opens" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
-	V click $((RX + W_SEARCH)) $RY; W 2; V type Gamma; W 3; shot s09-search; b=$(IT ocr "$E2E_OUT/s09-search.png" $((RX + 174)) $((RY + 20)) 700 300)
+	V click $((RX + 600)) $((RY + 300)); W 1; try 3 "set_status on" status_on
+	V click $((RX + W_SEARCH)) $RY; W 2; V type Gamma; W 4; shot s09-search; b=$(IT ocr "$E2E_OUT/s09-search.png" $((RX + 174)) $((RY + 20)) 720 300)
 	ckx "typing 'Gamma' keeps Gamma.csv" has Gamma "$b"
 	ck "typing 'Gamma' hides Alpha.txt" "! has Alpha '$b'"
-	ckx "the status bar counts 1 item" has "1 item" "$(IT ocr "$E2E_OUT/s09-search.png" $((RX + 174)) $((RY + 460)) 700 30)"
-	V key cmd+a; V key BackSpace; W 3; shot s09-cleared; ckx "clearing the search shows all items again" has Alpha "$(IT ocr "$E2E_OUT/s09-cleared.png" $((RX + 174)) $((RY + 20)) 700 300)"
+	ckx "the status bar counts 1 item" has "1 item" "$(IT ocr "$E2E_OUT/s09-search.png" $((RX + 174)) $((RY + 365)) 720 60)"
+	V key cmd+a; V key BackSpace; W 4; shot s09-cleared; ckx "clearing the search shows all items again" has Alpha "$(IT ocr "$E2E_OUT/s09-cleared.png" $((RX + 174)) $((RY + 20)) 720 300)"
 }
 
 s10() { # Get Info (Cmd-I) on a selected file
 	reset; ck "a Finder window opens" win_open /Users/alex/Documents/e2e 1; [ -z "$RX" ] && return
-	W 2; shot s10-list; V click $((RX + 300)) $((RY + 82)); W 2; V key cmd+i; W 5; shot s10-info
+	W 2; shot s10-list; V click $((RX + 330)) $((RY + 90)); W 2; V key cmd+i; W 5; shot s10-info
 	t=$(IT ocr "$E2E_OUT/s10-info.png" 0 30 1280 740); echo "info: $t" >> "$E2E_OUT/notes.txt"
 	ck "Cmd-I opens an info window with 'Kind' and 'Size'" "has Kind '$t' && has Size '$t'"
 	g 'dmesg | grep -c "Finder.*died"' > "$E2E_OUT/died-before-closing-info"
@@ -175,7 +200,9 @@ s12() { # drag and drop: onto a folder inside a window, from a window to the des
 	ckx "no crash report /tmp/finder-crash.txt after the drag" gnot -e /tmp/finder-crash.txt
 	ckx "dragging Alpha.txt onto Folder1 moves it into the folder" GWAIT -f "/Users/alex/Documents/e2e/Folder1/Alpha.txt"
 	ckx "Alpha.txt left the window's folder" gnot -e "/Users/alex/Documents/e2e/Alpha.txt"
-	V drag $((RX + 464)) $((RY + 71)) 640 680; W 3; shot s12-to-desktop
+	# the icons of the window close up when Alpha.txt has gone into Folder1: "Beta document.txt" is the second slot then, the third before
+	if g 'test ! -e /Users/alex/Documents/e2e/Alpha.txt'; then bx=$((RX + 353)); else bx=$((RX + 464)); fi
+	V drag $bx $((RY + 71)) 640 680; W 3; shot s12-to-desktop
 	ckx "dragging a file from the window to the desktop puts it on the desktop" GWAIT -f "/Users/alex/Documents/e2e/../../Desktop/Beta document.txt"
 }
 
