@@ -119,7 +119,6 @@ static NSString *FCSelName(NSArray *sel) { return sel.count == 1 ? [NSString str
 {
 	id<FCContext> c = self.activeContext; NSArray *sel = [c selectedPaths]; BOOL desk = c == FCTheDesktopView();
 	if ([menu.title isEqualToString: @"File"]) {
-		NSMenuItem *ow = [menu itemWithTitle: @"Open With"]; if (ow) [self fillOpenWith: ow sel: sel];
 		NSMenuItem *nf = [menu itemWithTitle: @"New Folder with Selection"] ?: [menu itemWithTitle: @"New Folder with Selection"]; for (NSMenuItem *i in menu.itemArray) if (i.action == @selector(cmdNewFolderWithSelection:)) nf = i;
 		nf.title = sel.count ? [@"New Folder with " stringByAppendingString: FCSelName(sel)] : @"New Folder with Selection";
 		/* the tag colours row sits where the placeholder item with the empty title is */
@@ -139,6 +138,11 @@ static NSString *FCSelName(NSArray *sel) { return sel.count == 1 ? [NSString str
 	} else if ([menu.title isEqualToString: @"View"]) {
 		for (NSMenuItem *i in menu.itemArray) if (i.action == NULL && [i.title hasPrefix: @"Use "]) i.title = desk ? @"Use Stacks" : @"Use Groups";
 	}
+}
+/* the Open With list is built when the File menu opens (menuNeedsUpdate: also runs for every key equivalent AppKit looks up, and asking Launch Services each time is slow) */
+- (void)menuWillOpen:(NSMenu *)menu
+{
+	if (![menu.title isEqualToString: @"File"]) return; NSMenuItem *ow = [menu itemWithTitle: @"Open With"]; if (ow) [self fillOpenWith: ow sel: [self.activeContext selectedPaths]];
 }
 - (void)cmdOpenWithOther:(id)s
 {

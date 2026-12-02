@@ -177,7 +177,7 @@ typedef NS_ENUM(NSUInteger, NSBrowserColumnResizingType) { NSBrowserNoColumnResi
 @interface NSView (FCAccessibility2) @property (copy) NSString *identifier; @end
 @interface NSView (FCMargins) @end
 enum { NSViewMinXMargin = 1 };
-@protocol NSMenuDelegate <NSObject> @optional - (void)menuNeedsUpdate:(NSMenu *)m; @end
+@protocol NSMenuDelegate <NSObject> @optional - (void)menuNeedsUpdate:(NSMenu *)m; - (void)menuWillOpen:(NSMenu *)m; @end
 @interface NSMenu (FCInsert) - (void)insertItem:(NSMenuItem *)i atIndex:(NSInteger)n; @end
 @interface NSMenu (FCDelegate) @property BOOL autoenablesItems; - (void)cancelTracking; @property (assign) id<NSMenuDelegate> delegate; - (void)removeAllItems; @end
 @interface NSMenuItem (FCRepresented) @property (strong) id representedObject; @property (getter=isAlternate) BOOL alternate; @property (strong) NSImage *image; @property (readonly, getter=isSeparatorItem) BOOL separatorItem; @property (strong) NSView *view; @property (readonly) NSMenu *menu; @end
