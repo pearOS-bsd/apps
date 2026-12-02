@@ -9,13 +9,13 @@ if [ $LOCK = 1 ] && [ -z "$E2E_LOCKED" ]; then E2E_LOCKED=1 exec flock -w 900 /t
 . ./lib.sh; . ./scenarios.sh
 ensure_ssh || { echo "no ssh to the VM (port $E2E_SSHPORT)"; exit 2; }
 g "pkill -x NotificationCenter" || true   # the widgets of the Notification Center move around and cover the icon column
-ALL="01 02 03 04 05 06 07 08 09 10 11 12 13 14"; SEL="${*:-$ALL}"
-NAMES="01 desktop shows files and menu bar|02 selection: click, rubber band, cmd-click|03 double click opens folder window / application|04 New Folder and rename|05 duplicate, trash, empty trash|06 toolbar view buttons|07 sidebar, back/forward, enclosing folder|08 path bar, status bar, icon size|09 search field|10 Get Info|11 context menus|12 drag and drop between windows and desktop|13 close windows, Dock tile|14 stability"
+mkdir -p ~/.pear/tmp; scp -q $SSHK -P "$E2E_SSHPORT" root@localhost:/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder "$E2E_FINDER" 2>/dev/null
+ALL="01 02 03 04 05 06 07 08 09 10 12 13 14 11 15"; SEL="${*:-$ALL}"
+NAMES="01 desktop shows files and menu bar|02 selection: click, rubber band, cmd-click|03 double click opens folder window / application|04 New Folder and rename|05 duplicate, trash, empty trash|06 toolbar view buttons|07 sidebar, back/forward, enclosing folder|08 path bar, status bar, icon size|09 search field|10 Get Info|11 context menus (popups)|12 drag and drop between windows and desktop|13 close windows, Dock tile|14 stability|15 menus of the menu bar"
 mkdir -p "$E2E_OUT"; echo "e2e output: $E2E_OUT"; : > "$E2E_OUT/results.txt"
 # the Finder's desktop must be the test fixture; remember the original files
 gs <<'EOF3'
 S=/Users/alex/.e2e-stash; mkdir -p $S/desk
-[ -f $S/photo.png ] || cp /Users/alex/Desktop/photo.png $S/photo.png 2>/dev/null || cp $S/desk/photo.png $S/photo.png 2>/dev/null || cp /usr/local/share/*/*.png $S/photo.png 2>/dev/null
 cd /Users/alex/Desktop; for f in * .[!.]*; do case "$f" in "*"|".[!.]*") continue;; Alpha\ Folder|Beta.txt|Delta.png|Epsilon.txt|Gamma.csv) continue;; esac; mv "$f" $S/desk/ 2>/dev/null; done
 chown -R alex:wheel $S
 EOF3

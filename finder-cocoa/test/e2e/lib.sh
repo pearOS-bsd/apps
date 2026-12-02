@@ -7,7 +7,7 @@ E2E_DIR=$(cd "$(dirname "${BASH_SOURCE:-$0}")" && pwd)
 export VNC_PORT=$E2E_VNC
 SSHK="-i $E2E_KEY -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=10 -o ServerAliveInterval=20"
 # g CMD...: run a command in the guest as root (stdin closed)
-g() { timeout 90 ssh $SSHK -p "$E2E_SSHPORT" root@localhost "$@" < /dev/null; }
+g() { timeout 90 ssh $SSHK -p "$E2E_SSHPORT" root@localhost "setopt nonomatch 2>/dev/null; $*" < /dev/null; }
 # ga CMD: run as alex
 ga() { g "su alex -c '$*'"; }
 V() { python3 "$E2E_DIR/vncctl.py" "$@"; }
@@ -39,7 +39,7 @@ ck() { d="$1"; shift; CHECKS_TOTAL=$((CHECKS_TOTAL + 1))
 ckx() { d="$1"; shift; CHECKS_TOTAL=$((CHECKS_TOTAL + 1))
 	if "$@" >/dev/null 2>&1; then echo "    ok   $d" >> "$E2E_OUT/checks.txt"; else echo "    FAIL $d" | tee -a "$E2E_OUT/checks.txt" >&2; CHECKS_FAILED=$((CHECKS_FAILED + 1)); fi; }
 # has TEXT STRING: STRING contains TEXT (case-insensitive)
-has() { a=$(printf '%s' "$1" | tr -d ' \n'); printf '%s' "$2" | tr -d ' \n' | grep -qiF -- "$a"; }
+has() { local _a; _a=$(printf '%s' "$1" | tr -d ' \n'); printf '%s' "$2" | tr -d ' \n' | grep -qiF -- "$_a"; }
 # ghas TEST...: "test" in the guest (as root), e.g. ghas -e '/Users/alex/Desktop/untitled folder'
 gtest() { g "test $*"; }
 # gone: a path does not exist in the guest
@@ -68,7 +68,7 @@ PY
 winfind() { b=$(IT bbox "$1" 255 95 87 20 0 40 1280 560); [ "$b" = none ] && return 1; set -- $b; echo $((($1 + $3) / 2)) $((($2 + $4) / 2)); }
 # window-relative offsets from the red button (measured on the pearOS ISO): toolbar and sidebar of a Finder window
 W_BACK=240; W_FWD=277; W_ICON=319; W_LIST=358; W_COL=398; W_GAL=440; W_SEARCH=734; W_SIDE=59; W_STAT=474; W_SLIDER=834
-W_Y_APPS=103; W_Y_DESK=135; W_Y_DOCS=167; W_Y_DOWN=199; W_Y_HOME=231; W_CONT_X=174; W_CONT_Y=26
+W_Y_APPS=123; W_Y_DESK=155; W_Y_DOCS=187; W_Y_DOWN=219; W_Y_HOME=251; W_CONT_X=174; W_CONT_Y=26
 # click on a window-relative point (needs RX RY)
 wclick() { V click $((RX + $1)) $((RY + $2)); }
 # title of the active window (OCR of the title band)
@@ -77,8 +77,7 @@ wtitle() { IT ocr "$1" $((RX + 40)) $((RY - 14)) 160 28; }
 # wait N seconds (slow software compositor: 9 FPS)
 W() { V settle "${1:-2}"; }
 # opens a Finder window through the test aid: open_win PATH [MODE]
-open_win() { if [ -n "$2" ]; then printf '%s\n%s' "$1" "$2" > "$E2E_OUT/.fo"; else printf '%s' "$1" > "$E2E_OUT/.fo"; fi
-	g "cat > /tmp/finder-open.tmp; chown alex /tmp/finder-open.tmp; mv /tmp/finder-open.tmp /tmp/finder-open" < "$E2E_OUT/.fo"; W 4; }
+open_win() { g "printf '%s\n%s' '$1' '${2:-0}' > /tmp/finder-open.tmp; chown alex /tmp/finder-open.tmp; mv /tmp/finder-open.tmp /tmp/finder-open"; W 4; }
 # the File / Edit / View / Go / Window menu titles are at these x positions in the menu bar (y 15)
 M_FINDER=73; M_FILE=126; M_EDIT=170; M_VIEW=217; M_GO=261; M_WINDOW=315; M_HELP=373
 # menu CLICK_X ITEM_Y: open a menu and click the item (menu items are 24 px apart, the first at y 48 for File)
@@ -86,12 +85,12 @@ menu_open() { V click "$1" 15; W 3; }
 finder_pid() { g 'pgrep -x Finder | head -1'; }
 close_all() { V click 640 20 key Escape; V key cmd+alt+w; W 1.5; }
 # desktop fixture (5 known items in one column) and the folder fixtures
-fixture() { gs <<'EOF2'
+fixture() { scp -q $SSHK -P "$E2E_SSHPORT" "$E2E_DIR/fixture-photo.png" root@localhost:/tmp/fixture-photo.png; gs <<'EOF2'
 cd /Users/alex/Desktop && rm -rf ./* ./.[!.]* 2>/dev/null
-mkdir "Alpha Folder"; echo hello > "Alpha Folder/inside.txt"; echo b > Beta.txt; echo "a,b" > Gamma.csv; cp /Users/alex/.e2e-stash/photo.png Delta.png; echo e > Epsilon.txt
+mkdir "Alpha Folder"; echo hello > "Alpha Folder/inside.txt"; echo b > Beta.txt; echo "a,b" > Gamma.csv; cp /tmp/fixture-photo.png Delta.png; echo e > Epsilon.txt
 D=/Users/alex/Documents/e2e; rm -rf $D /Users/alex/Documents/e2e-dst; mkdir -p $D/Folder1/Sub $D/Folder2 /Users/alex/Documents/e2e-dst/Target
 for f in Alpha.txt "Beta document.txt" Gamma.csv "A rather long file name that wraps.txt"; do echo x > "$D/$f"; done
-cp /Users/alex/.e2e-stash/photo.png $D/pic.png; echo y > $D/Folder1/inner.txt
+cp /tmp/fixture-photo.png $D/pic.png; echo y > $D/Folder1/inner.txt
 rm -rf /Users/alex/.Trash/* /Users/alex/.Trash/.[!.]* 2>/dev/null
 chown -R alex:wheel /Users/alex/Desktop /Users/alex/Documents
 EOF2
@@ -103,18 +102,27 @@ ensure_finder() { i=0; while [ -z "$(finder_pid)" ] && [ $i -lt 30 ]; do sleep 3
 # The VM handles input slowly and sometimes late or not at all (see FINDER-E2E.md): an action is repeated until its
 # condition holds.  try ATTEMPTS "ACTION" "CONDITION": run ACTION, poll CONDITION (a shell expression, screenshot taken by it)
 # for about 8 s, repeat the action up to ATTEMPTS times.  Every extra attempt is logged in lost-input.txt.
-try() { local n=$1 a="$2" c="$3" i=1 t
-	while [ $i -le $n ]; do eval "$a"; t=0
-		while [ $t -lt 4 ]; do
-			if eval "$c" >/dev/null 2>&1; then [ $i -gt 1 ] && echo "$i attempts: $a" >> "$E2E_OUT/lost-input.txt"; return 0; fi
-			t=$((t + 1)); done
-		echo "no effect after attempt $i: $a" >> "$E2E_OUT/lost-input.txt"; i=$((i + 1)); done
+try() { local _n=$1 _a="$2" _c="$3" _i=1 _t
+	while [ $_i -le $_n ]; do eval "$_a"; _t=0
+		while [ $_t -lt 4 ]; do
+			if eval "$_c" >/dev/null 2>&1; then [ $_i -gt 1 ] && echo "$_i attempts: $_a" >> "$E2E_OUT/lost-input.txt"; return 0; fi
+			_t=$((_t + 1)); done
+		echo "no effect after attempt $_i: $_a" >> "$E2E_OUT/lost-input.txt"; _i=$((_i + 1)); done
 	return 1; }
 # cur: screenshot to $E2E_OUT/cur.png (the VNC client wiggles the pointer first, so that the guest redraws)
 cur() { V shot "$E2E_OUT/cur.png"; }
 # PILLS PATTERN: the selection pills of the first 6 desktop slots equal PATTERN (e.g. 100000)
 PILLS() { cur; [ "$(pills "$E2E_OUT/cur.png")" = "$1" ]; }
 # OCRHAS TEXT X Y W H: TEXT is read in the region of a fresh screenshot
-OCRHAS() { t="$1"; shift; cur; has "$t" "$(IT ocr "$E2E_OUT/cur.png" "$@")"; }
+OCRHAS() { local _x="$1"; shift; cur; has "$_x" "$(IT ocr "$E2E_OUT/cur.png" "$@")"; }
 # GWAIT TEST...: the guest "test" succeeds within 8 s
-GWAIT() { i=0; while [ $i -lt 5 ]; do g "test $*" && return 0; V settle 1.2; i=$((i + 1)); done; return 1; }
+GWAIT() { local _k=0; while [ $_k -lt 5 ]; do g "test $*" && return 0; V settle 1.2; _k=$((_k + 1)); done; return 1; }
+
+# ---- health of the VM -------------------------------------------------------------------------------------
+# After some actions (a menu of the menu bar or a context menu opened) the window server of the VM stops showing new
+# windows and updating the screen (see FINDER-E2E.md, bug 1): vm_ok tells, vm_recover reboots the VM (about 5 min) and puts
+# the Finder under test back.  The binary is kept in $E2E_FINDER (fetched from the guest at the start of a run).
+: "${E2E_FINDER:=$HOME/.pear/tmp/e2e-finder}"
+vm_ok() { g true 2>/dev/null || return 1; cur; has Finder "$(IT ocr "$E2E_OUT/cur.png" 0 0 420 30)" && has Help "$(IT ocr "$E2E_OUT/cur.png" 0 0 420 30)"; }
+vm_recover() { echo "VM not healthy: rebooting it" >> "$E2E_OUT/notes.txt"; FINDER="$E2E_FINDER" bash "$E2E_DIR/vmboot.sh" >> "$E2E_OUT/vmboot.log" 2>&1; g "pkill -x NotificationCenter" || true; fixture; }
+vm_check() { vm_ok || { vm_ok || vm_recover; }; }

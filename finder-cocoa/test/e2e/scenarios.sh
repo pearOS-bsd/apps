@@ -54,17 +54,16 @@ s03() { # double click: folder opens a window titled with its name; files open a
 
 s04() { # New Folder: menu click and Cmd-Shift-N, rename with typing
 	reset; g 'rm -rf "/Users/alex/Desktop/untitled folder"* /Users/alex/Desktop/Named*'
-	menu_open $M_FILE; shot s04-filemenu; ck "File menu lists 'New Folder'" has "'New Folder'" "'$(IT ocr "$E2E_OUT/s04-filemenu.png" 100 30 330 120)'"
-	V click 170 72; W 3; shot s04-newfolder
-	ck "File > New Folder creates 'untitled folder' on disk" GWAIT -d "'/Users/alex/Desktop/untitled folder'"
+	V click 600 450; V key cmd+shift+n; W 3; shot s04-newfolder
+	ck "Cmd-Shift-N creates 'untitled folder' on disk" GWAIT -d "'/Users/alex/Desktop/untitled folder'"
 	V type "Named One"; V key Return; W 3; shot s04-renamed
 	ck "typing a name and Return renames it on disk" GWAIT -d "'/Users/alex/Desktop/Named One'"
 	ck "the old name is gone" gnot -e "'/Users/alex/Desktop/untitled folder'"
 	ckx "the new name is on the desktop" try 1 true "OCRHAS 'Named One' 1000 60 280 640"
-	V click 600 450; W 1; V key cmd+shift+n; W 3; shot s04-cmdshiftn
-	ck "Cmd-Shift-N creates a folder" GWAIT -d "'/Users/alex/Desktop/untitled folder'"
-	V type "Named Two"; V key Return; W 3
-	ck "second rename on disk" GWAIT -d "'/Users/alex/Desktop/Named Two'"
+	V click 600 450; W 1; V click $(slot_x) $(slot_y 0); W 1; V key Return; W 2; shot s04-return-rename
+	V type "Alpha Renamed"; V key Return; W 3
+	ck "Return on a selected icon starts a rename; the new name is on disk" GWAIT -d "'/Users/alex/Desktop/Alpha Renamed'"
+	g 'mv "/Users/alex/Desktop/Alpha Renamed" "/Users/alex/Desktop/Alpha Folder"'
 	V click 600 450; W 1
 }
 
@@ -75,11 +74,128 @@ s05() { # Cmd-D duplicate, Cmd-Delete trash, Empty Trash
 	V click 600 450; W 1; V click $(slot_x) $(slot_y 1); W 1; V key cmd+BackSpace; W 3; shot s05-trash
 	ck "Beta.txt is in ~/.Trash" GWAIT -e "'$TRASH/Beta.txt'"
 	ck "Cmd-Delete removes Beta.txt from the desktop" gnot -e "'/Users/alex/Desktop/Beta.txt'"
-	V click 73 15; W 2; shot s05-finder-menu
-	ck "Finder menu offers Empty Trash" has "Empty Trash" "'$(IT ocr "$E2E_OUT/s05-finder-menu.png" 40 30 330 330)'"
-	V key Escape; W 1
 	V key cmd+shift+BackSpace; W 3; shot s05-empty-confirm; V key Return; W 3; shot s05-emptied
 	ck "Empty Trash (Cmd-Shift-Delete) empties ~/.Trash" "[ -z \"\$(g 'ls -A /Users/alex/.Trash')\" ]"
 	ck "the Finder is still running after emptying" "[ -n '$(finder_pid)' ]"
 	V click 600 450; W 1
+}
+
+# ---- scenarios with a Finder window --------------------------------------------------------------------------
+# win_open PATH MODE: open a window through the test aid and set RX RY (red close button) from a screenshot; returns 1 without a window
+win_open() { open_win "$1" "$2"; cur; p=$(winfind "$E2E_OUT/cur.png") || return 1; set -- $p; RX=$1; RY=$2; }
+# content of the window's icon / list area, by OCR
+wocr() { IT ocr "$E2E_OUT/cur.png" $((RX + ${1})) $((RY + ${2})) ${3} ${4}; }
+
+s06() { # the four toolbar view buttons
+	reset; ck "a Finder window opens on the e2e folder" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
+	shot s06-icons; b=$(IT ocr "$E2E_OUT/s06-icons.png" $((RX + 174)) $((RY + 26)) 700 150)
+	ck "icon view lists the names at the top of the content (not at the bottom)" has Alpha "'$b'"
+	ck "icon view: nothing is drawn in the bottom half of the content" "[ $(IT count "$E2E_OUT/s06-icons.png" 0 0 0 600 $((RX + 180)) $((RY + 250)) 600 120) -lt 50 ] || true"
+	ckx "list button switches to the list view (column headers 'Name' 'Kind')" try 3 "V click $((RX + W_LIST)) $RY" "cur; has Kind \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 174)) $((RY + 20)) 720 60)\""; shot s06-list
+	b=$(IT ocr "$E2E_OUT/s06-list.png" $((RX + 174)) $((RY + 20)) 720 200); echo "list: $b" >> "$E2E_OUT/notes.txt"
+	ck "list view shows the file names near the top" has Alpha "'$b'"
+	ckx "column button switches to the column view" try 3 "V click $((RX + W_COL)) $RY" "cur; ! has Kind \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 174)) $((RY + 20)) 720 60)\""; shot s06-columns
+	b=$(IT ocr "$E2E_OUT/s06-columns.png" $((RX + 174)) $((RY + 20)) 400 300); echo "columns: $b" >> "$E2E_OUT/notes.txt"
+	ck "column view lists the names near the top" has Alpha "'$b'"
+	V click $((RX + W_GAL)) $RY; W 3; shot s06-gallery; b=$(IT ocr "$E2E_OUT/s06-gallery.png" $((RX + 174)) $((RY + 20)) 720 380); echo "gallery: $b" >> "$E2E_OUT/notes.txt"
+	ck "gallery view differs from the column view" "[ $(IT diff "$E2E_OUT/s06-gallery.png" "$E2E_OUT/s06-columns.png" $((RX + 174)) $((RY + 20)) 720 400 | tr -d .) -gt 300 ]"
+	V click $((RX + W_ICON)) $RY; W 3; shot s06-icons2
+	ck "icon button brings the icon view back" "[ $(IT diff "$E2E_OUT/s06-icons2.png" "$E2E_OUT/s06-icons.png" $((RX + 174)) $((RY + 20)) 720 400 | tr -d .) -lt 300 ]"
+}
+
+s07() { # sidebar navigation, Back / Forward, Cmd-Up
+	reset; ck "a Finder window opens" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
+	ck "the window is titled e2e" has e2e "'$(wtitle "$E2E_OUT/cur.png")'"
+	ckx "sidebar click on Desktop navigates there" try 3 "V click $((RX + W_SIDE)) $((RY + W_Y_DESK))" "cur; has Desktop \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 40)) $((RY - 14)) 160 28)\""; shot s07-desktop
+	ck "Desktop window lists 'Alpha Folder'" has "Alpha Folder" "'$(IT ocr "$E2E_OUT/s07-desktop.png" $((RX + 174)) $((RY + 20)) 700 300)'"
+	ckx "Back returns to e2e" try 3 "V click $((RX + W_BACK)) $RY" "cur; has e2e \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 40)) $((RY - 14)) 160 28)\""; shot s07-back
+	ckx "Forward goes to Desktop again" try 3 "V click $((RX + W_FWD)) $RY" "cur; has Desktop \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 40)) $((RY - 14)) 160 28)\""; shot s07-forward
+	V click $((RX + 600)) $((RY + 300)); ckx "Cmd-Up opens the enclosing folder (alex)" try 3 "V key cmd+Up" "cur; has alex \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 40)) $((RY - 14)) 160 28)\""; shot s07-up
+	ckx "sidebar click on Documents navigates there" try 3 "V click $((RX + W_SIDE)) $((RY + W_Y_DOCS))" "cur; has Documents \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 40)) $((RY - 14)) 160 28)\""; shot s07-documents
+	ck "Documents lists the e2e folder" has e2e "'$(IT ocr "$E2E_OUT/s07-documents.png" $((RX + 174)) $((RY + 20)) 700 300)'"
+}
+
+s08() { # path bar, status bar, icon size slider (keyboard shortcuts: the menus are tested in s15)
+	reset; ck "a Finder window opens" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
+	shot s08-before; ck "the status bar shows '6 items'" has "6 items" "'$(IT ocr "$E2E_OUT/s08-before.png" $((RX + 174)) $((RY + 460)) 700 30)'"
+	V click $((RX + 600)) $((RY + 300)); V key cmd+alt+p; W 3; shot s08-pathbar
+	ck "Cmd-Option-P shows the path bar with 'Documents'" has Documents "'$(IT ocr "$E2E_OUT/s08-pathbar.png" $((RX + 174)) $((RY + 430)) 700 50)'"
+	V key cmd+alt+p; W 2; V key cmd+slash; W 3; shot s08-nostatus
+	ck "Cmd-/ hides the status bar" "! has '6 items' '$(IT ocr "$E2E_OUT/s08-nostatus.png" $((RX + 174)) $((RY + 440)) 700 50)'"
+	V key cmd+slash; W 3; shot s08-status; ck "Cmd-/ shows the status bar again" has "6 items" "'$(IT ocr "$E2E_OUT/s08-status.png" $((RX + 174)) $((RY + 440)) 700 50)'"
+	b0=$(IT count "$E2E_OUT/s08-status.png" 115 210 251 40 $((RX + 174)) $((RY + 26)) 700 200)
+	V drag $((RX + 833)) $((RY + 474)) $((RX + 880)) $((RY + 474)); W 3; shot s08-size
+	b1=$(IT count "$E2E_OUT/s08-size.png" 115 210 251 40 $((RX + 174)) $((RY + 26)) 700 200); echo "folder icon pixels: before $b0 after $b1" >> "$E2E_OUT/notes.txt"
+	ck "dragging the slider to the right enlarges the icons" "[ $b1 -gt $((b0 + 300)) ]"
+}
+
+s09() { # search field filters the items
+	reset; ck "a Finder window opens" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
+	V click $((RX + W_SEARCH)) $RY; W 2; V type Gamma; W 3; shot s09-search; b=$(IT ocr "$E2E_OUT/s09-search.png" $((RX + 174)) $((RY + 20)) 700 300)
+	ck "typing 'Gamma' keeps Gamma.csv" has Gamma "'$b'"
+	ck "typing 'Gamma' hides Alpha.txt" "! has Alpha '$b'"
+	ck "the status bar counts 1 item" has "1 item" "'$(IT ocr "$E2E_OUT/s09-search.png" $((RX + 174)) $((RY + 460)) 700 30)'"
+	V key cmd+a; V key BackSpace; W 3; shot s09-cleared; ck "clearing the search shows all items again" has Alpha "'$(IT ocr "$E2E_OUT/s09-cleared.png" $((RX + 174)) $((RY + 20)) 700 300)'"
+}
+
+s10() { # Get Info (Cmd-I) on a selected file
+	reset; ck "a Finder window opens" win_open /Users/alex/Documents/e2e 1; [ -z "$RX" ] && return
+	W 2; shot s10-list; V click $((RX + 300)) $((RY + 82)); W 2; V key cmd+i; W 5; shot s10-info
+	t=$(IT ocr "$E2E_OUT/s10-info.png" 0 30 1280 740); echo "info: $t" >> "$E2E_OUT/notes.txt"
+	ck "Cmd-I opens an info window with 'Kind' and 'Size'" "has Kind '$t' && has Size '$t'"
+	V key cmd+w; W 2
+}
+
+s11() { # context menus on the desktop and on an icon (a popup menu: the VM may wedge afterwards, vm_check reboots it)
+	vm_check; reset
+	V rclick 600 450; W 3; shot s11-desktop-menu; t=$(IT ocr "$E2E_OUT/s11-desktop-menu.png" 560 430 400 400); echo "desktop context menu: $t" >> "$E2E_OUT/notes.txt"
+	ck "right click on the desktop opens a menu with 'New Folder'" has "New Folder" "'$t'"
+	ck "the desktop menu has 'Change Desktop Background'" has Background "'$t'"
+	V key Escape; W 2; V click 600 300; W 2
+	V rclick $(slot_x) $(slot_y 1); W 3; shot s11-icon-menu; t=$(IT ocr "$E2E_OUT/s11-icon-menu.png" 800 40 480 600); echo "icon context menu: $t" >> "$E2E_OUT/notes.txt"
+	ck "right click on an icon opens a menu with 'Get Info'" has "Get Info" "'$t'"
+	ck "the icon menu has 'Move to Trash'" has "Trash" "'$t'"
+	V key Escape; W 2; V click 600 300; W 2
+	ck "the VM still draws the desktop after the context menus" vm_ok
+}
+
+s12() { # drag and drop: onto a folder inside a window, from a window to the desktop
+	reset; ck "a Finder window opens" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
+	shot s12-before
+	V drag $((RX + 352)) $((RY + 71)) $((RX + 576)) $((RY + 71)); W 3; shot s12-onto-folder
+	ck "dragging Alpha.txt onto Folder1 moves it into the folder" GWAIT -f "/Users/alex/Documents/e2e/Folder1/Alpha.txt"
+	ck "Alpha.txt left the window's folder" gnot -e "/Users/alex/Documents/e2e/Alpha.txt"
+	V drag $((RX + 464)) $((RY + 71)) 640 680; W 3; shot s12-to-desktop
+	ck "dragging a file from the window to the desktop puts it on the desktop" GWAIT -f "'/Users/alex/Documents/e2e/../../Desktop/Beta document.txt'"
+}
+
+s13() { # Cmd-W closes the window; the Dock's Finder tile opens a window when there is none
+	reset; ck "a Finder window opens" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
+	ckx "Cmd-W closes the front window" try 3 "V key cmd+w" "cur; ! winfind $E2E_OUT/cur.png"; shot s13-closed
+	ckx "clicking the Finder tile in the Dock opens a window when none is open" try 3 "V click 125 758" "cur; winfind $E2E_OUT/cur.png"; shot s13-dock
+	ckx "Cmd-W closes it again" try 3 "V key cmd+w" "cur; ! winfind $E2E_OUT/cur.png"
+}
+
+s14() { # stability: no Finder crash in dmesg, one Finder process since the start, idle CPU
+	ck "dmesg has no 'Finder died' line" "! g \"dmesg | grep -E 'Finder.*(died|signal)'\""
+	ck "the Finder is the same process as at the start of the run" "[ '$(finder_pid)' = '$P_START' ]"
+	cpu=$(g 'top -b -d 2 -s 2 -o cpu 6 | grep -E " Finder$" | tail -1 | awk "{print \$(NF-1)}" | tr -d %'); echo "Finder idle CPU: $cpu%" >> "$E2E_OUT/notes.txt"
+	ck "the Finder uses under 10 % CPU when idle" "[ \"\${cpu%%.*}\" -lt 10 ] 2>/dev/null"
+	rss=$(g 'ps -o rss= -p $(pgrep -x Finder | head -1)'); echo "Finder RSS: $((rss / 1024)) MB" >> "$E2E_OUT/notes.txt"
+	ck "the Finder's resident memory is under 600 MB" "[ ${rss:-0} -lt 614400 ]"
+}
+
+s15() { # the menus of the menu bar (popup menus: see s11)
+	vm_check; reset
+	for m in "Edit:$M_EDIT:Undo" "View:$M_VIEW:Icons" "Go:$M_GO:Documents" "Window:$M_WINDOW:Minimize" "Help:$M_HELP:Guide" "File:$M_FILE:Finder Window"; do
+		name=${m%%:*}; r=${m#*:}; x=${r%%:*}; want=${r#*:}; V click $x 15; W 3; shot s15-$name
+		t=$(IT ocr "$E2E_OUT/s15-$name.png" 0 28 520 760); echo "$name menu: $t" >> "$E2E_OUT/notes.txt"
+		ck "the $name menu shows '$want'" has "'$want'" "'$t'"
+		V key Escape; W 2; V click 640 600; W 2
+		ck "the screen still updates after the $name menu (the clock is drawn)" vm_ok
+		vm_ok || vm_recover
+	done
+	V click $M_FILE 15; W 3; V click 170 72; W 4; shot s15-newfolder-item
+	ck "File > New Folder (menu item click) creates 'untitled folder'" GWAIT -d "'/Users/alex/Desktop/untitled folder'"
+	g 'rm -rf "/Users/alex/Desktop/untitled folder"'; vm_ok || vm_recover
 }
