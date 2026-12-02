@@ -140,6 +140,9 @@ NSNumber *FCSettingsBool(NSString *key, BOOL def) { id v = CFBridgingRelease(CFP
 }
 - (void)drawRect:(NSRect)dirty
 {
+	/* the window server hit-tests a transparent window by its pixels: a click on a pixel of alpha 0 goes to the window below (the wallpaper), so on a real Mac
+	 * the empty desktop never got the click (no deselect, no context menu, no rubber band).  An alpha of 1/255 is invisible and makes the whole window hit. */
+	[[NSColor colorWithWhite: 0 alpha: 1.0 / 255] setFill]; NSRectFillUsingOperation(dirty, NSCompositingOperationSourceOver);
 	for (FCItem *it in items) {
 		NSRect ir = [self iconRect: it]; NSRect lr = [self labelRect: it]; if (!NSIntersectsRect(NSInsetRect(ir, -8, -8), dirty) && !NSIntersectsRect(NSInsetRect(lr, -12, -4), dirty)) continue;
 		if (it->selected) {
