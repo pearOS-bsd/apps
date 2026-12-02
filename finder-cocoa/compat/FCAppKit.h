@@ -77,7 +77,9 @@ extern NSApplication *NSApp;
 @interface NSControl : NSView @property (assign) id target; @property SEL action; @property (copy) NSString *stringValue; @property (strong) NSFont *font; @property NSTextAlignment alignment; @property (assign) id delegate; @end
 @interface NSTextField : NSControl - (void)selectText:(id)sender; @end
 @protocol NSTextFieldDelegate <NSObject> @optional - (void)controlTextDidEndEditing:(NSNotification *)n; @end
-@interface NSWindow (FCResponder) - (BOOL)makeFirstResponder:(id)r; @end
+@interface NSWindow (FCResponder) - (BOOL)makeFirstResponder:(id)r; @property (readonly, strong) NSResponder *firstResponder; @end
+@interface NSResponder (FCTry) - (BOOL)tryToPerform:(SEL)a with:(id)o; @end
+@interface NSText : NSView @end
 @interface NSPasteboard : NSObject + (NSPasteboard *)generalPasteboard; - (NSInteger)clearContents; - (BOOL)writeObjects:(NSArray *)o; - (NSArray *)readObjectsForClasses:(NSArray *)c options:(NSDictionary *)o; - (BOOL)canReadObjectForClasses:(NSArray *)c options:(NSDictionary *)o; @end
 extern NSString *const NSPasteboardURLReadingFileURLsOnlyKey;
 @class NSButton;

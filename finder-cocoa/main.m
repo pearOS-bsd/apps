@@ -44,10 +44,15 @@ static FCController *gShared;
 	if (FCPathIsFolderLike(path)) [self openFolder: path]; else [[NSWorkspace sharedWorkspace] openURL: [NSURL fileURLWithPath: path]];
 }
 
+/* while a text field is being edited (search field, rename field) the Edit menu's Select All / Cut / Copy / Paste belong to its field editor: the menu items have the controller as explicit target, so they have to be handed on */
+static NSText *FCFieldEditor(void) { NSResponder *r = NSApp.keyWindow.firstResponder; return [r isKindOfClass: [NSText class]] ? (NSText *)r : nil; }
+static BOOL FCHandOn(SEL text, id sender) { NSText *t = FCFieldEditor(); if (!t) return NO; [t tryToPerform: text with: sender]; return YES; }
+
 /* ---- menu validation: a command that needs a selection is disabled without one ---- */
 - (BOOL)validateMenuItem:(NSMenuItem *)item
 {
 	SEL a = item.action; id<FCContext> c = self.activeContext; NSUInteger n = [c selectedPaths].count;
+	if (FCFieldEditor() && (a == @selector(cmdSelectAll:) || a == @selector(cmdCopy:) || a == @selector(cmdCut:) || a == @selector(cmdPaste:))) return YES;
 	if (a == @selector(cmdOpen:) || a == @selector(cmdRename:) || a == @selector(cmdGetInfo:) || a == @selector(cmdDuplicate:) || a == @selector(cmdMakeAlias:) || a == @selector(cmdTrash:) || a == @selector(cmdCopy:) || a == @selector(cmdCopyPathname:) || a == @selector(cmdQuickLook:) || a == @selector(cmdDeleteImmediately:) || a == @selector(cmdCut:)) return n > 0;
 	if (a == @selector(cmdRename:)) return n == 1;
 	if (a == @selector(cmdPaste:) || a == @selector(cmdMoveHere:)) return [NSPasteboard.generalPasteboard canReadObjectForClasses: @[ [NSURL class] ] options: @{ NSPasteboardURLReadingFileURLsOnlyKey: @YES }];
@@ -117,17 +122,17 @@ static FCController *gShared;
 {
 	NSMutableArray *urls = [NSMutableArray array]; for (NSString *p in paths) [urls addObject: [NSURL fileURLWithPath: p]]; NSPasteboard *pb = NSPasteboard.generalPasteboard; [pb clearContents]; [pb writeObjects: urls];
 }
-- (void)cmdCopy:(id)s { [self copyPaths: [self.activeContext selectedPaths]]; }
-- (void)cmdCut:(id)s { [self copyPaths: [self.activeContext selectedPaths]]; }
+- (void)cmdCopy:(id)s { if (FCHandOn(@selector(copy:), s)) return; [self copyPaths: [self.activeContext selectedPaths]]; }
+- (void)cmdCut:(id)s { if (FCHandOn(@selector(cut:), s)) return; [self copyPaths: [self.activeContext selectedPaths]]; }
 - (void)cmdCopyPathname:(id)s { NSPasteboard *pb = NSPasteboard.generalPasteboard; [pb clearContents]; [pb writeObjects: @[ [[self.activeContext selectedPaths] componentsJoinedByString: @"\n"] ]]; }
 - (void)pasteMove:(BOOL)move
 {
 	id<FCContext> c = self.activeContext; NSArray *urls = [NSPasteboard.generalPasteboard readObjectsForClasses: @[ [NSURL class] ] options: @{ NSPasteboardURLReadingFileURLsOnlyKey: @YES }]; NSMutableArray *paths = [NSMutableArray array];
 	for (NSURL *u in urls) [paths addObject: u.path]; NSArray *n = FCCopyPaths(paths, [c targetFolder], move); [c reloadContents]; [c selectPaths: n];
 }
-- (void)cmdPaste:(id)s { [self pasteMove: NO]; }
+- (void)cmdPaste:(id)s { if (FCHandOn(@selector(paste:), s)) return; [self pasteMove: NO]; }
 - (void)cmdMoveHere:(id)s { [self pasteMove: YES]; }
-- (void)cmdSelectAll:(id)s { [self.activeContext selectAllItems]; }
+- (void)cmdSelectAll:(id)s { if (FCHandOn(@selector(selectAll:), s)) return; [self.activeContext selectAllItems]; }
 - (void)cmdDeselectAll:(id)s { [self.activeContext deselectAllItems]; }
 
 /* ---- View: the desktop's Sort By and Clean Up ---- */
