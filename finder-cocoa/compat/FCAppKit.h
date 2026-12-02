@@ -80,6 +80,8 @@ extern NSApplication *NSApp;
 @interface NSWindow (FCResponder) - (BOOL)makeFirstResponder:(id)r; @property (readonly, strong) NSResponder *firstResponder; @end
 @interface NSResponder (FCTry) - (BOOL)tryToPerform:(SEL)a with:(id)o; @end
 @interface NSText : NSView @end
+@interface NSText (FCTry2) - (BOOL)tryToPerform:(SEL)a with:(id)o; @end
+@interface NSApplication (FCActive) @property (readonly, getter=isActive) BOOL active; @end
 @interface NSPasteboard : NSObject + (NSPasteboard *)generalPasteboard; - (NSInteger)clearContents; - (BOOL)writeObjects:(NSArray *)o; - (NSArray *)readObjectsForClasses:(NSArray *)c options:(NSDictionary *)o; - (BOOL)canReadObjectForClasses:(NSArray *)c options:(NSDictionary *)o; @end
 extern NSString *const NSPasteboardURLReadingFileURLsOnlyKey;
 @class NSButton;
