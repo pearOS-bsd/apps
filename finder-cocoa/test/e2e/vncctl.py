@@ -38,7 +38,7 @@ POSFILE = os.environ.get('VNC_POS', os.path.expanduser('~/.pear/tmp/vncctl.pos')
 SETTLE = float(os.environ.get('VNC_SETTLE', '1.0'))
 SHOTSETTLE = float(os.environ.get('VNC_SHOTSETTLE', '1.2'))
 KEY_HOLD = float(os.environ.get('VNC_KEYHOLD', '0.16'))   # a key pressed and released within one frame (9 FPS) is lost
-DCLICK_HOLD = float(os.environ.get('VNC_DHOLD', '0.22'))
+DCLICK_HOLD = float(os.environ.get('VNC_DHOLD', '0.45'))
 CLICK_HOLD = float(os.environ.get('VNC_HOLD', '0.45'))
 SHIFTED = '~!@#$%^&*()_+{}|:"<>?ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 
@@ -93,7 +93,7 @@ class VNC:
     def click(self, x, y, btn=1, n=1, mods=()):
         for m in mods: self.keyev(m, 1)
         self.pointer(x, y, 0); time.sleep(0.4)
-        hold, gap = (CLICK_HOLD, 0.12) if n == 1 else (DCLICK_HOLD, 0.04)    # a double click: both presses within the system's interval (0.5 s)
+        hold, gap = (CLICK_HOLD, 0.12) if n == 1 else (DCLICK_HOLD, 0.12)    # a double click: both presses within the system's interval (0.5 s)
         for _ in range(n):       # the press must last more than ~100 ms: a faster click is lost (one frame at 9 FPS)
             self.pointer(x, y, btn); time.sleep(hold); self.pointer(x, y, 0); time.sleep(gap)
         for m in reversed(mods): self.keyev(m, 0)

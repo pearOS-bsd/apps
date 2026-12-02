@@ -86,7 +86,7 @@ finder_pid() { g 'pgrep -x Finder | head -1'; }
 close_all() { V click 640 20 key Escape; V key cmd+alt+w; W 1.5; }
 # desktop fixture (5 known items in one column) and the folder fixtures
 fixture() { scp -q $SSHK -P "$E2E_SSHPORT" "$E2E_DIR/fixture-photo.png" root@localhost:/tmp/fixture-photo.png; gs <<'EOF2'
-cd /Users/alex/Desktop && rm -rf ./* ./.[!.]* 2>/dev/null
+cd /Users/alex/Desktop && rm -rf ./* ./.[!.]* 2>/dev/null; sleep 5; rm -rf ./.[!.]* 2>/dev/null
 mkdir "Alpha Folder"; echo hello > "Alpha Folder/inside.txt"; echo b > Beta.txt; echo "a,b" > Gamma.csv; cp /tmp/fixture-photo.png Delta.png; echo e > Epsilon.txt
 D=/Users/alex/Documents/e2e; rm -rf $D /Users/alex/Documents/e2e-dst; mkdir -p $D/Folder1/Sub $D/Folder2 /Users/alex/Documents/e2e-dst/Target
 for f in Alpha.txt "Beta document.txt" Gamma.csv "A rather long file name that wraps.txt"; do echo x > "$D/$f"; done
