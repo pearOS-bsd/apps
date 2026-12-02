@@ -1,0 +1,141 @@
+#import "FCGetInfo.h"
+#import "FCEntry.h"
+#import <ImageIO/ImageIO.h>
+#include <sys/stat.h>
+#include <pwd.h>
+#include <grp.h>
+
+@interface FCFlipped : NSView @end
+@implementation FCFlipped - (BOOL)isFlipped { return YES; } @end
+static NSMutableDictionary *gInfo;
+static const CGFloat kWidth = 265, kMargin = 14, kSection = 22;
+extern NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey);
+
+static NSTextField *Text(NSString *s, CGFloat size, NSFontWeight w, NSColor *c, NSTextAlignment al)
+{
+	NSTextField *t = [[NSTextField alloc] initWithFrame: NSZeroRect]; t.stringValue = s ?: @""; t.editable = NO; t.bordered = NO; t.drawsBackground = NO; t.font = [NSFont systemFontOfSize: size weight: w]; t.alignment = al; t.textColor = c ?: NSColor.labelColor; t.lineBreakMode = NSLineBreakByWordWrapping; return t;
+}
+static NSSize Fit(NSString *s, CGFloat size, NSFontWeight w, CGFloat width)
+{
+	NSRect r = [s boundingRectWithSize: NSMakeSize(width, 10000) options: NSStringDrawingUsesLineFragmentOrigin attributes: @{ NSFontAttributeName: [NSFont systemFontOfSize: size weight: w] }]; return NSMakeSize(width, ceil(r.size.height) + 2);
+}
+static unsigned long long FolderBytes(NSString *path, unsigned long long *disk, NSUInteger *items)
+{
+	unsigned long long total = 0, d = 0; NSUInteger n = 0; NSDirectoryEnumerator *en = [[NSFileManager defaultManager] enumeratorAtPath: path]; int k = 0;
+	for (NSString *rel in en) { struct stat sb; n++; if (!lstat([path stringByAppendingPathComponent: rel].fileSystemRepresentation, &sb) && S_ISREG(sb.st_mode)) { total += (unsigned long long)sb.st_size; d += (unsigned long long)sb.st_blocks * 512; } if (++k > 20000) break; }
+	if (disk) *disk = d; if (items) *items = n; return total;
+}
+static NSString *Privilege(mode_t m) { return (m & 6) == 6 ? @"Read & Write" : (m & 4) ? @"Read only" : (m & 2) ? @"Write only" : @"No Access"; }
+static NSString *WhereString(NSString *dir)
+{
+	NSMutableArray *parts = [NSMutableArray array]; NSString *p = dir; while (p.length && ![p isEqualToString: @"/"]) { [parts insertObject: p.lastPathComponent atIndex: 0]; p = p.stringByDeletingLastPathComponent; }
+	NSString *disk = [[NSFileManager defaultManager] displayNameAtPath: @"/"]; [parts insertObject: disk.length ? disk : @"Macintosh HD" atIndex: 0]; return [parts componentsJoinedByString: @" ▸ "];
+}
+
+/* a disclosure section: the header row (triangle and title, a click opens and closes it) and the body */
+@interface FCInfoSection : NSView
+{ @public NSString *key, *title; BOOL open; NSView *body; CGFloat bodyHeight; __weak id owner; }
+@end
+@implementation FCInfoSection
+- (BOOL)isFlipped { return YES; }
+- (void)drawRect:(NSRect)r
+{
+	[[NSColor.separatorColor colorWithAlphaComponent: 0.7] setFill]; NSRectFill(NSMakeRect(0, 0, NSWidth(self.bounds), 1));
+	NSImage *chev = FCSymbol(open ? @"chevron.down" : @"chevron.right", 9, 0); [chev setTemplate: YES];
+	[chev drawInRect: NSMakeRect(6, 6, 9, 9) fromRect: NSZeroRect operation: NSCompositingOperationSourceOver fraction: 0.7 respectFlipped: YES hints: nil];
+	[[title stringByAppendingString: @":"] drawAtPoint: NSMakePoint(20, 3) withAttributes: @{ NSFontAttributeName: [NSFont systemFontOfSize: 11 weight: NSFontWeightMedium], NSForegroundColorAttributeName: NSColor.labelColor }];
+}
+- (void)mouseDown:(NSEvent *)e { NSPoint p = [self convertPoint: e.locationInWindow fromView: nil]; if (p.y < kSection) { open = !open; CFPreferencesSetAppValue(CFSTR("FXInfoPanesExpanded"), (__bridge CFPropertyListRef)[self panes], CFSTR("com.apple.finder")); CFPreferencesAppSynchronize(CFSTR("com.apple.finder")); [owner performSelector: @selector(relayout)]; } }
+- (NSDictionary *)panes { NSDictionary *d = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("FXInfoPanesExpanded"), CFSTR("com.apple.finder"))); NSMutableDictionary *m = [d mutableCopy] ?: [NSMutableDictionary dictionary]; m[key] = @(open); return m; }
+@end
+
+@interface FCInfoController : NSObject <NSWindowDelegate>
+{ @public NSString *path; NSWindow *window; NSScrollView *scroll; NSView *doc; NSView *header; NSMutableArray *sections; FCEntry *entry; NSImageView *icon; NSImageView *previewIcon; }
+- (void)relayout;
+@end
+
+static BOOL PaneOpen(NSString *key, BOOL def)
+{
+	NSDictionary *d = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("FXInfoPanesExpanded"), CFSTR("com.apple.finder"))); id v = [d isKindOfClass: [NSDictionary class]] ? d[key] : nil; return v ? [v boolValue] : def;
+}
+
+@implementation FCInfoController
+/* label / value rows: the labels right aligned in a 70 wide column, the values after it (11 pt) */
+- (NSView *)rows:(NSArray<NSArray *> *)rows
+{
+	NSView *v = [[FCFlipped alloc] initWithFrame: NSZeroRect]; CGFloat y = 4, lw = 64, vx = kMargin + lw + 6, vw = kWidth - vx - kMargin;
+	for (NSArray *r in rows) {
+		NSSize s = Fit(r[1], 11, NSFontWeightRegular, vw); NSTextField *l = Text(r[0], 11, NSFontWeightRegular, NSColor.secondaryLabelColor, NSTextAlignmentRight); l.frame = NSMakeRect(kMargin - 8, y, lw + 8, 15); [v addSubview: l];
+		NSTextField *t = Text(r[1], 11, NSFontWeightRegular, NSColor.labelColor, NSTextAlignmentLeft); t.frame = NSMakeRect(vx, y, vw, s.height); [v addSubview: t]; y += MAX(14, s.height) + 1;
+	}
+	v.frame = NSMakeRect(0, 0, kWidth, y + 6); return v;
+}
+- (NSView *)boxed:(NSString *)text height:(CGFloat)h placeholder:(BOOL)ph
+{
+	NSView *v = [[FCFlipped alloc] initWithFrame: NSMakeRect(0, 0, kWidth, h + 12)]; NSTextField *t = Text(text, 11, NSFontWeightRegular, ph ? NSColor.tertiaryLabelColor : NSColor.labelColor, NSTextAlignmentLeft); t.frame = NSMakeRect(kMargin, 4, kWidth - 2 * kMargin, h); t.editable = YES; t.bordered = YES; t.drawsBackground = YES; t.backgroundColor = NSColor.textBackgroundColor; [v addSubview: t]; return v;
+}
+- (NSView *)checkbox:(NSString *)t on:(BOOL)on at:(CGFloat)y inView:(NSView *)v
+{
+	NSButton *b = [NSButton checkboxWithTitle: t target: nil action: NULL]; b.frame = NSMakeRect(kMargin + 50, y, 180, 18); b.state = on ? NSControlStateValueOn : NSControlStateValueOff; [v addSubview: b]; return b;
+}
+
+- (void)build
+{
+	NSFileManager *fm = [NSFileManager defaultManager]; NSDictionary *at = [fm attributesOfItemAtPath: path error: NULL]; BOOL folder = FCPathIsFolderLike(path), app = [path.pathExtension isEqualToString: @"app"];
+	entry = [FCEntry new]; entry->name = path.lastPathComponent; entry->path = path; [entry refreshAttributes]; struct stat sb; stat(path.fileSystemRepresentation, &sb);
+	unsigned long long size = entry->size, disk = (unsigned long long)sb.st_blocks * 512; NSUInteger items = 0; if (folder) size = FolderBytes(path, &disk, &items);
+	NSString *kind = FCKindOfPath(path);
+	window = [[NSWindow alloc] initWithContentRect: NSMakeRect(10, 100, kWidth, 700) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable backing: NSBackingStoreBuffered defer: NO];
+	window.title = [NSString stringWithFormat: @"%@ Info", path.lastPathComponent]; window.releasedWhenClosed = NO; window.delegate = self; window.representedFilename = path; window.minSize = NSMakeSize(kWidth, 200);
+	scroll = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, kWidth, 700)]; scroll.hasVerticalScroller = YES; scroll.drawsBackground = NO; scroll.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+	doc = [[FCFlipped alloc] initWithFrame: NSMakeRect(0, 0, kWidth, 700)]; doc.autoresizingMask = NSViewWidthSizable; scroll.documentView = doc; window.contentView = scroll;
+	/* header: icon, name, "Modified: Today, 04:03", size at the right, then the tags field */
+	header = [[FCFlipped alloc] initWithFrame: NSMakeRect(0, 0, kWidth, 78)]; icon = [[NSImageView alloc] initWithFrame: NSMakeRect(kMargin, 10, 32, 40)]; [header addSubview: icon];
+	__weak FCInfoController *w = self; [entry loadIconPixels: 64 changed: ^{ FCInfoController *s = w; if (s) { s->icon.image = s->entry->icon; s->previewIcon.image = s->entry->icon; } }];
+	NSTextField *nm = Text(path.lastPathComponent, 13, NSFontWeightSemibold, nil, NSTextAlignmentLeft); nm.lineBreakMode = NSLineBreakByTruncatingMiddle; nm.frame = NSMakeRect(kMargin + 40, 10, kWidth - kMargin * 2 - 40 - 60, 17); [header addSubview: nm];
+	NSTextField *sz = Text(FCByteString(size), 13, NSFontWeightMedium, nil, NSTextAlignmentRight); sz.frame = NSMakeRect(kWidth - kMargin - 70, 10, 70, 17); [header addSubview: sz];
+	NSTextField *md = Text([NSString stringWithFormat: @"Modified: %@", FCRelativeDateString(entry->modified)], 11, NSFontWeightRegular, NSColor.secondaryLabelColor, NSTextAlignmentLeft); md.frame = NSMakeRect(kMargin + 40, 29, kWidth - kMargin * 2 - 40, 15); [header addSubview: md];
+	NSTextField *tags = Text(@"Add Tags...", 11, NSFontWeightRegular, NSColor.tertiaryLabelColor, NSTextAlignmentLeft); tags.frame = NSMakeRect(kMargin, 54, kWidth - 2 * kMargin, 20); tags.editable = YES; tags.bordered = YES; [header addSubview: tags]; [doc addSubview: header];
+	sections = [NSMutableArray array];
+	void (^add)(NSString *, NSString *, BOOL, NSView *) = ^(NSString *key, NSString *title, BOOL def, NSView *body) {
+		FCInfoSection *s = [[FCInfoSection alloc] initWithFrame: NSMakeRect(0, 0, kWidth, kSection)]; s->key = key; s->title = title; s->open = PaneOpen(key, def); s->body = body; s->bodyHeight = NSHeight(body.frame); s->owner = self; [s addSubview: body]; [doc addSubview: s]; [sections addObject: s];
+	};
+	/* General */
+	NSString *sizeLine = folder ? [NSString stringWithFormat: @"%@ (%@ on disk) for %lu item%@", FCByteString(size), FCByteString(disk), (unsigned long)items, items == 1 ? @"" : @"s"] : [NSString stringWithFormat: @"%@ (%@ on disk)", FCByteString(size), FCByteString(disk)];
+	NSView *g = [self rows: @[ @[ @"Kind", kind ], @[ @"Size", sizeLine ], @[ @"Where", WhereString(path.stringByDeletingLastPathComponent) ], @[ @"Created", FCLongDateString(at[NSFileCreationDate] ?: entry->created) ], @[ @"Modified", FCLongDateString(at[NSFileModificationDate] ?: entry->modified) ] ]];
+	CGFloat gy = NSHeight(g.frame); if (!folder && !app) { [self checkbox: @"Stationery pad" on: NO at: gy + 6 inView: g]; gy += 22; } [self checkbox: @"Locked" on: (sb.st_flags & 2) != 0 at: gy + 6 inView: g]; gy += 26; g.frame = NSMakeRect(0, 0, kWidth, gy);
+	add(@"General", @"General", YES, g);
+	/* More Info */
+	NSMutableArray *mi = [NSMutableArray array]; [mi addObject: @[ @"Last opened", FCLongDateString(at[NSFileModificationDate]) ]];
+	CGImageSourceRef src = folder ? NULL : CGImageSourceCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath: path], NULL); if (src) { NSDictionary *pr = CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(src, 0, NULL)); CFRelease(src); if (pr[@"PixelWidth"]) { [mi addObject: @[ @"Dimensions", [NSString stringWithFormat: @"%@ × %@", pr[@"PixelWidth"], pr[@"PixelHeight"]] ]]; if (pr[@"ColorModel"]) [mi addObject: @[ @"Color space", pr[@"ColorModel"] ]]; } }
+	add(@"MetaData", @"More Info", NO, [self rows: mi]);
+	/* Name & Extension */
+	NSView *ne = [self boxed: path.lastPathComponent height: 20 placeholder: NO]; { NSButton *b = [NSButton checkboxWithTitle: @"Hide extension" target: nil action: NULL]; b.frame = NSMakeRect(kMargin, 36, 180, 18); b.state = NSControlStateValueOff; [ne addSubview: b]; ne.frame = NSMakeRect(0, 0, kWidth, 62); }
+	add(@"Name", @"Name & Extension", NO, ne);
+	add(@"Comments", @"Comments", NO, [self boxed: @"" height: 50 placeholder: NO]);
+	/* Open with */
+	NSString *appName = nil; if (!folder) { NSURL *u = [[NSWorkspace sharedWorkspace] URLForApplicationToOpenURL: [NSURL fileURLWithPath: path]]; appName = u.lastPathComponent.stringByDeletingPathExtension; }
+	NSView *ow = [self rows: @[ @[ @"", appName.length ? appName : @"None" ] ]]; add(@"OpenWith", @"Open with", NO, ow);
+	/* Preview */
+	NSView *pv = [[FCFlipped alloc] initWithFrame: NSMakeRect(0, 0, kWidth, 232)]; previewIcon = [[NSImageView alloc] initWithFrame: NSMakeRect(kMargin + 10, 10, kWidth - 2 * kMargin - 20, 200)]; previewIcon.image = entry->icon; [pv addSubview: previewIcon]; add(@"Preview", @"Preview", YES, pv);
+	/* Sharing & Permissions */
+	struct passwd *pw = getpwuid(sb.st_uid); struct group *gr = getgrgid(sb.st_gid); NSMutableArray *pr = [NSMutableArray array];
+	[pr addObject: @[ @"You can", (sb.st_mode & 0200) ? @"read and write" : (sb.st_mode & 0400) ? @"read only" : @"not read or write" ]];
+	[pr addObject: @[ pw ? [NSString stringWithFormat: @"%s (Me)", pw->pw_name] : @"owner", Privilege((sb.st_mode >> 6) & 7) ]]; [pr addObject: @[ gr ? @(gr->gr_name) : @"group", Privilege((sb.st_mode >> 3) & 7) ]]; [pr addObject: @[ @"everyone", Privilege(sb.st_mode & 7) ]];
+	add(@"Privileges", @"Sharing & Permissions", YES, [self rows: pr]);
+	[self relayout];
+}
+- (void)relayout
+{
+	CGFloat y = NSHeight(header.frame);
+	for (FCInfoSection *s in sections) { CGFloat h = kSection + (s->open ? s->bodyHeight : 0); s.frame = NSMakeRect(0, y, kWidth, h); s->body.hidden = !s->open; s->body.frame = NSMakeRect(0, kSection, kWidth, s->bodyHeight); [s setNeedsDisplay: YES]; y += h; }
+	doc.frame = NSMakeRect(0, 0, kWidth, y + 8);
+}
+- (void)windowWillClose:(NSNotification *)n { [gInfo removeObjectForKey: path]; }
+@end
+
+void FCShowGetInfo(NSString *path)
+{
+	if (!gInfo) gInfo = [NSMutableDictionary dictionary]; FCInfoController *c = gInfo[path]; if (c) { [c->window makeKeyAndOrderFront: nil]; return; }
+	c = [FCInfoController new]; c->path = path; [c build]; gInfo[path] = c; [c->window makeKeyAndOrderFront: nil];
+}

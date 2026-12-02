@@ -1,4 +1,4 @@
-/* The list view: AppKit's NSTableView with the Finder's columns (Name, Date Modified, Size, Kind), sorted by a click on a header. */
+/* The list view (columns 310 / 181 / 97 / 131 in a 720 wide list, rows 20 high, as measured on the real Finder): AppKit's NSTableView with the Finder's columns (Name, Date Modified, Size, Kind), sorted by a click on a header. */
 #import "FCBrowser.h"
 #import "FCEntry.h"
 
@@ -13,8 +13,8 @@
 	if ((self = [super initWithFrame: f])) {
 		sortKey = @"name"; ascending = YES; dates = [NSDateFormatter new]; dates.dateStyle = NSDateFormatterMediumStyle; dates.timeStyle = NSDateFormatterShortStyle; dates.doesRelativeDateFormatting = YES;
 		scroll = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, f.size.width, f.size.height)]; scroll.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; scroll.hasVerticalScroller = YES; scroll.drawsBackground = NO;
-		table = [[NSTableView alloc] initWithFrame: scroll.bounds]; table.dataSource = self; table.delegate = self; table.allowsMultipleSelection = YES; table.usesAlternatingRowBackgroundColors = YES; table.rowHeight = 24;
-		for (NSArray *c in @[ @[ @"name", @"Name", @280 ], @[ @"modified", @"Date Modified", @180 ], @[ @"size", @"Size", @90 ], @[ @"kind", @"Kind", @160 ] ]) { NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: c[0]]; col.title = c[1]; col.width = [c[2] doubleValue]; col.minWidth = 60; [table addTableColumn: col]; }
+		table = [[NSTableView alloc] initWithFrame: scroll.bounds]; table.dataSource = self; table.delegate = self; table.allowsMultipleSelection = YES; table.usesAlternatingRowBackgroundColors = YES; table.rowSizeStyle = NSTableViewRowSizeStyleCustom; table.rowHeight = 20; table.intercellSpacing = NSMakeSize(0, 0);
+		for (NSArray *c in @[ @[ @"name", @"Name", @310 ], @[ @"modified", @"Date Modified", @181 ], @[ @"size", @"Size", @97 ], @[ @"kind", @"Kind", @131 ] ]) { NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: c[0]]; col.title = c[1]; col.width = [c[2] doubleValue]; col.minWidth = 60; [table addTableColumn: col]; }
 		table.target = self; table.doubleAction = @selector(doubleClicked:); scroll.documentView = table; [self addSubview: scroll]; self.accessibilityLabel = @"list view";
 	}
 	return self;
@@ -59,14 +59,14 @@
 {
 	FCEntry *e = entries[row]; NSString *id_ = c.identifier; NSTableCellView *cv = [t makeViewWithIdentifier: id_ owner: self];
 	if (!cv) {
-		cv = [[NSTableCellView alloc] initWithFrame: NSMakeRect(0, 0, c.width, 24)]; cv.identifier = id_; NSTextField *tf = [[NSTextField alloc] initWithFrame: NSZeroRect]; tf.bordered = NO; tf.drawsBackground = NO; tf.editable = NO; tf.font = [NSFont systemFontOfSize: 13]; tf.lineBreakMode = NSLineBreakByTruncatingMiddle;
-		if ([id_ isEqualToString: @"name"]) { NSImageView *iv = [[NSImageView alloc] initWithFrame: NSMakeRect(6, 4, 16, 16)]; [cv addSubview: iv]; cv.imageView = iv; tf.frame = NSMakeRect(28, 3, c.width - 32, 18); } else { tf.frame = NSMakeRect(2, 3, c.width - 4, 18); tf.textColor = NSColor.secondaryLabelColor; if ([id_ isEqualToString: @"size"]) tf.alignment = NSTextAlignmentRight; }
+		cv = [[NSTableCellView alloc] initWithFrame: NSMakeRect(0, 0, c.width, 20)]; cv.identifier = id_; NSTextField *tf = [[NSTextField alloc] initWithFrame: NSZeroRect]; tf.bordered = NO; tf.drawsBackground = NO; tf.editable = NO; tf.font = [NSFont systemFontOfSize: 13]; tf.lineBreakMode = NSLineBreakByTruncatingMiddle;
+		if ([id_ isEqualToString: @"name"]) { NSImageView *iv = [[NSImageView alloc] initWithFrame: NSMakeRect(6, 2, 16, 16)]; [cv addSubview: iv]; cv.imageView = iv; tf.frame = NSMakeRect(28, 1, c.width - 32, 17); } else { tf.frame = NSMakeRect(2, 1, c.width - 12, 17); tf.textColor = NSColor.secondaryLabelColor; if ([id_ isEqualToString: @"size"]) tf.alignment = NSTextAlignmentRight; }
 		tf.autoresizingMask = NSViewWidthSizable; [cv addSubview: tf]; cv.textField = tf;
 	}
 	if ([id_ isEqualToString: @"name"]) { cv.textField.stringValue = e->name; cv.imageView.image = e->icon; }
-	else if ([id_ isEqualToString: @"modified"]) cv.textField.stringValue = e->modified ? [dates stringFromDate: e->modified] : @"--";
-	else if ([id_ isEqualToString: @"size"]) cv.textField.stringValue = FCPathIsFolderLike(e->path) ? @"--" : FCSizeString(e->size);
-	else cv.textField.stringValue = [e kindString];
+	else if ([id_ isEqualToString: @"modified"]) cv.textField.stringValue = FCListDateString(e->modified);
+	else if ([id_ isEqualToString: @"size"]) cv.textField.stringValue = FCPathIsFolderLike(e->path) ? @"--" : FCByteString(e->size);
+	else cv.textField.stringValue = FCListKindString(e->path);
 	return cv;
 }
 - (void)tableView:(NSTableView *)t didClickTableColumn:(NSTableColumn *)c { NSString *k = c.identifier; if ([k isEqualToString: sortKey]) ascending = !ascending; else { sortKey = k; ascending = YES; } NSArray *sel = [self selectedPaths]; [self resortEntries]; [table reloadData]; [self selectPaths: sel]; }

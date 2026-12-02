@@ -1,0 +1,77 @@
+#import "FCPreviewPane.h"
+#import "FCEntry.h"
+#import <ImageIO/ImageIO.h>
+
+@implementation FCPreviewPane
+{ BOOL gallery; NSString *path; FCEntry *entry; NSString *textPreview; NSString *kindLine; NSArray<NSArray<NSString *> *> *rows; NSUInteger count; NSRect moreRect; }
+- (BOOL)isFlipped { return YES; }
+- (BOOL)acceptsFirstMouse:(NSEvent *)e { return YES; }
+- (instancetype)initWithFrame:(NSRect)f gallery:(BOOL)g { if ((self = [super initWithFrame: f])) { gallery = g; self.accessibilityLabel = g ? @"inspector" : @"preview"; } return self; }
+
+- (void)setPaths:(NSArray<NSString *> *)paths
+{
+	count = paths.count; path = paths.count == 1 ? paths[0] : nil; entry = nil; textPreview = nil; kindLine = nil; rows = nil;
+	if (path) {
+		entry = [FCEntry new]; entry->name = path.lastPathComponent; entry->path = path; [entry refreshAttributes]; BOOL folder = FCPathIsFolderLike(path); NSString *kind = gallery ? FCListKindString(path) : FCKindOfPath(path); NSMutableArray *r = [NSMutableArray array];
+		if (folder) { NSUInteger n = [[NSFileManager defaultManager] contentsOfDirectoryAtPath: path error: NULL].count; kindLine = [NSString stringWithFormat: @"%@ - %lu item%@", kind, (unsigned long)n, n == 1 ? @"" : @"s"]; }
+		else kindLine = [NSString stringWithFormat: @"%@ - %@", kind, FCByteString(entry->size)];
+		[r addObject: @[ @"Created", FCRelativeDateString(entry->created) ]]; [r addObject: @[ @"Modified", FCRelativeDateString(entry->modified) ]];
+		CGImageSourceRef src = folder ? NULL : CGImageSourceCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath: path], NULL);
+		if (src) { NSDictionary *pr = CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(src, 0, NULL)); CFRelease(src); id w = pr[@"PixelWidth"], h = pr[@"PixelHeight"]; if (w && h) [r insertObject: @[ @"Dimensions", [NSString stringWithFormat: @"%@ × %@", w, h] ] atIndex: 0]; }
+		rows = r;
+		if (!folder && entry->size < 4 * 1024 * 1024) {       /* a text file shows its beginning in the preview box */
+			NSData *d = [NSData dataWithContentsOfFile: path options: NSDataReadingMappedIfSafe error: NULL]; if (d.length > 2048) d = [d subdataWithRange: NSMakeRange(0, 2048)];
+			NSString *t = d.length ? [[NSString alloc] initWithData: d encoding: NSUTF8StringEncoding] : nil; if (t.length && [path.pathExtension.lowercaseString isEqualToString: @"txt"] | [kind hasPrefix: @"Plain Text"] | [kind hasPrefix: @"CSV"]) textPreview = t;
+		}
+		__weak FCPreviewPane *w = self; [entry loadIconPixels: 256 changed: ^{ [w setNeedsDisplay: YES]; }];
+	} else if (count > 1) kindLine = [NSString stringWithFormat: @"%lu items selected", (unsigned long)count];
+	[self setNeedsDisplay: YES];
+}
+
+static NSDictionary *Attr(CGFloat size, NSFontWeight w, NSColor *c, NSLineBreakMode lb, NSTextAlignment al)
+{
+	NSMutableParagraphStyle *p = [NSMutableParagraphStyle new]; p.lineBreakMode = lb; p.alignment = al;
+	return @{ NSFontAttributeName: [NSFont systemFontOfSize: size weight: w], NSForegroundColorAttributeName: c, NSParagraphStyleAttributeName: p };
+}
+- (void)drawIcon:(NSImage *)im in:(NSRect)box
+{
+	if (!im) return; NSSize s = im.size; CGFloat k = MIN(NSWidth(box) / s.width, NSHeight(box) / s.height); NSRect dr = NSMakeRect(NSMidX(box) - s.width * k / 2, NSMidY(box) - s.height * k / 2, s.width * k, s.height * k);
+	[im drawInRect: dr fromRect: NSZeroRect operation: NSCompositingOperationSourceOver fraction: 1 respectFlipped: YES hints: nil];
+}
+- (void)drawRect:(NSRect)dirty
+{
+	CGFloat W = NSWidth(self.bounds), x0 = gallery ? 9 : 13, top = gallery ? 24 : 9, y = top; moreRect = NSZeroRect;
+	if (!path) { if (kindLine.length) [kindLine drawWithRect: NSMakeRect(x0, y + 40, W - 2 * x0, 18) options: NSStringDrawingUsesLineFragmentOrigin attributes: Attr(13, NSFontWeightRegular, NSColor.secondaryLabelColor, NSLineBreakByWordWrapping, NSTextAlignmentCenter)]; return; }
+	NSString *name = entry->name; NSColor *sec = NSColor.secondaryLabelColor;
+	if (gallery) {
+		[self drawIcon: entry->icon in: NSMakeRect(x0 + 8, y, 32, 40)];
+		[name drawWithRect: NSMakeRect(x0 + 57, y + 3, W - x0 - 57 - 8, 18) options: NSStringDrawingUsesLineFragmentOrigin attributes: Attr(14, NSFontWeightMedium, NSColor.labelColor, NSLineBreakByTruncatingMiddle, NSTextAlignmentLeft)];
+		[kindLine drawWithRect: NSMakeRect(x0 + 57, y + 24, W - x0 - 57 - 8, 18) options: NSStringDrawingUsesLineFragmentOrigin attributes: Attr(13, NSFontWeightRegular, sec, NSLineBreakByTruncatingTail, NSTextAlignmentLeft)];
+		y += 72;
+	} else {
+		NSRect box = NSMakeRect(x0, y, W - 2 * x0 - 3, 230); [NSColor.controlBackgroundColor setFill]; [[NSBezierPath bezierPathWithRoundedRect: box xRadius: 6 yRadius: 6] fill]; [[NSColor.separatorColor colorWithAlphaComponent: 0.5] setStroke]; [[NSBezierPath bezierPathWithRoundedRect: box xRadius: 6 yRadius: 6] stroke];
+		if (textPreview && !entry->thumb) [textPreview drawWithRect: NSInsetRect(box, 8, 8) options: NSStringDrawingUsesLineFragmentOrigin attributes: Attr(11, NSFontWeightRegular, NSColor.labelColor, NSLineBreakByWordWrapping, NSTextAlignmentLeft)];
+		else [self drawIcon: entry->icon in: NSInsetRect(box, 14, 14)];
+		y = NSMaxY(box) + 28; [name drawWithRect: NSMakeRect(x0, y - 9, W - 2 * x0, 18) options: NSStringDrawingUsesLineFragmentOrigin attributes: Attr(14, NSFontWeightMedium, NSColor.labelColor, NSLineBreakByTruncatingMiddle, NSTextAlignmentLeft)];
+		y += 22; [kindLine drawWithRect: NSMakeRect(x0, y - 9, W - 2 * x0, 18) options: NSStringDrawingUsesLineFragmentOrigin attributes: Attr(13, NSFontWeightRegular, sec, NSLineBreakByTruncatingTail, NSTextAlignmentLeft)];
+		y += 12;
+	}
+	/* Information */
+	[@"Information" drawWithRect: NSMakeRect(x0, y + 8, W - 2 * x0, 18) options: NSStringDrawingUsesLineFragmentOrigin attributes: Attr(13, NSFontWeightSemibold, NSColor.labelColor, NSLineBreakByTruncatingTail, NSTextAlignmentLeft)];
+	y += 26; NSDictionary *la = Attr(11, NSFontWeightRegular, sec, NSLineBreakByTruncatingTail, NSTextAlignmentLeft), *va = Attr(11, NSFontWeightSemibold, NSColor.labelColor, NSLineBreakByTruncatingTail, NSTextAlignmentRight);
+	for (NSArray *r in rows) {
+		[[NSColor.separatorColor colorWithAlphaComponent: 0.6] setFill]; NSRectFill(NSMakeRect(x0, y, W - 2 * x0, 1)); y += 4;
+		[r[0] drawWithRect: NSMakeRect(x0, y + 1, 80, 16) options: NSStringDrawingUsesLineFragmentOrigin attributes: la]; [r[1] drawWithRect: NSMakeRect(x0 + 70, y + 1, W - 2 * x0 - 70 - (gallery ? 8 : 0), 16) options: NSStringDrawingUsesLineFragmentOrigin attributes: va]; y += 19;
+	}
+	if (gallery) {
+		y += 18; [@"Tags" drawWithRect: NSMakeRect(x0, y, W - 2 * x0, 18) options: NSStringDrawingUsesLineFragmentOrigin attributes: Attr(13, NSFontWeightSemibold, NSColor.labelColor, NSLineBreakByTruncatingTail, NSTextAlignmentLeft)];
+		y += 20; [@"Add Tags..." drawWithRect: NSMakeRect(x0, y, W - 2 * x0, 18) options: NSStringDrawingUsesLineFragmentOrigin attributes: Attr(13, NSFontWeightRegular, NSColor.tertiaryLabelColor, NSLineBreakByTruncatingTail, NSTextAlignmentLeft)];
+	}
+	/* More... (a circle with an ellipsis over the label), at the bottom */
+	CGFloat my = MAX(y + 30, NSHeight(self.bounds) - 66); NSRect c = NSMakeRect(W / 2 - 8, my, 16, 16); moreRect = NSMakeRect(W / 2 - 34, my - 4, 68, 46);
+	[sec setStroke]; NSBezierPath *o = [NSBezierPath bezierPathWithOvalInRect: c]; o.lineWidth = 1; [o stroke]; [sec setFill];
+	for (int i = -1; i <= 1; i++) [[NSBezierPath bezierPathWithOvalInRect: NSMakeRect(NSMidX(c) - 1 + i * 4, NSMidY(c) - 1, 2, 2)] fill];
+	[@"More..." drawWithRect: NSMakeRect(0, my + 22, W, 16) options: NSStringDrawingUsesLineFragmentOrigin attributes: Attr(11, NSFontWeightRegular, sec, NSLineBreakByTruncatingTail, NSTextAlignmentCenter)];
+}
+- (void)mouseDown:(NSEvent *)e { NSPoint p = [self convertPoint: e.locationInWindow fromView: nil]; if (path && NSPointInRect(p, moreRect)) FCShowGetInfo(path); }
+@end

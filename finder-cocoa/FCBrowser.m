@@ -4,21 +4,36 @@
  * The window, split view, toolbar and controls are AppKit's own, so they look as the system's; the contents (icon view and the lists) are ours. */
 #import "FCCommon.h"
 #import "FCBrowser.h"
+#import "FCSidebar.h"
+#import "FCPreviewPane.h"
+#import "FCEntry.h"
 #import "../controlcenter-cocoa/CCSymbols.h"
 #include <unistd.h>
 #include <fcntl.h>
 
 static NSMutableArray *gBrowsers;
-static NSString *const kBack = @"back", *const kViews = @"views", *const kShare = @"share", *const kTags = @"tags", *const kSearch = @"search", *const kTitle = @"title";
+static NSString *const kBack = @"back", *const kViews = @"views", *const kGroup = @"group", *const kShare = @"share", *const kTags = @"tags", *const kAction = @"action", *const kSearch = @"search";
+
+/* the content column of the split view: it lays its children out itself (below the toolbar, above the bars) */
+@interface FCBrowserContainer : NSView
+@property (weak) FCBrowser *owner;
+@end
+@implementation FCBrowserContainer
+- (void)resizeSubviewsWithOldSize:(NSSize)o { [super resizeSubviewsWithOldSize: o]; [(id)self.owner performSelector: @selector(relayout)]; }
+- (void)viewDidMoveToWindow { [super viewDidMoveToWindow]; [(id)self.owner performSelector: @selector(relayout)]; }
+@end
+
+static BOOL Pref(NSString *k, BOOL d) { id v = CFBridgingRelease(CFPreferencesCopyAppValue((__bridge CFStringRef)k, CFSTR("com.apple.finder"))); return v ? [v boolValue] : d; }
+static void SetPref(NSString *k, BOOL on) { CFPreferencesSetAppValue((__bridge CFStringRef)k, on ? kCFBooleanTrue : kCFBooleanFalse, CFSTR("com.apple.finder")); CFPreferencesAppSynchronize(CFSTR("com.apple.finder")); }
 
 @implementation FCBrowser
-{ NSWindow *window; NSString *folder; NSMutableArray<NSString *> *back, *forward; NSSegmentedControl *navControl, *viewControl; NSView<FCFolderContent> *content; NSTextField *status; NSSlider *sizeSlider; NSSearchField *searchField; NSView *pathBar; BOOL statusShown, pathShown, sidebarShown; NSView *container; FCSidebar *sidebar; NSInteger viewMode; dispatch_source_t watch; }
+{ NSWindow *window; NSString *folder; NSMutableArray<NSString *> *back, *forward; NSToolbarItemGroup *navGroup, *viewGroup; NSView<FCFolderContent> *content; NSTextField *status; NSSlider *sizeSlider; NSSearchField *searchField; NSView *pathBar; BOOL statusShown, pathShown; FCBrowserContainer *container; FCSidebarController *sidebarVC; NSSplitViewItem *sidebarItem; FCPreviewPane *pane; NSInteger viewMode; dispatch_source_t watch; }
 @synthesize window = window, folder = folder;
 
 + (FCBrowser *)browserForFolder:(NSString *)path
 {
 	if (!gBrowsers) gBrowsers = [NSMutableArray array];
-	FCBrowser *b = [FCBrowser new]; [gBrowsers addObject: b]; [b buildWindow]; [b navigateTo: path history: NO]; [b.window makeKeyAndOrderFront: nil]; if (access("/tmp/finder-debug", F_OK) == 0) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [b dumpLayers]; }); return b;
+	FCBrowser *b = [FCBrowser new]; [gBrowsers addObject: b]; [b buildWindow]; [b navigateTo: path history: NO]; [b.window makeKeyAndOrderFront: nil]; [b relayout]; if (access("/tmp/finder-debug", F_OK) == 0) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [b dumpLayers]; }); return b;
 }
 + (BOOL)hasBrowsers { return gBrowsers.count > 0; }
 + (FCBrowser *)frontBrowser { for (FCBrowser *b in gBrowsers) if (b.window == NSApp.keyWindow) return b; return gBrowsers.lastObject; }
@@ -28,18 +43,24 @@ extern NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey);
 - (void)buildWindow
 {
 	NSRect sf = NSScreen.mainScreen.frame; NSRect fr = NSMakeRect(round((sf.size.width - 920) / 2) + 20 * (gBrowsers.count - 1), round(sf.size.height - 96 - 436) - 20 * (gBrowsers.count - 1), 920, 436);
-	window = [[NSWindow alloc] initWithContentRect: fr styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable backing: NSBackingStoreBuffered defer: NO];
+	/* the real Finder: a full-size content view (the sidebar runs under the toolbar, the traffic lights are inside it), a split view controller with the sidebar item and the content */
+	window = [[NSWindow alloc] initWithContentRect: fr styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing: NSBackingStoreBuffered defer: NO];
 	window.delegate = self; window.releasedWhenClosed = NO; window.minSize = NSMakeSize(300, 200);
 	back = [NSMutableArray array]; forward = [NSMutableArray array];
 	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"FinderBrowser"]; tb.delegate = self; tb.displayMode = NSToolbarDisplayModeIconOnly; window.toolbar = tb;
-	/* the contents: the sidebar and the folder's view with its status bar */
-	NSView *root = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 920, 436)]; root.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-	sidebar = [[FCSidebar alloc] initWithFrame: NSMakeRect(0, 0, 200, 436)]; sidebar.owner = self; sidebar.autoresizingMask = NSViewHeightSizable;
-	container = [[NSView alloc] initWithFrame: NSMakeRect(200, 0, 720, 436)]; container.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-	statusShown = YES; sidebarShown = YES; content = [self makeContent: 0]; content.frame = NSMakeRect(0, 28, 720, 408); content.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+	/* the contents: the folder's view with the optional bars and the preview pane */
+	statusShown = Pref(@"ShowStatusBar", NO); pathShown = Pref(@"ShowPathbar", NO);     /* both off in the real Finder until View > Show Status Bar / Show Path Bar */
+	container = [[FCBrowserContainer alloc] initWithFrame: NSMakeRect(0, 0, 720, 436)]; container.owner = self; container.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+	content = [self makeContent: 0]; content.frame = NSMakeRect(0, 0, 720, 436);
 	status = [[NSTextField alloc] initWithFrame: NSMakeRect(0, 5, 720, 18)]; status.alignment = NSTextAlignmentCenter; status.font = [NSFont systemFontOfSize: 11 weight: NSFontWeightRegular]; status.autoresizingMask = NSViewWidthSizable; status.editable = NO; status.bordered = NO; status.drawsBackground = NO; status.textColor = [NSColor secondaryLabelColor];
 	sizeSlider = [[NSSlider alloc] initWithFrame: NSMakeRect(720 - 98, 6, 82, 16)]; sizeSlider.minValue = 16; sizeSlider.maxValue = 128; sizeSlider.doubleValue = 64; sizeSlider.target = self; sizeSlider.action = @selector(sliderMoved:); sizeSlider.accessibilityLabel = @"resize icon"; sizeSlider.autoresizingMask = NSViewMinXMargin;
-	[container addSubview: content]; [container addSubview: status]; [container addSubview: sizeSlider]; [root addSubview: sidebar]; [root addSubview: container]; window.contentView = root;
+	status.hidden = !statusShown; sizeSlider.hidden = !statusShown;
+	[container addSubview: content]; [container addSubview: status]; [container addSubview: sizeSlider];
+	sidebarVC = [FCSidebarController new]; sidebarVC.owner = self; NSViewController *contentVC = [NSViewController new]; contentVC.view = container;
+	sidebarItem = [NSSplitViewItem sidebarWithViewController: sidebarVC]; sidebarItem.minimumThickness = 150; sidebarItem.maximumThickness = 350; sidebarItem.canCollapse = YES;
+	NSSplitViewController *split = [NSSplitViewController new]; [split addSplitViewItem: sidebarItem]; [split addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: contentVC]];
+	window.contentViewController = split; [window setFrame: fr display: NO];
+	if (pathShown) { pathBar = [[FCPathBar alloc] initWithFrame: NSMakeRect(0, 0, 720, 24)]; pathBar.autoresizingMask = NSViewWidthSizable; [container addSubview: pathBar]; }
 }
 
 /* ---- navigation ---- */
@@ -49,13 +70,13 @@ static NSArray *ViewCodes(void) { return @[ @"icnv", @"Nlsv", @"clmv", @"glyv" ]
 {
 	if (!folder.length || [folder isEqualToString: @"/"]) return; FCDSStore *ds = [FCDSStore storeForFolder: folder]; [ds setValue: ViewCodes()[viewMode] type: @"type" forName: @"." sid: @"vstl"];
 	NSRect f = window.frame; NSRect sf = NSScreen.mainScreen.frame; NSMutableDictionary *bw = [ds plistForName: @"." sid: @"bwsp"] ?: [NSMutableDictionary dictionary];
-	bw[@"WindowBounds"] = [NSString stringWithFormat: @"{{%d, %d}, {%d, %d}}", (int)f.origin.x, (int)(sf.size.height - NSMaxY(f)), (int)f.size.width, (int)f.size.height]; bw[@"ShowSidebar"] = @(sidebarShown); bw[@"ShowStatusBar"] = @(statusShown); bw[@"ShowPathbar"] = @(pathShown); bw[@"ShowToolbar"] = @YES; [ds setPlist: bw forName: @"." sid: @"bwsp"]; [ds write];
+	bw[@"WindowBounds"] = [NSString stringWithFormat: @"{{%d, %d}, {%d, %d}}", (int)f.origin.x, (int)(sf.size.height - NSMaxY(f)), (int)f.size.width, (int)f.size.height]; bw[@"ShowSidebar"] = @(!sidebarItem.collapsed); bw[@"ShowStatusBar"] = @(statusShown); bw[@"ShowPathbar"] = @(pathShown); bw[@"ShowToolbar"] = @YES; [ds setPlist: bw forName: @"." sid: @"bwsp"]; [ds write];
 }
 - (void)navigateTo:(NSString *)path history:(BOOL)push
 {
 	if (push && folder && ![folder isEqualToString: path]) { [back addObject: folder]; [forward removeAllObjects]; }
 	folder = [path copy]; { NSInteger m = [self savedViewMode]; if (m != viewMode) [self setViewMode: m]; } window.title = [folder isEqualToString: [NSHomeDirectory() stringByAppendingPathComponent: @".Trash"]] ? @"Trash" : folder.lastPathComponent.length ? folder.lastPathComponent : @"Macintosh HD"; window.representedFilename = folder;
-	[content setFolder: folder]; [sidebar setCurrent: folder]; if (pathShown) [(FCPathBar *)pathBar setFolder: folder owner: self]; [self updateStatus]; [self watchFolder]; [self updateNav];
+	[content setFolder: folder]; [sidebarVC setCurrent: folder]; if (pathShown) [(FCPathBar *)pathBar setFolder: folder owner: self]; [self updateStatus]; [self watchFolder]; [self updateNav];
 }
 - (NSView<FCFolderContent> *)makeContent:(NSInteger)mode
 {
@@ -64,8 +85,8 @@ static NSArray *ViewCodes(void) { return @[ @"icnv", @"Nlsv", @"clmv", @"glyv" ]
 }
 - (void)setViewMode:(NSInteger)m
 {
-	if (m == viewMode && content) return; BOOL fresh = folder != nil; viewMode = m; viewControl.selectedSegment = m; NSArray *sel = [content selectedPaths]; NSRect fr = content.frame; NSUInteger mask = content.autoresizingMask; [content removeFromSuperview];
-	content = [self makeContent: m]; content.frame = fr; content.autoresizingMask = mask; [container addSubview: content]; [content setFolder: folder]; [content selectPaths: sel]; [self updateStatus]; [window makeFirstResponder: content]; if (fresh) [self saveFolderState];
+	if (m == viewMode && content) return; BOOL fresh = folder != nil; viewMode = m; if (viewGroup) viewGroup.selectedIndex = m; NSArray *sel = [content selectedPaths]; NSRect fr = content.frame; NSUInteger mask = content.autoresizingMask; [content removeFromSuperview];
+	if (pane) { [pane removeFromSuperview]; pane = nil; } content = [self makeContent: m]; content.frame = fr; content.autoresizingMask = mask; [container addSubview: content]; [content setFolder: folder]; [content selectPaths: sel]; [self updateStatus]; [self relayout]; [window makeFirstResponder: content]; if (fresh) [self saveFolderState];
 }
 - (void)sliderMoved:(NSSlider *)s { [self setIconSize: s.doubleValue]; }
 - (void)setIconSize:(CGFloat)s { if ([content respondsToSelector: @selector(setIconSize:)]) [content setIconSize: s]; }
@@ -74,17 +95,28 @@ static NSArray *ViewCodes(void) { return @[ @"icnv", @"Nlsv", @"clmv", @"glyv" ]
 - (void)focusSearch { if (searchField) [window makeFirstResponder: searchField]; }
 - (void)searchChanged:(NSSearchField *)f { [self setSearch: f.stringValue]; }
 - (NSInteger)viewMode { return viewMode; }
-- (void)toggleStatusBar { statusShown = !statusShown; status.hidden = !statusShown; sizeSlider.hidden = !statusShown; [self relayout]; }
-- (void)toggleSidebar { sidebarShown = !sidebarShown; [self relayout]; }
-- (void)togglePathBar { pathShown = !pathShown; if (pathShown && !pathBar) { pathBar = [[FCPathBar alloc] initWithFrame: NSMakeRect(0, 0, 720, 24)]; pathBar.autoresizingMask = NSViewWidthSizable; [container addSubview: pathBar]; } pathBar.hidden = !pathShown; [(FCPathBar *)pathBar setFolder: folder owner: self]; [self relayout]; }
-- (BOOL)statusBarShown { return statusShown; } - (BOOL)pathBarShown { return pathShown; } - (BOOL)sidebarIsShown { return sidebarShown; }
+- (void)toggleStatusBar { statusShown = !statusShown; SetPref(@"ShowStatusBar", statusShown); status.hidden = !statusShown; sizeSlider.hidden = !statusShown; [self relayout]; }
+- (void)toggleSidebar { sidebarItem.collapsed = !sidebarItem.collapsed; }
+- (void)togglePathBar { pathShown = !pathShown; SetPref(@"ShowPathbar", pathShown); if (pathShown && !pathBar) { pathBar = [[FCPathBar alloc] initWithFrame: NSMakeRect(0, 0, 720, 24)]; pathBar.autoresizingMask = NSViewWidthSizable; [container addSubview: pathBar]; } pathBar.hidden = !pathShown; [(FCPathBar *)pathBar setFolder: folder owner: self]; [self relayout]; }
+- (BOOL)statusBarShown { return statusShown; } - (BOOL)pathBarShown { return pathShown; } - (BOOL)sidebarIsShown { return !sidebarItem.collapsed; }
+/* the width of the preview pane: the gallery's inspector always, the column view's preview while one file is selected */
+- (CGFloat)paneWidth
+{
+	if (viewMode == 3) return 240;
+	if (viewMode == 2) { NSArray *s = [content selectedPaths]; if (s.count == 1 && !FCPathIsFolderLike(s[0])) return 236; }
+	return 0;
+}
 - (void)relayout
 {
-	NSRect b = container.superview.bounds; CGFloat sw = sidebarShown ? 200 : 0; sidebar.hidden = !sidebarShown; sidebar.frame = NSMakeRect(0, 0, sw, b.size.height); container.frame = NSMakeRect(sw, 0, b.size.width - sw, b.size.height);
-	CGFloat bottom = 0; if (pathShown) { pathBar.frame = NSMakeRect(0, 0, container.bounds.size.width, 24); bottom += 24; } if (statusShown) { status.frame = NSMakeRect(0, bottom + 5, container.bounds.size.width, 18); bottom += 28; }
-	content.frame = NSMakeRect(0, bottom, container.bounds.size.width, container.bounds.size.height - bottom);
+	if (!container.window) return; NSRect b = container.bounds; CGFloat top = 0, cw = NSHeight(window.contentView.bounds);
+	if (cw > 0) { top = cw - NSMaxY(window.contentLayoutRect); if (top < 0 || top > 120) top = 0; }       /* the toolbar and title bar: the content starts under them */
+	CGFloat W = NSWidth(b), H = NSHeight(b) - top, bottom = 0, pw = [self paneWidth];
+	if (pathShown) { pathBar.frame = NSMakeRect(0, 0, W, 24); bottom += 24; } if (statusShown) { status.frame = NSMakeRect(0, bottom + 5, pw ? W - pw : W, 18); sizeSlider.frame = NSMakeRect(W - pw - 98, bottom + 6, 82, 16); bottom += 28; }
+	content.frame = NSMakeRect(0, bottom, W - pw, H - bottom);
+	if (pw) { if (!pane) { pane = [[FCPreviewPane alloc] initWithFrame: NSZeroRect gallery: viewMode == 3]; [container addSubview: pane]; [pane setPaths: [content selectedPaths]]; } pane.frame = NSMakeRect(W - pw, bottom, pw, H - bottom); pane.hidden = NO; }
+	else pane.hidden = YES;
 }
-- (void)updateNav { [navControl setEnabled: back.count > 0 forSegment: 0]; [navControl setEnabled: forward.count > 0 forSegment: 1]; }
+- (void)updateNav { if (navGroup.subitems.count == 2) { navGroup.subitems[0].enabled = back.count > 0; navGroup.subitems[1].enabled = forward.count > 0; } }
 - (void)goBack { if (!back.count) return; NSString *p = back.lastObject; [back removeLastObject]; [forward addObject: folder]; [self navigateTo: p history: NO]; }
 - (void)goForward { if (!forward.count) return; NSString *p = forward.lastObject; [forward removeLastObject]; [back addObject: folder]; [self navigateTo: p history: NO]; }
 - (void)goEnclosing { NSString *up = folder.stringByDeletingLastPathComponent; if (up.length && ![up isEqualToString: folder]) [self navigateTo: up history: YES]; }
@@ -94,7 +126,7 @@ static NSArray *ViewCodes(void) { return @[ @"icnv", @"Nlsv", @"clmv", @"glyv" ]
 	NSUInteger n = content.itemCount, sel = [content selectedPaths].count; NSDictionary *fs = [[NSFileManager defaultManager] attributesOfFileSystemForPath: folder error: NULL]; unsigned long long free = [fs[NSFileSystemFreeSize] unsignedLongLongValue];
 	status.stringValue = sel ? [NSString stringWithFormat: @"%lu of %lu selected", (unsigned long)sel, (unsigned long)n] : [NSString stringWithFormat: @"%lu item%@, %@ available", (unsigned long)n, n == 1 ? @"" : @"s", FCSizeString(free)];
 }
-- (void)selectionChanged { [self updateStatus]; [[FCController shared] contextChanged]; }
+- (void)selectionChanged { [self updateStatus]; [[FCController shared] contextChanged]; if (viewMode >= 2) { [self relayout]; [pane setPaths: [content selectedPaths]]; } }
 - (void)watchFolder
 {
 	if (watch) { dispatch_source_cancel(watch); watch = nil; } int fd = open(folder.fileSystemRepresentation, O_EVTONLY); if (fd < 0) return;
@@ -110,30 +142,52 @@ static void DumpLayer(id layer, int depth)
 	NSLog(@"%@", l); for (id sub in [layer valueForKey: @"sublayers"] ?: @[]) DumpLayer(sub, depth + 1);
 }
 - (void)dumpLayers { id v = window.contentView; NSLog(@"layers: contentView %@ frame %@ flipped %d", [v class], NSStringFromRect([v frame]), (int)[v isFlipped]); DumpLayer([v valueForKey: @"layer"], 0); NSView *sv = window.contentView; while (sv.superview) sv = sv.superview; NSLog(@"layers: theme frame %@", [sv class]); DumpLayer([sv valueForKey: @"layer"], 0); }
+- (void)windowDidResize:(NSNotification *)n { [self relayout]; }
 - (void)windowDidEndLiveResize:(NSNotification *)n { [self saveFolderState]; }
 - (void)windowWillClose:(NSNotification *)n { [self saveFolderState]; if (watch) dispatch_source_cancel(watch); watch = nil; [gBrowsers removeObject: self]; }
 - (void)windowDidBecomeKey:(NSNotification *)n { [[FCController shared] contextChanged]; }
 
-/* ---- the toolbar ---- */
-- (NSArray *)toolbarDefaultItemIdentifiers:(NSToolbar *)t { return @[ kBack, kTitle, NSToolbarFlexibleSpaceItemIdentifier, kViews, NSToolbarFlexibleSpaceItemIdentifier, kShare, kTags, kSearch ]; }
+/* ---- the toolbar: the items of the real Finder window, in its order (measured: back/forward, the title, the view modes, Group By, Share, Edit Tags, Action, Search; adjacent items share one glass capsule) ---- */
+- (NSArray *)toolbarDefaultItemIdentifiers:(NSToolbar *)t { return @[ kBack, NSToolbarFlexibleSpaceItemIdentifier, kViews, kGroup, NSToolbarSpaceItemIdentifier, kShare, kTags, kAction, NSToolbarSpaceItemIdentifier, kSearch ]; }
 - (NSArray *)toolbarAllowedItemIdentifiers:(NSToolbar *)t { return [self toolbarDefaultItemIdentifiers: t]; }
+- (NSMenu *)actionMenu
+{
+	NSMenu *m = [[NSMenu alloc] initWithTitle: @"Action"]; id c = [FCController shared];
+	for (NSArray *r in @[ @[ @"New Folder", @"cmdNewFolder:" ], @[ @"Get Info", @"cmdGetInfo:" ], @[ @"Compress", @"cmdCompress:" ], @[ @"Duplicate", @"cmdDuplicate:" ], @[ @"Make Alias", @"cmdMakeAlias:" ], @[ @"Quick Look", @"cmdQuickLook:" ], @[ @"Copy", @"cmdCopy:" ] ]) {
+		NSMenuItem *i = [m addItemWithTitle: r[0] action: NSSelectorFromString(r[1]) keyEquivalent: @""]; i.target = c; }
+	return m;
+}
+- (NSMenu *)groupMenu
+{
+	NSMenu *m = [[NSMenu alloc] initWithTitle: @"Group By"];
+	for (NSArray *r in @[ @[ @"None", @"none" ], @[ @"Name", @"name" ], @[ @"Kind", @"kind" ], @[ @"Date Modified", @"modified" ], @[ @"Date Created", @"created" ], @[ @"Size", @"size" ] ]) { NSMenuItem *i = [m addItemWithTitle: r[0] action: @selector(groupChosen:) keyEquivalent: @""]; i.target = self; i.representedObject = r[1]; }
+	return m;
+}
+- (void)groupChosen:(NSMenuItem *)i { [self setSortKey: i.representedObject]; }
 - (NSToolbarItem *)toolbar:(NSToolbar *)t itemForItemIdentifier:(NSString *)ident willBeInsertedIntoToolbar:(BOOL)flag
 {
-	NSToolbarItem *it = [[NSToolbarItem alloc] initWithItemIdentifier: ident];
 	if ([ident isEqualToString: kBack]) {
-		navControl = [NSSegmentedControl segmentedControlWithImages: @[ [self symbol: @"chevron.left" size: 14] ?: [NSImage new], [self symbol: @"chevron.right" size: 14] ?: [NSImage new] ] trackingMode: NSSegmentSwitchTrackingMomentary target: self action: @selector(navClicked:)];
-		it.view = navControl; it.label = @"Back/Forward"; [self updateNav];
-	} else if ([ident isEqualToString: kViews]) {
-		viewControl = [NSSegmentedControl segmentedControlWithImages: @[ [self symbol: @"square.grid.2x2" size: 14] ?: [NSImage new], [self symbol: @"list.bullet" size: 14] ?: [NSImage new], [self symbol: @"rectangle.split.3x1" size: 14] ?: [NSImage new], [self symbol: @"rectangle.on.rectangle" size: 14] ?: [NSImage new] ] trackingMode: NSSegmentSwitchTrackingSelectOne target: self action: @selector(viewClicked:)];
-		viewControl.selectedSegment = viewMode; it.view = viewControl; it.label = @"View";
-	} else if ([ident isEqualToString: kShare]) { it.label = @"Share"; it.image = [self symbol: @"square.and.arrow.up" size: 15]; it.enabled = NO; }
-	else if ([ident isEqualToString: kTags]) { it.label = @"Edit Tags"; it.image = [self symbol: @"tag" size: 15]; it.enabled = NO; }
-	else if ([ident isEqualToString: kSearch]) { it.label = @"Search"; searchField = [[NSSearchField alloc] initWithFrame: NSMakeRect(0, 0, 160, 28)]; searchField.target = self; searchField.action = @selector(searchChanged:); it.view = searchField; }
-	else if ([ident isEqualToString: kTitle]) { return nil; }
+		NSToolbarItemGroup *g = [NSToolbarItemGroup groupWithItemIdentifier: ident images: @[ [self symbol: @"chevron.left" size: 15] ?: [NSImage new], [self symbol: @"chevron.right" size: 15] ?: [NSImage new] ] selectionMode: NSToolbarItemGroupSelectionModeMomentary labels: @[ @"Back", @"Forward" ] target: self action: @selector(navClicked:)];
+		g.label = @"Back/Forward"; g.paletteLabel = @"Back/Forward"; navGroup = g; [self updateNav]; return g;
+	}
+	if ([ident isEqualToString: kViews]) {
+		NSToolbarItemGroup *g = [NSToolbarItemGroup groupWithItemIdentifier: ident images: @[ [self symbol: @"square.grid.2x2" size: 15] ?: [NSImage new], [self symbol: @"list.bullet" size: 15] ?: [NSImage new], [self symbol: @"rectangle.split.3x1" size: 15] ?: [NSImage new], [self symbol: @"rectangle.on.rectangle" size: 15] ?: [NSImage new] ]
+			selectionMode: NSToolbarItemGroupSelectionModeSelectOne labels: @[ @"as Icons", @"as List", @"as Columns", @"as Gallery" ] target: self action: @selector(viewClicked:)];
+		g.label = @"View"; g.paletteLabel = @"View"; g.toolTip = @"Show items as icons, in a list, in columns, or in a gallery"; g.selectedIndex = viewMode; viewGroup = g; return g;
+	}
+	if ([ident isEqualToString: kGroup]) { NSMenuToolbarItem *it = [[NSMenuToolbarItem alloc] initWithItemIdentifier: ident]; it.label = @"Group By"; it.toolTip = @"Choose how to group items"; it.image = [self symbol: @"square.grid.3x1.below.line.grid.1x2" size: 15]; it.menu = [self groupMenu]; it.showsIndicator = YES; return it; }
+	if ([ident isEqualToString: kAction]) { NSMenuToolbarItem *it = [[NSMenuToolbarItem alloc] initWithItemIdentifier: ident]; it.label = @"Action"; it.toolTip = @"Show actions for the selected items"; it.image = [self symbol: @"ellipsis" size: 15]; it.menu = [self actionMenu]; it.showsIndicator = NO; return it; }
+	NSToolbarItem *it = [[NSToolbarItem alloc] initWithItemIdentifier: ident];
+	if ([ident isEqualToString: kShare]) { it.label = @"Share"; it.toolTip = @"Share"; it.image = [self symbol: @"square.and.arrow.up" size: 15]; it.target = self; it.action = @selector(noop:); }
+	else if ([ident isEqualToString: kTags]) { it.label = @"Edit Tags"; it.toolTip = @"Add tags to the selected items"; it.image = [self symbol: @"tag" size: 15]; it.target = self; it.action = @selector(noop:); }
+	else if ([ident isEqualToString: kSearch]) {
+		NSSearchToolbarItem *si = [[NSSearchToolbarItem alloc] initWithItemIdentifier: ident]; si.label = @"Search"; searchField = si.searchField; searchField.target = self; searchField.action = @selector(searchChanged:); si.preferredWidthForSearchField = 160; return si;
+	}
 	return it;
 }
-- (void)navClicked:(NSSegmentedControl *)c { if (c.selectedSegment == 0) [self goBack]; else [self goForward]; }
-- (void)viewClicked:(NSSegmentedControl *)c { [self setViewMode: c.selectedSegment]; }
+- (void)noop:(id)s { }
+- (void)navClicked:(NSToolbarItemGroup *)g { if (g.selectedIndex == 0) [self goBack]; else [self goForward]; }
+- (void)viewClicked:(NSToolbarItemGroup *)g { [self setViewMode: g.selectedIndex]; }
 
 /* ---- FCContext ---- */
 - (NSArray<NSString *> *)selectedPaths { return [content selectedPaths]; }

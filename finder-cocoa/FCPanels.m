@@ -2,46 +2,18 @@
 #import "FCCommon.h"
 #import "FCEntry.h"
 #import "FCBrowser.h"
+#import "FCSidebar.h"
+#import "FCGetInfo.h"
+extern NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey);
 #include <sys/stat.h>
 #include <pwd.h>
 #include <grp.h>
 
-static NSMutableDictionary<NSString *, NSWindow *> *gInfoWindows;
 static NSTextField *Label(NSString *s, NSRect r, BOOL bold, BOOL right, BOOL secondary)
 {
 	NSTextField *t = [[NSTextField alloc] initWithFrame: r]; t.stringValue = s ?: @""; t.editable = NO; t.bordered = NO; t.drawsBackground = NO; t.font = [NSFont systemFontOfSize: 13 weight: bold ? NSFontWeightSemibold : NSFontWeightRegular];
 	if (right) t.alignment = NSTextAlignmentRight; if (secondary) t.textColor = NSColor.secondaryLabelColor; return t;
 }
-static unsigned long long FolderSize(NSString *path)
-{
-	unsigned long long total = 0; NSFileManager *fm = [NSFileManager defaultManager]; NSDirectoryEnumerator *en = [fm enumeratorAtPath: path]; int n = 0;
-	for (NSString *rel in en) { struct stat sb; if (!lstat([path stringByAppendingPathComponent: rel].fileSystemRepresentation, &sb) && S_ISREG(sb.st_mode)) total += (unsigned long long)sb.st_size; if (++n > 20000) break; }
-	return total;
-}
-static NSString *Permissions(NSString *path)
-{
-	struct stat sb; if (stat(path.fileSystemRepresentation, &sb)) return @""; struct passwd *pw = getpwuid(sb.st_uid); struct group *gr = getgrgid(sb.st_gid);
-	NSString *(^who)(mode_t) = ^NSString *(mode_t m) { return (m & 6) == 6 ? @"Read & Write" : (m & 4) ? @"Read only" : (m & 2) ? @"Write only" : @"No Access"; };
-	return [NSString stringWithFormat: @"%@ (Me): %@\n%@ (group): %@\neveryone: %@", pw ? @(pw->pw_name) : @"owner", who((sb.st_mode >> 6) & 7), gr ? @(gr->gr_name) : @"group", who((sb.st_mode >> 3) & 7), who(sb.st_mode & 7)];
-}
-void FCShowGetInfo(NSString *path)
-{
-	if (!gInfoWindows) gInfoWindows = [NSMutableDictionary dictionary]; NSWindow *old = gInfoWindows[path]; if (old) { [old makeKeyAndOrderFront: nil]; return; }
-	NSFileManager *fm = [NSFileManager defaultManager]; NSDictionary *at = [fm attributesOfItemAtPath: path error: NULL]; BOOL folder = FCPathIsFolderLike(path);
-	NSDateFormatter *df = [NSDateFormatter new]; df.dateStyle = NSDateFormatterLongStyle; df.timeStyle = NSDateFormatterShortStyle;
-	NSWindow *w = [[NSWindow alloc] initWithContentRect: NSMakeRect(200, 200, 270, 470) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable backing: NSBackingStoreBuffered defer: NO];
-	w.title = [NSString stringWithFormat: @"%@ Info", path.lastPathComponent]; w.releasedWhenClosed = NO; NSView *v = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 270, 470)]; w.contentView = v;
-	FCEntry *e = [FCEntry new]; e->name = path.lastPathComponent; e->path = path; [e refreshAttributes];
-	NSImageView *iv = [[NSImageView alloc] initWithFrame: NSMakeRect(20, 400, 48, 48)]; [v addSubview: iv]; __weak NSImageView *wiv = iv; [e loadIconPixels: 48 changed: ^{ NSImageView *s = wiv; if (s) s.image = e->icon; }]; objc_setAssociatedObject(w, "entry", e, OBJC_ASSOCIATION_RETAIN);
-	[v addSubview: Label(path.lastPathComponent, NSMakeRect(78, 424, 180, 20), YES, NO, NO)];
-	unsigned long long size = folder ? FolderSize(path) : [at[NSFileSize] unsignedLongLongValue]; [v addSubview: Label([NSString stringWithFormat: @"%@ — %@", [e kindString], FCSizeString(size)], NSMakeRect(78, 404, 180, 18), NO, NO, YES)];
-	NSArray *rows = @[ @[ @"Kind:", [e kindString] ], @[ @"Size:", [NSString stringWithFormat: @"%@ (%llu bytes)", FCSizeString(size), size] ], @[ @"Where:", path.stringByDeletingLastPathComponent ],
-		@[ @"Created:", at[NSFileCreationDate] ? [df stringFromDate: at[NSFileCreationDate]] : @"--" ], @[ @"Modified:", at[NSFileModificationDate] ? [df stringFromDate: at[NSFileModificationDate]] : @"--" ] ]; CGFloat y = 360;
-	for (NSArray *r in rows) { [v addSubview: Label(r[0], NSMakeRect(8, y, 74, 18), NO, YES, YES)]; NSTextField *t = Label(r[1], NSMakeRect(90, y - 20, 168, 38), NO, NO, NO); t.lineBreakMode = NSLineBreakByWordWrapping; [v addSubview: t]; y -= 44; }
-	[v addSubview: Label(@"Sharing & Permissions:", NSMakeRect(8, 124, 250, 18), YES, NO, NO)]; NSTextField *p = Label(Permissions(path), NSMakeRect(20, 50, 240, 70), NO, NO, YES); p.lineBreakMode = NSLineBreakByWordWrapping; [v addSubview: p];
-	gInfoWindows[path] = w; [w makeKeyAndOrderFront: nil];
-}
-
 /* ---- Quick Look: a window with the picture, or the icon, of the item ---- */
 static NSWindow *gQuick;
 void FCShowQuickLook(NSString *path)
@@ -53,19 +25,66 @@ void FCShowQuickLook(NSString *path)
 	gQuick = w; [w makeKeyAndOrderFront: nil];
 }
 
-/* ---- Settings: the checkboxes that the desktop reads ---- */
-@interface FCSettings : NSObject
+/* ---- Settings: the real Finder's window has a toolbar of four panes (General, Tags, Sidebar, Advanced).  The keys are the real Finder's (com.apple.finder); the sidebar ones are in FCSidebar.m. ---- */
+@interface FCSettings : NSObject <NSToolbarDelegate>
+{ @public NSWindow *window; NSMutableDictionary<NSString *, NSView *> *panes; }
 @end
+static NSString *const kPaneIDs[] = { @"General", @"Tags", @"Sidebar", @"Advanced" };
 @implementation FCSettings
 + (BOOL)boolForKey:(NSString *)k default:(BOOL)d { id v = CFBridgingRelease(CFPreferencesCopyAppValue((__bridge CFStringRef)k, CFSTR("com.apple.finder"))); return v ? [v boolValue] : d; }
-- (void)toggled:(NSButton *)b { CFPreferencesSetAppValue((__bridge CFStringRef)b.identifier, b.state == NSControlStateValueOn ? kCFBooleanTrue : kCFBooleanFalse, CFSTR("com.apple.finder")); CFPreferencesAppSynchronize(CFSTR("com.apple.finder")); [FCTheDesktopView() reloadContents]; }
+- (void)toggled:(NSButton *)b
+{
+	NSString *k = b.identifier; BOOL on = b.state == NSControlStateValueOn;
+	if ([k hasPrefix: @"sidebar:"]) { FCSidebarSetShows([k substringFromIndex: 8], on); return; }
+	CFStringRef dom = [k isEqualToString: @"AppleShowAllExtensions"] ? kCFPreferencesAnyApplication : CFSTR("com.apple.finder");
+	CFPreferencesSetAppValue((__bridge CFStringRef)k, on ? kCFBooleanTrue : kCFBooleanFalse, dom); CFPreferencesAppSynchronize(dom); [FCTheDesktopView() reloadContents];
+}
+- (NSView *)checkboxPane:(NSArray *)lines width:(CGFloat)w
+{
+	/* lines: a string is a heading, an array is (key, title, default[, domain-flag]) */
+	CGFloat h = 20; for (id l in lines) h += [l isKindOfClass: [NSString class]] ? 26 : 24; h += 10;
+	NSView *v = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, w, h)]; CGFloat y = h - 20;
+	for (id l in lines) {
+		if ([l isKindOfClass: [NSString class]]) { y -= 26; NSTextField *t = Label(l, NSMakeRect(24, y + 2, w - 48, 18), NO, NO, NO); [v addSubview: t]; continue; }
+		y -= 24; NSArray *r = l; NSButton *b = [NSButton checkboxWithTitle: r[1] target: self action: @selector(toggled:)]; b.frame = NSMakeRect(44, y, w - 70, 22); b.identifier = r[0];
+		BOOL on; if ([r[0] hasPrefix: @"sidebar:"]) on = FCSidebarShows([r[0] substringFromIndex: 8]); else if ([r[0] isEqualToString: @"AppleShowAllExtensions"]) { id g = CFBridgingRelease(CFPreferencesCopyValue(CFSTR("AppleShowAllExtensions"), kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)); on = g ? [g boolValue] : NO; } else on = [FCSettings boolForKey: r[0] default: [r[2] boolValue]];
+		b.state = on ? NSControlStateValueOn : NSControlStateValueOff; [v addSubview: b];
+	}
+	return v;
+}
+- (NSView *)paneNamed:(NSString *)n
+{
+	if ([n isEqualToString: @"General"]) return [self checkboxPane: @[ @"Show these items on the desktop:", @[ @"ShowHardDrivesOnDesktop", @"Hard disks", @NO ], @[ @"ShowExternalHardDrivesOnDesktop", @"External disks", @YES ], @[ @"ShowRemovableMediaOnDesktop", @"CDs, DVDs, and iPods", @YES ], @[ @"ShowMountedServersOnDesktop", @"Connected servers", @YES ] ] width: 440];
+	if ([n isEqualToString: @"Sidebar"]) {
+		NSMutableArray *l = [NSMutableArray arrayWithObject: @"Show these items in the sidebar:"];
+		for (NSDictionary *s in FCSidebarSettingsSections()) { [l addObject: s[@"title"]]; for (NSArray *i in s[@"items"]) [l addObject: @[ [@"sidebar:" stringByAppendingString: i[0]], i[1], i[2] ]]; }
+		return [self checkboxPane: l width: 360];
+	}
+	if ([n isEqualToString: @"Advanced"]) return [self checkboxPane: @[ @[ @"AppleShowAllExtensions", @"Show all filename extensions", @NO ], @[ @"FXEnableExtensionChangeWarning", @"Show warning before changing an extension", @YES ], @[ @"FXEnableRemoveFromICloudDriveWarning", @"Show warning before removing from iCloud Drive", @YES ],
+		@[ @"WarnOnEmptyTrash", @"Show warning before emptying the Trash", @YES ], @[ @"FXRemoveOldTrashItems", @"Remove items from the Trash after 30 days", @NO ], @"Keep folders on top:", @[ @"_FXSortFoldersFirst", @"In windows when sorting by name", @NO ], @[ @"_FXSortFoldersFirstOnDesktop", @"On Desktop", @NO ] ] width: 440];
+	NSView *v = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 440, 230)]; [v addSubview: Label(@"Show these tags in the sidebar:", NSMakeRect(24, 196, 380, 18), NO, NO, NO)]; CGFloat y = 168;
+	for (NSString *t in @[ @"Red", @"Orange", @"Yellow", @"Green", @"Blue", @"Purple", @"Gray" ]) { [v addSubview: Label(t, NSMakeRect(44, y, 300, 18), NO, NO, NO)]; y -= 22; } return v;
+}
+- (void)select:(NSString *)n
+{
+	if (!panes) panes = [NSMutableDictionary dictionary]; NSView *v = panes[n]; if (!v) { v = [self paneNamed: n]; panes[n] = v; }
+	NSRect f = window.frame; CGFloat tb = NSHeight(f) - NSHeight([window contentRectForFrameRect: f]); NSRect nf = NSMakeRect(f.origin.x, NSMaxY(f) - NSHeight(v.frame) - tb, NSWidth(v.frame), NSHeight(v.frame) + tb);
+	window.contentView = v; window.title = n; [window setFrame: nf display: YES]; window.toolbar.selectedItemIdentifier = n;
+}
+- (void)paneClicked:(NSToolbarItem *)i { [self select: i.itemIdentifier]; }
+- (NSArray *)toolbarDefaultItemIdentifiers:(NSToolbar *)t { return @[ kPaneIDs[0], kPaneIDs[1], kPaneIDs[2], kPaneIDs[3] ]; }
+- (NSArray *)toolbarAllowedItemIdentifiers:(NSToolbar *)t { return [self toolbarDefaultItemIdentifiers: t]; }
+- (NSArray *)toolbarSelectableItemIdentifiers:(NSToolbar *)t { return [self toolbarDefaultItemIdentifiers: t]; }
+- (NSToolbarItem *)toolbar:(NSToolbar *)t itemForItemIdentifier:(NSString *)ident willBeInsertedIntoToolbar:(BOOL)f
+{
+	NSToolbarItem *it = [[NSToolbarItem alloc] initWithItemIdentifier: ident]; it.label = ident; it.target = self; it.action = @selector(paneClicked:);
+	NSString *sym = [ident isEqualToString: @"General"] ? @"gearshape" : [ident isEqualToString: @"Tags"] ? @"tag" : [ident isEqualToString: @"Sidebar"] ? @"sidebar.left" : @"gearshape.2"; NSImage *im = FCSymbol(sym, 20, 0); [im setTemplate: YES]; it.image = im; return it;
+}
 @end
 void FCShowSettings(void)
 {
-	static NSWindow *w; static FCSettings *h; if (w) { [w makeKeyAndOrderFront: nil]; return; } h = [FCSettings new];
-	w = [[NSWindow alloc] initWithContentRect: NSMakeRect(300, 300, 440, 250) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable backing: NSBackingStoreBuffered defer: NO]; w.title = @"General"; w.releasedWhenClosed = NO;
-	NSView *v = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 440, 250)]; w.contentView = v; [v addSubview: Label(@"Show these items on the desktop:", NSMakeRect(24, 206, 380, 20), NO, NO, NO)]; CGFloat y = 176;
-	for (NSArray *r in @[ @[ @"ShowHardDrivesOnDesktop", @"Hard disks", @NO ], @[ @"ShowExternalHardDrivesOnDesktop", @"External disks", @YES ], @[ @"ShowRemovableMediaOnDesktop", @"CDs, DVDs, and iPods", @YES ], @[ @"ShowMountedServersOnDesktop", @"Connected servers", @YES ] ]) {
-		NSButton *b = [NSButton checkboxWithTitle: r[1] target: h action: @selector(toggled:)]; b.frame = NSMakeRect(44, y, 300, 22); b.identifier = r[0]; b.state = [FCSettings boolForKey: r[0] default: [r[2] boolValue]] ? NSControlStateValueOn : NSControlStateValueOff; [v addSubview: b]; y -= 28; }
-	[w makeKeyAndOrderFront: nil];
+	static FCSettings *h; if (h) { [h->window makeKeyAndOrderFront: nil]; return; } h = [FCSettings new];
+	h->window = [[NSWindow alloc] initWithContentRect: NSMakeRect(300, 300, 440, 250) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable backing: NSBackingStoreBuffered defer: NO]; h->window.releasedWhenClosed = NO;
+	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"FinderSettings"]; tb.delegate = h; tb.displayMode = NSToolbarDisplayModeIconAndLabel; h->window.toolbar = tb; h->window.toolbarStyle = NSWindowToolbarStylePreference;
+	[h select: @"General"]; [h->window makeKeyAndOrderFront: nil];
 }

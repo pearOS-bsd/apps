@@ -1,6 +1,7 @@
 #import "FCEntry.h"
 #include <sys/stat.h>
 #include <dlfcn.h>
+#import <objc/message.h>
 #import "../dock-cocoa/DockIcons.h"
 
 @implementation FCEntry
@@ -46,3 +47,22 @@
 	if (app) DockLoadBundleIcon(path, points, scale, done); else DockLoadTypeIcon(uti.length && tries < 2 ? uti : @"public.data", points, scale, done);       /* a type with no icon of its own: the generic document */
 }
 @end
+
+/* ---- strings as the real Finder shows them ---- */
+NSString *FCByteString(unsigned long long bytes)
+{
+	Class C = NSClassFromString(@"NSByteCountFormatter"); SEL sel = NSSelectorFromString(@"stringFromByteCount:countStyle:"); if (C && [C respondsToSelector: sel]) return ((NSString *(*)(id, SEL, long long, NSInteger))objc_msgSend)(C, sel, (long long)bytes, 0);       /* NSByteCountFormatterCountStyleFile: decimal units, "Zero bytes", "2 bytes", "1.2 MB" as the Finder */
+	return FCSizeString(bytes);
+}
+static NSDateFormatter *Formatter(NSUInteger date, NSUInteger time, BOOL relative)
+{
+	NSDateFormatter *f = [NSDateFormatter new]; f.dateStyle = date; f.timeStyle = time; f.doesRelativeDateFormatting = relative; return f;
+}
+NSString *FCListDateString(NSDate *d) { static NSDateFormatter *f; if (!f) f = Formatter(NSDateFormatterMediumStyle, NSDateFormatterShortStyle, YES); return d ? [f stringFromDate: d] : @"--"; }
+NSString *FCLongDateString(NSDate *d) { static NSDateFormatter *f; if (!f) f = Formatter(NSDateFormatterLongStyle, NSDateFormatterShortStyle, NO); return d ? [f stringFromDate: d] : @"--"; }
+NSString *FCRelativeDateString(NSDate *d)
+{
+	static NSDateFormatter *day, *time; if (!day) { day = Formatter(NSDateFormatterMediumStyle, NSDateFormatterNoStyle, YES); time = Formatter(NSDateFormatterNoStyle, NSDateFormatterShortStyle, NO); }
+	return d ? [NSString stringWithFormat: @"%@, %@", [day stringFromDate: d], [time stringFromDate: d]] : @"--";
+}
+NSString *FCListKindString(NSString *path) { NSString *k = FCKindOfPath(path); return [k isEqualToString: @"Plain Text Document"] ? @"Plain Text" : k; }

@@ -1,6 +1,7 @@
 /* Shared declarations of the Cocoa Finder.  On a Mac the real AppKit headers; on FreeBSD (pearOS build) compat/FCAppKit.h, the declarations of the API this program uses. */
 #ifdef FC_OPEN_HEADERS
 #import "compat/FCAppKit.h"
+#import "compat/FCChrome.h"
 #else
 #import <Cocoa/Cocoa.h>
 #endif
