@@ -69,7 +69,7 @@ extern NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey);
 	content = [self makeContent: 0]; content.frame = NSMakeRect(0, 0, 720, 436);
 	status = [[NSTextField alloc] initWithFrame: NSMakeRect(0, 5, 720, 18)]; status.alignment = NSTextAlignmentCenter; status.font = [NSFont systemFontOfSize: 11 weight: NSFontWeightRegular]; status.autoresizingMask = NSViewWidthSizable; status.editable = NO; status.bordered = NO; status.drawsBackground = NO; status.textColor = [NSColor secondaryLabelColor];
 	sizeSlider = [[NSSlider alloc] initWithFrame: NSMakeRect(720 - 98, 6, 82, 16)]; sizeSlider.minValue = 16; sizeSlider.maxValue = 128; sizeSlider.doubleValue = 64; sizeSlider.target = self; sizeSlider.action = @selector(sliderMoved:); sizeSlider.accessibilityLabel = @"resize icon"; sizeSlider.autoresizingMask = NSViewMinXMargin;
-	status.hidden = !statusShown; sizeSlider.hidden = !statusShown;
+	/* the status bar and the slider are in the container only while shown (see toggleStatusBar) */
 	[container addSubview: content]; if (statusShown) { [container addSubview: status]; [container addSubview: sizeSlider]; }       /* the bars are added and removed, not hidden and shown: on pearOS a view that was hidden at its first commit stayed blank when it was unhidden later (the layer's hidden flag change never reached the screen) */
 	sidebarVC = [FCSidebarController new]; sidebarVC.owner = self; NSViewController *contentVC = [NSViewController new]; contentVC.view = container;
 	sidebarItem = [NSSplitViewItem sidebarWithViewController: sidebarVC]; sidebarItem.minimumThickness = 150; sidebarItem.maximumThickness = 350; sidebarItem.canCollapse = YES;
