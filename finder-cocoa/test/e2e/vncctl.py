@@ -37,6 +37,8 @@ POSFILE = os.environ.get('VNC_POS', os.path.expanduser('~/.pear/tmp/vncctl.pos')
 
 SETTLE = float(os.environ.get('VNC_SETTLE', '1.0'))
 SHOTSETTLE = float(os.environ.get('VNC_SHOTSETTLE', '1.2'))
+KEY_HOLD = float(os.environ.get('VNC_KEYHOLD', '0.16'))   # a key pressed and released within one frame (9 FPS) is lost
+DCLICK_HOLD = float(os.environ.get('VNC_DHOLD', '0.22'))
 CLICK_HOLD = float(os.environ.get('VNC_HOLD', '0.45'))
 SHIFTED = '~!@#$%^&*()_+{}|:"<>?ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 
@@ -91,8 +93,9 @@ class VNC:
     def click(self, x, y, btn=1, n=1, mods=()):
         for m in mods: self.keyev(m, 1)
         self.pointer(x, y, 0); time.sleep(0.4)
+        hold, gap = (CLICK_HOLD, 0.12) if n == 1 else (DCLICK_HOLD, 0.04)    # a double click: both presses within the system's interval (0.5 s)
         for _ in range(n):       # the press must last more than ~100 ms: a faster click is lost (one frame at 9 FPS)
-            self.pointer(x, y, btn); time.sleep(CLICK_HOLD); self.pointer(x, y, 0); time.sleep(0.12)
+            self.pointer(x, y, btn); time.sleep(hold); self.pointer(x, y, 0); time.sleep(gap)
         for m in reversed(mods): self.keyev(m, 0)
         self.settle()
 
@@ -122,7 +125,7 @@ class VNC:
         if len(parts) > 1 and parts[-1] == "": parts = parts[:-2] + ["plus"]
         mods = [self.mod(p) for p in parts[:-1]]; k = keysym(parts[-1])
         for m in mods: self.keyev(m, 1)
-        self.keyev(k, 1); time.sleep(0.05); self.keyev(k, 0)
+        self.keyev(k, 1); time.sleep(KEY_HOLD); self.keyev(k, 0)
         for m in reversed(mods): self.keyev(m, 0)
         time.sleep(0.15); self.settle()
 
@@ -131,9 +134,9 @@ class VNC:
             if c == "\n": self.key("Return"); continue
             sh = c in SHIFTED
             if sh: self.keyev(0xffe1, 1)
-            self.keyev(0x20 if c == " " else ord(c), 1); time.sleep(0.03); self.keyev(0x20 if c == " " else ord(c), 0)
+            self.keyev(0x20 if c == " " else ord(c), 1); time.sleep(KEY_HOLD); self.keyev(0x20 if c == " " else ord(c), 0)
             if sh: self.keyev(0xffe1, 0)
-            time.sleep(0.06)
+            time.sleep(KEY_HOLD)
         self.settle()
 
     def frame(self):

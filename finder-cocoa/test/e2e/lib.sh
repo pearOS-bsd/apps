@@ -104,7 +104,7 @@ ensure_finder() { i=0; while [ -z "$(finder_pid)" ] && [ $i -lt 30 ]; do sleep 3
 # for about 8 s, repeat the action up to ATTEMPTS times.  Every extra attempt is logged in lost-input.txt.
 try() { local _n=$1 _a="$2" _c="$3" _i=1 _t
 	while [ $_i -le $_n ]; do eval "$_a"; _t=0
-		while [ $_t -lt 4 ]; do
+		while [ $_t -lt 6 ]; do
 			if eval "$_c" >/dev/null 2>&1; then [ $_i -gt 1 ] && echo "$_i attempts: $_a" >> "$E2E_OUT/lost-input.txt"; return 0; fi
 			_t=$((_t + 1)); done
 		echo "no effect after attempt $_i: $_a" >> "$E2E_OUT/lost-input.txt"; _i=$((_i + 1)); done
@@ -116,7 +116,7 @@ PILLS() { cur; [ "$(pills "$E2E_OUT/cur.png")" = "$1" ]; }
 # OCRHAS TEXT X Y W H: TEXT is read in the region of a fresh screenshot
 OCRHAS() { local _x="$1"; shift; cur; has "$_x" "$(IT ocr "$E2E_OUT/cur.png" "$@")"; }
 # GWAIT TEST...: the guest "test" succeeds within 8 s
-GWAIT() { local _k=0; while [ $_k -lt 5 ]; do g "test $*" && return 0; V settle 1.2; _k=$((_k + 1)); done; return 1; }
+GWAIT() { local _k=0; while [ $_k -lt 14 ]; do g "test $*" && return 0; V settle 1.2; _k=$((_k + 1)); done; return 1; }
 
 # ---- health of the VM -------------------------------------------------------------------------------------
 # After some actions (a menu of the menu bar or a context menu opened) the window server of the VM stops showing new
@@ -126,3 +126,14 @@ GWAIT() { local _k=0; while [ $_k -lt 5 ]; do g "test $*" && return 0; V settle 
 vm_ok() { g true 2>/dev/null || return 1; cur; has Finder "$(IT ocr "$E2E_OUT/cur.png" 0 0 420 30)" && has Help "$(IT ocr "$E2E_OUT/cur.png" 0 0 420 30)"; }
 vm_recover() { echo "VM not healthy: rebooting it" >> "$E2E_OUT/notes.txt"; FINDER="$E2E_FINDER" bash "$E2E_DIR/vmboot.sh" >> "$E2E_OUT/vmboot.log" 2>&1; g "pkill -x NotificationCenter" || true; fixture; }
 vm_check() { vm_ok || { vm_ok || vm_recover; }; }
+
+# in_order TEXT W1 W2 ...: the words occur in TEXT in this order (OCR text, spaces ignored)
+in_order() { python3 -I - "$@" <<'PY'
+import sys
+t = sys.argv[1].replace(" ", "").lower(); p = -1
+for w in sys.argv[2:]:
+    i = t.find(w.lower(), p + 1)
+    if i < 0: sys.exit(1)
+    p = i
+PY
+}
