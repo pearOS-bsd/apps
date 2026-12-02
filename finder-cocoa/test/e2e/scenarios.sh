@@ -19,7 +19,7 @@ s01() { # desktop shows ~/Desktop and the menu bar reads Finder File Edit View G
 	ck "first icon slot (folder) is drawn at the top of the column" "[ $(IT count "$E2E_OUT/s01-desktop.png" 115 210 251 30 1180 40 70 60) -gt 400 ]"
 	# live update: a file made in the guest appears on the desktop without a restart
 	g 'su alex -c "echo z > /Users/alex/Desktop/Zeta.txt"'
-	ckx "a new file shows up on the desktop by itself" try 1 true "OCRHAS Zeta 1130 60 150 700"
+	ckx "a new file shows up on the desktop by itself" try 1 true "OCRHAS Zeta 1000 60 280 700"
 	shot s01-live
 	g 'rm -f /Users/alex/Desktop/Zeta.txt'; W 3
 }

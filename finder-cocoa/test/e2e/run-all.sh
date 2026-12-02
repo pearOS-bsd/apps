@@ -8,6 +8,8 @@ while [ "${1#-}" != "$1" ]; do case $1 in -k) KEEP=1;; -n) LOCK=0;; esac; shift;
 if [ $LOCK = 1 ] && [ -z "$E2E_LOCKED" ]; then E2E_LOCKED=1 exec flock -w 900 /tmp/glvm.lock "$0" -n $([ $KEEP = 1 ] && echo -k) "$@"; fi
 . ./lib.sh; . ./scenarios.sh
 ensure_ssh || { echo "no ssh to the VM (port $E2E_SSHPORT)"; exit 2; }
+# the first ten minutes (the wait is 12) after a boot the guest copies its reports ("GPU report.txt", "Hardware report.txt", ... from /etc/rc.d/macdesktop) onto every Desktop every 5 s: they would take slots of the desktop fixture
+up=$(g 'echo $(( $(date +%s) - $(sysctl -n kern.boottime | sed "s/.*sec = \([0-9]*\),.*/\1/") ))'); [ -n "$up" ] && [ "$up" -lt 720 ] 2>/dev/null && { echo "VM up $up s: waiting for the guest's report copying to stop"; sleep $((720 - up)); }
 g "pkill -x NotificationCenter" || true   # the widgets of the Notification Center move around and cover the icon column
 mkdir -p ~/.pear/tmp; scp -q $SSHK -P "$E2E_SSHPORT" root@localhost:/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder "$E2E_FINDER" 2>/dev/null
 ALL="01 02 03 04 05 06 07 08 09 12 13 11 15 16 10 14"; SEL="${*:-$ALL}"
