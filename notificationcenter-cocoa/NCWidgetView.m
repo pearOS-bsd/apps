@@ -33,7 +33,7 @@
 	[host widget: widget droppedAtPoint: NSMakePoint(f.origin.x, (sf.size.height - NCMenuBar) - NSMaxY(f))];
 }
 #ifdef FC_OPEN_HEADERS
-- (void)rightMouseDown:(NSEvent *)e { NCLOG(@"NC: rightMouseDown"); [host showMenuForWidget: widget]; }       /* pearOS: see NCPopup.h */
+- (void)rightMouseDown:(NSEvent *)e { NCLOG(@"NC: rightMouseDown"); NSPoint p = self.window.frame.origin; p.x += e.locationInWindow.x; p.y += e.locationInWindow.y; [host showMenuForWidget: widget atPoint: p]; }       /* pearOS: see NCPopup.h */
 #else
 - (NSMenu *)menuForEvent:(NSEvent *)e { return [host menuForWidget: widget]; }
 #endif

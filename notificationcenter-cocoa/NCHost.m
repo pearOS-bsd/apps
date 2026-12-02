@@ -99,7 +99,7 @@ static const NSWindowLevel kWidgetLevel = -2147483601;       /* two above the de
 	NSMenuItem *ed = [[NSMenuItem alloc] initWithTitle: @"Edit Widgets…" action: @selector(editWidgets:) keyEquivalent: @""]; ed.target = self; [m addItem: ed];
 	return m;
 }
-- (void)showMenuForWidget:(NCWidget *)w
+- (void)showMenuForWidget:(NCWidget *)w atPoint:(NSPoint)at
 {
 	NSMutableArray *items = [NSMutableArray array];
 	for (NCSize s = NCSizeSmall; s <= NCSizeLarge; s++) {
@@ -109,7 +109,7 @@ static const NSWindowLevel kWidgetLevel = -2147483601;       /* two above the de
 	[items addObject: @{ @"separator": @YES }];
 	[items addObject: @{ @"title": @"Remove Widget", @"action": ^{ [self removeWidgetObject: w]; } }];
 	[items addObject: @{ @"title": @"Edit Widgets\u2026", @"action": ^{ [self editWidgets: nil]; } }];
-	[NCPopup showItems: items atPoint: [NSEvent mouseLocation]];
+	[NCPopup showItems: items atPoint: at];
 }
 - (void)applySize:(NCSize)s to:(NCWidget *)w { if ([_store resize: w to: s]) { [_store save]; [self syncWindows]; } else NSBeep(); }
 - (void)removeWidgetObject:(NCWidget *)w { [_store remove: w]; [_store save]; [self syncWindows]; }
