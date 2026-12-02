@@ -6,7 +6,7 @@ The Finder for Cocoa: one Objective-C source on the real AppKit, a Mach-O on pea
 | file | what |
 |---|---|
 | `main.m` | the application, the menu commands (File, Edit, View, Go), Dock and Spotlight notifications (`com.wsbsd.dock.reopen`, `com.wsbsd.finder.open`), Open With |
-| `FCMenu.m` | the menu bar: titles, order and key equivalents of the real Finder's menus (read with the accessibility API) |
+| `FCMenu.m` | the menu bar and the context menus: titles, order, key equivalents (with the accessibility API's modifier bits), alternate items, Fn shortcuts, glyphs and the tag colour row of the real Finder's menus (`~/.pear/finder-reference/real-06-menus.txt`, read with the accessibility API; the desktop context menu from `real-04`; icon and window-background context menus are NOT captured yet: unverified) |
 | `FCDesktop.m` | the desktop: window at level -2147483603, 64 px icons on the Finder's grid, icon places in `~/Desktop/.DS_Store`, selection, rubber band, rename, drag and drop, sort / clean up, volumes, context menu, the accessibility tree (`AXScrollArea` > `AXGroup` > `AXImage` per item) |
 | `FCBrowser.m`, `FCBrowserViews.m`, `FCListView.m`, `FCColumnView.m`, `FCGalleryView.m` | Finder windows: toolbar (AppKit's), sidebar (the system material), the four views (icons: ours, list: `NSTableView`, columns: `NSBrowser`, gallery), status bar with the icon-size slider, path bar, search; the view mode and the window's bounds are kept in the folder's `.DS_Store` (`vstl`, `bwsp`) |
 | `FCPanels.m` | Get Info, Quick Look (a window), Settings |
