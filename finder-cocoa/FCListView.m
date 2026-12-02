@@ -31,7 +31,7 @@
 	for (FCEntry *e in a) if (e->children) [self sortArray: e->children];
 }
 - (void)resortEntries { [self sortArray: entries]; }
-- (void)loadIcon:(FCEntry *)e { __weak FCListContent *w = self; [e loadIconPixels: 16 changed: ^{ FCListContent *s = w; [s->table reloadData]; }]; }
+- (void)loadIcon:(FCEntry *)e { __weak FCListContent *w = self; [e loadIconPixels: 16 changed: ^{ FCListContent *s = w; if (s) [s->table reloadData]; }]; }
 - (NSMutableArray<FCEntry *> *)childrenOf:(FCEntry *)e
 {
 	if (!e->children) { e->children = [[FCEntry entriesOfFolder: e->path showHidden: NO] mutableCopy]; for (FCEntry *c in e->children) { byPath[c->path] = c; [self loadIcon: c]; } [self sortArray: e->children]; }

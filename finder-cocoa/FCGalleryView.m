@@ -43,7 +43,7 @@
 - (void)reload
 {
 	entries = [[FCEntry entriesOfFolder: folder showHidden: NO] mutableCopy]; if (filter.length) { NSMutableArray *a = [NSMutableArray array]; for (FCEntry *e in entries) if ([e->name rangeOfString: filter options: NSCaseInsensitiveSearch].location != NSNotFound) [a addObject: e]; entries = a; } strip->entries = entries; if (strip->selected >= (NSInteger)entries.count) strip->selected = 0;
-	for (FCEntry *e in entries) { __weak FCGalleryContent *w = self; [e loadIconPixels: 128 changed: ^{ FCGalleryContent *s = w; [s->strip setNeedsDisplay: YES]; [s setNeedsDisplay: YES]; }]; }
+	for (FCEntry *e in entries) { __weak FCGalleryContent *w = self; [e loadIconPixels: 128 changed: ^{ FCGalleryContent *s = w; if (s) { [s->strip setNeedsDisplay: YES]; [s setNeedsDisplay: YES]; } }]; }
 	[strip setNeedsDisplay: YES]; [self stripChanged];
 }
 - (void)setFilter:(NSString *)t { filter = [t copy]; [self reload]; }
