@@ -30,6 +30,10 @@
 	dragging = NO; NSRect f = self.window.frame, sf = NSScreen.mainScreen.frame;
 	[host widget: widget droppedAtPoint: NSMakePoint(f.origin.x, (sf.size.height - NCMenuBar) - NSMaxY(f))];
 }
-- (NSMenu *)menuForEvent:(NSEvent *)e { NCLOG(@"NC: menuForEvent"); return [host menuForWidget: widget]; }
+#ifdef FC_OPEN_HEADERS
+- (void)rightMouseDown:(NSEvent *)e { NCLOG(@"NC: rightMouseDown"); [host showMenuForWidget: widget]; }       /* pearOS: see NCPopup.h */
+#else
+- (NSMenu *)menuForEvent:(NSEvent *)e { return [host menuForWidget: widget]; }
+#endif
 @end
 

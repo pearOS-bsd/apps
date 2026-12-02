@@ -49,3 +49,5 @@ enum { NSApplicationActivationPolicyAccessory = 1, NSApplicationActivationPolicy
 void NSBeep(void);
 @interface NSWorkspace (NCFront) @end
 @interface NSWindow (NCSend) - (void)sendEvent:(NSEvent *)e; @end
+@interface NSWindow (NCMouseMoved) @property BOOL acceptsMouseMovedEvents; @end
+@interface NSView (NCMouseMoved) - (void)mouseMoved:(NSEvent *)e; @end

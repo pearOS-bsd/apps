@@ -1,0 +1,22 @@
+name: notificationcenter
+# the widget host builds against the real AppKit on a Mac and its preference writer is checked against the structure of the Mac's own file
+on:
+  push:
+    paths: ['notificationcenter-cocoa/**', '.github/workflows/notificationcenter.yml']
+  pull_request:
+    paths: ['notificationcenter-cocoa/**', '.github/workflows/notificationcenter.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: build
+        run: |
+          cd notificationcenter-cocoa
+          clang -fobjc-arc -Wall -Wno-deprecated-declarations -Wno-unused-function -o /tmp/nc *.m -framework Cocoa
+      - name: selftest (writes a layout, reads it back, leaves the blobs)
+        run: |
+          mkdir /tmp/nct
+          NC_DOMAIN=com.pearos.nctest /tmp/nc --selftest /tmp/nct
+      - name: structure of the written plists
+        run: python3 notificationcenter-cocoa/tests/check-widgets.py /tmp/nct

@@ -121,3 +121,4 @@ void NCDrawWidget(NCKind *info, NSString *extension, NCSize size, NSRect card, B
 	else if ([d isEqual: @"clock"]) DrawWorldClock(card, size, now, color);
 	else DrawPlaceholder(card, d, extension);
 }
+BOOL NCIsDark(void) { return gDark; }

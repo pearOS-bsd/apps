@@ -1,5 +1,6 @@
 #import "NCHost.h"
 #import "NCDraw.h"
+#import "NCPopup.h"
 
 static const NSWindowLevel kWidgetLevel = -2147483601;       /* two above the desktop icons' -2147483603, measured on the Mac */
 
@@ -50,7 +51,7 @@ static const NSWindowLevel kWidgetLevel = -2147483601;       /* two above the de
 }
 - (id)newGlassWithFrame:(NSRect)f
 {
-	Class G = NSClassFromString(@"NSGlassEffectView"); if (!G) return nil;
+	Class G = NSClassFromString(@"NSGlassEffectView"); if (!G || getenv("NC_NOGLASS")) return nil;
 	id g = NC_MSG(id, NSRect)([G alloc], sel_registerName("initWithFrame:"), f);
 	NC_MSG(void, CGFloat)(g, sel_registerName("setCornerRadius:"), NCCardRadius);
 	/* the glass of the widgets: SwiftUI's Material._GlassVariant list is regular, clear, dock, appIcons, widgets ... and NSGlassEffectView._variant counts it from 1 (controlCenter, the ninth, is variant 9) */
@@ -98,6 +99,20 @@ static const NSWindowLevel kWidgetLevel = -2147483601;       /* two above the de
 	NSMenuItem *ed = [[NSMenuItem alloc] initWithTitle: @"Edit Widgets…" action: @selector(editWidgets:) keyEquivalent: @""]; ed.target = self; [m addItem: ed];
 	return m;
 }
+- (void)showMenuForWidget:(NCWidget *)w
+{
+	NSMutableArray *items = [NSMutableArray array];
+	for (NCSize s = NCSizeSmall; s <= NCSizeLarge; s++) {
+		if (w.info && ![w.info supports: s]) continue; NCSize sz = s;
+		[items addObject: @{ @"title": NCSizeTitle(s), @"checked": @(w.size == s), @"action": ^{ [self applySize: sz to: w]; } }];
+	}
+	[items addObject: @{ @"separator": @YES }];
+	[items addObject: @{ @"title": @"Remove Widget", @"action": ^{ [self removeWidgetObject: w]; } }];
+	[items addObject: @{ @"title": @"Edit Widgets\u2026", @"action": ^{ [self editWidgets: nil]; } }];
+	[NCPopup showItems: items atPoint: [NSEvent mouseLocation]];
+}
+- (void)applySize:(NCSize)s to:(NCWidget *)w { if ([_store resize: w to: s]) { [_store save]; [self syncWindows]; } else NSBeep(); }
+- (void)removeWidgetObject:(NCWidget *)w { [_store remove: w]; [_store save]; [self syncWindows]; }
 - (void)chooseSize:(NSMenuItem *)it { NCWidget *w = it.representedObject; if ([_store resize: w to: (NCSize)it.tag]) { [_store save]; [self syncWindows]; } else NSBeep(); }
 - (void)removeWidget:(NSMenuItem *)it { [_store remove: it.representedObject]; [_store save]; [self syncWindows]; }
 - (void)editWidgets:(id)sender { if (!_gallery) _gallery = [[NCGallery alloc] initWithHost: self]; [_gallery show]; }

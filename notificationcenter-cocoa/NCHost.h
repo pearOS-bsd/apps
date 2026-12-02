@@ -8,6 +8,7 @@
 @property (readonly) BOOL colorStyle;        /* the full colour style of a widget (the desktop is in front) against the monochrome one (an application is) */
 @property (readonly) BOOL ownMaterial;       /* no system glass: the widget draws a translucent card itself */
 - (NSMenu *)menuForWidget:(NCWidget *)w;
+- (void)showMenuForWidget:(NCWidget *)w;                      /* at the mouse: the program's own menu on pearOS, NSMenu on a Mac */
 - (void)widget:(NCWidget *)w droppedAtPoint:(NSPoint)p;       /* p: top left of the dragged window, in points below the menu bar */
 - (NCWidget *)addKind:(NCKind *)k size:(NCSize)s;             /* from the gallery; nil when there is no room */
 - (void)editWidgets:(id)sender;
