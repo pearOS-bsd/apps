@@ -34,7 +34,7 @@ static const CGFloat kSide = 200, kScale = 0.62;
 		if (![k supports: s]) continue;
 		CGFloat cw = NCSizeCols(s) * NCCell - 2 * NCCardInset, ch = NCSizeRows(s) * NCCell - 2 * NCCardInset, w = cw * kScale, h = ch * kScale;
 		if (x + w > right && x > kSide + 24) { x = kSide + 24; y += rowH + 44; rowH = 0; }
-		NSRect pr = NSMakeRect(x, y, w, h); [[NSColor colorWithSRGBRed: 0.1 green: 0.2 blue: 0.34 alpha: 1] setFill]; [[NSBezierPath bezierPathWithRoundedRect: pr xRadius: NCCardRadius * kScale yRadius: NCCardRadius * kScale] fill];
+		NSRect pr = NSMakeRect(x, y, w, h); [(NCIsDark() ? [NSColor colorWithSRGBRed: 0.1 green: 0.2 blue: 0.34 alpha: 1] : [NSColor colorWithSRGBRed: 0.74 green: 0.83 blue: 0.93 alpha: 1]) setFill];       /* the card as the glass makes it: dark in the dark appearance, light in the light one */ [[NSBezierPath bezierPathWithRoundedRect: pr xRadius: NCCardRadius * kScale yRadius: NCCardRadius * kScale] fill];
 		NCLOG(@"NC: gallery preview %ld", (long)s); CGContextSaveGState(cg); CGContextTranslateCTM(cg, x, y); CGContextScaleCTM(cg, kScale, kScale); NCDrawWidget(k, k.extension, s, NSMakeRect(0, 0, cw, ch), YES, now); CGContextRestoreGState(cg);
 		[NCSizeTitle(s) drawAtPoint: NSMakePoint(x, y + h + 8) withAttributes: Attr(11, NSFontWeightMedium, [NSColor secondaryLabelColor])];
 		[hits addObject: @{ @"rect": [NSValue valueWithRect: pr], @"size": @(s) }]; x += w + 24; rowH = MAX(rowH, h);
@@ -45,7 +45,7 @@ static const CGFloat kSide = 200, kScale = 0.62;
 }
 - (void)mouseDown:(NSEvent *)e
 {
-	NSPoint p = [self convertPoint: e.locationInWindow fromView: nil];
+	NSPoint p = [self convertPoint: e.locationInWindow fromView: nil]; NCLOG(@"NC: gallery mouseDown at %@ type %ld", NSStringFromPoint(p), (long)e.type);
 	if (NSPointInRect(p, [self doneRect])) { [owner orderOut: nil]; return; }
 	for (NSInteger i = 0; i < (NSInteger)kinds.count; i++) if (NSPointInRect(p, [self rowRect: i])) { selected = i; status = @""; [self setNeedsDisplay: YES]; return; }
 	for (NSDictionary *h in hits) if (NSPointInRect(p, [h[@"rect"] rectValue])) {

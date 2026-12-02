@@ -16,7 +16,7 @@
 @end
 
 @interface NCWidgetView : NSView
-{ @public NCWidget *widget; __weak NCHost *host; NSPoint startMouse; NSRect startFrame; BOOL dragging; }
+{ @public NCWidget *widget; __weak NCHost *host; NSPoint startMouse; BOOL dragging, pressed; }
 @end
 
 @interface NCGallery : NSObject

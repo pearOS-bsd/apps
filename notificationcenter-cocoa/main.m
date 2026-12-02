@@ -12,6 +12,7 @@ int main(int argc, char **argv)
 	@autoreleasepool {
 		if (argc > 1 && strcmp(argv[1], "--selftest") == 0) return NCSelfTest(argc > 2 ? argv[2] : "/tmp", argc > 3 ? argv[3] : NULL);
 		if (getenv("NC_DEBUG")) fprintf(stderr, "NC: main\n");
+		if (argc > 1 && strcmp(argv[1], "--reset") == 0) { CFPreferencesSetAppValue(CFSTR("widgets"), NULL, (__bridge CFStringRef)NCDomain()); CFPreferencesAppSynchronize((__bridge CFStringRef)NCDomain()); return 0; }       /* back to the first layout */
 		NSApplication *a = [NSApplication sharedApplication]; if (getenv("NC_DEBUG")) fprintf(stderr, "NC: app\n"); a.activationPolicy = NSApplicationActivationPolicyAccessory;
 		NCHost *h = [NCHost new]; a.delegate = h; [a run];
 	}
