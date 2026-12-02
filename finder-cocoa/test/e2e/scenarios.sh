@@ -153,6 +153,7 @@ s08() { # path bar, status bar, icon size slider (the bars' state is kept in the
 	V click $((RX + 600)) $((RY + 300)); W 1
 	try 3 "set_status off; set_pathbar off" "! status_on && ! pathbar_on"; shot s08-before
 	ckx "Cmd-/ shows the status bar: '7 items'" try 3 "set_status on" "cur; has '7 items' \"\$(band)\""; shot s08-status
+	g 'grep toggleStatusBar /tmp/Finder.log | tail -3' >> "$E2E_OUT/notes.txt"
 	ckx "Cmd-Option-P shows the path bar with 'Documents'" try 3 "set_pathbar on" pathbar_on; shot s08-pathbar
 	ckx "Cmd-Option-P hides the path bar again" try 3 "set_pathbar off" "! pathbar_on"
 	ckx "Cmd-/ hides the status bar" try 3 "set_status off" "! status_on"; shot s08-nostatus
