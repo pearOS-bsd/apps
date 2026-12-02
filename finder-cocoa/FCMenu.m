@@ -144,9 +144,8 @@ NSMenu *FCBuildMainMenu(id target)
 		I(@"Show Previous Tab", @"selectPreviousTab:", @"\t", S1 | K4 | N8), I(@"Show Next Tab", @"selectNextTab:", @"\t", K4 | N8), I(@"Move Tab to New Window", @"moveTabToNewWindow:", nil, N8), I(@"Merge All Windows", @"mergeAllWindows:", nil, N8), SEP ], target);
 	NSMenu *help = Add(bar, @"Help", @[ I(@"Mac User Guide", @"cmdHelp:", nil, N8), I(@"Tips for Your Mac", @"cmdTips:", nil, N8) ], target);
 	for (NSMenuItem *it in bar.itemArray) if ([it.title isEqualToString: @"Finder"]) NSApp.servicesMenu = [[it.submenu itemWithTitle: @"Services"] submenu];
-	/* the search field at the top of the Help menu (the "-" row of the real dump that has no title and is enabled): a view item; Return searches Apple's support pages */
-	NSSearchField *sf = [[NSSearchField alloc] initWithFrame: NSMakeRect(10, 4, 230, 22)]; sf.placeholderString = @"Search"; sf.target = target; sf.action = NSSelectorFromString(@"cmdHelpSearch:");
-	NSView *box = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 250, 30)]; [box addSubview: sf]; NSMenuItem *si = [NSMenuItem new]; si.view = box; [help insertItem: si atIndex: 0];
+	/* The real Help menu starts with a search field row (the enabled "-" of the dump).  It is NOT built here: a text field made while the main menu is built sat in the way of the first run loop
+	 * pass on the VM (the Finder ran but never drew its desktop or menu bar; the text fields hang in HIToolbox's input source cache, see EVENTS.md); needs a test before it comes back. */
 	NSApp.windowsMenu = window; NSApp.helpMenu = help;
 	return bar;
 }
