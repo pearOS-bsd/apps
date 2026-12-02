@@ -4,7 +4,7 @@
 # (the window server stops taking new clients, the screen stays frozen): everything the ISO does not hold is lost (/System edits).
 #   ISO=...  CACHE=...  FINDER=/path/to/Finder (built Cocoa Finder, copied to the guest after boot; optional)
 # The display is "-display egl-headless" plus "-vnc"; run-vm.sh of the iso repo has no -vnc, so a copy with it is made in $WORK.
-D=${E2E_VMDIR:-$HOME/.pear/dyldvm}; ISO=${ISO:-$HOME/.pear/isotest/db.iso}; CACHE=${CACHE:-$HOME/.pear/isotest/cache.img}
+D=${E2E_VMDIR:-$HOME/.pear/dyldvm}; ISO=${ISO:-$HOME/.pear/isotest/dc.iso}; CACHE=${CACHE:-$HOME/.pear/isotest/cache.img}
 E2E_DIR=$(cd "$(dirname "$0")" && pwd); K="-i $HOME/fbsd-vm/id_ed25519 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=10"
 RUN=$D/run-vm-vnc.sh; sed 's|-monitor unix:|-vnc 127.0.0.1:9 -monitor unix:|' "$HOME/pearOS/iso/tools/run-vm.sh" > "$RUN"
 python3 -I "$E2E_DIR/mon.py" "$D/monitor.sock" quit >/dev/null 2>&1; sleep 8; rm -f "$D/vars.fd" "$D/serial.sock" "$D/monitor.sock"
