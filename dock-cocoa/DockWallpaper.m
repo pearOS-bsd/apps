@@ -26,7 +26,7 @@ static CGImageRef PictureToShow(void)
 	NSString *idx = [NSHomeDirectory() stringByAppendingPathComponent: @"Library/Application Support/com.apple.wallpaper/Store/Index.plist"]; NSDictionary *d = [NSDictionary dictionaryWithContentsOfFile: idx];
 	NSDictionary *content = d[@"AllSpacesAndDisplays"][@"Linked"][@"Content"] ?: d[@"SystemDefault"][@"Linked"][@"Content"]; NSDictionary *choice = [content[@"Choices"] firstObject];
 	NSString *file = [[choice[@"Files"] firstObject] isKindOfClass: [NSDictionary class]] ? [choice[@"Files"] firstObject][@"relative"] : nil;      /* shape of a file entry: UNVERIFIED (none on this Mac) */
-	if (file.length) [candidates addObject: [NSURL URLWithString: file] ? [NSURL URLWithString: file].path : file];
+	if (file.length) { NSURL *fu = [NSURL URLWithString: file]; [candidates addObject: fu ? [fu path] : file]; }
 	BOOL dark = [[[NSUserDefaults standardUserDefaults] stringForKey: @"AppleInterfaceStyle"] isEqualToString: @"Dark"];
 	[candidates addObject: [@"/System/Library/Desktop Pictures" stringByAppendingPathComponent: dark ? @"dark-mode.jpg" : @"light-mode.jpg"]]; [candidates addObject: @"/System/Library/Desktop Pictures/dark-mode.jpg"];
 	for (NSString *path in candidates) { CGImageSourceRef src = CGImageSourceCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath: path], NULL); if (src) { img = CGImageSourceCreateImageAtIndex(src, 0, NULL); CFRelease(src); } if (img) break; }
