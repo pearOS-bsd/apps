@@ -118,7 +118,13 @@ static FCConfirmController *gConfirm;
 - (void)ok:(id)s { [self finish: YES]; }
 - (void)cancel:(id)s { [self finish: NO]; }
 @end
+static void FCConfirmPanelNow(NSString *message, NSString *info, NSString *okTitle, void (^action)(void));
 void FCConfirmPanel(NSString *message, NSString *info, NSString *okTitle, void (^action)(void))
+{
+	/* a moment later: not while the alert that gave no answer is still being taken down */
+	void (^a)(void) = [action copy]; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ FCConfirmPanelNow(message, info, okTitle, a); });
+}
+static void FCConfirmPanelNow(NSString *message, NSString *info, NSString *okTitle, void (^action)(void))
 {
 	if (gConfirm) return; NSRect sf = NSScreen.mainScreen.frame; CGFloat W = 440, H = 150;
 	NSWindow *w = [[NSWindow alloc] initWithContentRect: NSMakeRect(round((sf.size.width - W) / 2), round(sf.size.height * 0.55), W, H) styleMask: NSWindowStyleMaskTitled backing: NSBackingStoreBuffered defer: NO];
@@ -128,5 +134,5 @@ void FCConfirmPanel(NSString *message, NSString *info, NSString *okTitle, void (
 	NSTextField *t = [[NSTextField alloc] initWithFrame: NSMakeRect(88, H - 96, W - 108, 32)]; t.stringValue = info ?: @""; t.font = [NSFont systemFontOfSize: 11]; t.bordered = NO; t.drawsBackground = NO; t.editable = NO; [w.contentView addSubview: t];
 	NSButton *ok = [NSButton buttonWithTitle: okTitle target: c action: @selector(ok:)]; ok.frame = NSMakeRect(W - 120, 16, 100, 28); [ok setValue: @"\r" forKey: @"keyEquivalent"]; [w.contentView addSubview: ok];
 	NSButton *no = [NSButton buttonWithTitle: @"Cancel" target: c action: @selector(cancel:)]; no.frame = NSMakeRect(W - 228, 16, 100, 28); [no setValue: @"\033" forKey: @"keyEquivalent"]; [w.contentView addSubview: no];
-	[NSApp activateIgnoringOtherApps: YES]; [w makeKeyAndOrderFront: nil];
+	[NSApp activateIgnoringOtherApps: YES]; [w makeKeyAndOrderFront: nil]; FCDebug(@"confirm panel: frame %@ visible %d key %d", NSStringFromRect(w.frame), w.isVisible, w.isKeyWindow);
 }
