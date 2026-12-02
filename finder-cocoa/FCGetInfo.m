@@ -33,6 +33,19 @@ static NSString *WhereString(NSString *dir)
 }
 
 /* a disclosure section: the header row (triangle and title, a click opens and closes it) and the body */
+/* the Preview section's box: the beginning of a text file, else the picture or icon, in a rounded box */
+@interface FCInfoPreviewBox : NSView { @public NSString *text; NSImage *image; }
+@end
+@implementation FCInfoPreviewBox
+- (BOOL)isFlipped { return YES; }
+- (void)drawRect:(NSRect)r
+{
+	NSRect box = NSInsetRect(self.bounds, 0.5, 0.5); [NSColor.controlBackgroundColor setFill]; [[NSBezierPath bezierPathWithRoundedRect: box xRadius: 6 yRadius: 6] fill]; [[NSColor.separatorColor colorWithAlphaComponent: 0.5] setStroke]; [[NSBezierPath bezierPathWithRoundedRect: box xRadius: 6 yRadius: 6] stroke];
+	if (text.length) { [text drawWithRect: NSInsetRect(box, 8, 8) options: NSStringDrawingUsesLineFragmentOrigin attributes: @{ NSFontAttributeName: [NSFont systemFontOfSize: 11], NSForegroundColorAttributeName: NSColor.labelColor }]; return; }
+	if (image) { NSSize s = image.size; CGFloat k = MIN(MIN((NSWidth(box) - 24) / s.width, (NSHeight(box) - 24) / s.height), 4); NSRect dr = NSMakeRect(NSMidX(box) - s.width * k / 2, NSMidY(box) - s.height * k / 2, s.width * k, s.height * k); [image drawInRect: dr fromRect: NSZeroRect operation: NSCompositingOperationSourceOver fraction: 1 respectFlipped: YES hints: nil]; }
+}
+@end
+
 @interface FCInfoSection : NSView
 { @public NSString *key, *title; BOOL open; NSView *body; CGFloat bodyHeight; __weak id owner; }
 @end
@@ -50,7 +63,7 @@ static NSString *WhereString(NSString *dir)
 @end
 
 @interface FCInfoController : NSObject <NSWindowDelegate>
-{ @public NSString *path; NSWindow *window; NSScrollView *scroll; NSView *doc; NSView *header; NSMutableArray *sections; FCEntry *entry; NSImageView *icon; NSImageView *previewIcon; }
+{ @public NSString *path; NSWindow *window; NSScrollView *scroll; NSView *doc; NSView *header; NSMutableArray *sections; FCEntry *entry; NSImageView *icon; FCInfoPreviewBox *previewBox; }
 - (void)relayout;
 @end
 
@@ -91,7 +104,7 @@ static BOOL PaneOpen(NSString *key, BOOL def)
 	doc = [[FCFlipped alloc] initWithFrame: NSMakeRect(0, 0, kWidth, 700)]; doc.autoresizingMask = NSViewWidthSizable; scroll.documentView = doc; window.contentView = scroll;
 	/* header: icon, name, "Modified: Today, 04:03", size at the right, then the tags field */
 	header = [[FCFlipped alloc] initWithFrame: NSMakeRect(0, 0, kWidth, 86)]; icon = [[NSImageView alloc] initWithFrame: NSMakeRect(kMargin + 2, 10, 24, 32)]; [header addSubview: icon];
-	__weak FCInfoController *w = self; [entry loadIconPixels: 64 changed: ^{ FCInfoController *s = w; if (s) { s->icon.image = s->entry->icon; s->previewIcon.image = s->entry->icon; } }];
+	__weak FCInfoController *w = self; [entry loadIconPixels: 64 changed: ^{ FCInfoController *s = w; if (s) { s->icon.image = s->entry->icon; s->previewBox->image = s->entry->icon; [s->previewBox setNeedsDisplay: YES]; } }];
 	NSTextField *nm = Text(path.lastPathComponent, 13, NSFontWeightSemibold, nil, NSTextAlignmentLeft); nm.lineBreakMode = NSLineBreakByTruncatingMiddle; nm.frame = NSMakeRect(49, 10, kWidth - kMargin * 2 - 40 - 60, 17); [header addSubview: nm];
 	NSTextField *sz = Text(FCByteString(size), 13, NSFontWeightMedium, nil, NSTextAlignmentRight); sz.frame = NSMakeRect(kWidth - kMargin - 70, 10, 70, 17); [header addSubview: sz];
 	NSTextField *md = Text([NSString stringWithFormat: @"Modified: %@", FCRelativeDateString(entry->modified)], 11, NSFontWeightRegular, NSColor.secondaryLabelColor, NSTextAlignmentLeft); md.frame = NSMakeRect(49, 29, kWidth - 49 - kMargin, 15); [header addSubview: md];
@@ -117,7 +130,7 @@ static BOOL PaneOpen(NSString *key, BOOL def)
 	NSString *appName = nil; if (!folder) { NSURL *u = [[NSWorkspace sharedWorkspace] URLForApplicationToOpenURL: [NSURL fileURLWithPath: path]]; appName = u.lastPathComponent.stringByDeletingPathExtension; }
 	NSView *ow = [self rows: @[ @[ @"", appName.length ? appName : @"None" ] ]]; add(@"OpenWith", @"Open with", NO, ow);
 	/* Preview */
-	NSView *pv = [[FCFlipped alloc] initWithFrame: NSMakeRect(0, 0, kWidth, 232)]; previewIcon = [[NSImageView alloc] initWithFrame: NSMakeRect(16, 10, 216, 200)]; previewIcon.image = entry->icon; [pv addSubview: previewIcon]; add(@"Preview", @"Preview", YES, pv);
+	NSView *pv = [[FCFlipped alloc] initWithFrame: NSMakeRect(0, 0, kWidth, 228)]; previewBox = [[FCInfoPreviewBox alloc] initWithFrame: NSMakeRect(16, 8, 216, 210)]; previewBox->image = entry->icon; if (!folder && size < 1000000 && ([kind hasPrefix: @"Plain Text"] || [kind hasPrefix: @"TXT"] || [path.pathExtension.lowercaseString isEqualToString: @"txt"] || [path.pathExtension.lowercaseString isEqualToString: @"csv"])) { NSData *d = [NSData dataWithContentsOfFile: path]; if (d.length > 3000) d = [d subdataWithRange: NSMakeRange(0, 3000)]; if (d.length) previewBox->text = [[NSString alloc] initWithData: d encoding: NSUTF8StringEncoding]; } [pv addSubview: previewBox]; add(@"Preview", @"Preview", YES, pv);
 	/* Sharing & Permissions */
 	struct passwd *pw = getpwuid(sb.st_uid); struct group *gr = getgrgid(sb.st_gid); NSMutableArray *pr = [NSMutableArray array];
 	[pr addObject: @[ @"You can", (sb.st_mode & 0200) ? @"read and write" : (sb.st_mode & 0400) ? @"read only" : @"not read or write" ]];
@@ -137,5 +150,5 @@ static BOOL PaneOpen(NSString *key, BOOL def)
 void FCShowGetInfo(NSString *path)
 {
 	if (!gInfo) gInfo = [NSMutableDictionary dictionary]; FCInfoController *c = gInfo[path]; if (c) { [c->window makeKeyAndOrderFront: nil]; return; }
-	c = [FCInfoController new]; c->path = path; [c build]; gInfo[path] = c; [c->window makeKeyAndOrderFront: nil];
+	c = [FCInfoController new]; c->path = path; [c build]; gInfo[path] = c; [c->window makeKeyAndOrderFront: nil]; [c->window makeFirstResponder: nil];
 }
