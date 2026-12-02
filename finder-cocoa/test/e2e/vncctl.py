@@ -14,12 +14,13 @@ usage: vncctl.py [-p PORT] COMMAND ARGS... [COMMAND ARGS...]     (commands run i
   key COMBO                one key or chord: n, Return, cmd+shift+n, cmd+BackSpace, Escape, F3, Up ...
   type TEXT                type characters (shifted ones with Shift)
   sleep SECONDS
+  settle SECONDS           wiggle the pointer by 1 px for that long (keeps the guest's input queue moving)
   shot OUT.png             full-frame screenshot (1280x800)
   crop OUT.png X Y W H     screenshot of a region
   cmdclick X Y             click with Command held (also shiftclick, altclick, ctrlclick)
 
 Modifier names in a chord: cmd, shift, ctrl, alt (opt), fn.  The key that pearOS sees as Command is
-$VNC_CMD (default Meta_L; try Super_L or Alt_L if Command shortcuts do not work).  The port is -p or $VNC_PORT (default 5909).
+$VNC_CMD (default Super_L; try Super_L or Alt_L if Command shortcuts do not work).  The port is -p or $VNC_PORT (default 5909).
 """
 import os, socket, struct, sys, time
 
@@ -32,6 +33,11 @@ KS = {  # X11 keysyms
     "equal": 0x3d, "plus": 0x2b, "grave": 0x60,
 }
 for i in range(1, 13): KS["F%d" % i] = 0xffbd + i
+POSFILE = os.environ.get('VNC_POS', os.path.expanduser('~/.pear/tmp/vncctl.pos'))
+
+SETTLE = float(os.environ.get('VNC_SETTLE', '1.0'))
+SHOTSETTLE = float(os.environ.get('VNC_SHOTSETTLE', '1.2'))
+CLICK_HOLD = float(os.environ.get('VNC_HOLD', '0.45'))
 SHIFTED = '~!@#$%^&*()_+{}|:"<>?ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 
 
@@ -50,7 +56,9 @@ class VNC:
         s.sendall(struct.pack(">BxxxBBBBHHHBBBxxx", 0, 32, 24, 0, 1, 255, 255, 255, 16, 8, 0))
         s.sendall(struct.pack(">BxHi", 2, 1, 0))
         self.x = self.y = 0; self.mask = 0
-        self.cmd = keysym(os.environ.get("VNC_CMD", "Meta_L"))
+        try: self.x, self.y = [int(t) for t in open(POSFILE).read().split()]
+        except Exception: self.x, self.y = 640, 400
+        self.cmd = keysym(os.environ.get("VNC_CMD", "Super_L"))
 
     def rd(self, n):
         b = b""
@@ -64,6 +72,16 @@ class VNC:
         if mask is not None: self.mask = mask
         self.x, self.y = int(x), int(y)
         self.s.sendall(struct.pack(">BBHH", 5, self.mask, self.x, self.y)); time.sleep(0.04)
+        try: open(POSFILE, "w").write("%d %d" % (self.x, self.y))
+        except Exception: pass
+
+    def settle(self, secs=None):
+        # The guest only handles input promptly while events keep arriving (a lone press/release or key can sit for
+        # 4-6 s in the VM): keep the pointer wiggling by one pixel for a while after every action.
+        end = time.time() + (SETTLE if secs is None else secs); x, y, i = self.x, self.y, 0
+        while time.time() < end:
+            i += 1; self.pointer(x + (i & 1), y, 0); time.sleep(0.06)
+        self.pointer(x, y, 0)
 
     def keyev(self, sym, down):
         self.s.sendall(struct.pack(">BBxxI", 4, 1 if down else 0, sym)); time.sleep(0.04)
@@ -72,10 +90,11 @@ class VNC:
 
     def click(self, x, y, btn=1, n=1, mods=()):
         for m in mods: self.keyev(m, 1)
-        self.pointer(x, y, 0); time.sleep(0.15)
-        for _ in range(n):
-            self.pointer(x, y, btn); time.sleep(0.06); self.pointer(x, y, 0); time.sleep(0.08)
+        self.pointer(x, y, 0); time.sleep(0.4)
+        for _ in range(n):       # the press must last more than ~100 ms: a faster click is lost (one frame at 9 FPS)
+            self.pointer(x, y, btn); time.sleep(CLICK_HOLD); self.pointer(x, y, 0); time.sleep(0.12)
         for m in reversed(mods): self.keyev(m, 0)
+        self.settle()
 
     def drag(self, x1, y1, x2, y2, btn=1, mods=()):
         for m in mods: self.keyev(m, 1)
@@ -85,12 +104,14 @@ class VNC:
             self.pointer(x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps, btn); time.sleep(0.06)
         time.sleep(0.4); self.pointer(x2, y2, 0)
         for m in reversed(mods): self.keyev(m, 0)
+        self.settle()
 
     def scroll(self, x, y, n):
         b = 8 if n > 0 else 16
         self.pointer(x, y, 0)
         for _ in range(abs(int(n))):
             self.pointer(x, y, b); self.pointer(x, y, 0)
+        self.settle()
 
     def mod(self, name):
         return {"cmd": self.cmd, "command": self.cmd, "shift": 0xffe1, "ctrl": 0xffe3, "control": 0xffe3,
@@ -103,7 +124,7 @@ class VNC:
         for m in mods: self.keyev(m, 1)
         self.keyev(k, 1); time.sleep(0.05); self.keyev(k, 0)
         for m in reversed(mods): self.keyev(m, 0)
-        time.sleep(0.15)
+        time.sleep(0.15); self.settle()
 
     def type(self, text):
         for c in text:
@@ -113,6 +134,7 @@ class VNC:
             self.keyev(0x20 if c == " " else ord(c), 1); time.sleep(0.03); self.keyev(0x20 if c == " " else ord(c), 0)
             if sh: self.keyev(0xffe1, 0)
             time.sleep(0.06)
+        self.settle()
 
     def frame(self):
         from PIL import Image
@@ -154,9 +176,10 @@ def main(a):
         elif c == "key": v.key(a[i + 1]); i += 2
         elif c == "type": v.type(a[i + 1]); i += 2
         elif c == "sleep": time.sleep(float(a[i + 1])); i += 2
-        elif c == "shot": v.frame().save(a[i + 1]); i += 2
+        elif c == "settle": v.settle(float(a[i + 1])); i += 2
+        elif c == "shot": v.settle(SHOTSETTLE); v.frame().save(a[i + 1]); i += 2
         elif c == "crop":
-            x, y, w, h = [int(t) for t in a[i + 2:i + 6]]; v.frame().crop((x, y, x + w, y + h)).save(a[i + 1]); i += 6
+            x, y, w, h = [int(t) for t in a[i + 2:i + 6]]; v.settle(SHOTSETTLE); v.frame().crop((x, y, x + w, y + h)).save(a[i + 1]); i += 6
         else: raise SystemExit("unknown command " + c)
 
 

@@ -45,7 +45,7 @@ def main(v):
     elif c == "diff": print("%.4f" % diff(v[1], v[2], ints(v[3:7]) if len(v) > 3 else None))
     elif c == "blue": print(blue(v[1], ints(v[2:6]) if len(v) > 2 else None))
     elif c in ("count", "bbox"):
-        a, (ox, oy) = region(load(v[1]), ints(v[7:11]) if len(v) > 7 else None)
+        a, (ox, oy) = region(load(v[1]), ints(v[6:10]) if len(v) > 6 else None)
         m = mask_color(a, ints(v[2:5]), int(v[5]))
         if c == "count": print(int(m.sum()))
         else:

@@ -3,7 +3,7 @@
 E2E_DIR=$(cd "$(dirname "${BASH_SOURCE:-$0}")" && pwd)
 : "${E2E_SSHPORT:=2224}" "${E2E_VNC:=5909}" "${E2E_KEY:=$HOME/fbsd-vm/id_ed25519}" "${E2E_VMDIR:=$HOME/.pear/dyldvm}"
 : "${E2E_OUT:=$E2E_DIR/out/$(date +%Y%m%d-%H%M%S)}"
-mkdir -p "$E2E_OUT"
+
 export VNC_PORT=$E2E_VNC
 SSHK="-i $E2E_KEY -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=10 -o ServerAliveInterval=20"
 # g CMD...: run a command in the guest as root (stdin closed)
@@ -12,7 +12,7 @@ g() { timeout 90 ssh $SSHK -p "$E2E_SSHPORT" root@localhost "$@" < /dev/null; }
 ga() { g "su alex -c '$*'"; }
 V() { python3 "$E2E_DIR/vncctl.py" "$@"; }
 # shot NAME: screenshot into $E2E_OUT/NAME.png
-shot() { V shot "$E2E_OUT/$1.png"; }
+shot() { mkdir -p "$E2E_OUT"; V shot "$E2E_OUT/$1.png"; }
 # px X Y: print "R G B" of a pixel of the current screen
 px() { python3 -I -c "
 import sys,subprocess
@@ -28,3 +28,93 @@ ensure_ssh() {
 }
 # gs: run the script on stdin in the guest as root with /bin/sh (root's login shell is zsh)
 gs() { timeout 120 ssh $SSHK -p "$E2E_SSHPORT" root@localhost sh -s; }
+
+# ---- test framework -------------------------------------------------------------------------------------
+IT() { python3 -I "$E2E_DIR/imgtool.py" "$@"; }
+CHECKS_FAILED=0; CHECKS_TOTAL=0
+# ck "description" COMMAND...: run COMMAND (via eval); record PASS/FAIL of the check
+ck() { d="$1"; shift; CHECKS_TOTAL=$((CHECKS_TOTAL + 1))
+	if eval "$@" >/dev/null 2>&1; then echo "    ok   $d" >> "$E2E_OUT/checks.txt"; else echo "    FAIL $d    [$*]" | tee -a "$E2E_OUT/checks.txt" >&2; CHECKS_FAILED=$((CHECKS_FAILED + 1)); fi; }
+# ckx "description" CMD ARGS...: like ck but runs CMD with its arguments as they are (no eval): for try / PILLS / OCRHAS
+ckx() { d="$1"; shift; CHECKS_TOTAL=$((CHECKS_TOTAL + 1))
+	if "$@" >/dev/null 2>&1; then echo "    ok   $d" >> "$E2E_OUT/checks.txt"; else echo "    FAIL $d" | tee -a "$E2E_OUT/checks.txt" >&2; CHECKS_FAILED=$((CHECKS_FAILED + 1)); fi; }
+# has TEXT STRING: STRING contains TEXT (case-insensitive)
+has() { a=$(printf '%s' "$1" | tr -d ' \n'); printf '%s' "$2" | tr -d ' \n' | grep -qiF -- "$a"; }
+# ghas TEST...: "test" in the guest (as root), e.g. ghas -e '/Users/alex/Desktop/untitled folder'
+gtest() { g "test $*"; }
+# gone: a path does not exist in the guest
+gnot() { ! g "test $*"; }
+# desk_path NAME
+DESK=/Users/alex/Desktop; DOCS=/Users/alex/Documents/e2e; TRASH=/Users/alex/.Trash
+
+# the icon grid of the desktop (64 px icons, 5 items in the first column, from the top right): centre of slot N (0-based)
+slot_x() { echo 1214; }
+slot_y() { echo $((75 + 112 * $1)); }
+# pills: which of the first 6 desktop slots show a selection pill on the label (a string like 101000)
+pills() { python3 -I - "$1" <<'PY'
+import sys; sys.path.insert(0, "/")
+import numpy as np
+from PIL import Image
+a = np.asarray(Image.open(sys.argv[1]).convert("RGB")).astype(int)
+o = ""
+for n in range(6):
+    y = 105 + 112 * n; r = a[y:y + 26, 1150:1280]
+    c = int(((r[..., 2] > 195) & (r[..., 0] < 45) & (r[..., 1] > 70) & (r[..., 1] < 130)).sum())
+    o += "1" if c > 200 else "0"
+print(o)
+PY
+}
+# winfind SHOT: position of the active Finder window as "RX RY" (centre of its red close button), empty if none
+winfind() { b=$(IT bbox "$1" 255 95 87 20 0 40 1280 560); [ "$b" = none ] && return 1; set -- $b; echo $((($1 + $3) / 2)) $((($2 + $4) / 2)); }
+# window-relative offsets from the red button (measured on the pearOS ISO): toolbar and sidebar of a Finder window
+W_BACK=240; W_FWD=277; W_ICON=319; W_LIST=358; W_COL=398; W_GAL=440; W_SEARCH=734; W_SIDE=59; W_STAT=474; W_SLIDER=834
+W_Y_APPS=103; W_Y_DESK=135; W_Y_DOCS=167; W_Y_DOWN=199; W_Y_HOME=231; W_CONT_X=174; W_CONT_Y=26
+# click on a window-relative point (needs RX RY)
+wclick() { V click $((RX + $1)) $((RY + $2)); }
+# title of the active window (OCR of the title band)
+wtitle() { IT ocr "$1" $((RX + 40)) $((RY - 14)) 160 28; }
+
+# wait N seconds (slow software compositor: 9 FPS)
+W() { V settle "${1:-2}"; }
+# opens a Finder window through the test aid: open_win PATH [MODE]
+open_win() { if [ -n "$2" ]; then printf '%s\n%s' "$1" "$2" > "$E2E_OUT/.fo"; else printf '%s' "$1" > "$E2E_OUT/.fo"; fi
+	g "cat > /tmp/finder-open.tmp; chown alex /tmp/finder-open.tmp; mv /tmp/finder-open.tmp /tmp/finder-open" < "$E2E_OUT/.fo"; W 4; }
+# the File / Edit / View / Go / Window menu titles are at these x positions in the menu bar (y 15)
+M_FINDER=73; M_FILE=126; M_EDIT=170; M_VIEW=217; M_GO=261; M_WINDOW=315; M_HELP=373
+# menu CLICK_X ITEM_Y: open a menu and click the item (menu items are 24 px apart, the first at y 48 for File)
+menu_open() { V click "$1" 15; W 3; }
+finder_pid() { g 'pgrep -x Finder | head -1'; }
+close_all() { V click 640 20 key Escape; V key cmd+alt+w; W 1.5; }
+# desktop fixture (5 known items in one column) and the folder fixtures
+fixture() { gs <<'EOF2'
+cd /Users/alex/Desktop && rm -rf ./* ./.[!.]* 2>/dev/null
+mkdir "Alpha Folder"; echo hello > "Alpha Folder/inside.txt"; echo b > Beta.txt; echo "a,b" > Gamma.csv; cp /Users/alex/.e2e-stash/photo.png Delta.png; echo e > Epsilon.txt
+D=/Users/alex/Documents/e2e; rm -rf $D /Users/alex/Documents/e2e-dst; mkdir -p $D/Folder1/Sub $D/Folder2 /Users/alex/Documents/e2e-dst/Target
+for f in Alpha.txt "Beta document.txt" Gamma.csv "A rather long file name that wraps.txt"; do echo x > "$D/$f"; done
+cp /Users/alex/.e2e-stash/photo.png $D/pic.png; echo y > $D/Folder1/inner.txt
+rm -rf /Users/alex/.Trash/* /Users/alex/.Trash/.[!.]* 2>/dev/null
+chown -R alex:wheel /Users/alex/Desktop /Users/alex/Documents
+EOF2
+	W 3; }
+# ensure_finder: wait (up to 90 s) for the Finder process, launchd restarts it when it dies
+ensure_finder() { i=0; while [ -z "$(finder_pid)" ] && [ $i -lt 30 ]; do sleep 3; i=$((i + 1)); done; [ $i -gt 0 ] && sleep 30; return 0; }
+
+# ---- tolerant actions -------------------------------------------------------------------------------------
+# The VM handles input slowly and sometimes late or not at all (see FINDER-E2E.md): an action is repeated until its
+# condition holds.  try ATTEMPTS "ACTION" "CONDITION": run ACTION, poll CONDITION (a shell expression, screenshot taken by it)
+# for about 8 s, repeat the action up to ATTEMPTS times.  Every extra attempt is logged in lost-input.txt.
+try() { local n=$1 a="$2" c="$3" i=1 t
+	while [ $i -le $n ]; do eval "$a"; t=0
+		while [ $t -lt 4 ]; do
+			if eval "$c" >/dev/null 2>&1; then [ $i -gt 1 ] && echo "$i attempts: $a" >> "$E2E_OUT/lost-input.txt"; return 0; fi
+			t=$((t + 1)); done
+		echo "no effect after attempt $i: $a" >> "$E2E_OUT/lost-input.txt"; i=$((i + 1)); done
+	return 1; }
+# cur: screenshot to $E2E_OUT/cur.png (the VNC client wiggles the pointer first, so that the guest redraws)
+cur() { V shot "$E2E_OUT/cur.png"; }
+# PILLS PATTERN: the selection pills of the first 6 desktop slots equal PATTERN (e.g. 100000)
+PILLS() { cur; [ "$(pills "$E2E_OUT/cur.png")" = "$1" ]; }
+# OCRHAS TEXT X Y W H: TEXT is read in the region of a fresh screenshot
+OCRHAS() { t="$1"; shift; cur; has "$t" "$(IT ocr "$E2E_OUT/cur.png" "$@")"; }
+# GWAIT TEST...: the guest "test" succeeds within 8 s
+GWAIT() { i=0; while [ $i -lt 5 ]; do g "test $*" && return 0; V settle 1.2; i=$((i + 1)); done; return 1; }
