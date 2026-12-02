@@ -12,7 +12,9 @@ s01() { # desktop shows ~/Desktop and the menu bar reads Finder File Edit View G
 	for m in Finder File Edit View Go Window Help; do ckx "menu bar has '$m'" has "$m" "$bar"; done
 	grid=$(IT ocr "$E2E_OUT/s01-desktop.png" 1130 60 150 620); echo "grid: $grid" >> "$E2E_OUT/notes.txt"
 	for f in "Alpha Folder" Beta.txt Delta.png Epsilon.txt Gamma.csv; do ckx "desktop shows '$f'" has "$f" "$grid"; done
-	ck "clock drawn at the right of the menu bar" "[ $(IT count "$E2E_OUT/s01-desktop.png" 255 255 255 70 1130 4 150 24) -gt 60 ]"
+	# the clock is dark text on the light menu bar (adaptive), so it is read, not counted: "Wed Dec 2 3:10 PM" has a time with a colon
+	clock=$(IT ocr "$E2E_OUT/s01-desktop.png" 1090 2 190 28); echo "clock: $clock" >> "$E2E_OUT/notes.txt"
+	ck "clock drawn at the right of the menu bar (reads a time hh:mm)" "printf '%s' '$clock' | grep -Eq '[0-9]{1,2}:[0-9]{2}'"
 	# icons at the top of the first column (not mirrored to the bottom): the folder is drawn at the top, the wallpaper is bare below the 6th slot
 	ck "first icon slot (folder) is drawn at the top of the column" "[ $(IT count "$E2E_OUT/s01-desktop.png" 115 210 251 30 1180 40 70 60) -gt 400 ]"
 	# live update: a file made in the guest appears on the desktop without a restart

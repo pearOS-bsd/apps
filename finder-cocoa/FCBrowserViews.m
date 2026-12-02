@@ -36,7 +36,7 @@ static const CGFloat kPad = 10;
 - (void)reload
 {
 	NSArray *old = entries; NSMutableDictionary *byPath = [NSMutableDictionary dictionary]; for (FCEntry *e in old) byPath[e->path] = e; NSMutableArray *next = [NSMutableArray array];
-	for (FCEntry *e in [FCEntry entriesOfFolder: folder showHidden: NO]) { FCEntry *o = byPath[e->path]; FCEntry *x = o ?: e; if (o) [x refreshAttributes]; [next addObject: x]; if (!x->asked) { __weak FCIconGrid *w = self; [x loadIconPixels: 128 changed: ^{ [w setNeedsDisplay: YES]; }]; } }
+	for (FCEntry *e in [FCEntry entriesOfFolder: folder showHidden: NO]) { FCEntry *o = byPath[e->path]; FCEntry *x = o ?: e; if (o) [x refreshAttributes]; [next addObject: x]; if (!x->asked) { __weak FCIconGrid *w = self; [x loadIconPixels: 128 changed: ^{ FCIconGrid *g = w; if (g && g.window) [g setNeedsDisplay: YES]; }]; } }
 	all = next; [self applyFilter]; [self layoutSize]; [self setNeedsDisplay: YES]; [content.owner selectionChanged];
 }
 - (void)applyFilter

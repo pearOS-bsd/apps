@@ -15,6 +15,8 @@ static const CGFloat kIcon = 64, kPitchX = 124, kPitchY = 112, kRight = 34, kTop
 static NSString *const kFinderDomain = @"com.apple.finder";
 NSNumber *FCSettingsBool(NSString *key, BOOL def) { id v = CFBridgingRelease(CFPreferencesCopyAppValue((__bridge CFStringRef)key, (__bridge CFStringRef)kFinderDomain)); return @(v ? [v boolValue] : def); }
 
+static long long FCMTime(NSString *dir) { struct stat sb; return stat(dir.fileSystemRepresentation, &sb) ? 0 : (long long)sb.st_mtimespec.tv_sec * 1000000000LL + sb.st_mtimespec.tv_nsec; }
+
 @interface FCItem : FCEntry
 { @public NSPoint pos; BOOL placed; }
 @end
@@ -71,7 +73,7 @@ NSNumber *FCSettingsBool(NSString *key, BOOL def) { id v = CFBridgingRelease(CFP
 		if ([n hasPrefix: @"."]) continue; BOOL vol = [volumes containsObject: n]; NSString *p = vol ? n : [dir stringByAppendingPathComponent: n]; FCItem *it = old[p];
 		if (!it) { it = [FCItem new]; it->name = vol ? n.lastPathComponent : n; it->path = p; int x, y; if ([ds iconLocationOfName: it->name x: &x y: &y]) { it->pos = NSMakePoint(x - kIcon / 2, y - kIcon / 2); it->placed = YES; } }
 		[it refreshAttributes];
-		[next addObject: it]; if (!it->asked) { __weak FCDesktopView *wv = self; [it loadIconPixels: kIcon changed: ^{ [wv setNeedsDisplay: YES]; }]; }
+		[next addObject: it]; if (!it->asked) { __weak FCDesktopView *wv = self; [it loadIconPixels: kIcon changed: ^{ FCDesktopView *d = wv; if (d && d.window) [d setNeedsDisplay: YES]; }]; }
 	}
 	items = next; [self arrangeNewItems]; [self rebuildAX]; [self setNeedsDisplay: YES];
 }
@@ -124,6 +126,8 @@ NSNumber *FCSettingsBool(NSString *key, BOOL def) { id v = CFBridgingRelease(CFP
 	int fd = open([[self desktopPath] fileSystemRepresentation], O_EVTONLY); if (fd < 0) return;
 	watch = dispatch_source_create(DISPATCH_SOURCE_TYPE_VNODE, fd, DISPATCH_VNODE_WRITE | DISPATCH_VNODE_DELETE | DISPATCH_VNODE_RENAME, dispatch_get_main_queue());
 	__weak FCDesktopView *w = self; dispatch_source_set_event_handler(watch, ^{ [w reload]; }); dispatch_source_set_cancel_handler(watch, ^{ close(fd); }); dispatch_resume(watch);
+	/* the vnode source is the primary way (the real Finder is told by FSEvents); the directory's modification time is checked once a second as well, for a kernel or file system that does not report a directory's writes */
+	__block long long seen = FCMTime([self desktopPath]); [NSTimer scheduledTimerWithTimeInterval: 1 repeats: YES block: ^(NSTimer *t) { FCDesktopView *s = w; if (!s) { [t invalidate]; return; } long long m = FCMTime([s desktopPath]); if (m != seen) { seen = m; [s reload]; } }];
 }
 
 /* ---- drawing ---- */

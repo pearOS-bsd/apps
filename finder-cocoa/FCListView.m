@@ -31,7 +31,16 @@
 	for (FCEntry *e in a) if (e->children) [self sortArray: e->children];
 }
 - (void)resortEntries { [self sortArray: entries]; }
-- (void)loadIcon:(FCEntry *)e { __weak FCListContent *w = self; [e loadIconPixels: 16 changed: ^{ FCListContent *s = w; if (s) [s->table reloadData]; }]; }
+/* the icon arrives later, on the main queue: the name cell of its row gets the image (a whole reloadData for every icon re-enters the data source while the table is being built, and
+ * the view or the entry may be gone by then: both are weak and checked, and a table that left its window is left alone) */
+- (void)loadIcon:(FCEntry *)e
+{
+	__weak FCListContent *w = self; __weak FCEntry *we = e;
+	[e loadIconPixels: 16 changed: ^{
+		FCListContent *s = w; FCEntry *x = we; NSOutlineView *t = s ? s->table : nil; if (!s || !x || !t || !t.window) return;
+		NSInteger r = [t rowForItem: x]; if (r < 0) return; NSTableCellView *cv = [t viewAtColumn: 0 row: r makeIfNecessary: NO]; if (cv) cv.imageView.image = x->icon;
+	}];
+}
 - (NSMutableArray<FCEntry *> *)childrenOf:(FCEntry *)e
 {
 	if (!e->children) { e->children = [[FCEntry entriesOfFolder: e->path showHidden: NO] mutableCopy]; for (FCEntry *c in e->children) { byPath[c->path] = c; [self loadIcon: c]; } [self sortArray: e->children]; }
