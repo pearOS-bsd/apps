@@ -12,7 +12,7 @@ static const NSWindowLevel kWidgetLevel = -2147483601;       /* two above the de
 @end
 
 @implementation NCHost
-{ NCStore *_store; NSMutableDictionary<NSString *, NSWindow *> *_windows; NCGallery *_gallery; BOOL _color, _own, _dark; int _forced; }
+{ NCStore *_store; NSMutableDictionary<NSString *, NSWindow *> *_windows; NCGallery *_gallery; BOOL _color, _own, _dark; int _forced; long _minute; }
 @synthesize store = _store, colorStyle = _color, ownMaterial = _own;
 
 - (void)applicationDidFinishLaunching:(NSNotification *)n
@@ -20,22 +20,22 @@ static const NSWindowLevel kWidgetLevel = -2147483601;       /* two above the de
 	NSRect sf = NSScreen.mainScreen.frame; _store = [[NCStore alloc] initWithVisibleSize: NSMakeSize(sf.size.width, sf.size.height - NCMenuBar)]; [_store load]; _windows = [NSMutableDictionary dictionary];
 	const char *st = getenv("NC_STYLE"); _forced = st ? (strcmp(st, "color") == 0 ? 1 : 2) : 0; _color = _forced != 2; _own = NSClassFromString(@"NSGlassEffectView") == Nil;
 	[self updateStyle]; [self syncWindows];
-	[self scheduleTick]; [NSTimer scheduledTimerWithTimeInterval: 2 repeats: YES block: ^(NSTimer *t) { [self updateStyle]; }];
+	[self clockTick]; [NSTimer scheduledTimerWithTimeInterval: 2 repeats: YES block: ^(NSTimer *t) { [self updateStyle]; [self clockTick]; }];
 	if (getenv("NC_OPEN_GALLERY")) [self editWidgets: nil];
 }
 
-/* the clock: a redraw on every minute boundary (the month changes at midnight, the clocks' hands at each minute) */
-- (void)scheduleTick
+/* the clock: the 2 second timer redraws every widget when the minute has changed (the month changes at midnight, the clocks' hands move); a one-shot timer aligned to the minute did not fire on pearOS */
+- (void)clockTick
 {
-	double now = [[NSDate date] timeIntervalSince1970]; double wait = 60 - fmod(now, 60) + 0.05;
-	[NSTimer scheduledTimerWithTimeInterval: wait repeats: NO block: ^(NSTimer *t) { [self redrawAll]; [self scheduleTick]; }];
+	long minute = (long)([[NSDate date] timeIntervalSince1970] / 60); if (minute == _minute) return;
+	if (_minute) { if (getenv("NC_DEBUG")) NSLog(@"NC: minute tick"); [self redrawAll]; } _minute = minute;
 }
 - (void)redrawAll { for (NSWindow *w in _windows.allValues) [w.contentView setNeedsDisplay: YES]; for (NSWindow *w in _windows.allValues) for (NSView *v in [w.contentView subviews]) [v setNeedsDisplay: YES]; }
 
 /* "Automatic" widget style of the Mac: colour while the desktop is in front (the Finder is the active application), monochrome while another application is */
 - (void)updateStyle
 {
-	BOOL dark = YES; NSString *an = nil; @try { an = [NSApp valueForKeyPath: @"effectiveAppearance.name"]; dark = !an || [an rangeOfString: @"Dark"].length > 0; } @catch (id e) {} if (getenv("NC_DEBUG")) NSLog(@"NC: appearance %@ front %@", an, [[NSWorkspace sharedWorkspace] valueForKeyPath: @"frontmostApplication.bundleIdentifier"]);
+	BOOL dark = YES; NSString *an = nil; @try { an = [NSApp valueForKeyPath: @"effectiveAppearance.name"]; dark = !an || [an rangeOfString: @"Dark"].length > 0; } @catch (id e) {} if (getenv("NC_DEBUG")) NSLog(@"NC: appearance %@ date %@ front %@", an, [NSDate date], [[NSWorkspace sharedWorkspace] valueForKeyPath: @"frontmostApplication.bundleIdentifier"]);
 	NCSetDarkAppearance(dark); if (dark != _dark) { _dark = dark; [self redrawAll]; }
 	NSString *front = nil; @try { front = [[NSWorkspace sharedWorkspace] valueForKeyPath: @"frontmostApplication.bundleIdentifier"]; } @catch (id e) {}
 	BOOL color = _forced ? _forced == 1 : (front == nil || [front isEqual: @"com.apple.finder"]); if (color != _color) { _color = color; [self redrawAll]; }
