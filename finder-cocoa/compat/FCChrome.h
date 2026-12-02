@@ -90,3 +90,5 @@ enum { NSDataReadingMappedIfSafe = 1 };
 @interface NSToolbar (FCChromeSelected) @property (copy) NSString *selectedItemIdentifier; @end
 @interface NSWindow (FCChromeContentRect) - (NSRect)contentRectForFrameRect:(NSRect)f; @end
 extern const CFStringRef kCFPreferencesAnyApplication;
+@interface NSBrowser (FCChromeBrowser) - (void)scrollColumnToVisible:(NSInteger)c; @end
+@interface NSIndexPath (FCChromeIndexPath) - (NSIndexPath *)indexPathByAddingIndex:(NSUInteger)i; @end
