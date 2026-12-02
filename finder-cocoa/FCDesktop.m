@@ -264,12 +264,20 @@ NSNumber *FCSettingsBool(NSString *key, BOOL def) { id v = CFBridgingRelease(CFP
 @end
 
 /* ---- the window ---- */
+/* the desktop window takes the keyboard (Return renames, typing a name, Cmd-N shortcuts of the desktop) although it has no title bar: a borderless NSWindow answers NO to canBecomeKeyWindow, so the rename field never got the key focus */
+@interface FCDesktopWindow : NSWindow
+@end
+@implementation FCDesktopWindow
+- (BOOL)canBecomeKeyWindow { return YES; }
+- (BOOL)canBecomeMainWindow { return NO; }
+@end
+
 static NSMutableArray *gDesktopWindows; static __weak FCDesktopView *gDesktopView;
 FCDesktopView *FCTheDesktopView(void) { return gDesktopView; }
 void FCCreateDesktopWindows(void)
 {
 	gDesktopWindows = [NSMutableArray array]; NSScreen *s = NSScreen.mainScreen; NSRect f = s.frame;
-	NSWindow *desk = [[NSWindow alloc] initWithContentRect: f styleMask: NSWindowStyleMaskBorderless backing: NSBackingStoreBuffered defer: NO screen: s];
+	NSWindow *desk = [[FCDesktopWindow alloc] initWithContentRect: f styleMask: NSWindowStyleMaskBorderless backing: NSBackingStoreBuffered defer: NO screen: s];
 	desk.level = getenv("FINDER_DESKTOP_LEVEL") ? (NSWindowLevel)atoll(getenv("FINDER_DESKTOP_LEVEL")) : (NSWindowLevel)-2147483603; desk.opaque = NO; desk.backgroundColor = NSColor.clearColor; desk.hasShadow = NO; desk.releasedWhenClosed = NO; desk.title = @"";
 	desk.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorStationary | NSWindowCollectionBehaviorIgnoresCycle;
 	FCDesktopView *v = [[FCDesktopView alloc] initWithFrame: NSMakeRect(0, 0, f.size.width, f.size.height)]; v.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;

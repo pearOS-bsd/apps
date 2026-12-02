@@ -104,9 +104,11 @@ static const CGFloat kPad = 10;
 	else { if (!cmd && !shift) for (FCEntry *o in entries) o->selected = NO; dragStart = p; rubbering = YES; rubber = NSMakeRect(p.x, p.y, 0, 0); }
 	[self setNeedsDisplay: YES]; [content.owner selectionChanged];
 }
+- (void)draggingSession:(id)s willBeginAtPoint:(NSPoint)p { FCDebug(@"drag: session begins"); }
+- (void)draggingSession:(id)s endedAtPoint:(NSPoint)p operation:(NSDragOperation)op { FCDebug(@"drag: session ended, operation %lu", (unsigned long)op); }
 - (NSDragOperation)draggingSession:(id)s sourceOperationMaskForDraggingContext:(NSDraggingContext)c { return NSDragOperationCopy | NSDragOperationMove; }
 - (NSString *)dropTargetAt:(NSPoint)p { NSInteger i = [self indexAt: p]; if (i >= 0 && FCPathIsFolderLike(entries[i]->path)) return entries[i]->path; return folder; }
-- (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)info { return FCDropOperation(info, [self dropTargetAt: [self convertPoint: info.draggingLocation fromView: nil]]); }
+- (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)info { FCDebug(@"drag: entered with %@", FCPathsOfDrag(info)); return FCDropOperation(info, [self dropTargetAt: [self convertPoint: info.draggingLocation fromView: nil]]); }
 - (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)info { return [self draggingEntered: info]; }
 - (BOOL)performDragOperation:(id<NSDraggingInfo>)info { BOOL ok = FCPerformDrop(info, [self dropTargetAt: [self convertPoint: info.draggingLocation fromView: nil]]); [self reload]; return ok; }
 - (void)mouseDragged:(NSEvent *)ev
