@@ -41,7 +41,8 @@ static FCController *gShared;
 - (void)openFolder:(NSString *)path { [NSApp activateIgnoringOtherApps: YES]; [FCBrowser browserForFolder: path]; }
 - (void)openPath:(NSString *)path
 {
-	if (FCPathIsFolderLike(path)) [self openFolder: path]; else [[NSWorkspace sharedWorkspace] openURL: [NSURL fileURLWithPath: path]];
+	if (FCPathIsFolderLike(path)) { [self openFolder: path]; return; }
+	BOOL ok = [[NSWorkspace sharedWorkspace] openURL: [NSURL fileURLWithPath: path]]; FCDebug(@"openPath %@: openURL %d", path, ok);
 }
 
 /* while a text field is being edited (search field, rename field) the Edit menu's Select All / Cut / Copy / Paste belong to its field editor: the menu items have the controller as explicit target, so they have to be handed on */

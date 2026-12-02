@@ -17,6 +17,12 @@ Files: `vncctl.py` (RFB client: click, double click, right click, drag, scroll, 
 `scenarios.sh` (the scenarios), `imgtool.py` (OCR / pixel tools, needs `tesseract` and Pillow), `vmboot.sh` (reboots the
 VM when its window server is wedged), `mon.py` / `ser.py` (QEMU monitor and serial console helpers).
 
+Window geometry (the chrome of `FCBrowser.m` since 2026-12-02: full-height sidebar, toolbar with the view popup, collapsed search magnifier): the constants `W_*` in `lib.sh` are offsets from the red close button
+of the window (found by `winfind`), measured on the ISO.  The view popup (`as Icons / as List / as Columns / as Gallery`) opens its menu with the *current* item over the popup, so the harness keeps `VIEW_CUR`.
+The status bar and the path bar are off by default and their state is kept in the preferences: `set_status` / `set_pathbar` press the shortcut only when the bar is not in the wanted state.
+For ten minutes after a boot the guest copies its reports onto the Desktop every 5 s (`/etc/rc.d/macdesktop`), which takes slots of the desktop fixture: `run-all.sh` waits (`wait_boot_reports`).
+A kill -9 restart of the Finder can wedge the window server of the VM: put a new Finder in with `vmboot.sh` (`FINDER=/path/to/Finder`, `ISO=` defaults to the newest `d?.iso`).
+
 Things learned about the VM (they shape the client):
 
 * Command is the keysym `Super_L`.

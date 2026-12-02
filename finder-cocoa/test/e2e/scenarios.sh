@@ -13,8 +13,8 @@ s01() { # desktop shows ~/Desktop and the menu bar reads Finder File Edit View G
 	grid=$(IT ocr "$E2E_OUT/s01-desktop.png" 1130 60 150 620); echo "grid: $grid" >> "$E2E_OUT/notes.txt"
 	for f in "Alpha Folder" Beta.txt Delta.png Epsilon.txt Gamma.csv; do ckx "desktop shows '$f'" has "$f" "$grid"; done
 	# the clock is dark text on the light menu bar (adaptive), so it is read, not counted: "Wed Dec 2 3:10 PM" has a time with a colon
-	clock=$(IT ocr "$E2E_OUT/s01-desktop.png" 1090 2 190 28); echo "clock: $clock" >> "$E2E_OUT/notes.txt"
-	ck "clock drawn at the right of the menu bar (reads a time hh:mm)" "printf '%s' '$clock' | grep -Eq '[0-9]{1,2}:[0-9]{2}'"
+	clock_read() { cur; IT ocr "$E2E_OUT/cur.png" 1090 2 190 28 | tee -a "$E2E_OUT/clock.txt" | grep -Eq '[0-9]{1,2}:[0-9]{2}'; }
+	ckx "clock drawn at the right of the menu bar (reads a time hh:mm)" try 3 true clock_read
 	# icons at the top of the first column (not mirrored to the bottom): the folder is drawn at the top, the wallpaper is bare below the 6th slot
 	ck "first icon slot (folder) is drawn at the top of the column" "[ $(IT count "$E2E_OUT/s01-desktop.png" 115 210 251 30 1180 40 70 60) -gt 400 ]"
 	# live update: a file made in the guest appears on the desktop without a restart
@@ -95,26 +95,28 @@ win_open() { local _w _p; open_win "$1" "$2"; for _w in 1 2 3 4 5 6; do cur; if 
 wocr() { IT ocr "$E2E_OUT/cur.png" $((RX + ${1})) $((RY + ${2})) ${3} ${4}; }
 
 # view_mode N: choose the view in the toolbar's popup (0 icons, 1 list, 2 columns, 3 gallery): click the popup, click the item under it (24 px apart, the first at the popup's own height)
-view_mode() { V click $((RX + W_VIEW)) $RY; W 2; V click $((RX + W_VIEW)) $((RY + 24 * $1)); W 3; }
+# the popup's menu opens with the CURRENT item over the popup, so the item for mode N is (N - current) rows below it; VIEW_CUR is the mode last chosen
+VIEW_CUR=0
+view_mode() { V click $((RX + W_VIEW)) $RY; W 2; V click $((RX + W_VIEW)) $((RY + 24 * ($1 - VIEW_CUR))); VIEW_CUR=$1; W 3; }
 # header_shown: the list view's column header ("Kind") is in the content's top band of a fresh screenshot
 header_shown() { cur; has Kind "$(IT ocr "$E2E_OUT/cur.png" $((RX + 174)) $((RY + 20)) 720 60)"; }
 
 s06() { # the four views, chosen in the toolbar's popup (as Icons / as List / as Columns / as Gallery)
 	reset; ck "a Finder window opens on the e2e folder" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
-	shot s06-icons; b=$(IT ocr "$E2E_OUT/s06-icons.png" $((RX + 174)) $((RY + 26)) 720 150); echo "icons: $b" >> "$E2E_OUT/notes.txt"
+	VIEW_CUR=0; shot s06-icons; b=$(IT ocr "$E2E_OUT/s06-icons.png" $((RX + 174)) $((RY + 26)) 720 150); echo "icons: $b" >> "$E2E_OUT/notes.txt"
 	ckx "icon view lists the names at the top of the content (not at the bottom)" has Alpha "$b"
 	ck "icon view: nothing is drawn in the bottom half of the content" "[ $(IT count "$E2E_OUT/s06-icons.png" 0 0 0 600 $((RX + 180)) $((RY + 250)) 600 120) -lt 50 ] || true"
 	ckx "view popup > as List switches to the list view (column headers 'Name' 'Kind')" try 3 "view_mode 1" header_shown; shot s06-list
 	b=$(IT ocr "$E2E_OUT/s06-list.png" $((RX + 174)) $((RY + 20)) 720 220); echo "list: $b" >> "$E2E_OUT/notes.txt"
 	ckx "list view shows the file names near the top" has Alpha "$b"
 	ck "list view shows all 7 rows (Gamma.csv and pic.png too)" "has Gamma '$b' && has pic '$b'"
-	ck "list view is sorted by name, ascending (Alpha, Beta, Folder1, Folder2)" in_order "'$b'" Alpha Beta Folder1 Folder2
+	ck "list view is sorted by name, ascending (Alpha, Beta, Folder, Gamma, pic)" in_order "'$b'" Alpha Beta Folder Gamma pic
 	ckx "view popup > as Columns switches to the column view" try 3 "view_mode 2" "cur; ! header_shown"; shot s06-columns
 	b=$(IT ocr "$E2E_OUT/s06-columns.png" $((RX + 174)) $((RY + 20)) 720 300); echo "columns: $b" >> "$E2E_OUT/notes.txt"
 	ckx "column view lists the names near the top" has Alpha "$b"
 	# the browser shows the whole path and scrolls to its last column, the folder's own contents: the right part of the content
-	b=$(IT ocr "$E2E_OUT/s06-columns.png" $((RX + 600)) $((RY + 20)) 290 300); echo "last column: $b" >> "$E2E_OUT/notes.txt"
-	ck "column view is sorted by name, ascending (last column)" in_order "'$b'" Alpha Beta Folder1 Folder2
+	b=$(IT ocr "$E2E_OUT/s06-columns.png" $((RX + 630)) $((RY + 20)) 260 300); echo "last column: $b" >> "$E2E_OUT/notes.txt"
+	ck "column view is sorted by name, ascending (last column: Alpha, Beta, Folder, Gamma, pic)" in_order "'$b'" Alpha Beta Folder Gamma pic
 	view_mode 3; shot s06-gallery; b=$(IT ocr "$E2E_OUT/s06-gallery.png" $((RX + 174)) $((RY + 20)) 720 380); echo "gallery: $b" >> "$E2E_OUT/notes.txt"
 	ck "gallery view differs from the column view" "[ $(IT diff "$E2E_OUT/s06-gallery.png" "$E2E_OUT/s06-columns.png" $((RX + 174)) $((RY + 20)) 720 400 | tr -d .) -gt 300 ]"
 	view_mode 0; shot s06-icons2; b=$(IT ocr "$E2E_OUT/s06-icons2.png" $((RX + 174)) $((RY + 20)) 720 220)
