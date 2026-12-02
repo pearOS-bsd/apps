@@ -210,21 +210,7 @@ NSNumber *FCSettingsBool(NSString *key, BOOL def) { id v = CFBridgingRelease(CFP
 - (NSMenu *)menuForEvent:(NSEvent *)e
 {
 	NSPoint p = [self convertPoint: e.locationInWindow fromView: nil]; FCItem *hit = [self itemAt: p]; if (hit && !hit->selected) { for (FCItem *i in items) i->selected = NO; hit->selected = YES; [self setNeedsDisplay: YES]; }
-	FCController *c = [FCController shared]; NSMenu *m = [NSMenu new];
-	void (^add)(NSString *, NSString *) = ^(NSString *t, NSString *s) { SEL a = s ? NSSelectorFromString(s) : NULL; NSMenuItem *it = [m addItemWithTitle: t action: ([c respondsToSelector: a] ? a : NULL) keyEquivalent: @""]; it.target = c; };
-	if (hit) {
-		add(@"Open", @"cmdOpen:"); [m addItem: NSMenuItem.separatorItem]; add(@"Move to Trash", @"cmdTrash:"); [m addItem: NSMenuItem.separatorItem];
-		add(@"Get Info", @"cmdGetInfo:"); add(@"Rename", @"cmdRename:"); add(@"Compress", @"cmdCompress:"); add(@"Duplicate", @"cmdDuplicate:"); add(@"Make Alias", @"cmdMakeAlias:"); add(@"Quick Look", @"cmdQuickLook:"); [m addItem: NSMenuItem.separatorItem]; add(@"Copy", @"cmdCopy:");
-	} else {
-		add(@"New Folder", @"cmdNewFolder:"); [m addItem: NSMenuItem.separatorItem]; add(@"Get Info", @"cmdGetInfo:"); add(@"Change Desktop Background…", @"cmdChangeBackground:"); [m addItem: NSMenuItem.separatorItem];
-		add(@"Use Stacks", nil); NSMenuItem *sb = [m addItemWithTitle: @"Sort By" action: NULL keyEquivalent: @""]; NSMenu *sm = [[NSMenu alloc] initWithTitle: @"Sort By"]; sb.submenu = sm;
-		for (NSArray *r in @[ @[ @"None", @"cmdSortNone:" ], @[ @"Snap to Grid", @"cmdSnapToGrid:" ], @[ @"Name", @"cmdSortName:" ], @[ @"Kind", @"cmdSortKind:" ], @[ @"Date Modified", @"cmdSortModified:" ], @[ @"Date Created", @"cmdSortCreated:" ], @[ @"Size", @"cmdSortSize:" ] ]) {
-			SEL a = NSSelectorFromString(r[1]); NSMenuItem *it = [sm addItemWithTitle: r[0] action: [c respondsToSelector: a] ? a : NULL keyEquivalent: @""]; it.target = c; }
-		add(@"Clean Up", @"cmdCleanUp:"); NSMenuItem *cu = [m addItemWithTitle: @"Clean Up By" action: NULL keyEquivalent: @""]; NSMenu *cm = [[NSMenu alloc] initWithTitle: @"Clean Up By"]; cu.submenu = cm;
-		for (NSArray *r in @[ @[ @"Name", @"cmdCleanUpName:" ], @[ @"Kind", @"cmdCleanUpKind:" ], @[ @"Date Modified", @"cmdCleanUpModified:" ], @[ @"Size", @"cmdCleanUpSize:" ] ]) { SEL a = NSSelectorFromString(r[1]); NSMenuItem *it = [cm addItemWithTitle: r[0] action: [c respondsToSelector: a] ? a : NULL keyEquivalent: @""]; it.target = c; }
-		[m addItem: NSMenuItem.separatorItem]; add(@"Show View Options", @"cmdViewOptions:");
-	}
-	return m;
+	return FCBuildContextMenu(hit ? 1 : 0, hit ? [self selectedPaths] : @[], [FCController shared]);       /* FCMenu.m: the rows of the real Finder's desktop and icon menus */
 }
 - (void)keyDown:(NSEvent *)e
 {

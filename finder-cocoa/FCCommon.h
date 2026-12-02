@@ -27,6 +27,7 @@
 - (void)openFolder:(NSString *)path;                      /* a Finder window on a folder (browser windows) */
 - (void)openPath:(NSString *)path;                        /* a file: its application; a folder: a window; an application: launched */
 - (void)contextChanged;
+- (void)fillOpenWith:(NSMenuItem *)ow sel:(NSArray *)sel;   /* the applications of the Open With submenu */
 @end
 
 /* file operations */
@@ -44,6 +45,7 @@ BOOL FCPathIsFolderLike(NSString *path);                  /* a folder that is no
 
 /* the menus */
 NSMenu *FCBuildMainMenu(id target);
+NSMenu *FCBuildContextMenu(int kind, NSArray *selection, id target);      /* 0 desktop, 1 icons, 2 window background */
 
 /* the desktop */
 @interface FCDesktopView : NSView <FCContext>

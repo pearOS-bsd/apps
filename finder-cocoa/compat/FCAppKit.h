@@ -6,7 +6,7 @@ typedef CGFloat NSFontWeight; extern const NSFontWeight NSFontWeightMedium, NSFo
 typedef NS_ENUM(NSInteger, NSBackingStoreType) { NSBackingStoreBuffered = 2 };
 typedef NS_OPTIONS(NSUInteger, NSWindowStyleMask) { NSWindowStyleMaskBorderless = 0, NSWindowStyleMaskTitled = 1 << 0, NSWindowStyleMaskClosable = 1 << 1, NSWindowStyleMaskMiniaturizable = 1 << 2, NSWindowStyleMaskResizable = 1 << 3 };
 typedef NS_OPTIONS(NSUInteger, NSWindowCollectionBehavior) { NSWindowCollectionBehaviorCanJoinAllSpaces = 1 << 0, NSWindowCollectionBehaviorStationary = 1 << 4, NSWindowCollectionBehaviorIgnoresCycle = 1 << 6 };
-typedef NS_OPTIONS(NSUInteger, NSEventModifierFlags) { NSEventModifierFlagShift = 1 << 17, NSEventModifierFlagControl = 1 << 18, NSEventModifierFlagOption = 1 << 19, NSEventModifierFlagCommand = 1 << 20 };
+typedef NS_OPTIONS(NSUInteger, NSEventModifierFlags) { NSEventModifierFlagShift = 1 << 17, NSEventModifierFlagControl = 1 << 18, NSEventModifierFlagOption = 1 << 19, NSEventModifierFlagCommand = 1 << 20, NSEventModifierFlagFunction = 1 << 23 };
 typedef NSInteger NSControlStateValue; enum { NSControlStateValueOff = 0, NSControlStateValueOn = 1 };
 typedef NS_OPTIONS(NSUInteger, NSURLBookmarkCreationOptions) { NSURLBookmarkCreationSuitableForBookmarkFile = 1UL << 10 };
 enum { NSAlertFirstButtonReturn = 1000 };
@@ -30,7 +30,7 @@ extern NSString *const NSFontAttributeName, *const NSForegroundColorAttributeNam
 @interface NSParagraphStyle : NSObject @end
 @interface NSMutableParagraphStyle : NSParagraphStyle @property NSTextAlignment alignment; @property NSLineBreakMode lineBreakMode; @end
 @interface NSBezierPath : NSObject
-+ (NSBezierPath *)bezierPathWithRoundedRect:(NSRect)r xRadius:(CGFloat)x yRadius:(CGFloat)y; @property CGFloat lineWidth; - (void)fill; - (void)stroke;
++ (NSBezierPath *)bezierPathWithOvalInRect:(NSRect)r; + (NSBezierPath *)bezierPathWithRoundedRect:(NSRect)r xRadius:(CGFloat)x yRadius:(CGFloat)y; @property CGFloat lineWidth; - (void)fill; - (void)stroke;
 @end
 @interface NSImage : NSObject
 - (instancetype)initWithCGImage:(CGImageRef)c size:(NSSize)s; @property NSSize size;
@@ -178,8 +178,8 @@ typedef NS_ENUM(NSUInteger, NSBrowserColumnResizingType) { NSBrowserNoColumnResi
 @interface NSView (FCMargins) @end
 enum { NSViewMinXMargin = 1 };
 @protocol NSMenuDelegate <NSObject> @optional - (void)menuNeedsUpdate:(NSMenu *)m; @end
-@interface NSMenu (FCDelegate) @property (assign) id<NSMenuDelegate> delegate; - (void)removeAllItems; @end
-@interface NSMenuItem (FCRepresented) @property (strong) id representedObject; @end
+@interface NSMenu (FCDelegate) @property BOOL autoenablesItems; - (void)cancelTracking; @property (assign) id<NSMenuDelegate> delegate; - (void)removeAllItems; @end
+@interface NSMenuItem (FCRepresented) @property (strong) id representedObject; @property (getter=isAlternate) BOOL alternate; @property (strong) NSImage *image; @property (readonly, getter=isSeparatorItem) BOOL separatorItem; @property (strong) NSView *view; @property (readonly) NSMenu *menu; @end
 @interface NSWorkspace (FCOpenWith) - (BOOL)openFile:(NSString *)p withApplication:(NSString *)a; @end
 @interface NSFileManager (FCDisplayName) - (NSString *)displayNameAtPath:(NSString *)p; @end
 /* ---- drag and drop ---- */
@@ -200,3 +200,5 @@ enum { NSModalResponseOK = 1 };
 @interface NSOpenPanel : NSSavePanel + (NSOpenPanel *)openPanel; @property BOOL canChooseDirectories, allowsMultipleSelection; @property (copy) NSArray<NSString *> *allowedFileTypes; @end
 @interface NSDistributedNotificationCenter (FCPost) - (void)postNotificationName:(NSString *)n object:(NSString *)o userInfo:(NSDictionary *)u deliverImmediately:(BOOL)d; @end
 @interface NSWindow (FCFrame) @property (readonly) NSRect frame; - (void)setFrame:(NSRect)f display:(BOOL)d; @end
+@interface NSURL (FCTags) - (BOOL)setResourceValue:(id)value forKey:(NSString *)key error:(NSError **)error; @end
+@interface NSView (FCMenuItem) @property (readonly) NSMenuItem *enclosingMenuItem; @end

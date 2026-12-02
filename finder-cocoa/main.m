@@ -7,7 +7,7 @@
 #include <signal.h>
 #include <fcntl.h>
 #include <unistd.h>
-void FCShowGetInfo(NSString *path); void FCShowQuickLook(NSString *path); void FCShowSettings(void);
+NSView *FCTagsRowView(void); void FCShowGetInfo(NSString *path); void FCShowQuickLook(NSString *path); void FCShowSettings(void);
 
 static FCController *gShared;
 
@@ -53,13 +53,15 @@ static BOOL FCHandOn(SEL text, id sender) { NSText *t = FCFieldEditor(); if (!t)
 {
 	SEL a = item.action; id<FCContext> c = self.activeContext; NSUInteger n = [c selectedPaths].count;
 	if (FCFieldEditor() && (a == @selector(cmdSelectAll:) || a == @selector(cmdCopy:) || a == @selector(cmdCut:) || a == @selector(cmdPaste:))) return YES;
-	if (a == @selector(cmdOpen:) || a == @selector(cmdRename:) || a == @selector(cmdGetInfo:) || a == @selector(cmdDuplicate:) || a == @selector(cmdMakeAlias:) || a == @selector(cmdTrash:) || a == @selector(cmdCopy:) || a == @selector(cmdCopyPathname:) || a == @selector(cmdQuickLook:) || a == @selector(cmdDeleteImmediately:) || a == @selector(cmdCut:)) return n > 0;
+	if (a == @selector(cmdOpen:) || a == @selector(cmdRename:) || a == @selector(cmdGetInfo:) || a == @selector(cmdDuplicate:) || a == @selector(cmdMakeAlias:) || a == @selector(cmdTrash:) || a == @selector(cmdCopy:) || a == @selector(cmdCopyPathname:) || a == @selector(cmdQuickLook:) || a == @selector(cmdDeleteImmediately:) || a == @selector(cmdCut:)) return a == @selector(cmdGetInfo:) ? YES : n > 0;
 	if (a == @selector(cmdRename:)) return n == 1;
 	if (a == @selector(cmdPaste:) || a == @selector(cmdMoveHere:)) return [NSPasteboard.generalPasteboard canReadObjectForClasses: @[ [NSURL class] ] options: @{ NSPasteboardURLReadingFileURLsOnlyKey: @YES }];
 	if (a == @selector(cmdToggleSidebar:)) { FCBrowser *f = [FCBrowser frontBrowser]; item.title = f.sidebarIsShown ? @"Hide Sidebar" : @"Show Sidebar"; return f != nil; }
 	if (a == @selector(cmdToggleStatusBar:)) { FCBrowser *f = [FCBrowser frontBrowser]; item.title = f.statusBarShown ? @"Hide Status Bar" : @"Show Status Bar"; return f != nil; }
 	if (a == @selector(cmdTogglePathBar:)) { FCBrowser *f = [FCBrowser frontBrowser]; item.title = f.pathBarShown ? @"Hide Path Bar" : @"Show Path Bar"; return f != nil; }
-	if (a == @selector(cmdViewIcons:) || a == @selector(cmdViewList:) || a == @selector(cmdViewColumns:) || a == @selector(cmdViewGallery:) || a == @selector(cmdBack:) || a == @selector(cmdForward:) || a == @selector(cmdEnclosing:)) return [FCBrowser frontBrowser] != nil;
+	if (a == @selector(cmdViewIcons:) || a == @selector(cmdViewList:) || a == @selector(cmdViewColumns:) || a == @selector(cmdViewGallery:) || a == @selector(cmdBack:) || a == @selector(cmdForward:)) return [FCBrowser frontBrowser] != nil;
+	if (a == @selector(cmdEnclosing:) || a == @selector(cmdEnclosingInNewWindow:)) return YES;
+	if (a == @selector(cmdFind:)) return [FCBrowser frontBrowser] != nil;
 	if (a == @selector(cmdEject:)) { for (NSString *p in [c selectedPaths]) if ([p hasPrefix: @"/Volumes/"]) return YES; return NO; }
 	if (a == @selector(cmdShowOriginal:)) return n > 0;
 	if (a == @selector(cmdSnapToGrid:)) { item.state = FCTheDesktopView().snapToGrid ? NSControlStateValueOn : NSControlStateValueOff; return c == FCTheDesktopView(); }
@@ -75,6 +77,14 @@ static BOOL FCHandOn(SEL text, id sender) { NSText *t = FCFieldEditor(); if (!t)
 	id<FCContext> c = self.activeContext; NSArray *sel = [c selectedPaths]; if (!sel.count) return; NSString *dir = [c targetFolder], *f = FCNewFolderIn(dir); if (!f) return;
 	FCCopyPaths(sel, f, YES); [c reloadContents]; [c selectPaths: @[ f ]]; [c beginRename];
 }
+- (void)cmdNewTab:(id)s { [self openFolder: NSHomeDirectory()]; }       /* no tabs yet: a new window */
+- (void)cmdOpenInNewTab:(id)s { for (NSString *p in [self.activeContext selectedPaths]) if (FCPathIsFolderLike(p)) [self openFolder: p]; else [self openPath: p]; }
+- (void)cmdOpenAndClose:(id)s { NSWindow *w = NSApp.keyWindow; [self cmdOpen: s]; if ([w.delegate isKindOfClass: [FCBrowser class]]) [w performSelector: @selector(close) withObject: nil afterDelay: 0.1]; }
+- (void)cmdFind:(id)s { [[FCBrowser frontBrowser] focusSearch]; }
+- (void)cmdEmptyTrashNow:(id)s { FCEmptyTrash(); }
+- (void)cmdHelp:(id)s { [[NSWorkspace sharedWorkspace] openURL: [NSURL URLWithString: @"https://support.apple.com/guide/mac-help/"]]; }
+- (void)cmdTips:(id)s { [[NSWorkspace sharedWorkspace] openURL: [NSURL URLWithString: @"https://support.apple.com/guide/tips/"]]; }
+- (void)cmdEnclosingInNewWindow:(id)s { id<FCContext> c = self.activeContext; NSString *f = [c targetFolder]; NSString *up = f.stringByDeletingLastPathComponent; if (up.length) [self openFolder: up]; }
 - (void)cmdOpen:(id)s { for (NSString *p in [self.activeContext selectedPaths]) [self openPath: p]; }
 - (void)cmdRename:(id)s { [self.activeContext beginRename]; }
 - (void)cmdDuplicate:(id)s { id<FCContext> c = self.activeContext; NSArray *n = FCDuplicatePaths([c selectedPaths]); [c reloadContents]; [c selectPaths: n]; }
@@ -93,12 +103,42 @@ static BOOL FCHandOn(SEL text, id sender) { NSText *t = FCFieldEditor(); if (!t)
 - (void)cmdGetInfo:(id)s { NSArray *sel = [self.activeContext selectedPaths]; if (!sel.count) sel = @[ [self.activeContext targetFolder] ]; for (NSString *p in sel) FCShowGetInfo(p); }
 - (void)cmdQuickLook:(id)s { NSArray *sel = [self.activeContext selectedPaths]; if (sel.count) FCShowQuickLook(sel[0]); }
 - (void)cmdSettings:(id)s { FCShowSettings(); }
-/* File > Open With: the applications that Launch Services knows for the first selected item */
-- (void)menuNeedsUpdate:(NSMenu *)menu
+/* menus are filled in as they open (the delegate of every menu of the bar): File > Open With (the applications Launch Services knows for the first selected item), the titles that name the selection
+ * ("New Folder with “x”", "Copy “x”", "Paste Item"), the tag colours row */
+static NSString *FCSelName(NSArray *sel) { return sel.count == 1 ? [NSString stringWithFormat: @"“%@”", [sel[0] lastPathComponent]] : [NSString stringWithFormat: @"%lu Items", (unsigned long)sel.count]; }
+- (void)fillOpenWith:(NSMenuItem *)ow sel:(NSArray *)sel
 {
-	NSMenuItem *ow = [menu itemWithTitle: @"Open With"]; if (!ow) return; NSMenu *sub = ow.submenu ?: [NSMenu new]; ow.submenu = sub; [sub removeAllItems]; NSArray *sel = [self.activeContext selectedPaths]; if (!sel.count) return;
+	NSMenu *sub = ow.submenu ?: [NSMenu new]; ow.submenu = sub; [sub removeAllItems]; if (!sel.count) return;
 	CFArrayRef (*copy)(CFURLRef, uint32_t) = dlsym(RTLD_DEFAULT, "LSCopyApplicationURLsForURL"); if (!copy) return; NSArray *apps = CFBridgingRelease(copy((__bridge CFURLRef)[NSURL fileURLWithPath: sel[0]], 0xFFFFFFFF));
 	for (NSURL *u in apps) { NSString *n = [[NSFileManager defaultManager] displayNameAtPath: u.path]; NSMenuItem *it = [sub addItemWithTitle: n.stringByDeletingPathExtension action: @selector(cmdOpenWith:) keyEquivalent: @""]; it.target = self; it.representedObject = u.path; }
+	if (apps.count) [sub addItem: NSMenuItem.separatorItem]; NSMenuItem *o = [sub addItemWithTitle: @"Other…" action: @selector(cmdOpenWithOther:) keyEquivalent: @""]; o.target = self;
+}
+- (void)menuNeedsUpdate:(NSMenu *)menu
+{
+	id<FCContext> c = self.activeContext; NSArray *sel = [c selectedPaths]; BOOL desk = c == FCTheDesktopView();
+	if ([menu.title isEqualToString: @"File"]) {
+		NSMenuItem *ow = [menu itemWithTitle: @"Open With"]; if (ow) [self fillOpenWith: ow sel: sel];
+		NSMenuItem *nf = [menu itemWithTitle: @"New Folder with Selection"] ?: [menu itemWithTitle: @"New Folder with Selection"]; for (NSMenuItem *i in menu.itemArray) if (i.action == @selector(cmdNewFolderWithSelection:)) nf = i;
+		nf.title = sel.count ? [@"New Folder with " stringByAppendingString: FCSelName(sel)] : @"New Folder with Selection";
+		/* the tag colours row sits where the placeholder item with the empty title is */
+		for (NSMenuItem *i in menu.itemArray) if (!i.isSeparatorItem && !i.title.length && !i.view) i.view = FCTagsRowView();
+	} else if ([menu.title isEqualToString: @"Edit"]) {
+		BOOL files = [NSPasteboard.generalPasteboard canReadObjectForClasses: @[ [NSURL class] ] options: @{ NSPasteboardURLReadingFileURLsOnlyKey: @YES }];
+		NSUInteger nf = files ? [[NSPasteboard.generalPasteboard readObjectsForClasses: @[ [NSURL class] ] options: @{ NSPasteboardURLReadingFileURLsOnlyKey: @YES }] count] : 0;
+		for (NSMenuItem *i in menu.itemArray) {
+			if (i.action == @selector(cmdCopy:)) i.title = sel.count ? [@"Copy " stringByAppendingString: FCSelName(sel)] : @"Copy";
+			else if (i.action == @selector(cmdCopyPathname:)) i.title = [NSString stringWithFormat: @"Copy “%@” as Pathname", sel.count == 1 ? [sel[0] lastPathComponent] : sel.count ? @"Items" : [[c targetFolder] lastPathComponent]];
+			else if (i.action == @selector(cmdPaste:) && !i.isAlternate) i.title = nf == 1 ? @"Paste Item" : nf ? [NSString stringWithFormat: @"Paste %lu Items", (unsigned long)nf] : @"Paste";
+			else if (i.action == @selector(cmdMoveHere:)) i.title = nf > 1 ? @"Move Items Here" : @"Move Item Here";
+		}
+	} else if ([menu.title isEqualToString: @"View"]) {
+		for (NSMenuItem *i in menu.itemArray) if (i.action == NULL && [i.title hasPrefix: @"Use "]) i.title = desk ? @"Use Stacks" : @"Use Groups";
+	}
+}
+- (void)cmdOpenWithOther:(id)s
+{
+	NSOpenPanel *op = [NSOpenPanel openPanel]; op.directoryURL = [NSURL fileURLWithPath: @"/Applications"]; op.allowedFileTypes = @[ @"app" ]; op.allowsMultipleSelection = NO; if ([op runModal] != NSModalResponseOK || !op.URL) return;
+	for (NSString *p in [self.activeContext selectedPaths]) [[NSWorkspace sharedWorkspace] openFile: p withApplication: op.URL.path];
 }
 - (void)cmdOpenWith:(NSMenuItem *)it { for (NSString *p in [self.activeContext selectedPaths]) [[NSWorkspace sharedWorkspace] openFile: p withApplication: it.representedObject]; }
 - (void)cmdEject:(id)s { for (NSString *p in [self.activeContext selectedPaths]) if ([p hasPrefix: @"/Volumes/"]) [[NSWorkspace sharedWorkspace] unmountAndEjectDeviceAtPath: p]; [self.activeContext reloadContents]; }
@@ -160,10 +200,14 @@ static BOOL FCHandOn(SEL text, id sender) { NSText *t = FCFieldEditor(); if (!t)
 - (void)cmdTogglePathBar:(id)s { [[FCBrowser frontBrowser] togglePathBar]; }
 - (void)cmdBack:(id)s { [[FCBrowser frontBrowser] goBack]; }
 - (void)cmdForward:(id)s { [[FCBrowser frontBrowser] goForward]; }
-- (void)cmdEnclosing:(id)s { [[FCBrowser frontBrowser] goEnclosing]; }
+- (void)cmdEnclosing:(id)s { FCBrowser *b = [FCBrowser frontBrowser]; if (b && self.activeContext != FCTheDesktopView()) [b goEnclosing]; else [self openFolder: NSHomeDirectory()]; }
 - (void)cmdCloseAll:(id)s { for (NSWindow *w in [NSApp.windows copy]) if (w.delegate && [w.delegate isKindOfClass: [FCBrowser class]]) [w close]; }
 - (void)cmdMinimizeAll:(id)s { for (NSWindow *w in NSApp.windows) if (w.isVisible && [w.delegate isKindOfClass: [FCBrowser class]]) [w miniaturize: nil]; }
-- (void)cmdCycleWindows:(id)s { }
+- (void)cmdCycleWindows:(id)s
+{
+	NSMutableArray *ws = [NSMutableArray array]; for (NSWindow *w in NSApp.windows) if (w.isVisible && w.level == 0 && w.title.length) [ws addObject: w];
+	if (ws.count < 2) return; NSUInteger i = [ws indexOfObject: NSApp.keyWindow]; [ws[(i == NSNotFound ? 0 : i + 1) % ws.count] makeKeyAndOrderFront: nil];
+}
 - (void)cmdGoToFolder:(id)s
 {
 	NSAlert *al = [NSAlert new]; al.messageText = @"Go to the folder:"; NSTextField *f = [[NSTextField alloc] initWithFrame: NSMakeRect(0, 0, 300, 22)]; f.stringValue = @"~/"; al.accessoryView = f; [al addButtonWithTitle: @"Go"]; [al addButtonWithTitle: @"Cancel"];

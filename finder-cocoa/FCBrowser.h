@@ -35,6 +35,7 @@
 - (void)setIconSize:(CGFloat)s;
 - (void)setSearch:(NSString *)t;
 - (void)setSortKey:(NSString *)k;
+- (void)focusSearch;                          /* File > Find: the toolbar's search field takes the key focus */
 - (void)toggleStatusBar;
 - (void)toggleSidebar;
 - (void)togglePathBar;

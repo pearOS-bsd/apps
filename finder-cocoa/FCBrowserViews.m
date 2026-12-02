@@ -126,11 +126,8 @@ static const CGFloat kPad = 10;
 - (NSMenu *)menuForEvent:(NSEvent *)ev
 {
 	NSPoint p = [self convertPoint: ev.locationInWindow fromView: nil]; NSInteger i = [self indexAt: p]; if (i >= 0 && !entries[i]->selected) { for (FCEntry *o in entries) o->selected = NO; entries[i]->selected = YES; [self setNeedsDisplay: YES]; }
-	FCController *c = [FCController shared]; NSMenu *m = [NSMenu new];
-	void (^add)(NSString *, NSString *) = ^(NSString *t, NSString *s) { SEL a = s ? NSSelectorFromString(s) : NULL; NSMenuItem *it = [m addItemWithTitle: t action: ([c respondsToSelector: a] ? a : NULL) keyEquivalent: @""]; it.target = c; };
-	if (i >= 0) { add(@"Open", @"cmdOpen:"); [m addItem: NSMenuItem.separatorItem]; add(@"Move to Trash", @"cmdTrash:"); [m addItem: NSMenuItem.separatorItem]; add(@"Get Info", @"cmdGetInfo:"); add(@"Rename", @"cmdRename:"); add(@"Compress", @"cmdCompress:"); add(@"Duplicate", @"cmdDuplicate:"); add(@"Make Alias", @"cmdMakeAlias:"); add(@"Quick Look", @"cmdQuickLook:"); [m addItem: NSMenuItem.separatorItem]; add(@"Copy", @"cmdCopy:"); }
-	else { add(@"New Folder", @"cmdNewFolder:"); [m addItem: NSMenuItem.separatorItem]; add(@"Paste Item", @"cmdPaste:"); add(@"Get Info", @"cmdGetInfo:"); }
-	return m;
+	NSMutableArray *sel = [NSMutableArray array]; for (FCEntry *e in entries) if (e->selected) [sel addObject: e->path];
+	return FCBuildContextMenu(i >= 0 ? 1 : 2, i >= 0 ? sel : @[], [FCController shared]);       /* FCMenu.m */
 }
 - (void)keyDown:(NSEvent *)ev
 {
