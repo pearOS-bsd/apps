@@ -111,16 +111,16 @@ static BOOL FCHandOn(SEL text, id sender) { NSText *t = FCFieldEditor(); if (!t)
 - (void)cmdDeleteImmediately:(id)s
 {
 	id<FCContext> c = self.activeContext; NSArray *sel = [c selectedPaths]; if (!sel.count) return; NSAlert *al = [NSAlert new]; al.messageText = @"Are you sure you want to permanently erase the items?"; al.informativeText = @"You can’t undo this action.";
-	[al addButtonWithTitle: @"Delete"]; [al addButtonWithTitle: @"Cancel"]; NSInteger r = [al runModal];
+	[al addButtonWithTitle: @"Delete"]; [al addButtonWithTitle: @"Cancel"]; NSString *msg = al.messageText, *inf = al.informativeText; NSInteger r = [al runModal];
 	void (^erase)(void) = ^{ for (NSString *p in sel) [[NSFileManager defaultManager] removeItemAtPath: p error: NULL]; [c reloadContents]; };
-	if (r == NSAlertFirstButtonReturn) erase(); else if (r != NSAlertFirstButtonReturn + 1) FCConfirmPanel(al.messageText, al.informativeText, @"Delete", erase);
+	if (r == NSAlertFirstButtonReturn) erase(); else if (r != NSAlertFirstButtonReturn + 1) FCConfirmPanel(msg, inf, @"Delete", erase);
 }
 - (void)cmdEmptyTrash:(id)s
 {
 	FCDebug(@"cmdEmptyTrash: asking");
 	NSAlert *al = [NSAlert new]; al.messageText = @"Are you sure you want to permanently erase the items in the Trash?"; al.informativeText = @"You can’t undo this action."; [al addButtonWithTitle: @"Empty Trash"]; [al addButtonWithTitle: @"Cancel"];
-	NSInteger r = [al runModal]; FCDebug(@"cmdEmptyTrash: alert answered %ld", (long)r);
-	if (r == NSAlertFirstButtonReturn) FCEmptyTrash(); else if (r != NSAlertFirstButtonReturn + 1) FCConfirmPanel(al.messageText, al.informativeText, @"Empty Trash", ^{ FCEmptyTrash(); });       /* no modal session: ask in a window of our own */
+	NSString *msg = al.messageText, *inf = al.informativeText; NSInteger r = [al runModal]; FCDebug(@"cmdEmptyTrash: alert answered %ld", (long)r);
+	if (r == NSAlertFirstButtonReturn) FCEmptyTrash(); else if (r != NSAlertFirstButtonReturn + 1) FCConfirmPanel(msg, inf, @"Empty Trash", ^{ FCEmptyTrash(); });       /* no modal session: ask in a window of our own */
 }
 - (void)cmdGetInfo:(id)s { NSArray *sel = [self.activeContext selectedPaths]; if (!sel.count) sel = @[ [self.activeContext targetFolder] ]; for (NSString *p in sel) FCShowGetInfo(p); }
 - (void)cmdQuickLook:(id)s { NSArray *sel = [self.activeContext selectedPaths]; if (sel.count) FCShowQuickLook(sel[0]); }

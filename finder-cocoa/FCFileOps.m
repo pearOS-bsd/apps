@@ -119,20 +119,25 @@ static FCConfirmController *gConfirm;
 - (void)cancel:(id)s { [self finish: NO]; }
 @end
 static void FCConfirmPanelNow(NSString *message, NSString *info, NSString *okTitle, void (^action)(void));
+static void FCConfirmPanelBuild(NSString *message, NSString *info, NSString *okTitle, void (^action)(void));
 void FCConfirmPanel(NSString *message, NSString *info, NSString *okTitle, void (^action)(void))
 {
 	/* a moment later: not while the alert that gave no answer is still being taken down */
-	void (^a)(void) = [action copy]; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ FCConfirmPanelNow(message, info, okTitle, a); });
+	FCDebug(@"confirm panel: asked '%@'", message); void (^a)(void) = [action copy]; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ FCConfirmPanelNow(message, info, okTitle, a); });
 }
 static void FCConfirmPanelNow(NSString *message, NSString *info, NSString *okTitle, void (^action)(void))
 {
-	if (gConfirm) return; NSRect sf = NSScreen.mainScreen.frame; CGFloat W = 440, H = 150;
+	FCDebug(@"confirm panel: opening (have one: %d)", gConfirm != nil); if (gConfirm) return; @try { FCConfirmPanelBuild(message, info, okTitle, action); } @catch (id e) { FCDebug(@"confirm panel: %@", e); gConfirm = nil; }
+}
+static void FCConfirmPanelBuild(NSString *message, NSString *info, NSString *okTitle, void (^action)(void))
+{
+	NSRect sf = NSScreen.mainScreen.frame; CGFloat W = 440, H = 150;
 	NSWindow *w = [[NSWindow alloc] initWithContentRect: NSMakeRect(round((sf.size.width - W) / 2), round(sf.size.height * 0.55), W, H) styleMask: NSWindowStyleMaskTitled backing: NSBackingStoreBuffered defer: NO];
 	w.releasedWhenClosed = NO; w.level = 3; w.title = @"";
 	FCConfirmController *c = [FCConfirmController new]; c->window = w; c->action = [action copy]; gConfirm = c;
-	NSTextField *m = [[NSTextField alloc] initWithFrame: NSMakeRect(88, H - 60, W - 108, 36)]; m.stringValue = message; m.font = [NSFont systemFontOfSize: 13 weight: NSFontWeightSemibold]; m.bordered = NO; m.drawsBackground = NO; m.editable = NO; [w.contentView addSubview: m];
-	NSTextField *t = [[NSTextField alloc] initWithFrame: NSMakeRect(88, H - 96, W - 108, 32)]; t.stringValue = info ?: @""; t.font = [NSFont systemFontOfSize: 11]; t.bordered = NO; t.drawsBackground = NO; t.editable = NO; [w.contentView addSubview: t];
-	NSButton *ok = [NSButton buttonWithTitle: okTitle target: c action: @selector(ok:)]; ok.frame = NSMakeRect(W - 120, 16, 100, 28); [ok setValue: @"\r" forKey: @"keyEquivalent"]; [w.contentView addSubview: ok];
-	NSButton *no = [NSButton buttonWithTitle: @"Cancel" target: c action: @selector(cancel:)]; no.frame = NSMakeRect(W - 228, 16, 100, 28); [no setValue: @"\033" forKey: @"keyEquivalent"]; [w.contentView addSubview: no];
+	NSTextField *m = [[NSTextField alloc] initWithFrame: NSMakeRect(88, H - 60, W - 108, 36)]; m.stringValue = [NSString stringWithFormat: @"%@", message ?: @""]; m.font = [NSFont systemFontOfSize: 13 weight: NSFontWeightSemibold]; m.bordered = NO; m.drawsBackground = NO; m.editable = NO; [w.contentView addSubview: m];
+	NSTextField *t = [[NSTextField alloc] initWithFrame: NSMakeRect(88, H - 96, W - 108, 32)]; t.stringValue = [NSString stringWithFormat: @"%@", info ?: @""]; t.font = [NSFont systemFontOfSize: 11]; t.bordered = NO; t.drawsBackground = NO; t.editable = NO; [w.contentView addSubview: t];
+	NSButton *ok = [NSButton buttonWithTitle: okTitle target: c action: @selector(ok:)]; ok.frame = NSMakeRect(W - 120, 16, 100, 28); @try { [ok setValue: @"\r" forKey: @"keyEquivalent"]; } @catch (id e) { FCDebug(@"confirm panel: keyEquivalent: %@", e); } [w.contentView addSubview: ok];
+	NSButton *no = [NSButton buttonWithTitle: @"Cancel" target: c action: @selector(cancel:)]; no.frame = NSMakeRect(W - 228, 16, 100, 28); @try { [no setValue: @"\033" forKey: @"keyEquivalent"]; } @catch (id e) { } [w.contentView addSubview: no];
 	[NSApp activateIgnoringOtherApps: YES]; [w makeKeyAndOrderFront: nil]; FCDebug(@"confirm panel: frame %@ visible %d key %d", NSStringFromRect(w.frame), w.isVisible, w.isKeyWindow);
 }
