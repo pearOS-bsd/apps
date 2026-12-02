@@ -123,7 +123,7 @@ static NSArray *ViewCodes(void) { return @[ @"icnv", @"Nlsv", @"clmv", @"glyv" ]
 - (CGFloat)paneWidth
 {
 	if (viewMode == 3) return 240;
-	if (viewMode == 2) { NSArray *s = [content selectedPaths]; if (s.count == 1 && !FCPathIsFolderLike(s[0])) return 236; }
+	if (viewMode == 2) { NSArray *s = [content selectedPaths]; if (s.count == 1 && !FCPathIsFolderLike(s[0])) return 240; }
 	return 0;
 }
 - (void)relayout

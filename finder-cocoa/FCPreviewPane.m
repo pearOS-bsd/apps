@@ -40,7 +40,7 @@ static NSDictionary *Attr(CGFloat size, NSFontWeight w, NSColor *c, NSLineBreakM
 }
 - (void)drawRect:(NSRect)dirty
 {
-	CGFloat W = NSWidth(self.bounds), x0 = gallery ? 9 : 13, top = gallery ? 24 : 9, y = top; moreRect = NSZeroRect;
+	CGFloat W = NSWidth(self.bounds), x0 = gallery ? 9 : 10, top = gallery ? 24 : 9, y = top; moreRect = NSZeroRect;
 	if (!path) { if (kindLine.length) [kindLine drawWithRect: NSMakeRect(x0, y + 40, W - 2 * x0, 18) options: NSStringDrawingUsesLineFragmentOrigin attributes: Attr(13, NSFontWeightRegular, NSColor.secondaryLabelColor, NSLineBreakByWordWrapping, NSTextAlignmentCenter)]; return; }
 	NSString *name = entry->name; NSColor *sec = NSColor.secondaryLabelColor;
 	if (gallery) {
@@ -49,26 +49,27 @@ static NSDictionary *Attr(CGFloat size, NSFontWeight w, NSColor *c, NSLineBreakM
 		[kindLine drawWithRect: NSMakeRect(x0 + 57, y + 24, W - x0 - 57 - 8, 18) options: NSStringDrawingUsesLineFragmentOrigin attributes: Attr(13, NSFontWeightRegular, sec, NSLineBreakByTruncatingTail, NSTextAlignmentLeft)];
 		y += 72;
 	} else {
-		NSRect box = NSMakeRect(x0, y, W - 2 * x0 - 3, 230); [NSColor.controlBackgroundColor setFill]; [[NSBezierPath bezierPathWithRoundedRect: box xRadius: 6 yRadius: 6] fill]; [[NSColor.separatorColor colorWithAlphaComponent: 0.5] setStroke]; [[NSBezierPath bezierPathWithRoundedRect: box xRadius: 6 yRadius: 6] stroke];
+		NSRect box = NSMakeRect(x0, y, W - x0 - 27, 231); [NSColor.controlBackgroundColor setFill]; [[NSBezierPath bezierPathWithRoundedRect: box xRadius: 6 yRadius: 6] fill]; [[NSColor.separatorColor colorWithAlphaComponent: 0.5] setStroke]; [[NSBezierPath bezierPathWithRoundedRect: box xRadius: 6 yRadius: 6] stroke];
 		if (textPreview && !entry->thumb) [textPreview drawWithRect: NSInsetRect(box, 8, 8) options: NSStringDrawingUsesLineFragmentOrigin attributes: Attr(11, NSFontWeightRegular, NSColor.labelColor, NSLineBreakByWordWrapping, NSTextAlignmentLeft)];
 		else [self drawIcon: entry->icon in: NSInsetRect(box, 14, 14)];
-		y = NSMaxY(box) + 28; [name drawWithRect: NSMakeRect(x0, y - 9, W - 2 * x0, 18) options: NSStringDrawingUsesLineFragmentOrigin attributes: Attr(14, NSFontWeightMedium, NSColor.labelColor, NSLineBreakByTruncatingMiddle, NSTextAlignmentLeft)];
-		y += 22; [kindLine drawWithRect: NSMakeRect(x0, y - 9, W - 2 * x0, 18) options: NSStringDrawingUsesLineFragmentOrigin attributes: Attr(13, NSFontWeightRegular, sec, NSLineBreakByTruncatingTail, NSTextAlignmentLeft)];
-		y += 12;
+		y = NSMaxY(box) + 36; [name drawWithRect: NSMakeRect(x0, y - 9, W - 2 * x0, 18) options: NSStringDrawingUsesLineFragmentOrigin attributes: Attr(14, NSFontWeightMedium, NSColor.labelColor, NSLineBreakByTruncatingMiddle, NSTextAlignmentLeft)];
+		y += 21; [kindLine drawWithRect: NSMakeRect(x0, y - 9, W - 2 * x0, 18) options: NSStringDrawingUsesLineFragmentOrigin attributes: Attr(13, NSFontWeightRegular, sec, NSLineBreakByTruncatingTail, NSTextAlignmentLeft)];
+		y += 15;
 	}
 	/* Information */
 	[@"Information" drawWithRect: NSMakeRect(x0, y + 8, W - 2 * x0, 18) options: NSStringDrawingUsesLineFragmentOrigin attributes: Attr(13, NSFontWeightSemibold, NSColor.labelColor, NSLineBreakByTruncatingTail, NSTextAlignmentLeft)];
-	y += 26; NSDictionary *la = Attr(11, NSFontWeightRegular, sec, NSLineBreakByTruncatingTail, NSTextAlignmentLeft), *va = Attr(11, NSFontWeightSemibold, NSColor.labelColor, NSLineBreakByTruncatingTail, NSTextAlignmentRight);
+	y += 26; NSDictionary *la = Attr(11, NSFontWeightMedium, sec, NSLineBreakByTruncatingTail, NSTextAlignmentLeft), *va = Attr(11, NSFontWeightSemibold, NSColor.labelColor, NSLineBreakByTruncatingTail, NSTextAlignmentRight);
+	BOOL first = YES; y -= 4;
 	for (NSArray *r in rows) {
-		[[NSColor.separatorColor colorWithAlphaComponent: 0.6] setFill]; NSRectFill(NSMakeRect(x0, y, W - 2 * x0, 1)); y += 4;
-		[r[0] drawWithRect: NSMakeRect(x0, y + 1, 80, 16) options: NSStringDrawingUsesLineFragmentOrigin attributes: la]; [r[1] drawWithRect: NSMakeRect(x0 + 70, y + 1, W - 2 * x0 - 70 - (gallery ? 8 : 0), 16) options: NSStringDrawingUsesLineFragmentOrigin attributes: va]; y += 19;
+		if (!first) { [[NSColor.separatorColor colorWithAlphaComponent: 0.6] setFill]; NSRectFill(NSMakeRect(x0, y + 1, W - 2 * x0 - (gallery ? 0 : 27), 1)); } first = NO; y += 3;
+		[r[0] drawWithRect: NSMakeRect(x0, y + 1, 80, 16) options: NSStringDrawingUsesLineFragmentOrigin attributes: la]; [r[1] drawWithRect: NSMakeRect(x0 + 70, y + 1, W - 2 * x0 - 70 - (gallery ? 8 : 27), 16) options: NSStringDrawingUsesLineFragmentOrigin attributes: va]; y += 20;
 	}
 	if (gallery) {
 		y += 18; [@"Tags" drawWithRect: NSMakeRect(x0, y, W - 2 * x0, 18) options: NSStringDrawingUsesLineFragmentOrigin attributes: Attr(13, NSFontWeightSemibold, NSColor.labelColor, NSLineBreakByTruncatingTail, NSTextAlignmentLeft)];
 		y += 20; [@"Add Tags..." drawWithRect: NSMakeRect(x0, y, W - 2 * x0, 18) options: NSStringDrawingUsesLineFragmentOrigin attributes: Attr(13, NSFontWeightRegular, NSColor.tertiaryLabelColor, NSLineBreakByTruncatingTail, NSTextAlignmentLeft)];
 	}
 	/* More... (a circle with an ellipsis over the label), at the bottom */
-	CGFloat my = MAX(y + 30, NSHeight(self.bounds) - 66); NSRect c = NSMakeRect(W / 2 - 8, my, 16, 16); moreRect = NSMakeRect(W / 2 - 34, my - 4, 68, 46);
+	CGFloat my = MAX(y + 30, NSHeight(self.bounds) - 76); [[NSColor.separatorColor colorWithAlphaComponent: 0.6] setFill]; NSRectFill(NSMakeRect(0, my - 17, W, 1)); NSRect c = NSMakeRect(W / 2 - 8, my, 16, 16); moreRect = NSMakeRect(W / 2 - 34, my - 4, 68, 46);
 	[sec setStroke]; NSBezierPath *o = [NSBezierPath bezierPathWithOvalInRect: c]; o.lineWidth = 1; [o stroke]; [sec setFill];
 	for (int i = -1; i <= 1; i++) [[NSBezierPath bezierPathWithOvalInRect: NSMakeRect(NSMidX(c) - 1 + i * 4, NSMidY(c) - 1, 2, 2)] fill];
 	[@"More..." drawWithRect: NSMakeRect(0, my + 22, W, 16) options: NSStringDrawingUsesLineFragmentOrigin attributes: Attr(11, NSFontWeightRegular, sec, NSLineBreakByTruncatingTail, NSTextAlignmentCenter)];
