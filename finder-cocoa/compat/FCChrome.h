@@ -54,7 +54,7 @@ typedef NS_ENUM(NSInteger, NSTableViewSelectionHighlightStyle) { NSTableViewSele
 @interface NSTextField (FCChromeText) @property (strong) NSColor *backgroundColor; @property NSInteger maximumNumberOfLines; @property (getter=isSelectable) BOOL selectable; @property NSLineBreakMode lineBreakMode; @property BOOL usesSingleLineMode; @property (copy) NSString *placeholderString;
 + (instancetype)labelWithString:(NSString *)s; @end
 @interface NSImageView (FCChromeImage) @property NSInteger imageScaling; @property (strong) NSColor *contentTintColor; @end
-@interface NSView (FCChromeView) @property (readonly) NSEdgeInsets safeAreaInsets; @property (readonly) NSRect safeAreaRect; @property BOOL wantsLayer; - (void)setNeedsLayout:(BOOL)b; - (NSView *)hitTest:(NSPoint)p; - (void)updateTrackingAreas; @end
+@interface NSView (FCChromeView) @property (readonly) NSEdgeInsets safeAreaInsets; @property (readonly) NSRect safeAreaRect; @property BOOL wantsLayer; @property (readonly) id layer; - (void)setNeedsLayout:(BOOL)b; - (NSView *)hitTest:(NSPoint)p; - (void)updateTrackingAreas; @end
 
 /* toolbar */
 extern NSString *const NSToolbarSpaceItemIdentifier, *const NSToolbarSidebarTrackingSeparatorItemIdentifier, *const NSToolbarToggleSidebarItemIdentifier;

@@ -27,10 +27,10 @@ static BOOL Pref(NSString *k, BOOL d) { id v = CFBridgingRelease(CFPreferencesCo
 static void SetPref(NSString *k, BOOL on) { CFPreferencesSetAppValue((__bridge CFStringRef)k, on ? kCFBooleanTrue : kCFBooleanFalse, CFSTR("com.apple.finder")); CFPreferencesAppSynchronize(CFSTR("com.apple.finder")); }
 
 @implementation FCBrowser
-{ NSWindow *window; NSString *folder; NSMutableArray<NSString *> *back, *forward; NSToolbarItemGroup *navGroup, *viewGroup; NSView<FCFolderContent> *content; NSTextField *status; NSSlider *sizeSlider; NSSearchField *searchField; NSView *pathBar; BOOL statusShown, pathShown; FCBrowserContainer *container; FCSidebarController *sidebarVC; NSSplitViewItem *sidebarItem; FCPreviewPane *pane; NSInteger viewMode; dispatch_source_t watch; }
+{ NSWindow *window; NSString *folder; NSMutableArray<NSString *> *back, *forward; NSToolbarItemGroup *navGroup, *viewGroup; NSView<FCFolderContent> *content; NSTextField *status; NSSlider *sizeSlider; NSSearchField *searchField; NSView *pathBar; BOOL statusShown, pathShown; FCBrowserContainer *container; FCSidebarController *sidebarVC; NSSplitViewItem *sidebarItem; FCPreviewPane *pane; NSView *manualRoot, *manualSide; NSInteger viewMode; dispatch_source_t watch; }
 @synthesize window = window, folder = folder;
 
-/* a test aid like /tmp/finder-open: /tmp/finder-do holds one command per line for the front window: "select NAME", "info NAME" (Get Info), "settings", "statusbar", "pathbar", "sidebar", "mode N", "size N" (icon size) */
+/* a test aid like /tmp/finder-open: /tmp/finder-do holds one command per line for the front window: "select NAME", "info NAME" (Get Info), "settings", "statusbar", "pathbar", "sidebar", "mode N", "size N" (icon size), "frame X Y W H" (top left origin), "dark" */
 extern void FCShowGetInfo(NSString *path); extern void FCShowSettings(void);
 static void FCTestAid(void)
 {
@@ -39,6 +39,8 @@ static void FCTestAid(void)
 		NSRange sp = [l rangeOfString: @" "]; NSString *cmd = sp.length ? [l substringToIndex: sp.location] : l, *arg = sp.length ? [l substringFromIndex: sp.location + 1] : @"";
 		if ([cmd isEqualToString: @"select"]) [b selectPaths: @[ [b.folder stringByAppendingPathComponent: arg] ]]; else if ([cmd isEqualToString: @"info"]) FCShowGetInfo([b.folder stringByAppendingPathComponent: arg]);
 		else if ([cmd isEqualToString: @"settings"]) FCShowSettings(); else if ([cmd isEqualToString: @"statusbar"]) [b toggleStatusBar]; else if ([cmd isEqualToString: @"pathbar"]) [b togglePathBar]; else if ([cmd isEqualToString: @"sidebar"]) [b toggleSidebar];
+		else if ([cmd isEqualToString: @"frame"]) { NSArray *a = [arg componentsSeparatedByString: @" "]; if (a.count == 4) { NSRect sf = NSScreen.mainScreen.frame; [b.window setFrame: NSMakeRect([a[0] doubleValue], sf.size.height - [a[1] doubleValue] - [a[3] doubleValue], [a[2] doubleValue], [a[3] doubleValue]) display: YES]; } }
+		else if ([cmd isEqualToString: @"dark"]) { id ap = [NSClassFromString(@"NSAppearance") performSelector: NSSelectorFromString(@"appearanceNamed:") withObject: @"NSAppearanceNameDarkAqua"]; [NSApp setValue: ap forKey: @"appearance"]; }
 		else if ([cmd isEqualToString: @"mode"]) [b setViewMode: arg.integerValue]; else if ([cmd isEqualToString: @"size"]) [b setIconSize: arg.doubleValue];
 	}
 }
@@ -71,8 +73,13 @@ extern NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey);
 	[container addSubview: content]; [container addSubview: status]; [container addSubview: sizeSlider];
 	sidebarVC = [FCSidebarController new]; sidebarVC.owner = self; NSViewController *contentVC = [NSViewController new]; contentVC.view = container;
 	sidebarItem = [NSSplitViewItem sidebarWithViewController: sidebarVC]; sidebarItem.minimumThickness = 150; sidebarItem.maximumThickness = 350; sidebarItem.canCollapse = YES;
+	if (access("/tmp/finder-nosplit", F_OK) == 0) {      /* a test aid: the same window without the split view controller (the sidebar is a rounded material view inset 8 pt), to compare what AppKit does on pearOS */
+		NSView *root = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 920, 436)]; root.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; manualRoot = root;
+		NSVisualEffectView *ve = [[NSVisualEffectView alloc] initWithFrame: NSMakeRect(8, 8, 192, 420)]; ve.material = NSVisualEffectMaterialSidebar; ve.blendingMode = NSVisualEffectBlendingModeBehindWindow; ve.state = NSVisualEffectStateFollowsWindowActiveState; ve.autoresizingMask = NSViewHeightSizable; ve.wantsLayer = YES; [ve.layer setValue: @18 forKey: @"cornerRadius"]; [ve.layer setValue: @YES forKey: @"masksToBounds"];
+		sidebarVC.view.frame = ve.bounds; sidebarVC.view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [ve addSubview: sidebarVC.view]; manualSide = ve; [root addSubview: ve]; container.frame = NSMakeRect(200, 0, 720, 436); [root addSubview: container]; window.contentView = root; [window setFrame: fr display: NO];
+	} else {
 	NSSplitViewController *split = [NSSplitViewController new]; [split addSplitViewItem: sidebarItem]; [split addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: contentVC]];
-	window.contentViewController = split; [window setFrame: fr display: NO];
+	window.contentViewController = split; [window setFrame: fr display: NO]; }
 	if (pathShown) { pathBar = [[FCPathBar alloc] initWithFrame: NSMakeRect(0, 0, 720, 24)]; pathBar.autoresizingMask = NSViewWidthSizable; [container addSubview: pathBar]; }
 }
 
@@ -83,7 +90,7 @@ static NSArray *ViewCodes(void) { return @[ @"icnv", @"Nlsv", @"clmv", @"glyv" ]
 {
 	if (!folder.length || [folder isEqualToString: @"/"]) return; FCDSStore *ds = [FCDSStore storeForFolder: folder]; [ds setValue: ViewCodes()[viewMode] type: @"type" forName: @"." sid: @"vstl"];
 	NSRect f = window.frame; NSRect sf = NSScreen.mainScreen.frame; NSMutableDictionary *bw = [ds plistForName: @"." sid: @"bwsp"] ?: [NSMutableDictionary dictionary];
-	bw[@"WindowBounds"] = [NSString stringWithFormat: @"{{%d, %d}, {%d, %d}}", (int)f.origin.x, (int)(sf.size.height - NSMaxY(f)), (int)f.size.width, (int)f.size.height]; bw[@"ShowSidebar"] = @(!sidebarItem.collapsed); bw[@"ShowStatusBar"] = @(statusShown); bw[@"ShowPathbar"] = @(pathShown); bw[@"ShowToolbar"] = @YES; [ds setPlist: bw forName: @"." sid: @"bwsp"]; [ds write];
+	bw[@"WindowBounds"] = [NSString stringWithFormat: @"{{%d, %d}, {%d, %d}}", (int)f.origin.x, (int)(sf.size.height - NSMaxY(f)), (int)f.size.width, (int)f.size.height]; bw[@"ShowSidebar"] = @([self sidebarIsShown]); bw[@"ShowStatusBar"] = @(statusShown); bw[@"ShowPathbar"] = @(pathShown); bw[@"ShowToolbar"] = @YES; [ds setPlist: bw forName: @"." sid: @"bwsp"]; [ds write];
 }
 - (void)navigateTo:(NSString *)path history:(BOOL)push
 {
@@ -109,9 +116,9 @@ static NSArray *ViewCodes(void) { return @[ @"icnv", @"Nlsv", @"clmv", @"glyv" ]
 - (void)searchChanged:(NSSearchField *)f { [self setSearch: f.stringValue]; }
 - (NSInteger)viewMode { return viewMode; }
 - (void)toggleStatusBar { statusShown = !statusShown; SetPref(@"ShowStatusBar", statusShown); status.hidden = !statusShown; sizeSlider.hidden = !statusShown; [self relayout]; }
-- (void)toggleSidebar { sidebarItem.collapsed = !sidebarItem.collapsed; }
+- (void)toggleSidebar { if (manualRoot) { manualSide.hidden = !manualSide.hidden; NSRect b = manualRoot.bounds; CGFloat sw = manualSide.hidden ? 0 : 200; container.frame = NSMakeRect(sw, 0, NSWidth(b) - sw, NSHeight(b)); return; } sidebarItem.collapsed = !sidebarItem.collapsed; }
 - (void)togglePathBar { pathShown = !pathShown; SetPref(@"ShowPathbar", pathShown); if (pathShown && !pathBar) { pathBar = [[FCPathBar alloc] initWithFrame: NSMakeRect(0, 0, 720, 24)]; pathBar.autoresizingMask = NSViewWidthSizable; [container addSubview: pathBar]; } pathBar.hidden = !pathShown; [(FCPathBar *)pathBar setFolder: folder owner: self]; [self relayout]; }
-- (BOOL)statusBarShown { return statusShown; } - (BOOL)pathBarShown { return pathShown; } - (BOOL)sidebarIsShown { return !sidebarItem.collapsed; }
+- (BOOL)statusBarShown { return statusShown; } - (BOOL)pathBarShown { return pathShown; } - (BOOL)sidebarIsShown { return manualRoot ? !manualSide.hidden : !sidebarItem.collapsed; }
 /* the width of the preview pane: the gallery's inspector always, the column view's preview while one file is selected */
 - (CGFloat)paneWidth
 {
