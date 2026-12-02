@@ -52,7 +52,12 @@ static FCController *gShared;
 	for (NSString *cand in ([text containsObject: ext] ? @[ @"/Applications/TextEdit.app", @"/System/Applications/TextEdit.app" ] : [pic containsObject: ext] ? @[ @"/Applications/Preview.app", @"/System/Applications/Preview.app" ] : @[])) if ([fm fileExistsAtPath: cand]) { app = cand; break; }
 	Class Cfg = NSClassFromString(@"NSWorkspaceOpenConfiguration"); if (!app || !Cfg) return;
 	id cfg = [Cfg performSelector: NSSelectorFromString(@"configuration")]; [cfg setValue: @[ path ] forKey: @"arguments"]; NSURL *au = [NSURL fileURLWithPath: app];
-	((void (*)(id, SEL, id, id, id))objc_msgSend)([NSWorkspace sharedWorkspace], NSSelectorFromString(@"openApplicationAtURL:configuration:completionHandler:"), au, cfg, ^(id running, NSError *err) { FCDebug(@"openPath %@: launched %@ with the file as argument: %@ %@", path, app, running, err); });
+	((void (*)(id, SEL, id, id, id))objc_msgSend)([NSWorkspace sharedWorkspace], NSSelectorFromString(@"openApplicationAtURL:configuration:completionHandler:"), au, cfg, ^(id running, NSError *err) {
+		FCDebug(@"openPath %@: launched %@ with the file as argument: %@ %@", path, app, running, err); if (running) return;
+		/* Launch Services answered -600 (procNotFound) and started nothing: the application's own executable is started with the file */
+		NSBundle *b = [NSBundle bundleWithPath: app]; NSString *exe = b.executablePath; if (!exe.length) return;
+		NSTask *t = [NSTask new]; t.launchPath = exe; t.arguments = @[ path ]; @try { [t launch]; } @catch (id e) { FCDebug(@"openPath: launching %@ failed: %@", exe, e); } FCDebug(@"openPath %@: started %@ directly", path, exe);
+	});
 }
 
 /* while a text field is being edited (search field, rename field) the Edit menu's Select All / Cut / Copy / Paste belong to its field editor: the menu items have the controller as explicit target, so they have to be handed on */
