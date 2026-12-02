@@ -8,7 +8,7 @@
 @interface FCFlipped : NSView @end
 @implementation FCFlipped - (BOOL)isFlipped { return YES; } @end
 static NSMutableDictionary *gInfo;
-static const CGFloat kWidth = 265, kMargin = 14, kSection = 22;
+static const CGFloat kWidth = 265, kMargin = 14, kSection = 20;      /* measured on the real Get Info: 265 wide, section headers 20, label column ending at 67, values from 72 */
 extern NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey);
 
 static NSTextField *Text(NSString *s, CGFloat size, NSFontWeight w, NSColor *c, NSTextAlignment al)
@@ -63,9 +63,9 @@ static BOOL PaneOpen(NSString *key, BOOL def)
 /* label / value rows: the labels right aligned in a 70 wide column, the values after it (11 pt) */
 - (NSView *)rows:(NSArray<NSArray *> *)rows
 {
-	NSView *v = [[FCFlipped alloc] initWithFrame: NSZeroRect]; CGFloat y = 4, lw = 64, vx = kMargin + lw + 6, vw = kWidth - vx - kMargin;
+	NSView *v = [[FCFlipped alloc] initWithFrame: NSZeroRect]; CGFloat y = 4, lw = 67, vx = 72, vw = kWidth - vx - kMargin;
 	for (NSArray *r in rows) {
-		NSSize s = Fit(r[1], 11, NSFontWeightRegular, vw); NSTextField *l = Text(r[0], 11, NSFontWeightRegular, NSColor.secondaryLabelColor, NSTextAlignmentRight); l.frame = NSMakeRect(kMargin - 8, y, lw + 8, 15); [v addSubview: l];
+		NSSize s = Fit(r[1], 11, NSFontWeightRegular, vw); NSTextField *l = Text(r[0], 11, NSFontWeightRegular, NSColor.secondaryLabelColor, NSTextAlignmentRight); l.frame = NSMakeRect(0, y, lw, 15); [v addSubview: l];
 		NSTextField *t = Text(r[1], 11, NSFontWeightRegular, NSColor.labelColor, NSTextAlignmentLeft); t.frame = NSMakeRect(vx, y, vw, s.height); [v addSubview: t]; y += MAX(14, s.height) + 1;
 	}
 	v.frame = NSMakeRect(0, 0, kWidth, y + 6); return v;
@@ -76,7 +76,7 @@ static BOOL PaneOpen(NSString *key, BOOL def)
 }
 - (NSView *)checkbox:(NSString *)t on:(BOOL)on at:(CGFloat)y inView:(NSView *)v
 {
-	NSButton *b = [NSButton checkboxWithTitle: t target: nil action: NULL]; b.frame = NSMakeRect(kMargin + 50, y, 180, 18); b.state = on ? NSControlStateValueOn : NSControlStateValueOff; [v addSubview: b]; return b;
+	NSButton *b = [NSButton checkboxWithTitle: t target: nil action: NULL]; b.frame = NSMakeRect(55, y, 180, 18); b.state = on ? NSControlStateValueOn : NSControlStateValueOff; [v addSubview: b]; return b;
 }
 
 - (void)build
@@ -90,12 +90,12 @@ static BOOL PaneOpen(NSString *key, BOOL def)
 	scroll = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, kWidth, 700)]; scroll.hasVerticalScroller = YES; scroll.drawsBackground = NO; scroll.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
 	doc = [[FCFlipped alloc] initWithFrame: NSMakeRect(0, 0, kWidth, 700)]; doc.autoresizingMask = NSViewWidthSizable; scroll.documentView = doc; window.contentView = scroll;
 	/* header: icon, name, "Modified: Today, 04:03", size at the right, then the tags field */
-	header = [[FCFlipped alloc] initWithFrame: NSMakeRect(0, 0, kWidth, 78)]; icon = [[NSImageView alloc] initWithFrame: NSMakeRect(kMargin, 10, 32, 40)]; [header addSubview: icon];
+	header = [[FCFlipped alloc] initWithFrame: NSMakeRect(0, 0, kWidth, 86)]; icon = [[NSImageView alloc] initWithFrame: NSMakeRect(kMargin + 2, 10, 24, 32)]; [header addSubview: icon];
 	__weak FCInfoController *w = self; [entry loadIconPixels: 64 changed: ^{ FCInfoController *s = w; if (s) { s->icon.image = s->entry->icon; s->previewIcon.image = s->entry->icon; } }];
-	NSTextField *nm = Text(path.lastPathComponent, 13, NSFontWeightSemibold, nil, NSTextAlignmentLeft); nm.lineBreakMode = NSLineBreakByTruncatingMiddle; nm.frame = NSMakeRect(kMargin + 40, 10, kWidth - kMargin * 2 - 40 - 60, 17); [header addSubview: nm];
+	NSTextField *nm = Text(path.lastPathComponent, 13, NSFontWeightSemibold, nil, NSTextAlignmentLeft); nm.lineBreakMode = NSLineBreakByTruncatingMiddle; nm.frame = NSMakeRect(49, 10, kWidth - kMargin * 2 - 40 - 60, 17); [header addSubview: nm];
 	NSTextField *sz = Text(FCByteString(size), 13, NSFontWeightMedium, nil, NSTextAlignmentRight); sz.frame = NSMakeRect(kWidth - kMargin - 70, 10, 70, 17); [header addSubview: sz];
-	NSTextField *md = Text([NSString stringWithFormat: @"Modified: %@", FCRelativeDateString(entry->modified)], 11, NSFontWeightRegular, NSColor.secondaryLabelColor, NSTextAlignmentLeft); md.frame = NSMakeRect(kMargin + 40, 29, kWidth - kMargin * 2 - 40, 15); [header addSubview: md];
-	NSTextField *tags = Text(@"Add Tags...", 11, NSFontWeightRegular, NSColor.tertiaryLabelColor, NSTextAlignmentLeft); tags.frame = NSMakeRect(kMargin, 54, kWidth - 2 * kMargin, 20); tags.editable = YES; tags.bordered = YES; [header addSubview: tags]; [doc addSubview: header];
+	NSTextField *md = Text([NSString stringWithFormat: @"Modified: %@", FCRelativeDateString(entry->modified)], 11, NSFontWeightRegular, NSColor.secondaryLabelColor, NSTextAlignmentLeft); md.frame = NSMakeRect(49, 29, kWidth - 49 - kMargin, 15); [header addSubview: md];
+	NSTextField *tags = Text(@"Add Tags...", 11, NSFontWeightRegular, NSColor.tertiaryLabelColor, NSTextAlignmentLeft); tags.frame = NSMakeRect(4, 50, kWidth - 8, 30); tags.editable = YES; tags.bordered = YES; [header addSubview: tags]; [doc addSubview: header];
 	sections = [NSMutableArray array];
 	void (^add)(NSString *, NSString *, BOOL, NSView *) = ^(NSString *key, NSString *title, BOOL def, NSView *body) {
 		FCInfoSection *s = [[FCInfoSection alloc] initWithFrame: NSMakeRect(0, 0, kWidth, kSection)]; s->key = key; s->title = title; s->open = PaneOpen(key, def); s->body = body; s->bodyHeight = NSHeight(body.frame); s->owner = self; [s addSubview: body]; [doc addSubview: s]; [sections addObject: s];
@@ -117,7 +117,7 @@ static BOOL PaneOpen(NSString *key, BOOL def)
 	NSString *appName = nil; if (!folder) { NSURL *u = [[NSWorkspace sharedWorkspace] URLForApplicationToOpenURL: [NSURL fileURLWithPath: path]]; appName = u.lastPathComponent.stringByDeletingPathExtension; }
 	NSView *ow = [self rows: @[ @[ @"", appName.length ? appName : @"None" ] ]]; add(@"OpenWith", @"Open with", NO, ow);
 	/* Preview */
-	NSView *pv = [[FCFlipped alloc] initWithFrame: NSMakeRect(0, 0, kWidth, 232)]; previewIcon = [[NSImageView alloc] initWithFrame: NSMakeRect(kMargin + 10, 10, kWidth - 2 * kMargin - 20, 200)]; previewIcon.image = entry->icon; [pv addSubview: previewIcon]; add(@"Preview", @"Preview", YES, pv);
+	NSView *pv = [[FCFlipped alloc] initWithFrame: NSMakeRect(0, 0, kWidth, 232)]; previewIcon = [[NSImageView alloc] initWithFrame: NSMakeRect(16, 10, 216, 200)]; previewIcon.image = entry->icon; [pv addSubview: previewIcon]; add(@"Preview", @"Preview", YES, pv);
 	/* Sharing & Permissions */
 	struct passwd *pw = getpwuid(sb.st_uid); struct group *gr = getgrgid(sb.st_gid); NSMutableArray *pr = [NSMutableArray array];
 	[pr addObject: @[ @"You can", (sb.st_mode & 0200) ? @"read and write" : (sb.st_mode & 0400) ? @"read only" : @"not read or write" ]];
