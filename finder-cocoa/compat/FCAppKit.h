@@ -155,7 +155,7 @@ typedef NS_ENUM(NSUInteger, NSBrowserColumnResizingType) { NSBrowserNoColumnResi
 - (id)rootItemForBrowser:(NSBrowser *)b; - (NSInteger)browser:(NSBrowser *)b numberOfChildrenOfItem:(id)i; - (id)browser:(NSBrowser *)b child:(NSInteger)ix ofItem:(id)i; - (BOOL)browser:(NSBrowser *)b isLeafItem:(id)i; - (id)browser:(NSBrowser *)b objectValueForItem:(id)i; - (void)browserSelectionDidChange:(NSBrowser *)b;
 @end
 @interface NSBrowser : NSControl
-@property (assign) id<NSBrowserDelegate> delegate; @property BOOL allowsMultipleSelection, hasHorizontalScroller; @property SEL doubleAction; @property (copy) NSArray<NSIndexPath *> *selectionIndexPaths;
+@property (assign) id<NSBrowserDelegate> delegate; @property BOOL allowsMultipleSelection, hasHorizontalScroller; @property SEL doubleAction; @property (copy) NSArray<NSIndexPath *> *selectionIndexPaths; @property NSBrowserColumnResizingType columnResizingType; @property CGFloat defaultColumnWidth; @property BOOL separatesColumns; @property (readonly) NSInteger lastColumn;
 - (void)loadColumnZero; - (void)reloadColumn:(NSInteger)c; - (id)itemAtIndexPath:(NSIndexPath *)p; - (NSIndexSet *)selectedRowIndexesInColumn:(NSInteger)c;
 @end
 @interface NSControl (FCLineBreak) @property NSLineBreakMode lineBreakMode; @end

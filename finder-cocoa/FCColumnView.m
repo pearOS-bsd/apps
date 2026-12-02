@@ -5,6 +5,8 @@
 @interface FCColumnContent () <NSBrowserDelegate>
 @end
 
+/* the Finder's column view shows the columns that have a folder selected in the one before and nothing after them; NSBrowser shows empty columns to fill its width, so the browser is as wide as its filled columns (a default column width, no resizing) and the rest of the view stays the window's white */
+static const CGFloat kColumnW = 200;
 @implementation FCColumnContent
 { NSBrowser *browser; NSString *folder; NSMutableDictionary<NSString *, NSArray *> *kids; NSMutableDictionary<NSString *, NSImage *> *icons; }
 @synthesize owner;
@@ -12,12 +14,14 @@
 {
 	if ((self = [super initWithFrame: f])) {
 		kids = [NSMutableDictionary dictionary]; icons = [NSMutableDictionary dictionary];
-		browser = [[NSBrowser alloc] initWithFrame: NSMakeRect(0, 0, f.size.width, f.size.height)]; browser.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; browser.delegate = self; browser.allowsMultipleSelection = YES; browser.hasHorizontalScroller = YES;
+		browser = [[NSBrowser alloc] initWithFrame: NSMakeRect(0, 0, f.size.width, f.size.height)]; browser.autoresizingMask = NSViewHeightSizable; browser.columnResizingType = NSBrowserNoColumnResizing; browser.defaultColumnWidth = kColumnW; browser.delegate = self; browser.allowsMultipleSelection = YES; browser.hasHorizontalScroller = YES;
 		browser.target = self; browser.doubleAction = @selector(doubleClicked:); [self addSubview: browser]; self.accessibilityLabel = @"column view";
 	}
 	return self;
 }
-- (void)setFolder:(NSString *)path { folder = [path copy]; [kids removeAllObjects]; [browser loadColumnZero]; }
+- (void)fitBrowser { NSInteger n = browser.lastColumn + 1; if (n < 1) n = 1; CGFloat w = MIN(NSWidth(self.bounds), n * kColumnW + 1); if (fabs(NSWidth(browser.frame) - w) > 0.5 || NSHeight(browser.frame) != NSHeight(self.bounds)) browser.frame = NSMakeRect(0, 0, w, NSHeight(self.bounds)); }
+- (void)resizeSubviewsWithOldSize:(NSSize)o { [super resizeSubviewsWithOldSize: o]; [self fitBrowser]; }
+- (void)setFolder:(NSString *)path { folder = [path copy]; [kids removeAllObjects]; [browser loadColumnZero]; [self fitBrowser]; }
 - (void)reload { [kids removeAllObjects]; [browser reloadColumn: 0]; }
 - (NSUInteger)itemCount { NSArray *k = [self childrenOf: [browser selectedRowIndexesInColumn: 0].count ? nil : folder]; return k.count; }
 - (NSArray *)childrenOf:(NSString *)dir
@@ -38,5 +42,5 @@
 - (id)browser:(NSBrowser *)b child:(NSInteger)index ofItem:(id)item { return [self childrenOf: item][index]; }
 - (BOOL)browser:(NSBrowser *)b isLeafItem:(id)item { return !FCPathIsFolderLike(item); }
 - (id)browser:(NSBrowser *)b objectValueForItem:(id)item { return [item lastPathComponent]; }
-- (void)browserSelectionDidChange:(NSBrowser *)b { [owner selectionChanged]; }
+- (void)browserSelectionDidChange:(NSBrowser *)b { [self fitBrowser]; [owner selectionChanged]; }
 @end

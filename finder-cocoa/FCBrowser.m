@@ -104,6 +104,7 @@ static NSArray *ViewCodes(void) { return @[ @"icnv", @"Nlsv", @"clmv", @"glyv" ]
 static void DumpLayer(id layer, int depth)
 {
 	if (!layer) return; NSMutableString *l = [NSMutableString stringWithFormat: @"layers: %*s%@", depth * 2, "", NSStringFromClass([layer class])];
+	id dg = [layer valueForKey: @"delegate"]; if (dg) [l appendFormat: @" view=%@ viewFlipped=%d", NSStringFromClass([dg class]), [dg respondsToSelector: @selector(isFlipped)] ? (int)[dg isFlipped] : -1];	/* the view that owns the layer and its flip: AppKit toggles geometryFlipped so that the layer's flip accumulates down the tree to the view's */
 	for (NSString *k in @[ @"frame", @"bounds", @"position", @"geometryFlipped", @"masksToBounds", @"hidden" ]) @try { [l appendFormat: @" %@=%@", k, [layer valueForKey: k]]; } @catch (id e) {}
 	NSLog(@"%@", l); for (id sub in [layer valueForKey: @"sublayers"] ?: @[]) DumpLayer(sub, depth + 1);
 }
