@@ -1,0 +1,32 @@
+# Finder end-to-end tests
+
+Black-box tests of the Cocoa Finder (`apps/finder-cocoa`) on the pearOS ISO running in the GPU test VM (QEMU, virgl,
+VNC `127.0.0.1:5909` = 1280x800, ssh `-p 2224`).  Input goes in through the VNC server (pointer and keys like a user),
+the result is read from screenshots (OCR, pixel counts) and from the guest file system (ssh).
+
+    ./run-all.sh              # all 15 scenarios, PASS / FAIL per scenario, screenshots in out/<time>/
+    ./run-all.sh 02 06        # some scenarios
+    ./run-all.sh -k 04        # keep the fixture (do not put the original Desktop files back)
+    ./one.sh s06              # one scenario without the bookkeeping (debug)
+
+`run-all.sh` takes `flock /tmp/glvm.lock` (the VM is shared with other work), stops the Notification Center widgets
+(they sit over the icon column), puts a fixture on `~/Desktop` and `~/Documents/e2e`, and restores the Desktop at the end.
+
+Files: `vncctl.py` (RFB client: click, double click, right click, drag, scroll, keys with modifiers, typing, screenshots),
+`lib.sh` (helpers: `try` repeats an action until its condition holds, `PILLS`, `OCRHAS`, `GWAIT`, VM health check),
+`scenarios.sh` (the scenarios), `imgtool.py` (OCR / pixel tools, needs `tesseract` and Pillow), `vmboot.sh` (reboots the
+VM when its window server is wedged), `mon.py` / `ser.py` (QEMU monitor and serial console helpers).
+
+Things learned about the VM (they shape the client):
+
+* Command is the keysym `Super_L`.
+* The VM draws 9-20 frames per second: a click needs the button held for 0.45 s and a key 0.16 s, otherwise the press is lost.
+  A double click needs both presses within 0.5 s (hold 0.22 s).
+* The guest handles input late (up to several seconds) unless pointer events keep arriving: every action is followed by a
+  one-pixel pointer wiggle (`settle`), and every screenshot is preceded by one.
+* Even so some events are lost or late, so checks poll and actions are repeated (`try`); every repeat is written to
+  `lost-input.txt` in the output directory.
+* After a popup menu, a Finder crash or a Finder restart the window server of the VM may stop showing new windows;
+  `vm_ok` / `vm_recover` (`vmboot.sh`) detect and fix it (about 5 minutes).
+
+Results and the bug list: `docs/development/FINDER-E2E.md`.

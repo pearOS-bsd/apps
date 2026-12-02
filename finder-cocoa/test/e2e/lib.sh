@@ -41,9 +41,9 @@ ckx() { d="$1"; shift; CHECKS_TOTAL=$((CHECKS_TOTAL + 1))
 # has TEXT STRING: STRING contains TEXT (case-insensitive)
 has() { local _a; _a=$(printf '%s' "$1" | tr -d ' \n'); printf '%s' "$2" | tr -d ' \n' | grep -qiF -- "$_a"; }
 # ghas TEST...: "test" in the guest (as root), e.g. ghas -e '/Users/alex/Desktop/untitled folder'
-gtest() { g "test $*"; }
+gtest() { local _q; _q=$(printf '%q ' "$@"); g "test $_q"; }
 # gone: a path does not exist in the guest
-gnot() { ! g "test $*"; }
+gnot() { local _q; _q=$(printf '%q ' "$@"); ! g "test $_q"; }
 # desk_path NAME
 DESK=/Users/alex/Desktop; DOCS=/Users/alex/Documents/e2e; TRASH=/Users/alex/.Trash
 
@@ -116,7 +116,7 @@ PILLS() { cur; [ "$(pills "$E2E_OUT/cur.png")" = "$1" ]; }
 # OCRHAS TEXT X Y W H: TEXT is read in the region of a fresh screenshot
 OCRHAS() { local _x="$1"; shift; cur; has "$_x" "$(IT ocr "$E2E_OUT/cur.png" "$@")"; }
 # GWAIT TEST...: the guest "test" succeeds within 8 s
-GWAIT() { local _k=0; while [ $_k -lt 14 ]; do g "test $*" && return 0; V settle 1.2; _k=$((_k + 1)); done; return 1; }
+GWAIT() { local _k=0 _q; _q=$(printf '%q ' "$@"); while [ $_k -lt 14 ]; do g "test $_q" && return 0; V settle 1.2; _k=$((_k + 1)); done; return 1; }
 
 # ---- health of the VM -------------------------------------------------------------------------------------
 # After some actions (a menu of the menu bar or a context menu opened) the window server of the VM stops showing new
