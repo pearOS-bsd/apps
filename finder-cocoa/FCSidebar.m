@@ -43,7 +43,7 @@ void FCSidebarSetShows(NSString *key, BOOL on)
 @implementation FCSidebarCell
 - (void)layout
 {
-	[super layout]; NSRect b = self.bounds; BOOL hasImage = self.imageView.image != nil; CGFloat x = 0;
+	[super layout]; NSRect b = self.bounds; BOOL hasImage = self.imageView != nil;       /* item rows keep the icon column even when a glyph is missing */ CGFloat x = 0;
 	if (hasImage) { self.imageView.frame = NSMakeRect(x, floor((NSHeight(b) - 18) / 2), 20, 18); x += 28; }
 	self.textField.frame = NSMakeRect(x, floor((NSHeight(b) - 17) / 2), MAX(10, NSWidth(b) - x - 4), 17);
 }
