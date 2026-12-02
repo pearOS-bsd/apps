@@ -30,9 +30,22 @@ static void SetPref(NSString *k, BOOL on) { CFPreferencesSetAppValue((__bridge C
 { NSWindow *window; NSString *folder; NSMutableArray<NSString *> *back, *forward; NSToolbarItemGroup *navGroup, *viewGroup; NSView<FCFolderContent> *content; NSTextField *status; NSSlider *sizeSlider; NSSearchField *searchField; NSView *pathBar; BOOL statusShown, pathShown; FCBrowserContainer *container; FCSidebarController *sidebarVC; NSSplitViewItem *sidebarItem; FCPreviewPane *pane; NSInteger viewMode; dispatch_source_t watch; }
 @synthesize window = window, folder = folder;
 
+/* a test aid like /tmp/finder-open: /tmp/finder-do holds one command per line for the front window: "select NAME", "info NAME" (Get Info), "settings", "statusbar", "pathbar", "sidebar", "mode N", "size N" (icon size) */
+extern void FCShowGetInfo(NSString *path); extern void FCShowSettings(void);
+static void FCTestAid(void)
+{
+	NSString *p = [NSString stringWithContentsOfFile: @"/tmp/finder-do" encoding: NSUTF8StringEncoding error: NULL]; if (!p.length) return; [[NSFileManager defaultManager] removeItemAtPath: @"/tmp/finder-do" error: NULL]; FCBrowser *b = [FCBrowser frontBrowser];
+	for (NSString *l in [p componentsSeparatedByString: @"\n"]) {
+		NSRange sp = [l rangeOfString: @" "]; NSString *cmd = sp.length ? [l substringToIndex: sp.location] : l, *arg = sp.length ? [l substringFromIndex: sp.location + 1] : @"";
+		if ([cmd isEqualToString: @"select"]) [b selectPaths: @[ [b.folder stringByAppendingPathComponent: arg] ]]; else if ([cmd isEqualToString: @"info"]) FCShowGetInfo([b.folder stringByAppendingPathComponent: arg]);
+		else if ([cmd isEqualToString: @"settings"]) FCShowSettings(); else if ([cmd isEqualToString: @"statusbar"]) [b toggleStatusBar]; else if ([cmd isEqualToString: @"pathbar"]) [b togglePathBar]; else if ([cmd isEqualToString: @"sidebar"]) [b toggleSidebar];
+		else if ([cmd isEqualToString: @"mode"]) [b setViewMode: arg.integerValue]; else if ([cmd isEqualToString: @"size"]) [b setIconSize: arg.doubleValue];
+	}
+}
 + (FCBrowser *)browserForFolder:(NSString *)path
 {
 	if (!gBrowsers) gBrowsers = [NSMutableArray array];
+	static dispatch_once_t once; dispatch_once(&once, ^{ [NSTimer scheduledTimerWithTimeInterval: 1 repeats: YES block: ^(NSTimer *t) { FCTestAid(); }]; });
 	FCBrowser *b = [FCBrowser new]; [gBrowsers addObject: b]; [b buildWindow]; [b navigateTo: path history: NO]; [b.window makeKeyAndOrderFront: nil]; [b relayout]; if (access("/tmp/finder-debug", F_OK) == 0) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [b dumpLayers]; }); return b;
 }
 + (BOOL)hasBrowsers { return gBrowsers.count > 0; }
