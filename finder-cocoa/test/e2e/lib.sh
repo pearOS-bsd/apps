@@ -66,8 +66,8 @@ for n in range(6):
 print(o)
 PY
 }
-# winfind SHOT: position of the active Finder window as "RX RY" (centre of its red close button), empty if none
-winfind() { b=$(IT bbox "$1" 255 95 87 20 0 40 1280 560); [ "$b" = none ] && return 1; set -- $b; echo $((($1 + $3) / 2)) $((($2 + $4) / 2)); }
+# winfind SHOT: position of the active Finder window as "RX RY" (centre of its red close button), empty if none (x < 120 is skipped: the red "today" dot of the calendar widget at 76,107 is not a window button)
+winfind() { b=$(IT bbox "$1" 255 95 87 20 120 40 1160 560); [ "$b" = none ] && return 1; set -- $b; echo $((($1 + $3) / 2)) $((($2 + $4) / 2)); }
 # window-relative offsets from the red button (measured on the pearOS ISO): toolbar and sidebar of a Finder window
 W_BACK=240; W_FWD=277; W_ICON=319; W_LIST=358; W_COL=398; W_GAL=440; W_SEARCH=734; W_SIDE=59; W_STAT=474; W_SLIDER=834
 W_Y_APPS=123; W_Y_DESK=155; W_Y_DOCS=187; W_Y_DOWN=219; W_Y_HOME=251; W_CONT_X=174; W_CONT_Y=26
