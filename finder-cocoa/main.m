@@ -2,6 +2,7 @@
  * docs/development/FINDER-REPLACEMENT.md.  This file: the application, its delegate and the menu commands.  The desktop is FCDesktop.m, the menus FCMenu.m, file operations FCFileOps.m. */
 #import "FCCommon.h"
 #import "FCBrowser.h"
+#import <objc/message.h>
 #include <dlfcn.h>
 #include <sys/ucontext.h>
 #include <signal.h>
@@ -43,14 +44,15 @@ static FCController *gShared;
 {
 	if (FCPathIsFolderLike(path)) { [self openFolder: path]; return; }
 	BOOL ok = [[NSWorkspace sharedWorkspace] openURL: [NSURL fileURLWithPath: path]]; FCDebug(@"openPath %@: openURL %d", path, ok); if (ok) return;
-	/* pearOS: Launch Services cannot open a document under /Users yet (-43, the Mac's coreservicesd is not in the image: STATE.md "apps open from Launch Services"), so openURL: says NO and nothing starts.
-	 * The default application (Launch Services' answer, else by the file's type) is started with the `open` of the image, which hands it the file; where there is no such tool (a Mac) nothing more happens. */
-	NSString *tool = @"/usr/local/bin/open"; if (![[NSFileManager defaultManager] isExecutableFileAtPath: tool]) return;
+	/* pearOS: Launch Services cannot open a document under /Users yet (-43: the Mac's coreservicesd is not in the image, STATE.md "apps open from Launch Services"), so openURL: says NO and nothing starts, although launching
+	 * an application works.  The application that is the document's default (by its type) is launched through the API with the file as its argument (NSWorkspaceOpenConfiguration.arguments; AppKit hands the files of the
+	 * argument list to application:openFile:).  On a Mac openURL: succeeds and this is never reached. */
 	NSString *ext = path.pathExtension.lowercaseString, *app = nil; NSFileManager *fm = [NSFileManager defaultManager];
 	NSArray *text = @[ @"txt", @"md", @"markdown", @"rtf", @"log", @"json", @"xml", @"csv", @"sh", @"c", @"h", @"m", @"py", @"js", @"css", @"html" ], *pic = @[ @"png", @"jpg", @"jpeg", @"gif", @"tif", @"tiff", @"bmp", @"heic", @"webp", @"pdf" ];
 	for (NSString *cand in ([text containsObject: ext] ? @[ @"/Applications/TextEdit.app", @"/System/Applications/TextEdit.app" ] : [pic containsObject: ext] ? @[ @"/Applications/Preview.app", @"/System/Applications/Preview.app" ] : @[])) if ([fm fileExistsAtPath: cand]) { app = cand; break; }
-	if (!app) return;
-	NSTask *t = [NSTask new]; t.launchPath = tool; t.arguments = @[ @"-a", app, path ]; @try { [t launch]; } @catch (id e) {} FCDebug(@"openPath %@: started %@ with open", path, app);
+	Class Cfg = NSClassFromString(@"NSWorkspaceOpenConfiguration"); if (!app || !Cfg) return;
+	id cfg = [Cfg performSelector: NSSelectorFromString(@"configuration")]; [cfg setValue: @[ path ] forKey: @"arguments"]; NSURL *au = [NSURL fileURLWithPath: app];
+	((void (*)(id, SEL, id, id, id))objc_msgSend)([NSWorkspace sharedWorkspace], NSSelectorFromString(@"openApplicationAtURL:configuration:completionHandler:"), au, cfg, ^(id running, NSError *err) { FCDebug(@"openPath %@: launched %@ with the file as argument: %@ %@", path, app, running, err); });
 }
 
 /* while a text field is being edited (search field, rename field) the Edit menu's Select All / Cut / Copy / Paste belong to its field editor: the menu items have the controller as explicit target, so they have to be handed on */
