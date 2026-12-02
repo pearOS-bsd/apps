@@ -6,6 +6,9 @@
 #endif
 #import "FCDSStore.h"
 #import <objc/runtime.h>
+#include <unistd.h>
+/* a log line only while /tmp/finder-debug exists (a test aid, see the README) */
+#define FCDebug(...) do { if (access("/tmp/finder-debug", F_OK) == 0) NSLog(__VA_ARGS__); } while (0)
 
 /* what the menu commands act on: the desktop, or the browser window that is key */
 @protocol FCContext <NSObject>
