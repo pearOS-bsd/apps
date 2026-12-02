@@ -1,9 +1,9 @@
-/* Rename of several items at once (File > Rename N Items…): Replace Text, Add Text or Format (Name and Index, Name and Counter, Name and Date), as the Finder offers them. */
-#import "TFinderViews.h"
-#import <objc/runtime.h>
+/* Rename N Items…: the new names for Replace Text, Add Text and Format (pure Foundation: tested by iso/ci/sdk-tests.sh). */
+#import <Foundation/Foundation.h>
+#import "FCBulkRename.h"
 
 /* the new names for the paths; p: mode 0 replace / 1 add / 2 format, find, replace, text, after (BOOL), format 0 index / 1 counter / 2 date, custom, start */
-NSArray *TFBulkRenamedNames(NSArray *paths, NSDictionary *p)
+NSArray *FCBulkRenamedNames(NSArray *paths, NSDictionary *p)
 {
 	NSInteger mode = [p[@"mode"] integerValue]; NSMutableArray *out = [NSMutableArray array]; long long n = [p[@"start"] ?: @1 longLongValue]; BOOL after = [p[@"after"] boolValue];
 	for (NSString *path in paths) {
@@ -24,4 +24,3 @@ NSArray *TFBulkRenamedNames(NSArray *paths, NSDictionary *p)
 	}
 	return out;
 }
-
