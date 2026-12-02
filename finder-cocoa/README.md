@@ -16,6 +16,8 @@ The Finder for Cocoa: one Objective-C source on the real AppKit, a Mach-O on pea
 | `compat/FCAppKit.h` | the AppKit (and a few Foundation / ImageIO) declarations the program uses, for the build on FreeBSD where no AppKit header tree is open; on a Mac the real headers are used |
 
 Build: `sh build-bsd.sh OUTDIR` on FreeBSD (clang for x86_64-apple-macosx + ld64.lld, the open header tree of `dyld/tools/sdk`; the ISO build does it), `clang -fobjc-arc *.m ../dock-cocoa/DockIcons.m ../controlcenter-cocoa/CCSymbols.m -framework Cocoa -framework ImageIO` on a Mac.
-Test aids (not for use): `/tmp/finder-open` holds a path (and a line with the view mode) to open a window; `FINDER_DESKTOP_DIR` points the desktop at another folder (TCC keeps a Mac program from `~/Desktop`); `/tmp/finder-debug` logs the layer tree and the grid.
+Test aids (not for use): `/tmp/finder-open` holds a path (and a line with the view mode) to open a window; `FINDER_DESKTOP_DIR` points the desktop at another folder (TCC keeps a Mac program from `~/Desktop`); `/tmp/finder-debug` logs the layer tree, the grid, the click counts and the drag session (`FCDebug`); a fatal signal writes its call stack to `/tmp/finder-crash.txt`.
+
+Drag and drop (`beginDraggingSessionWithItems:`) is Apple's real NSDraggingSession; what it needs from the system (HIToolbox's theme file, the pasteboard server `pboard`, the pointer buttons in the event scoreboard, a window server that lets events through the drag window) is in `docs/development/DRAG-AND-DROP.md`.
 
 State and what is missing: see `docs/development/FINDER-REPLACEMENT.md`.

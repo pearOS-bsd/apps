@@ -173,6 +173,7 @@ NSNumber *FCSettingsBool(NSString *key, BOOL def) { id v = CFBridgingRelease(CFP
 - (void)mouseDown:(NSEvent *)e
 {
 	if (editor) [self endEditing];
+	FCDebug(@"desktop mouseDown: clickCount %ld", (long)e.clickCount);
 	NSPoint p = [self convertPoint: e.locationInWindow fromView: nil]; FCItem *hit = [self itemAt: p]; BOOL cmd = (e.modifierFlags & NSEventModifierFlagCommand) != 0, shift = (e.modifierFlags & NSEventModifierFlagShift) != 0;
 	[self.window makeKeyWindow]; [NSApp activateIgnoringOtherApps: YES];
 	if (hit && e.clickCount == 2) { [[FCController shared] openPath: hit->path]; return; }
