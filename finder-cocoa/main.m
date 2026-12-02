@@ -42,7 +42,15 @@ static FCController *gShared;
 - (void)openPath:(NSString *)path
 {
 	if (FCPathIsFolderLike(path)) { [self openFolder: path]; return; }
-	BOOL ok = [[NSWorkspace sharedWorkspace] openURL: [NSURL fileURLWithPath: path]]; FCDebug(@"openPath %@: openURL %d", path, ok);
+	BOOL ok = [[NSWorkspace sharedWorkspace] openURL: [NSURL fileURLWithPath: path]]; FCDebug(@"openPath %@: openURL %d", path, ok); if (ok) return;
+	/* pearOS: Launch Services cannot open a document under /Users yet (-43, the Mac's coreservicesd is not in the image: STATE.md "apps open from Launch Services"), so openURL: says NO and nothing starts.
+	 * The default application (Launch Services' answer, else by the file's type) is started with the `open` of the image, which hands it the file; where there is no such tool (a Mac) nothing more happens. */
+	NSString *tool = @"/usr/local/bin/open"; if (![[NSFileManager defaultManager] isExecutableFileAtPath: tool]) return;
+	NSString *ext = path.pathExtension.lowercaseString, *app = nil; NSFileManager *fm = [NSFileManager defaultManager];
+	NSArray *text = @[ @"txt", @"md", @"markdown", @"rtf", @"log", @"json", @"xml", @"csv", @"sh", @"c", @"h", @"m", @"py", @"js", @"css", @"html" ], *pic = @[ @"png", @"jpg", @"jpeg", @"gif", @"tif", @"tiff", @"bmp", @"heic", @"webp", @"pdf" ];
+	for (NSString *cand in ([text containsObject: ext] ? @[ @"/Applications/TextEdit.app", @"/System/Applications/TextEdit.app" ] : [pic containsObject: ext] ? @[ @"/Applications/Preview.app", @"/System/Applications/Preview.app" ] : @[])) if ([fm fileExistsAtPath: cand]) { app = cand; break; }
+	if (!app) return;
+	NSTask *t = [NSTask new]; t.launchPath = tool; t.arguments = @[ @"-a", app, path ]; @try { [t launch]; } @catch (id e) {} FCDebug(@"openPath %@: started %@ with open", path, app);
 }
 
 /* while a text field is being edited (search field, rename field) the Edit menu's Select All / Cut / Copy / Paste belong to its field editor: the menu items have the controller as explicit target, so they have to be handed on */
@@ -96,13 +104,16 @@ static BOOL FCHandOn(SEL text, id sender) { NSText *t = FCFieldEditor(); if (!t)
 - (void)cmdDeleteImmediately:(id)s
 {
 	id<FCContext> c = self.activeContext; NSArray *sel = [c selectedPaths]; if (!sel.count) return; NSAlert *al = [NSAlert new]; al.messageText = @"Are you sure you want to permanently erase the items?"; al.informativeText = @"You can’t undo this action.";
-	[al addButtonWithTitle: @"Delete"]; [al addButtonWithTitle: @"Cancel"]; if ([al runModal] != NSAlertFirstButtonReturn) return; for (NSString *p in sel) [[NSFileManager defaultManager] removeItemAtPath: p error: NULL]; [c reloadContents];
+	[al addButtonWithTitle: @"Delete"]; [al addButtonWithTitle: @"Cancel"]; NSInteger r = [al runModal];
+	void (^erase)(void) = ^{ for (NSString *p in sel) [[NSFileManager defaultManager] removeItemAtPath: p error: NULL]; [c reloadContents]; };
+	if (r == NSAlertFirstButtonReturn) erase(); else if (r != NSAlertFirstButtonReturn + 1) FCConfirmPanel(al.messageText, al.informativeText, @"Delete", erase);
 }
 - (void)cmdEmptyTrash:(id)s
 {
 	FCDebug(@"cmdEmptyTrash: asking");
 	NSAlert *al = [NSAlert new]; al.messageText = @"Are you sure you want to permanently erase the items in the Trash?"; al.informativeText = @"You can’t undo this action."; [al addButtonWithTitle: @"Empty Trash"]; [al addButtonWithTitle: @"Cancel"];
-	NSInteger r = [al runModal]; FCDebug(@"cmdEmptyTrash: alert answered %ld", (long)r); if (r == NSAlertFirstButtonReturn) FCEmptyTrash();
+	NSInteger r = [al runModal]; FCDebug(@"cmdEmptyTrash: alert answered %ld", (long)r);
+	if (r == NSAlertFirstButtonReturn) FCEmptyTrash(); else if (r != NSAlertFirstButtonReturn + 1) FCConfirmPanel(al.messageText, al.informativeText, @"Empty Trash", ^{ FCEmptyTrash(); });       /* no modal session: ask in a window of our own */
 }
 - (void)cmdGetInfo:(id)s { NSArray *sel = [self.activeContext selectedPaths]; if (!sel.count) sel = @[ [self.activeContext targetFolder] ]; for (NSString *p in sel) FCShowGetInfo(p); }
 - (void)cmdQuickLook:(id)s { NSArray *sel = [self.activeContext selectedPaths]; if (sel.count) FCShowQuickLook(sel[0]); }

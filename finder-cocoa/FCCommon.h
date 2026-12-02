@@ -38,6 +38,7 @@ NSArray<NSString *> *FCDuplicatePaths(NSArray<NSString *> *paths);
 NSString *FCMakeAliasOf(NSString *path);
 BOOL FCTrashPaths(NSArray<NSString *> *paths);
 BOOL FCEmptyTrash(void);
+void FCConfirmPanel(NSString *message, NSString *info, NSString *okTitle, void (^action)(void));       /* a confirmation in a window of its own, for where NSAlert's runModal gives no answer */
 NSString *FCRenamePath(NSString *path, NSString *newName);
 NSArray<NSString *> *FCCopyPaths(NSArray<NSString *> *paths, NSString *dest, BOOL move);
 NSString *FCKindOfPath(NSString *path);

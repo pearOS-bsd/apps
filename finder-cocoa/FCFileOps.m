@@ -105,3 +105,28 @@ void FCStartDrag(NSView *view, NSArray<NSString *> *paths, NSArray<NSImage *> *i
 	for (NSUInteger i = 0; i < paths.count; i++) { NSDraggingItem *di = [[NSDraggingItem alloc] initWithPasteboardWriter: [NSURL fileURLWithPath: paths[i]]]; NSImage *im = i < images.count && images[i] != (id)NSNull.null ? images[i] : nil; [di setDraggingFrame: [frames[i] rectValue] contents: im]; [items addObject: di]; }
 	if (items.count) [view beginDraggingSessionWithItems: items event: event source: source];
 }
+
+/* ---- a confirmation that does not need a modal session ----
+ * NSAlert's runModal came back at once with 0 on pearOS (no alert shown: /tmp/Finder.log "cmdEmptyTrash: alert answered 0"), so the Empty Trash and Delete Immediately questions would never be asked.  When the
+ * alert gives neither of its two answers the same question is shown in a window of its own (the alert's layout: message in bold, text, buttons Cancel and the action with Return) and the action runs when its button is pressed. */
+@interface FCConfirmController : NSObject { @public NSWindow *window; void (^action)(void); }
+- (void)ok:(id)s; - (void)cancel:(id)s;
+@end
+static FCConfirmController *gConfirm;
+@implementation FCConfirmController
+- (void)finish:(BOOL)yes { NSWindow *w = window; window = nil; void (^a)(void) = action; action = nil; gConfirm = nil; [w close]; if (yes && a) a(); }
+- (void)ok:(id)s { [self finish: YES]; }
+- (void)cancel:(id)s { [self finish: NO]; }
+@end
+void FCConfirmPanel(NSString *message, NSString *info, NSString *okTitle, void (^action)(void))
+{
+	if (gConfirm) return; NSRect sf = NSScreen.mainScreen.frame; CGFloat W = 440, H = 150;
+	NSWindow *w = [[NSWindow alloc] initWithContentRect: NSMakeRect(round((sf.size.width - W) / 2), round(sf.size.height * 0.55), W, H) styleMask: NSWindowStyleMaskTitled backing: NSBackingStoreBuffered defer: NO];
+	w.releasedWhenClosed = NO; w.level = 3; w.title = @"";
+	FCConfirmController *c = [FCConfirmController new]; c->window = w; c->action = [action copy]; gConfirm = c;
+	NSTextField *m = [[NSTextField alloc] initWithFrame: NSMakeRect(88, H - 60, W - 108, 36)]; m.stringValue = message; m.font = [NSFont systemFontOfSize: 13 weight: NSFontWeightSemibold]; m.bordered = NO; m.drawsBackground = NO; m.editable = NO; [w.contentView addSubview: m];
+	NSTextField *t = [[NSTextField alloc] initWithFrame: NSMakeRect(88, H - 96, W - 108, 32)]; t.stringValue = info ?: @""; t.font = [NSFont systemFontOfSize: 11]; t.bordered = NO; t.drawsBackground = NO; t.editable = NO; [w.contentView addSubview: t];
+	NSButton *ok = [NSButton buttonWithTitle: okTitle target: c action: @selector(ok:)]; ok.frame = NSMakeRect(W - 120, 16, 100, 28); [ok setValue: @"\r" forKey: @"keyEquivalent"]; [w.contentView addSubview: ok];
+	NSButton *no = [NSButton buttonWithTitle: @"Cancel" target: c action: @selector(cancel:)]; no.frame = NSMakeRect(W - 228, 16, 100, 28); [no setValue: @"\033" forKey: @"keyEquivalent"]; [w.contentView addSubview: no];
+	[NSApp activateIgnoringOtherApps: YES]; [w makeKeyAndOrderFront: nil];
+}

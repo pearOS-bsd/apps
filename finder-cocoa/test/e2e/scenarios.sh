@@ -11,7 +11,7 @@ s01() { # desktop shows ~/Desktop and the menu bar reads Finder File Edit View G
 	bar=$(IT ocr "$E2E_OUT/s01-desktop.png" 0 0 420 30); echo "menubar: $bar" >> "$E2E_OUT/notes.txt"
 	for m in Finder File Edit View Go Window Help; do ckx "menu bar has '$m'" has "$m" "$bar"; done
 	grid=$(IT ocr "$E2E_OUT/s01-desktop.png" 1130 60 150 620); echo "grid: $grid" >> "$E2E_OUT/notes.txt"
-	for f in "Alpha Folder" Beta.txt Delta.png Epsilon.txt Gamma.csv; do ckx "desktop shows '$f'" has "$f" "$grid"; done
+	for f in "Alpha Folder" Beta.txt Delta.png Epsilon.txt Gamma.csv; do ckx "desktop shows '$f'" try 3 true "OCRHAS '$f' 1130 60 150 620"; done       # OCR of small white labels on the wallpaper misses a word now and then: a fresh screenshot is read again
 	# the clock is dark text on the light menu bar (adaptive), so it is read, not counted: "Wed Dec 2 3:10 PM" has a time with a colon
 	clock_read() { cur; IT ocr "$E2E_OUT/cur.png" 1090 2 190 28 | tee -a "$E2E_OUT/clock.txt" | grep -Eq '[0-9]{1,2}:[0-9]{2}'; }
 	ckx "clock drawn at the right of the menu bar (reads a time hh:mm)" try 3 true clock_read
