@@ -6,7 +6,7 @@
 @end
 
 /* the Finder's column view shows the columns that have a folder selected in the one before and nothing after them; NSBrowser shows empty columns to fill its width, so the browser is as wide as its filled columns (a default column width, no resizing) and the rest of the view stays the window's white */
-static const CGFloat kColumnW = 200;
+static const CGFloat kColumnW = 232;       /* the real column pitch: 221 wide and an 11 pt resize handle */
 @implementation FCColumnContent
 { NSBrowser *browser; NSString *folder; NSIndexPath *chain; NSUInteger chainCols; NSMutableDictionary<NSString *, NSArray *> *kids; NSMutableDictionary<NSString *, NSImage *> *icons; }
 @synthesize owner;
@@ -19,7 +19,11 @@ static const CGFloat kColumnW = 200;
 	}
 	return self;
 }
-- (void)fitBrowser { NSInteger n = browser.lastColumn + 1; if (n < 1) n = 1; CGFloat w = MIN(NSWidth(self.bounds), n * kColumnW + 1); if (fabs(NSWidth(browser.frame) - w) > 0.5 || NSHeight(browser.frame) != NSHeight(self.bounds)) browser.frame = NSMakeRect(0, 0, w, NSHeight(self.bounds)); }
+- (void)fitBrowser
+{
+	NSInteger n = browser.lastColumn + 1; if (n < 1) n = 1; NSInteger fit = MAX(1, (NSInteger)floor(NSWidth(self.bounds) / kColumnW)); CGFloat w = MIN(NSWidth(self.bounds), MIN(n, fit) * kColumnW + 1);       /* whole columns only: the left edge of the first visible column is flush */
+	if (fabs(NSWidth(browser.frame) - w) > 0.5 || NSHeight(browser.frame) != NSHeight(self.bounds)) browser.frame = NSMakeRect(0, 0, w, NSHeight(self.bounds));
+}
 - (void)resizeSubviewsWithOldSize:(NSSize)o { [super resizeSubviewsWithOldSize: o]; [self fitBrowser]; }
 /* the real Finder's column view shows the whole path: the columns from the root to the window's folder, the last one the folder's own contents (the browser scrolls to the right end); the index path of the folder in the tree is `chain` */
 - (void)buildChain

@@ -68,8 +68,7 @@ static NSString *const kPaneIDs[] = { @"General", @"Tags", @"Sidebar", @"Advance
 - (void)select:(NSString *)n
 {
 	if (!panes) panes = [NSMutableDictionary dictionary]; NSView *v = panes[n]; if (!v) { v = [self paneNamed: n]; panes[n] = v; }
-	NSRect f = window.frame; CGFloat tb = NSHeight(f) - NSHeight([window contentRectForFrameRect: f]); NSRect nf = NSMakeRect(f.origin.x, NSMaxY(f) - NSHeight(v.frame) - tb, NSWidth(v.frame), NSHeight(v.frame) + tb);
-	window.contentView = v; window.title = n; [window setFrame: nf display: YES]; window.toolbar.selectedItemIdentifier = n;
+	NSRect f = window.frame; window.contentView = v; window.title = n; [window setContentSize: v.frame.size]; NSRect g = window.frame; [window setFrameOrigin: NSMakePoint(f.origin.x, NSMaxY(f) - NSHeight(g))]; window.toolbar.selectedItemIdentifier = n;
 }
 - (void)paneClicked:(NSToolbarItem *)i { [self select: i.itemIdentifier]; }
 - (NSArray *)toolbarDefaultItemIdentifiers:(NSToolbar *)t { return @[ kPaneIDs[0], kPaneIDs[1], kPaneIDs[2], kPaneIDs[3] ]; }
