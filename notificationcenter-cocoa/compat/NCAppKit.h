@@ -48,3 +48,4 @@ enum { NSApplicationActivationPolicyAccessory = 1, NSApplicationActivationPolicy
 @interface NSString (NCReplace) - (NSString *)stringByReplacingOccurrencesOfString:(NSString *)a withString:(NSString *)b; @end
 void NSBeep(void);
 @interface NSWorkspace (NCFront) @end
+@interface NSWindow (NCSend) - (void)sendEvent:(NSEvent *)e; @end

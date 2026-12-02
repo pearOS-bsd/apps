@@ -4,3 +4,4 @@
 
 void NCDrawWidget(NCKind *info, NSString *extension, NCSize size, NSRect card, BOOL color, NSDate *now);
 NSString *NCLocalCity(void);                 /* "Los Angeles" for the zone America/Los_Angeles */
+void NCSetDarkAppearance(BOOL dark);        /* the appearance the glass is in: light ink on dark glass, dark ink on light glass */

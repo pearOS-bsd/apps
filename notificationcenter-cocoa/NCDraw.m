@@ -1,6 +1,9 @@
 #import "NCDraw.h"
 
-static NSColor *White(CGFloat a) { return [NSColor colorWithWhite: 1 alpha: a]; }
+static BOOL gDark = YES;
+void NCSetDarkAppearance(BOOL dark) { gDark = dark; }
+/* the ink of a widget: light on the dark glass of the dark appearance, dark on the light glass of the light one */
+static NSColor *White(CGFloat a) { return [NSColor colorWithWhite: gDark ? 1 : 0.05 alpha: gDark ? a : MIN(1, a + 0.1)]; }
 static NSColor *Red(void) { return [NSColor colorWithSRGBRed: 1.0 green: 0.27 blue: 0.23 alpha: 1]; }
 static NSDictionary *Attr(CGFloat size, NSFontWeight w, NSColor *c) { return @{ NSFontAttributeName: [NSFont systemFontOfSize: size weight: w], NSForegroundColorAttributeName: c }; }
 /* text with its centre (or left / right end) at a point */
@@ -39,7 +42,7 @@ static void DrawMonthGrid(NSRect r, CGFloat s, NSDate *now, BOOL color)
 		NSInteger idx = lead + d - 1, col = idx % 7, row = idx / 7; NSInteger wd = (first - 1 + col) % 7; BOOL weekend = wd == 0 || wd == 6, today = d == c.day;
 		CGFloat cx = NSMinX(r) + (21 + 19.75 * col) * s, cy = NSMinY(r) + (61.3 + 19.2 * row) * s;
 		if (today) { [(color ? Red() : White(0.7)) setFill]; [[NSBezierPath bezierPathWithOvalInRect: NSMakeRect(cx - 9 * s, cy - 9 * s, 18 * s, 18 * s)] fill]; }
-		Text([NSString stringWithFormat: @"%ld", (long)d], cx, cy, 1, 11 * s, today ? NSFontWeightBold : NSFontWeightSemibold, today ? (color ? White(1) : [NSColor colorWithSRGBRed: 0.07 green: 0.2 blue: 0.38 alpha: 1]) : White(weekend ? 0.5 : 0.88));
+		Text([NSString stringWithFormat: @"%ld", (long)d], cx, cy, 1, 11 * s, today ? NSFontWeightBold : NSFontWeightSemibold, today ? (color ? [NSColor colorWithWhite: 1 alpha: 1] : [NSColor colorWithWhite: gDark ? 0.12 : 0.95 alpha: 1]) : White(weekend ? 0.5 : 0.88));
 	}
 }
 static void DrawDateBlock(NSRect r, CGFloat s, NSDate *now, BOOL color)

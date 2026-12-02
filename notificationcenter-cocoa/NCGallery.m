@@ -6,6 +6,8 @@
 @interface NCGalleryView : NSView { @public __weak NCHost *host; __weak NSWindow *owner; NSArray<NCKind *> *kinds; NSInteger selected; NSString *status; NSMutableArray *hits; }
 @end
 
+#define NCLOG(...) do { if (getenv("NC_DEBUG")) NSLog(__VA_ARGS__); } while (0)
+
 @implementation NCGalleryView
 - (BOOL)isFlipped { return YES; }
 - (BOOL)acceptsFirstMouse:(NSEvent *)e { return YES; }
@@ -17,14 +19,14 @@ static const CGFloat kSide = 200, kScale = 0.62;
 - (NSRect)rowRect:(NSInteger)i { return NSMakeRect(10, 20 + i * 34, kSide - 20, 28); }
 - (void)drawRect:(NSRect)dirty
 {
-	NSRect b = self.bounds; [hits removeAllObjects];
+	NCLOG(@"NC: gallery draw begin"); NSRect b = self.bounds; [hits removeAllObjects];
 	[[NSColor colorWithWhite: 0.5 alpha: 0.08] setFill]; NSRectFill(NSMakeRect(0, 0, kSide, NSHeight(b)));
 	for (NSInteger i = 0; i < (NSInteger)kinds.count; i++) {
 		NSRect r = [self rowRect: i]; if (i == selected) { [[NSColor colorWithSRGBRed: 0.04 green: 0.52 blue: 1 alpha: 0.9] setFill]; [[NSBezierPath bezierPathWithRoundedRect: r xRadius: 7 yRadius: 7] fill]; }
 		NSColor *tc = i == selected ? [NSColor whiteColor] : [NSColor labelColor]; NSDictionary *a1 = Attr(13, NSFontWeightMedium, tc), *a2 = Attr(10.5, NSFontWeightRegular, i == selected ? [NSColor colorWithWhite: 1 alpha: 0.8] : [NSColor secondaryLabelColor]);
 		[kinds[i].name drawAtPoint: NSMakePoint(NSMinX(r) + 10, NSMinY(r) + 2) withAttributes: a1]; [kinds[i].app drawAtPoint: NSMakePoint(NSMinX(r) + 10, NSMinY(r) + 15) withAttributes: a2];
 	}
-	if (!kinds.count) return;
+	NCLOG(@"NC: gallery sidebar done"); if (!kinds.count) return;
 	NCKind *k = kinds[selected]; [k.name drawAtPoint: NSMakePoint(kSide + 24, 20) withAttributes: Attr(22, NSFontWeightSemibold, [NSColor labelColor])];
 	[[NSString stringWithFormat: @"%@. Click a size to add it to the desktop.", k.app] drawAtPoint: NSMakePoint(kSide + 24, 50) withAttributes: Attr(12, NSFontWeightRegular, [NSColor secondaryLabelColor])];
 	CGFloat x = kSide + 24, y = 84, rowH = 0, right = NSWidth(b) - 24; NSDate *now = [NSDate date]; CGContextRef cg = [[NSGraphicsContext currentContext] CGContext];
@@ -33,11 +35,11 @@ static const CGFloat kSide = 200, kScale = 0.62;
 		CGFloat cw = NCSizeCols(s) * NCCell - 2 * NCCardInset, ch = NCSizeRows(s) * NCCell - 2 * NCCardInset, w = cw * kScale, h = ch * kScale;
 		if (x + w > right && x > kSide + 24) { x = kSide + 24; y += rowH + 44; rowH = 0; }
 		NSRect pr = NSMakeRect(x, y, w, h); [[NSColor colorWithSRGBRed: 0.1 green: 0.2 blue: 0.34 alpha: 1] setFill]; [[NSBezierPath bezierPathWithRoundedRect: pr xRadius: NCCardRadius * kScale yRadius: NCCardRadius * kScale] fill];
-		CGContextSaveGState(cg); CGContextTranslateCTM(cg, x, y); CGContextScaleCTM(cg, kScale, kScale); NCDrawWidget(k, k.extension, s, NSMakeRect(0, 0, cw, ch), YES, now); CGContextRestoreGState(cg);
+		NCLOG(@"NC: gallery preview %ld", (long)s); CGContextSaveGState(cg); CGContextTranslateCTM(cg, x, y); CGContextScaleCTM(cg, kScale, kScale); NCDrawWidget(k, k.extension, s, NSMakeRect(0, 0, cw, ch), YES, now); CGContextRestoreGState(cg);
 		[NCSizeTitle(s) drawAtPoint: NSMakePoint(x, y + h + 8) withAttributes: Attr(11, NSFontWeightMedium, [NSColor secondaryLabelColor])];
 		[hits addObject: @{ @"rect": [NSValue valueWithRect: pr], @"size": @(s) }]; x += w + 24; rowH = MAX(rowH, h);
 	}
-	[status drawAtPoint: NSMakePoint(kSide + 24, NSHeight(b) - 38) withAttributes: Attr(12, NSFontWeightRegular, [NSColor secondaryLabelColor])];
+	NCLOG(@"NC: gallery previews done"); [status drawAtPoint: NSMakePoint(kSide + 24, NSHeight(b) - 38) withAttributes: Attr(12, NSFontWeightRegular, [NSColor secondaryLabelColor])];
 	NSRect d = [self doneRect]; [[NSColor colorWithSRGBRed: 0.04 green: 0.52 blue: 1 alpha: 1] setFill]; [[NSBezierPath bezierPathWithRoundedRect: d xRadius: 7 yRadius: 7] fill];
 	NSDictionary *da = Attr(13, NSFontWeightMedium, [NSColor whiteColor]); NSSize ds = [@"Done" sizeWithAttributes: da]; [@"Done" drawAtPoint: NSMakePoint(NSMidX(d) - ds.width / 2, NSMidY(d) - ds.height / 2) withAttributes: da];
 }

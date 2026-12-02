@@ -11,7 +11,8 @@ int main(int argc, char **argv)
 {
 	@autoreleasepool {
 		if (argc > 1 && strcmp(argv[1], "--selftest") == 0) return NCSelfTest(argc > 2 ? argv[2] : "/tmp", argc > 3 ? argv[3] : NULL);
-		NSApplication *a = [NSApplication sharedApplication]; a.activationPolicy = NSApplicationActivationPolicyAccessory;
+		if (getenv("NC_DEBUG")) fprintf(stderr, "NC: main\n");
+		NSApplication *a = [NSApplication sharedApplication]; if (getenv("NC_DEBUG")) fprintf(stderr, "NC: app\n"); a.activationPolicy = NSApplicationActivationPolicyAccessory;
 		NCHost *h = [NCHost new]; a.delegate = h; [a run];
 	}
 	return 0;
