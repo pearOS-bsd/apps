@@ -134,7 +134,7 @@ static NSArray *ViewCodes(void) { return @[ @"icnv", @"Nlsv", @"clmv", @"glyv" ]
 	if (pathShown) { pathBar.frame = NSMakeRect(0, 0, W, 24); bottom += 24; } if (statusShown) { status.frame = NSMakeRect(0, bottom + 5, pw ? W - pw : W, 18); sizeSlider.frame = NSMakeRect(W - pw - 98, bottom + 6, 82, 16); bottom += 28; }
 	content.frame = NSMakeRect(0, bottom, W - pw, H - bottom);
 	if (pw) { if (!pane) { pane = [[FCPreviewPane alloc] initWithFrame: NSZeroRect gallery: viewMode == 3]; [container addSubview: pane]; [pane setPaths: [content selectedPaths]]; } pane.frame = NSMakeRect(W - pw, bottom, pw, H - bottom); pane.hidden = NO; }
-	else pane.hidden = YES;
+	else if (pane) { [pane removeFromSuperview]; pane = nil; }       /* removed, not hidden: see toggleStatusBar */
 }
 - (void)updateNav { if (navGroup.subitems.count == 2) { navGroup.subitems[0].enabled = back.count > 0; navGroup.subitems[1].enabled = forward.count > 0; } }
 - (void)goBack { if (!back.count) return; NSString *p = back.lastObject; [back removeLastObject]; [forward addObject: folder]; [self navigateTo: p history: NO]; }
