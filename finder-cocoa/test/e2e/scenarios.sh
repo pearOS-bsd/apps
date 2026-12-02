@@ -211,15 +211,15 @@ s15() { # the menus of the menu bar (popup menus: see s11)
 s16() { # the menus of the bar draw their content, close with Escape and an outside click; many openings in a row; Help; desktop context menu rows; File > New Folder by click
 	vm_check; reset
 	V click $M_FILE 15; W 3; shot s16-file; t=$(IT ocr "$E2E_OUT/s16-file.png" 0 28 520 760); echo "File menu: $t" >> "$E2E_OUT/notes.txt"
-	ckx "File menu content is drawn: New Smart Folder" has "New Smart Folder" "$t"
-	ckx "File menu content is drawn: Move to Trash" has "Move to Trash" "$t"
+	ckx "File menu content is drawn: New Folder with Selection" has "New Folder with Selection" "$t"
+	ckx "File menu content is drawn: Open With" has "Open With" "$t"
 	V key Escape; W 2; shot s16-file-esc; t2=$(IT ocr "$E2E_OUT/s16-file-esc.png" 0 28 520 760)
-	ckx "Escape closes the File menu" has_not "New Smart Folder" "$t2"
+	ckx "Escape closes the File menu" has_not "Open With" "$t2"
 	V click $M_GO 15; W 3; V click 640 600; W 2; shot s16-go-outside; t2=$(IT ocr "$E2E_OUT/s16-go-outside.png" 0 28 520 760)
 	ckx "a click outside closes the Go menu" has_not "Utilities" "$t2"
 	for i in 1 2 3 4 5 6 7 8 9 10 11 12; do V click $M_FILE 15; W 2; V key Escape; W 1; V click $M_GO 15; W 2; V key Escape; W 1; done
 	V click $M_FILE 15; W 3; shot s16-file-again; t=$(IT ocr "$E2E_OUT/s16-file-again.png" 0 28 520 760)
-	ckx "File menu still has content after 24 openings (one render context per menu opening)" has "New Smart Folder" "$t"
+	ckx "File menu still has content after 24 openings (one render context per menu opening)" has "Open With" "$t"
 	V key Escape; W 2
 	V click $M_HELP 15; W 3; shot s16-help; t=$(IT ocr "$E2E_OUT/s16-help.png" 0 28 520 400); echo "Help menu: $t" >> "$E2E_OUT/notes.txt"
 	ckx "Help menu has Mac User Guide" has "Mac User Guide" "$t"
