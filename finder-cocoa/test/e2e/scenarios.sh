@@ -125,7 +125,7 @@ s06() { # the four views, chosen in the toolbar's popup (as Icons / as List / as
 	# the keyboard shortcuts of View > as Icons / List / Columns / Gallery (Cmd-1 ... Cmd-4)
 	ckx "Cmd-2 switches to the list view" try 2 "V key cmd+2" header_shown
 	ckx "Cmd-3 switches to the column view" try 2 "V key cmd+3" "! header_shown"
-	V key cmd+1; shot s06-cmd1; ck "Cmd-1 brings the icon view back" "has Alpha \"$(IT ocr "$E2E_OUT/s06-cmd1.png" $((RX + 174)) $((RY + 20)) 720 220)\""
+	ckx "Cmd-1 brings the icon view back" try 2 "V key cmd+1" "OCRHAS Alpha $((RX + 174)) $((RY + 20)) 720 220"; shot s06-cmd1
 }
 
 s07() { # sidebar navigation, Back / Forward, Cmd-Up
