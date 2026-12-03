@@ -48,6 +48,7 @@ BOOL FCPathIsFolderLike(NSString *path);                  /* a folder that is no
 /* the menus */
 NSMenu *FCBuildMainMenu(id target);
 NSMenu *FCBuildContextMenu(int kind, NSArray *selection, id target);      /* 0 desktop, 1 icons, 2 window background */
+void FCFillContextMenu(NSMenu *menu, NSString *clickedPath);      /* a view's context menu, called from its delegate's menuNeedsUpdate: (list, column, gallery view): the clicked item is selected, none = window background */
 
 /* the desktop */
 @interface FCDesktopView : NSView <FCContext>

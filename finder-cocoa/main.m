@@ -72,7 +72,9 @@ static BOOL FCHandOn(SEL text, id sender) { NSText *t = FCFieldEditor(); if (!t)
 	if (a == @selector(cmdOpen:) || a == @selector(cmdRename:) || a == @selector(cmdGetInfo:) || a == @selector(cmdDuplicate:) || a == @selector(cmdMakeAlias:) || a == @selector(cmdTrash:) || a == @selector(cmdCopy:) || a == @selector(cmdCopyPathname:) || a == @selector(cmdQuickLook:) || a == @selector(cmdDeleteImmediately:) || a == @selector(cmdCut:)) return a == @selector(cmdGetInfo:) ? YES : n > 0;
 	if (a == @selector(cmdRename:)) return n == 1;
 	if (a == @selector(cmdPaste:) || a == @selector(cmdMoveHere:)) return [NSPasteboard.generalPasteboard canReadObjectForClasses: @[ [NSURL class] ] options: @{ NSPasteboardURLReadingFileURLsOnlyKey: @YES }];
-	if (a == @selector(cmdToggleSidebar:)) { FCBrowser *f = [FCBrowser frontBrowser]; item.title = f.sidebarIsShown ? @"Hide Sidebar" : @"Show Sidebar"; return f != nil; }
+	/* with no window the real Finder's menu reads "Hide Sidebar", "Hide Toolbar" (real-06-menus.txt, taken with only the desktop) and is disabled */
+	if (a == @selector(cmdToggleSidebar:)) { FCBrowser *f = [FCBrowser frontBrowser]; item.title = !f || f.sidebarIsShown ? @"Hide Sidebar" : @"Show Sidebar"; return f != nil; }
+	if (a == @selector(cmdToggleToolbar:)) { FCBrowser *f = [FCBrowser frontBrowser]; item.title = !f || f.window.toolbar.visible ? @"Hide Toolbar" : @"Show Toolbar"; return f != nil; }
 	if (a == @selector(cmdToggleStatusBar:)) { FCBrowser *f = [FCBrowser frontBrowser]; item.title = f.statusBarShown ? @"Hide Status Bar" : @"Show Status Bar"; return f != nil; }
 	if (a == @selector(cmdTogglePathBar:)) { FCBrowser *f = [FCBrowser frontBrowser]; item.title = f.pathBarShown ? @"Hide Path Bar" : @"Show Path Bar"; return f != nil; }
 	if (a == @selector(cmdViewIcons:) || a == @selector(cmdViewList:) || a == @selector(cmdViewColumns:) || a == @selector(cmdViewGallery:) || a == @selector(cmdBack:) || a == @selector(cmdForward:)) return [FCBrowser frontBrowser] != nil;
@@ -85,6 +87,8 @@ static BOOL FCHandOn(SEL text, id sender) { NSText *t = FCFieldEditor(); if (!t)
 	if (a == @selector(cmdSortNone:) || a == @selector(cmdSortName:) || a == @selector(cmdSortKind:) || a == @selector(cmdSortModified:) || a == @selector(cmdSortCreated:) || a == @selector(cmdSortSize:) || a == @selector(cmdCleanUp:) || a == @selector(cmdCleanUpName:) || a == @selector(cmdCleanUpKind:) || a == @selector(cmdCleanUpModified:) || a == @selector(cmdCleanUpSize:)) return YES;
 	return YES;
 }
+
+- (void)cmdToggleToolbar:(id)s { [[FCBrowser frontBrowser].window toggleToolbarShown: s]; }
 
 /* ---- File ---- */
 - (void)cmdNewWindow:(id)s { [self openFolder: NSHomeDirectory()]; }
@@ -155,6 +159,13 @@ static NSString *FCSelName(NSArray *sel) { return sel.count == 1 ? [NSString str
 	} else if ([menu.title isEqualToString: @"Go"]) {
 		BOOL opt = (NSEvent.modifierFlags & NSEventModifierFlagOption) != 0;       /* Library is shown while Option is held (the dump of the real menu lists it without a key equivalent) */
 		for (NSMenuItem *i in menu.itemArray) if (i.action == @selector(cmdGoLibrary:)) { i.alternate = NO; i.hidden = !opt; }
+	} else if ([menu.title isEqualToString: @"Help"]) {
+		/* the real Help menu starts with a search field row (real-06-menus.txt: the enabled "-" before Mac User Guide).  Added here, when the menu is first asked for, not while the main menu is built: a text field
+		 * made during launch kept the first run loop pass from drawing (MENUS.md 7) */
+		if (!(menu.itemArray.count && [menu.itemArray[0] view])) {
+			NSMenuItem *si = [NSMenuItem new]; NSView *v = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 230, 30)]; NSSearchField *f = [[NSSearchField alloc] initWithFrame: NSMakeRect(10, 4, 210, 22)];
+			f.placeholderString = @"Search"; f.target = self; f.action = @selector(cmdHelpSearch:); [v addSubview: f]; si.view = v; [menu insertItem: si atIndex: 0];
+		}
 	} else if ([menu.title isEqualToString: @"View"]) {
 		for (NSMenuItem *i in menu.itemArray) if (i.action == NULL && [i.title hasPrefix: @"Use "]) i.title = desk ? @"Use Stacks" : @"Use Groups";
 	}

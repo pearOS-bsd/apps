@@ -17,7 +17,7 @@
 - (void)mouseDown:(NSEvent *)e { NSPoint p = [self convertPoint: e.locationInWindow fromView: nil]; NSInteger i = (NSInteger)floor((p.x - 8) / 59); if (i >= 0 && i < (NSInteger)entries.count) { selected = i; [self setNeedsDisplay: YES]; [owner performSelector: @selector(stripChanged)]; } }
 @end
 
-@interface FCGalleryContent ()
+@interface FCGalleryContent () <NSMenuDelegate>
 @end
 @implementation FCGalleryContent
 { NSString *folder, *filter; NSMutableArray<FCEntry *> *entries; FCGalleryStrip *strip; NSImage *preview; NSString *previewText; }
@@ -26,7 +26,7 @@
 {
 	if ((self = [super initWithFrame: f])) {
 		strip = [[FCGalleryStrip alloc] initWithFrame: NSMakeRect(0, 8, f.size.width, 48)]; strip->owner = self; strip.autoresizingMask = NSViewWidthSizable;
-		[self addSubview: strip]; self.accessibilityLabel = @"gallery view";
+		[self addSubview: strip]; self.accessibilityLabel = @"gallery view"; self.menu = [NSMenu new]; self.menu.delegate = self;
 	}
 	return self;
 }
@@ -38,6 +38,8 @@
 	if (previewText.length) { [previewText drawWithRect: NSInsetRect(box, 10, 10) options: NSStringDrawingUsesLineFragmentOrigin attributes: @{ NSFontAttributeName: [NSFont systemFontOfSize: 12], NSForegroundColorAttributeName: NSColor.labelColor }]; return; }
 	if (e->icon) { NSRect area = NSInsetRect(box, 12, 12); NSSize s = e->icon.size; CGFloat k = MIN(MIN(NSWidth(area) / s.width, NSHeight(area) / s.height), e->thumb ? 4 : 2.5); NSRect dr = NSMakeRect(NSMidX(area) - s.width * k / 2, NSMidY(area) - s.height * k / 2, s.width * k, s.height * k); [e->icon drawInRect: dr fromRect: NSZeroRect operation: NSCompositingOperationSourceOver fraction: 1 respectFlipped: NO hints: nil]; }
 }
+/* the context menu (FCMenu.m): the selected item (a click on the strip selects it first), or the window background */
+- (void)menuNeedsUpdate:(NSMenu *)m { NSArray *s = [self selectedPaths]; FCFillContextMenu(m, s.count ? s[0] : nil); }
 - (void)stripChanged { FCEntry *e = strip->selected >= 0 && strip->selected < (NSInteger)entries.count ? entries[strip->selected] : nil; previewText = nil; if (e && !FCPathIsFolderLike(e->path) && e->size < 1000000 && ([e->path.pathExtension.lowercaseString isEqualToString: @"txt"] || [e->path.pathExtension.lowercaseString isEqualToString: @"csv"])) { NSData *d = [NSData dataWithContentsOfFile: e->path]; if (d.length > 4096) d = [d subdataWithRange: NSMakeRange(0, 4096)]; previewText = d.length ? [[NSString alloc] initWithData: d encoding: NSUTF8StringEncoding] : nil; } [self setNeedsDisplay: YES]; [owner selectionChanged]; }
 - (void)setFolder:(NSString *)path { folder = [path copy]; entries = nil; [self reload]; }
 - (void)reload

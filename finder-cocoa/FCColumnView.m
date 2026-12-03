@@ -2,7 +2,7 @@
 #import "FCBrowser.h"
 #import "FCEntry.h"
 
-@interface FCColumnContent () <NSBrowserDelegate>
+@interface FCColumnContent () <NSBrowserDelegate, NSMenuDelegate>
 @end
 
 /* the Finder's column view shows the columns that have a folder selected in the one before and nothing after them; NSBrowser shows empty columns to fill its width, so the browser is as wide as its filled columns (a default column width, no resizing) and the rest of the view stays the window's white */
@@ -15,7 +15,7 @@ static const CGFloat kColumnW = 232;       /* the real column pitch: 221 wide an
 	if ((self = [super initWithFrame: f])) {
 		kids = [NSMutableDictionary dictionary]; icons = [NSMutableDictionary dictionary];
 		browser = [[NSBrowser alloc] initWithFrame: NSMakeRect(0, 0, f.size.width, f.size.height)]; browser.autoresizingMask = NSViewHeightSizable; browser.columnResizingType = NSBrowserNoColumnResizing; browser.defaultColumnWidth = kColumnW; browser.delegate = self; browser.allowsMultipleSelection = YES; browser.hasHorizontalScroller = YES;
-		browser.target = self; browser.doubleAction = @selector(doubleClicked:); [self addSubview: browser]; self.accessibilityLabel = @"column view";
+		browser.target = self; browser.doubleAction = @selector(doubleClicked:); [self addSubview: browser]; self.menu = [NSMenu new]; self.menu.delegate = self; self.accessibilityLabel = @"column view";
 	}
 	return self;
 }
@@ -61,6 +61,8 @@ static const CGFloat kColumnW = 232;       /* the real column pitch: 221 wide an
 - (void)beginRename { }
 - (void)selectAll { }
 - (void)deselectAll { browser.selectionIndexPaths = chain ? @[ chain ] : @[]; [self fitBrowser]; }
+/* the context menu (FCMenu.m): the item under the pointer, or the window background */
+- (void)menuNeedsUpdate:(NSMenu *)m { NSInteger c = browser.clickedColumn, r = browser.clickedRow; id it = c >= 0 && r >= 0 ? [browser itemAtRow: r inColumn: c] : nil; FCFillContextMenu(m, [it isKindOfClass: [NSString class]] ? it : nil); }
 - (void)doubleClicked:(id)s { for (NSString *p in [self selectedPaths]) [owner openItem: p]; }
 /* the delegate: the root is the window's folder; a child is a path; a folder is not a leaf */
 - (id)rootItemForBrowser:(NSBrowser *)b { return @"/"; }

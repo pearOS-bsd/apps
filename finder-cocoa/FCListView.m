@@ -2,7 +2,7 @@
 #import "FCBrowser.h"
 #import "FCEntry.h"
 
-@interface FCListContent () <NSOutlineViewDataSource, NSOutlineViewDelegate, NSTextFieldDelegate>
+@interface FCListContent () <NSOutlineViewDataSource, NSOutlineViewDelegate, NSTextFieldDelegate, NSMenuDelegate>
 @end
 
 @implementation FCListContent
@@ -15,7 +15,7 @@
 		scroll = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, f.size.width, f.size.height)]; scroll.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; scroll.hasVerticalScroller = YES; scroll.drawsBackground = NO;
 		table = [[NSOutlineView alloc] initWithFrame: scroll.bounds]; table.dataSource = self; table.delegate = self; table.allowsMultipleSelection = YES; table.usesAlternatingRowBackgroundColors = YES; table.rowSizeStyle = NSTableViewRowSizeStyleCustom; table.rowHeight = 20; table.intercellSpacing = NSMakeSize(0, 0);
 		for (NSArray *c in @[ @[ @"name", @"Name", @310 ], @[ @"modified", @"Date Modified", @181 ], @[ @"size", @"Size", @97 ], @[ @"kind", @"Kind", @131 ] ]) { NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: c[0]]; col.title = c[1]; col.width = [c[2] doubleValue]; col.minWidth = 60; [table addTableColumn: col]; if (!table.outlineTableColumn || [c[0] isEqualToString: @"name"]) table.outlineTableColumn = col; }
-		table.target = self; table.doubleAction = @selector(doubleClicked:); scroll.documentView = table; [self addSubview: scroll]; self.accessibilityLabel = @"list view";
+		table.target = self; table.doubleAction = @selector(doubleClicked:); table.menu = [NSMenu new]; table.menu.delegate = self; scroll.documentView = table; [self addSubview: scroll]; self.accessibilityLabel = @"list view";
 	}
 	return self;
 }
@@ -77,6 +77,8 @@
 	NSTextField *tf = n.object; NSInteger r = [table rowForView: tf]; FCEntry *e = r >= 0 ? [table itemAtRow: r] : nil; if (!e) return; NSString *to = FCRenamePath(e->path, tf.stringValue); tf.editable = NO; if (to) { e->path = to; e->name = tf.stringValue; }
 	[self reload];
 }
+/* the context menu (FCMenu.m): the row under the pointer, or the window background */
+- (void)menuNeedsUpdate:(NSMenu *)m { NSInteger r = table.clickedRow; FCEntry *e = r >= 0 ? [table itemAtRow: r] : nil; FCFillContextMenu(m, e ? e->path : nil); }
 - (void)doubleClicked:(id)s { NSInteger r = table.clickedRow; FCEntry *e = r >= 0 ? [table itemAtRow: r] : nil; if (e) [owner openItem: e->path]; }
 /* the outline's data: the items are FCEntry; a folder's children are read when it is first opened */
 - (NSInteger)outlineView:(NSOutlineView *)o numberOfChildrenOfItem:(id)item { return item ? (NSInteger)[self childrenOf: item].count : (NSInteger)entries.count; }

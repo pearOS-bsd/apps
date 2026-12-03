@@ -86,6 +86,16 @@ NSMenu *FCBuildContextMenu(int kind, NSArray *sel, id target)
 	return m;
 }
 
+/* The context menu of the list, column and gallery views (their NSMenu has this function in its delegate's menuNeedsUpdate:): a right click on an item selects it unless it is selected already (the Finder does), a right click
+ * on nothing deselects and gives the window background's menu; the items of a freshly built menu replace the ones of the view's menu. */
+void FCFillContextMenu(NSMenu *menu, NSString *clickedPath)
+{
+	id<FCContext> ctx = [FCController shared].activeContext;
+	if (clickedPath && ![[ctx selectedPaths] containsObject: clickedPath]) [ctx selectPaths: @[ clickedPath ]]; else if (!clickedPath) [ctx deselectAllItems];
+	NSArray *sel = clickedPath ? [ctx selectedPaths] : @[]; NSMenu *m = FCBuildContextMenu(sel.count ? 1 : 2, sel, [FCController shared]);
+	[menu removeAllItems]; for (NSMenuItem *i in [m.itemArray copy]) { [m removeItem: i]; [menu addItem: i]; }
+}
+
 NSMenu *FCBuildMainMenu(id target)
 {
 	NSMenu *bar = [NSMenu new]; NSString *up = Fn(0xF700), *del = Fn(8);
@@ -126,7 +136,7 @@ NSMenu *FCBuildMainMenu(id target)
 		S(@"Clean Up By", @[ I(@"Name", @"cmdCleanUpName:", nil, N8), I(@"Kind", @"cmdCleanUpKind:", nil, N8), I(@"Date Modified", @"cmdCleanUpModified:", nil, N8), I(@"Date Created", nil, nil, N8), I(@"Size", @"cmdCleanUpSize:", nil, N8) ]), SEP,
 		I(@"Show Tab Bar", @"toggleTabBar:", @"t", S1), I(@"Show All Tabs", @"toggleTabOverview:", @"\\", S1), SEP,
 		I(@"Hide Sidebar", @"cmdToggleSidebar:", @"s", K4), I(@"Hide Preview", nil, @"p", S1), SEP,
-		I(@"Hide Toolbar", @"toggleToolbarShown:", @"t", O2), I(@"Show Path Bar", @"cmdTogglePathBar:", @"p", O2), I(@"Show Status Bar", @"cmdToggleStatusBar:", @"/", 0), SEP,
+		I(@"Hide Toolbar", @"cmdToggleToolbar:", @"t", O2), I(@"Show Path Bar", @"cmdTogglePathBar:", @"p", O2), I(@"Show Status Bar", @"cmdToggleStatusBar:", @"/", 0), SEP,
 		I(@"Customize Toolbar…", @"runToolbarCustomizationPalette:", nil, N8), SEP, I(@"Show View Options", @"cmdViewOptions:", @"j", 0), I(@"Show Preview Options", nil, nil, N8), SEP,
 		I(@"Enter Full Screen", @"toggleFullScreen:", @"f", N8 | F16) ], target);
 	Add(bar, @"Go", @[

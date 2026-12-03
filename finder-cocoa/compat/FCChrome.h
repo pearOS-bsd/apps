@@ -75,6 +75,11 @@ typedef NS_ENUM(NSInteger, NSToolbarItemGroupControlRepresentation) { NSToolbarI
 @interface NSSearchField (FCChromeSearch) @property (copy) NSString *placeholderString; @end
 @interface NSMenuItem (FCChromeMenuItem) @property (strong) NSImage *image; @property (copy) NSString *keyEquivalent; @end
 @interface NSMenu (FCChromeMenu) - (NSMenuItem *)addItemWithTitle:(NSString *)t action:(SEL)a keyEquivalent:(NSString *)k; - (NSInteger)numberOfItems; @end
+/* context menus of the list, column and gallery views, the toolbar toggle of the View menu */
+@interface NSView (FCChromeMenuProp) @property (strong) NSMenu *menu; @end
+@interface NSMenu (FCChromeMenuRemove) - (void)removeItem:(NSMenuItem *)i;  @end
+@interface NSToolbar (FCChromeVisible) @property (getter=isVisible) BOOL visible; @end
+@interface NSWindow (FCChromeToggleToolbar) - (void)toggleToolbarShown:(id)s; @end
 @interface NSColor (FCChromeColors2) + (NSColor *)textBackgroundColor; @end
 @interface NSColor (FCChromeColors) + (NSColor *)systemRedColor; + (NSColor *)systemOrangeColor; + (NSColor *)systemYellowColor; + (NSColor *)systemGreenColor; + (NSColor *)systemBlueColor; + (NSColor *)systemPurpleColor; + (NSColor *)systemGrayColor;
 + (NSColor *)tertiaryLabelColor; + (NSColor *)separatorColor; + (NSColor *)controlAccentColor; + (NSColor *)windowBackgroundColor; + (NSColor *)controlBackgroundColor; + (NSColor *)selectedTextBackgroundColor; + (NSColor *)unemphasizedSelectedContentBackgroundColor; @end
@@ -90,5 +95,5 @@ enum { NSDataReadingMappedIfSafe = 1 };
 @interface NSToolbar (FCChromeSelected) @property (copy) NSString *selectedItemIdentifier; @end
 @interface NSWindow (FCChromeContentRect) - (NSRect)contentRectForFrameRect:(NSRect)f; @end
 extern const CFStringRef kCFPreferencesAnyApplication;
-@interface NSBrowser (FCChromeBrowser) - (void)scrollColumnToVisible:(NSInteger)c; @end
+@interface NSBrowser (FCChromeBrowser) - (void)scrollColumnToVisible:(NSInteger)c; @property (readonly) NSInteger clickedColumn, clickedRow; - (id)itemAtRow:(NSInteger)r inColumn:(NSInteger)c; @end
 @interface NSIndexPath (FCChromeIndexPath) - (NSIndexPath *)indexPathByAddingIndex:(NSUInteger)i; @end
