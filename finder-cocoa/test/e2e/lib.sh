@@ -66,8 +66,9 @@ for n in range(6):
 print(o)
 PY
 }
+# E2E_FOREIGN_WIN: the rectangle where Preview's window opens (its close button must not be taken for a Finder window's: Preview's window takes no input on the VM and stays until Preview is killed)
 # winfind SHOT: position of the active Finder window as "RX RY" (centre of its red close button), empty if none (x < 120 is skipped: the red "today" dot of the calendar widget at 76,107 is not a window button)
-winfind() { b=$(IT bbox "$1" 255 95 87 20 120 40 1160 560); [ "$b" = none ] && return 1; set -- $b; echo $((($1 + $3) / 2)) $((($2 + $4) / 2)); }
+winfind() { b=$(IT_IGNORE="${E2E_FOREIGN_WIN:-470 262 340 250}" IT bbox "$1" 255 95 87 20 120 40 1160 560); [ "$b" = none ] && return 1; set -- $b; echo $((($1 + $3) / 2)) $((($2 + $4) / 2)); }
 # window-relative offsets from the red button (measured on the pearOS ISO, 2026-12-02, window 920 x 436 with the full-height sidebar and the toolbar of FCBrowser.m):
 # the toolbar shows Back, Forward, the view popup ("as Icons / as List / as Columns / as Gallery": its menu items are 24 px apart, the first one under the popup), Group By, Share, Edit Tags, Action and the search
 # magnifier (a click on it opens the search field); the sidebar rows are 28 px apart; the title sits right of the sidebar
