@@ -122,6 +122,9 @@ OCRHAS() { local _x="$1"; shift; cur; has "$_x" "$(IT ocr "$E2E_OUT/cur.png" "$@
 # GWAIT TEST...: the guest "test" succeeds within 8 s
 GWAIT() { local _k=0 _q; _q=$(printf '%q ' "$@"); while [ $_k -lt 14 ]; do g "test $_q" && return 0; V settle 1.2; _k=$((_k + 1)); done; return 1; }
 
+# PWAIT NAME: a process of that name runs in the guest within 17 s (pgrep must run in the guest: "$(pgrep ...)" inside a ck command line ran on the host)
+PWAIT() { local _k=0; while [ $_k -lt 14 ]; do [ -n "$(g "pgrep -x $1")" ] && return 0; V settle 1.2; _k=$((_k + 1)); done; return 1; }
+
 # ---- health of the VM -------------------------------------------------------------------------------------
 # After some actions (a menu of the menu bar or a context menu opened) the window server of the VM stops showing new
 # windows and updating the screen (see FINDER-E2E.md, bug 1): vm_ok tells, vm_recover reboots the VM (about 5 min) and puts

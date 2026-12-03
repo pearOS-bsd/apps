@@ -51,7 +51,7 @@ s03() { # double click: folder opens a window titled with its name; files open a
 	ck "the Finder survived opening a text file" "[ '$(finder_pid)' = '$P0' ]"
 	g 'pkill -x TextEdit; pkill -x Preview; pkill -x Stickies'; W 2
 	V dclick $(slot_x) $(slot_y 2); W 12; shot s03-png; ck "the Finder survived opening a png" "[ '$(finder_pid)' = '$P0' ]"
-	ck "double click on Delta.png starts Preview" GWAIT -n "\"\$(pgrep -x Preview)\""; echo "Finder log after opening files:" >> "$E2E_OUT/notes.txt"; g 'tail -6 /tmp/Finder.log' >> "$E2E_OUT/notes.txt"
+	ckx "double click on Delta.png starts Preview" PWAIT Preview; echo "Finder log after opening files:" >> "$E2E_OUT/notes.txt"; g 'tail -6 /tmp/Finder.log' >> "$E2E_OUT/notes.txt"
 	g 'pkill -x Preview; pkill -x TextEdit'; W 2; V click 600 450; W 1
 }
 
