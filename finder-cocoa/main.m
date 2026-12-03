@@ -159,13 +159,6 @@ static NSString *FCSelName(NSArray *sel) { return sel.count == 1 ? [NSString str
 	} else if ([menu.title isEqualToString: @"Go"]) {
 		BOOL opt = (NSEvent.modifierFlags & NSEventModifierFlagOption) != 0;       /* Library is shown while Option is held (the dump of the real menu lists it without a key equivalent) */
 		for (NSMenuItem *i in menu.itemArray) if (i.action == @selector(cmdGoLibrary:)) { i.alternate = NO; i.hidden = !opt; }
-	} else if ([menu.title isEqualToString: @"Help"]) {
-		/* the real Help menu starts with a search field row (real-06-menus.txt: the enabled "-" before Mac User Guide).  Added here, when the menu is first asked for, not while the main menu is built: a text field
-		 * made during launch kept the first run loop pass from drawing (MENUS.md 7) */
-		if (!(menu.itemArray.count && [menu.itemArray[0] view])) {
-			NSMenuItem *si = [NSMenuItem new]; NSView *v = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 230, 30)]; NSSearchField *f = [[NSSearchField alloc] initWithFrame: NSMakeRect(10, 4, 210, 22)];
-			f.placeholderString = @"Search"; f.target = self; f.action = @selector(cmdHelpSearch:); [v addSubview: f]; si.view = v; [menu insertItem: si atIndex: 0];
-		}
 	} else if ([menu.title isEqualToString: @"View"]) {
 		for (NSMenuItem *i in menu.itemArray) if (i.action == NULL && [i.title hasPrefix: @"Use "]) i.title = desk ? @"Use Stacks" : @"Use Groups";
 	}

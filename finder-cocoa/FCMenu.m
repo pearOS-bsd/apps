@@ -154,8 +154,8 @@ NSMenu *FCBuildMainMenu(id target)
 		I(@"Show Previous Tab", @"selectPreviousTab:", @"\t", S1 | K4 | N8), I(@"Show Next Tab", @"selectNextTab:", @"\t", K4 | N8), I(@"Move Tab to New Window", @"moveTabToNewWindow:", nil, N8), I(@"Merge All Windows", @"mergeAllWindows:", nil, N8), SEP ], target);
 	NSMenu *help = Add(bar, @"Help", @[ I(@"Mac User Guide", @"cmdHelp:", nil, N8), I(@"Tips for Your Mac", @"cmdTips:", nil, N8) ], target);
 	for (NSMenuItem *it in bar.itemArray) if ([it.title isEqualToString: @"Finder"]) NSApp.servicesMenu = [[it.submenu itemWithTitle: @"Services"] submenu];
-	/* The real Help menu starts with a search field row (the enabled "-" of the dump).  It is NOT built here: a text field made while the main menu is built sat in the way of the first run loop
-	 * pass on the VM (the Finder ran but never drew its desktop or menu bar; the text fields hang in HIToolbox's input source cache, see EVENTS.md); needs a test before it comes back. */
+	/* The real Help menu starts with a search field row (the enabled "-" of the dump).  It is NOT built: a text field made while the main menu is built kept the Finder from drawing (MENUS.md 7), and one added when
+	 * the menu is first asked for DOES draw but takes the menu's input: Escape and clicks outside no longer close the Help menu (e2e run mnu-final, MENUS.md 10).  Needs the text-field input fix of EVENTS.md first. */
 	NSApp.windowsMenu = window; NSApp.helpMenu = help;
 	return bar;
 }
