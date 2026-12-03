@@ -14,9 +14,18 @@
 	NSRect card = NSInsetRect(self.bounds, NCCardInset, NCCardInset);
 	if (host.ownMaterial) { [[NSColor colorWithWhite: 0.08 alpha: 0.55] setFill]; [[NSBezierPath bezierPathWithRoundedRect: card xRadius: NCCardRadius yRadius: NCCardRadius] fill]; }
 	NCDrawWidget(widget.info, widget.extension, widget.size, card, host.colorStyle, [NSDate date]);
+	if (host.editing) {       /* edit mode: the minus badge at the card's top left corner, as on the Mac */
+		NSRect b = [self badgeRect]; [[NSColor colorWithWhite: 0.38 alpha: 0.96] setFill]; [[NSBezierPath bezierPathWithOvalInRect: b] fill];
+		[[NSColor whiteColor] setFill]; NSRectFill(NSMakeRect(NSMidX(b) - 5, NSMidY(b) - 1, 10, 2));
+	}
 }
+- (NSRect)badgeRect { NSRect card = NSInsetRect(self.bounds, NCCardInset, NCCardInset); return NSMakeRect(card.origin.x - 2, card.origin.y - 2, 22, 22); }
 /* The drag follows the event's own position in the window (the grab point stays under the pointer): +[NSEvent mouseLocation] does not follow the pointer on pearOS yet */
-- (void)mouseDown:(NSEvent *)e { NCLOG(@"NC: mouseDown on %@ inWindow %@", widget.uuid, NSStringFromPoint(e.locationInWindow)); startMouse = e.locationInWindow; dragging = NO; pressed = YES; }
+- (void)mouseDown:(NSEvent *)e
+{
+	if (host.editing && NSPointInRect([self convertPoint: e.locationInWindow fromView: nil], [self badgeRect])) { NCLOG(@"NC: minus badge of %@", widget.uuid); pressed = NO; [host removeWidgetObject: widget]; return; }
+	NCLOG(@"NC: mouseDown on %@ inWindow %@", widget.uuid, NSStringFromPoint(e.locationInWindow)); [self beginPress: e]; }
+- (void)beginPress:(NSEvent *)e { startMouse = e.locationInWindow; dragging = NO; pressed = YES; }
 - (NSRect)followedFrame:(NSEvent *)e { NSRect f = self.window.frame; f.origin.x += e.locationInWindow.x - startMouse.x; f.origin.y += e.locationInWindow.y - startMouse.y; return f; }
 - (void)mouseDragged:(NSEvent *)e
 {

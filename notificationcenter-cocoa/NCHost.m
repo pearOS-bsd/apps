@@ -12,8 +12,8 @@ static const NSWindowLevel kWidgetLevel = -2147483601;       /* two above the de
 @end
 
 @implementation NCHost
-{ NCStore *_store; NSMutableDictionary<NSString *, NSWindow *> *_windows; NCGallery *_gallery; BOOL _color, _own, _dark; int _forced; long _minute; }
-@synthesize store = _store, colorStyle = _color, ownMaterial = _own;
+{ NCStore *_store; NSMutableDictionary<NSString *, NSWindow *> *_windows; NCGallery *_gallery; BOOL _color, _own, _dark, _editing; int _forced; long _minute; }
+@synthesize store = _store, colorStyle = _color, ownMaterial = _own, editing = _editing;
 
 - (void)applicationDidFinishLaunching:(NSNotification *)n
 {
@@ -22,6 +22,8 @@ static const NSWindowLevel kWidgetLevel = -2147483601;       /* two above the de
 	[self updateStyle]; [self syncWindows];
 	[self clockTick]; [NSTimer scheduledTimerWithTimeInterval: 2 repeats: YES block: ^(NSTimer *t) { [self updateStyle]; [self clockTick]; }];
 	if (getenv("NC_OPEN_GALLERY")) [self editWidgets: nil];
+	/* "Edit Widgets…" of the Finder's desktop menu (the Finder posts this; the Mac's Finder talks to Notification Center by a way we have not seen) */
+	[[NSDistributedNotificationCenter defaultCenter] addObserver: self selector: @selector(editWidgets:) name: @"com.wsbsd.widgets.edit" object: nil];
 }
 
 /* the clock: the 2 second timer redraws every widget when the minute has changed (the month changes at midnight, the clocks' hands move); a one-shot timer aligned to the minute did not fire on pearOS */
@@ -115,7 +117,8 @@ static const NSWindowLevel kWidgetLevel = -2147483601;       /* two above the de
 - (void)removeWidgetObject:(NCWidget *)w { [_store remove: w]; [_store save]; [self syncWindows]; }
 - (void)chooseSize:(NSMenuItem *)it { NCWidget *w = it.representedObject; if ([_store resize: w to: (NCSize)it.tag]) { [_store save]; [self syncWindows]; } else NSBeep(); }
 - (void)removeWidget:(NSMenuItem *)it { [_store remove: it.representedObject]; [_store save]; [self syncWindows]; }
-- (void)editWidgets:(id)sender { if (!_gallery) _gallery = [[NCGallery alloc] initWithHost: self]; [_gallery show]; }
+- (void)editWidgets:(id)sender { if (!_gallery) _gallery = [[NCGallery alloc] initWithHost: self]; _editing = YES; [self redrawAll]; [_gallery show]; }
+- (void)endEditing { _editing = NO; [self redrawAll]; }
 
 /* ---- moving and adding */
 - (void)widget:(NCWidget *)w droppedAtPoint:(NSPoint)p

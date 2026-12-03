@@ -11,6 +11,17 @@
 #include <fcntl.h>
 #include <dlfcn.h>
 
+/* A click ended on the empty desktop (the button went up, nothing was dragged): on the Mac AppKit sends -notifyClickDidEndOnDesktopBackgroundWindow: to WindowManager
+ * (com.apple.windowmanager.server), which reveals the desktop when com.apple.WindowManager EnableStandardClickToShowDesktop allows it.  Our AppKit has no client of that
+ * service: the same event goes to the WindowManager daemon (d/darwin/windowmanager/showdesktop.c) as a notify(3) post; it reads the preference.  See DESKTOP-REVEAL.md. */
+static void FCDesktopBackgroundClickEnd(void)
+{
+	static int (*post)(const char *); static BOOL looked;
+	if (!looked) { looked = YES; post = (int (*)(const char *))dlsym(RTLD_DEFAULT, "notify_post"); }
+	FCDebug(@"desktop: click ended on the background (notify_post %p)", (void *)post);
+	if (post) post("com.apple.WindowManager.desktopBackgroundClickEnd");
+}
+
 static const CGFloat kIcon = 64, kPitchX = 124, kPitchY = 112, kRight = 34, kTop = 38, kDockReserve = 77, kLabelH = 17, kLabelGap = 6, kLabelWrap = 100;
 static NSString *const kFinderDomain = @"com.apple.finder";
 NSNumber *FCSettingsBool(NSString *key, BOOL def) { id v = CFBridgingRelease(CFPreferencesCopyAppValue((__bridge CFStringRef)key, (__bridge CFStringRef)kFinderDomain)); return @(v ? [v boolValue] : def); }
@@ -26,7 +37,7 @@ static long long FCMTime(NSString *dir) { struct stat sb; return stat(dir.fileSy
 @interface FCItemAX : NSAccessibilityElement { @public __weak FCDesktopView *view; __weak FCItem *item; } @end
 
 @interface FCDesktopView () <NSTextFieldDelegate, NSDraggingDestination>
-{ NSMutableArray<FCItem *> *items; NSPoint dragStart, lastDrag; NSRect rubber; BOOL rubbering, moving, moved; NSArray *axItems; dispatch_source_t watch; NSTextField *editor; FCItem *editing; BOOL startingEdit; NSString *arrange; BOOL snap; }
+{ NSMutableArray<FCItem *> *items; NSPoint dragStart, lastDrag; NSRect rubber; BOOL rubbering, moving, moved, emptyClick; NSArray *axItems; dispatch_source_t watch; NSTextField *editor; FCItem *editing; BOOL startingEdit; NSString *arrange; BOOL snap; }
 @end
 
 @implementation FCItemAX
@@ -184,9 +195,9 @@ static long long FCMTime(NSString *dir) { struct stat sb; return stat(dir.fileSy
 	NSPoint p = [self convertPoint: e.locationInWindow fromView: nil]; FCItem *hit = [self itemAt: p]; BOOL cmd = (e.modifierFlags & NSEventModifierFlagCommand) != 0, shift = (e.modifierFlags & NSEventModifierFlagShift) != 0;
 	[self.window makeKeyWindow]; [NSApp activateIgnoringOtherApps: YES];
 	if (hit && e.clickCount == 2) { [[FCController shared] openPath: hit->path]; return; }
-	moved = NO; moving = NO;
+	moved = NO; moving = NO; emptyClick = NO;
 	if (hit) { if (cmd || shift) hit->selected = !hit->selected; else if (!hit->selected) { for (FCItem *i in items) i->selected = NO; hit->selected = YES; } moving = hit->selected; lastDrag = p; }
-	else { if (!cmd && !shift) for (FCItem *i in items) i->selected = NO; dragStart = p; rubbering = YES; rubber = NSMakeRect(p.x, p.y, 0, 0); }
+	else { if (!cmd && !shift) for (FCItem *i in items) i->selected = NO; dragStart = p; rubbering = YES; rubber = NSMakeRect(p.x, p.y, 0, 0); emptyClick = !cmd && !shift; }
 	[[FCController shared] contextChanged]; [self setNeedsDisplay: YES];
 }
 - (void)mouseDragged:(NSEvent *)e
@@ -197,7 +208,8 @@ static long long FCMTime(NSString *dir) { struct stat sb; return stat(dir.fileSy
 		if (![arrange isEqualToString: @"none"] && ![arrange isEqualToString: @"grid"]) return;
 		for (FCItem *i in items) if (i->selected) i->pos = NSMakePoint(i->pos.x + dx, i->pos.y + dy); [self setNeedsDisplay: YES]; return;
 	}
-	if (!rubbering) return; rubber = NSMakeRect(MIN(p.x, dragStart.x), MIN(p.y, dragStart.y), fabs(p.x - dragStart.x), fabs(p.y - dragStart.y));
+	if (!rubbering) return; if (fabs(p.x - dragStart.x) > 3 || fabs(p.y - dragStart.y) > 3) emptyClick = NO;
+	rubber = NSMakeRect(MIN(p.x, dragStart.x), MIN(p.y, dragStart.y), fabs(p.x - dragStart.x), fabs(p.y - dragStart.y));
 	for (FCItem *i in items) i->selected = NSIntersectsRect(rubber, NSInsetRect([self iconRect: i], -4, -4)); [self setNeedsDisplay: YES];
 }
 - (void)mouseUp:(NSEvent *)e
@@ -207,7 +219,9 @@ static long long FCMTime(NSString *dir) { struct stat sb; return stat(dir.fileSy
 			for (FCItem *i in sel) { NSPoint o = [self snapped: i->pos]; if (![self cellFree: o]) { BOOL done = NO; for (NSInteger c = 0; !done && c < 200; c++) for (NSInteger r = 0; r < [self rows]; r++) { NSPoint q = [self cellOrigin: c row: r]; if ([self cellFree: q]) { o = q; done = YES; break; } } } i->pos = o; i->placed = YES; } }
 		[self saveLocations];
 	}
+	BOOL clickEnd = emptyClick && rubbering; emptyClick = NO;
 	rubbering = NO; moving = NO; [self setNeedsDisplay: YES]; [[FCController shared] contextChanged];
+	if (clickEnd) FCDesktopBackgroundClickEnd();
 }
 
 /* ---- the context menu ---- */

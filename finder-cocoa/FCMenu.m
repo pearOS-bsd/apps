@@ -64,7 +64,7 @@ NSMenu *FCBuildContextMenu(int kind, NSArray *sel, id target)
 		I(@"Date Last Opened", nil, nil, N8), I(@"Date Added", nil, nil, N8), I(@"Date Modified", @"cmdSortModified:", nil, N8), I(@"Date Created", @"cmdSortCreated:", nil, N8), I(@"Size", @"cmdSortSize:", nil, N8), I(@"Tags", nil, nil, N8) ]);
 	NSArray *cleanBy = S(@"Clean Up By", @[ I(@"Name", @"cmdCleanUpName:", nil, N8), I(@"Kind", @"cmdCleanUpKind:", nil, N8), I(@"Date Modified", @"cmdCleanUpModified:", nil, N8), I(@"Date Created", nil, nil, N8), I(@"Size", @"cmdCleanUpSize:", nil, N8) ]);
 	NSArray *rows;
-	if (kind == 0) rows = @[ I(@"New Folder", @"cmdNewFolder:", nil, N8), SEP, I(@"Get Info", @"cmdGetInfo:", nil, N8), I(@"Change Wallpaper…", @"cmdChangeBackground:", nil, N8), I(@"Edit Widgets…", nil, nil, N8), SEP,
+	if (kind == 0) rows = @[ I(@"New Folder", @"cmdNewFolder:", nil, N8), SEP, I(@"Get Info", @"cmdGetInfo:", nil, N8), I(@"Change Wallpaper…", @"cmdChangeBackground:", nil, N8), I(@"Edit Widgets…", @"cmdEditWidgets:", nil, N8), SEP,
 		I(@"Use Stacks", nil, nil, N8), sortBy, I(@"Clean Up", @"cmdCleanUp:", nil, N8), cleanBy, I(@"Show View Options", @"cmdViewOptions:", nil, N8) ];
 	else if (kind == 1) {
 		BOOL folder = sel.count == 1 && FCPathIsFolderLike(sel[0]);

@@ -11,7 +11,10 @@
 - (void)showMenuForWidget:(NCWidget *)w atPoint:(NSPoint)p;          /* p: screen point of the click (AppKit coordinates): the program's own menu on pearOS, NSMenu on a Mac */
 - (void)widget:(NCWidget *)w droppedAtPoint:(NSPoint)p;       /* p: top left of the dragged window, in points below the menu bar */
 - (NCWidget *)addKind:(NCKind *)k size:(NCSize)s;             /* from the gallery; nil when there is no room */
-- (void)editWidgets:(id)sender;
+- (void)editWidgets:(id)sender;                                 /* the gallery, and the widgets get their minus badges */
+- (void)endEditing;                                             /* Done */
+- (void)removeWidgetObject:(NCWidget *)w;
+@property (readonly) BOOL editing;
 - (void)syncWindows;
 @end
 

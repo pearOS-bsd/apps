@@ -46,7 +46,7 @@ static const CGFloat kSide = 200, kScale = 0.62;
 - (void)mouseDown:(NSEvent *)e
 {
 	NSPoint p = [self convertPoint: e.locationInWindow fromView: nil]; NCLOG(@"NC: gallery mouseDown at %@ type %ld", NSStringFromPoint(p), (long)e.type);
-	if (NSPointInRect(p, [self doneRect])) { [owner orderOut: nil]; return; }
+	if (NSPointInRect(p, [self doneRect])) { [host endEditing]; [owner orderOut: nil]; return; }
 	for (NSInteger i = 0; i < (NSInteger)kinds.count; i++) if (NSPointInRect(p, [self rowRect: i])) { selected = i; status = @""; [self setNeedsDisplay: YES]; return; }
 	for (NSDictionary *h in hits) if (NSPointInRect(p, [h[@"rect"] rectValue])) {
 		NCSize s = (NCSize)[h[@"size"] integerValue]; NCKind *k = kinds[selected]; NCWidget *w = [host addKind: k size: s];
@@ -65,6 +65,7 @@ static const CGFloat kSide = 200, kScale = 0.62;
 		_win = [[NSWindow alloc] initWithContentRect: fr styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable backing: NSBackingStoreBuffered defer: NO screen: NSScreen.mainScreen]; _win.title = @"Edit Widgets"; _win.releasedWhenClosed = NO;
 		NCGalleryView *v = [[NCGalleryView alloc] initWithFrame: NSMakeRect(0, 0, 760, 520)]; v->host = _host; v->owner = _win; [v setup]; _win.contentView = v;
 	}
+	[[NSNotificationCenter defaultCenter] addObserverForName: @"NSWindowWillCloseNotification" object: _win queue: nil usingBlock: ^(NSNotification *n) { [self->_host endEditing]; }];       /* the close button ends edit mode too */
 	[NSApp activateIgnoringOtherApps: YES]; [_win makeKeyAndOrderFront: nil];
 }
 @end

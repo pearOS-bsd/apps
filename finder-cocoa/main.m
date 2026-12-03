@@ -28,6 +28,8 @@ static FCController *gShared;
 	NSDistributedNotificationCenter *dc = [NSDistributedNotificationCenter defaultCenter];
 	[dc addObserver: self selector: @selector(dockReopen:) name: @"com.wsbsd.dock.reopen" object: nil];
 	[dc addObserver: self selector: @selector(finderOpen:) name: @"com.wsbsd.finder.open" object: nil];
+	/* a test aid for the e2e harness (there is no defaults(1) on the image): "0" or "1" in /tmp/finder-wmpref sets com.apple.WindowManager EnableStandardClickToShowDesktop through cfprefsd (Click wallpaper to reveal desktop: 1 = Always) */
+	[NSTimer scheduledTimerWithTimeInterval: 1 repeats: YES block: ^(NSTimer *t) { NSString *v = [NSString stringWithContentsOfFile: @"/tmp/finder-wmpref" encoding: NSUTF8StringEncoding error: NULL]; if (v.length) { [[NSFileManager defaultManager] removeItemAtPath: @"/tmp/finder-wmpref" error: NULL]; CFPreferencesSetAppValue(CFSTR("EnableStandardClickToShowDesktop"), [v integerValue] ? kCFBooleanTrue : kCFBooleanFalse, CFSTR("com.apple.WindowManager")); CFPreferencesAppSynchronize(CFSTR("com.apple.WindowManager")); FCDebug(@"WindowManager EnableStandardClickToShowDesktop = %ld", (long)[v integerValue]); } }];
 	/* a test aid: a path written to /tmp/finder-open opens a window on it (the Finder's own commands over a VNC session are hard to drive) */
 	[NSTimer scheduledTimerWithTimeInterval: 1 repeats: YES block: ^(NSTimer *t) { NSString *p = [NSString stringWithContentsOfFile: @"/tmp/finder-open" encoding: NSUTF8StringEncoding error: NULL]; if (p.length) { [[NSFileManager defaultManager] removeItemAtPath: @"/tmp/finder-open" error: NULL]; NSArray *parts = [[p stringByTrimmingCharactersInSet: NSCharacterSet.whitespaceAndNewlineCharacterSet] componentsSeparatedByString: @"\n"]; [self openFolder: parts[0]]; if (parts.count > 1) [[FCBrowser frontBrowser] setViewMode: [parts[1] integerValue]]; } }];       /* "PATH" or "PATH\nMODE" (0 icons, 1 list, 2 columns, 3 gallery) */
 	const char *open_ = getenv("FINDER_OPEN"); if (open_) [self openFolder: @(open_)];       /* a test: a window on this folder at launch */
@@ -182,6 +184,7 @@ static NSString *FCSelName(NSArray *sel) { return sel.count == 1 ? [NSString str
 	NSMutableArray *args = [NSMutableArray arrayWithObjects: @"-a", @"-c", @"-f", [dir stringByAppendingPathComponent: zip], @"-C", dir, nil]; for (NSString *p in sel) [args addObject: p.lastPathComponent];
 	NSTask *t = [NSTask new]; t.launchPath = @"/usr/bin/tar"; t.arguments = args; @try { [t launch]; [t waitUntilExit]; } @catch (id e) {} [c reloadContents]; [c selectPaths: @[ [dir stringByAppendingPathComponent: zip] ]];
 }
+- (void)cmdEditWidgets:(id)s { [[NSDistributedNotificationCenter defaultCenter] postNotificationName: @"com.wsbsd.widgets.edit" object: nil userInfo: nil deliverImmediately: YES]; }       /* the Notification Center (apps/notificationcenter-cocoa) shows the gallery and puts the widgets into edit mode */
 - (void)cmdChangeBackground:(id)s
 {
 	NSOpenPanel *op = [NSOpenPanel openPanel]; op.allowedFileTypes = @[ @"png", @"jpg", @"jpeg", @"heic", @"tif", @"tiff", @"bmp", @"gif" ]; op.canChooseDirectories = NO; op.allowsMultipleSelection = NO; op.message = @"Choose a picture for the desktop"; op.directoryURL = [NSURL fileURLWithPath: @"/System/Library/Desktop Pictures"];
