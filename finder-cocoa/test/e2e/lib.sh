@@ -103,9 +103,16 @@ STRAYS="Preview TextEdit Stickies Notes"
 strays_running() { g "for a in $STRAYS; do pgrep -x \$a; done" | grep -q .; }
 kill_strays() { strays_running || return 0
 	V key cmd+q; W 3; strays_running && echo "kill_strays: a started application is still running after Cmd-Q (left alone)" >> "$E2E_OUT/notes.txt"; return 0; }
-# finder_alive: the Finder's run loop answers: a window asked for through the test aid is built (the debug log gets its updateStatus line; the screen is not looked at: a window of an inactive application has grey traffic lights)
-finder_alive() { local _n _i; _n=$(g 'grep -c "updateStatus" /tmp/Finder.log'); open_win /Users/alex 0 >/dev/null 2>&1
-	for _i in 1 2 3 4 5 6; do [ "$(g 'grep -c "updateStatus" /tmp/Finder.log')" -gt "${_n:-0}" ] 2>/dev/null && return 0; V settle 2; done; return 1; }
+# probe_window: the Finder builds a window and draws its chrome where it belongs.  A window asked for through the test aid (ONE per call: each Finder window is one CA context of the window server)
+# must add an updateStatus line to the debug log (the run loop is alive) and show its title ("alex") right of the sidebar.  PROBE says what is wrong: dead (no window built), degraded (built, but the
+# title or the red close button is not where it belongs: with the window server of the ISO of 2026-12-03 the layers of later windows lose their positions after some ten windows; WindowServer cfeb45f
+# "a layer id that a new context commits belongs to it" fixes it, not in the ISO yet; a reboot of the VM is the way back), ok.
+PROBE=ok
+probe_window() { local _n _i _p; PROBE=dead; _n=$(g 'grep -c "updateStatus" /tmp/Finder.log'); open_win /Users/alex 0 >/dev/null 2>&1
+	for _i in 1 2 3 4 5 6; do [ "$(g 'grep -c "updateStatus" /tmp/Finder.log')" -gt "${_n:-0}" ] 2>/dev/null && { PROBE=degraded; break; }; V settle 2; done
+	[ $PROBE = dead ] && return 1
+	for _i in 1 2 3 4; do cur; if _p=$(winfind "$E2E_OUT/cur.png"); then set -- $_p; RX=$1; RY=$2; has alex "$(wtitle "$E2E_OUT/cur.png")" && { PROBE=ok; return 0; }; fi; V settle 2; done
+	echo "probe_window: window built but its chrome is wrong (title not at its place)" >> "$E2E_OUT/notes.txt"; return 1; }
 # any_window: a Finder window (red close button) is on the screen
 any_window() { cur; winfind "$E2E_OUT/cur.png" >/dev/null; }
 # close_windows: close every Finder window with the Finder's own commands (Escape for a popup, Cmd-Option-W, then Cmd-W / the red button)
@@ -115,13 +122,16 @@ close_windows() { local _i _p
 		if _p=$(winfind "$E2E_OUT/cur.png"); then set -- $_p; V click "$1" "$2"; W 1.5; fi; done
 	! any_window; }
 restart_finder() { echo "restart_finder: $*" >> "$E2E_OUT/notes.txt"; g 'kill -TERM $(pgrep -x Finder)' ; sleep 6; ensure_finder; g 'touch /tmp/finder-debug; chmod 666 /tmp/finder-debug'; P_START=$(finder_pid); V click 640 400; W 2; }       # P_START: s10 / s14 compare the Finder's pid with the one of the start; a restart made here is not a crash
-# recover_ui: strays gone, no popup, no window, the Finder alive; the folder fixtures' remembered window state removed
+# reboot_vm: the window server of the VM is degraded or wedged: reboot (vmboot.sh, about 3 min), wait out the guest's report copying, put the fixtures back
+reboot_vm() { echo "reboot_vm: $*" >> "$E2E_OUT/notes.txt"; FINDER="${E2E_MINE:-$E2E_FINDER}" bash "$E2E_DIR/vmboot.sh" >> "$E2E_OUT/vmboot.log" 2>&1; g "pkill -x NotificationCenter" || true; g 'touch /tmp/finder-debug; chmod 666 /tmp/finder-debug'; wait_boot_reports; fixture; P_START=$(finder_pid); }
+# recover_ui: no popup, no window, the Finder alive and drawing its windows right; the fixture folders' remembered window state removed.  Escalation: close through the Finder; a Finder that does
+# not answer is restarted (SIGTERM, once); a window server that draws wrong or does not draw (PROBE degraded) gets the VM rebooted.
 recover_ui() { local _try
-	:       # started applications are left alone (see kill_strays)
-	for _try in 1 2; do       # one restart at most: every restart of a Finder (and of the Dock) risks the window server's wedge, a third one only makes it worse
+	for _try in 1 2; do
 		close_windows
-		if finder_alive; then close_windows; g 'rm -f /Users/alex/Documents/e2e/.DS_Store /Users/alex/Desktop/.DS_Store' ; any_window || return 0; fi
-		restart_finder "not alive or a window stuck (attempt $_try)"; done
+		if probe_window; then close_windows; g 'rm -f /Users/alex/Documents/e2e/.DS_Store /Users/alex/Desktop/.DS_Store'; any_window || return 0; fi
+		if [ $PROBE = dead ] && [ $_try = 1 ]; then restart_finder "the Finder built no window"; else reboot_vm "the window server draws wrong or the Finder stays dead (probe: $PROBE)"; fi
+	done
 	return 1; }
 # desktop fixture (5 known items in one column) and the folder fixtures
 fixture() { scp -q $SSHK -P "$E2E_SSHPORT" "$E2E_DIR/fixture-photo.png" root@localhost:/tmp/fixture-photo.png; gs <<'EOF2'
