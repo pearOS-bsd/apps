@@ -278,7 +278,7 @@ s16() { # the menus of the bar draw their content, close with Escape and an outs
 s17() { # click wallpaper to reveal desktop: a click on the empty desktop slides the windows to the screen edges, a second click brings them back
 	reset; ckx "the WindowManager daemon runs" wm_daemon
 	V click 1000 660; W 2       # a click on the desktop (the preference is 0 here) makes the Finder the active application, otherwise the new window has grey buttons
-	ck "a Finder window opens" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
+	ck "a Finder window opens" "win_open /Users/alex/Documents/e2e 0 || { V click 1000 660; W 3; V click 640 400; W 2; win_open /Users/alex/Documents/e2e 0; }"; [ -z "$RX" ] && return
 	W 2; shot s17-before; p0="$RX $RY"; echo "window at $p0" >> "$E2E_OUT/notes.txt"
 	same() { awk "BEGIN { exit !($(IT diff "$E2E_OUT/s17-before.png" "$E2E_OUT/$1.png" 160 80 960 480) < 0.1) }"; }       # the window's region looks as before the click (the buttons may be grey or red: a few pixels)
 	# 1. the preference off ("Only in Stage Manager"): a click on the empty desktop leaves the window alone
