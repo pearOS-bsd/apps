@@ -175,6 +175,7 @@ def main(a):
         elif c == "drag": v.drag(*n(4)); i += 5
         elif c == "rdrag": v.drag(*n(4), btn=4); i += 5
         elif c == "cdrag": v.drag(*n(4), mods=[v.cmd]); i += 5
+        elif c == "adrag": v.drag(*n(4), mods=[0xffe9]); i += 5
         elif c == "scroll": x, y, k = n(3); v.scroll(x, y, k); i += 4
         elif c == "key": v.key(a[i + 1]); i += 2
         elif c == "type": v.type(a[i + 1]); i += 2

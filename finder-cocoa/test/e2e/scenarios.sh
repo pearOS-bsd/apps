@@ -312,9 +312,9 @@ s18() { # widgets: Edit Widgets from the desktop menu opens the gallery, add a w
 	ckx "the gallery offers the widgets (Calendar)" OCRHAS "Calendar" 200 100 900 400
 	ckx "the widgets show their minus badges in edit mode" test "$(IT diff "$E2E_OUT/s18-base.png" "$E2E_OUT/s18-gallery.png" 8 38 20 20 | tr -d .)" -gt 100
 	# add: a click on a size preview of the selected widget (the first preview, under the title)
-	V click 330 150; W 4; shot s18-added; ckx "a click on a preview adds the widget (status line)" OCRHAS "added" 200 440 760 60
+	V click 535 275; W 4; shot s18-added; ckx "a click on a preview adds the widget (status line)" OCRHAS "added" 480 590 500 50
 	# Done closes the gallery and ends the edit mode
-	V click 650 $((140 + 520 - 46 + 14)) ; W 4; shot s18-done
+	V click 960 628; W 4; shot s18-done; ck "Done closes the gallery and ends the edit mode (the badges go)" "[ $(IT diff "$E2E_OUT/s18-gallery.png" "$E2E_OUT/s18-done.png" 270 120 740 530 | tr -d .) -gt 800 ]"
 	# drag the Photos widget (medium at 8,218) to the right
 	V drag 160 330 760 330; W 5; shot s18-moved
 	d1=$(IT diff "$E2E_OUT/s18-done.png" "$E2E_OUT/s18-moved.png" 8 218 360 180); d2=$(IT diff "$E2E_OUT/s18-done.png" "$E2E_OUT/s18-moved.png" 600 218 360 180)
