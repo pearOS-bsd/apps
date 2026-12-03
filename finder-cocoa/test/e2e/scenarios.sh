@@ -277,6 +277,7 @@ s16() { # the menus of the bar draw their content, close with Escape and an outs
 
 s17() { # click wallpaper to reveal desktop: a click on the empty desktop slides the windows to the screen edges, a second click brings them back
 	reset; ckx "the WindowManager daemon runs" wm_daemon
+	V click 1000 660; W 2       # a click on the desktop (the preference is 0 here) makes the Finder the active application, otherwise the new window has grey buttons and winfind misses it
 	ck "a Finder window opens" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
 	W 2; shot s17-before; p0="$RX $RY"; echo "window at $p0" >> "$E2E_OUT/notes.txt"
 	# 1. the preference off ("Only in Stage Manager"): a click on the empty desktop leaves the window alone
