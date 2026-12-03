@@ -180,7 +180,7 @@ s09() { # search field filters the items (the toolbar shows the search magnifier
 s10() { # Get Info (Cmd-I) on a selected file
 	reset; ck "a Finder window opens" win_open /Users/alex/Documents/e2e 1; [ -z "$RX" ] && return
 	W 2; shot s10-list; V click $((RX + 330)) $((RY + 90)); W 2; V key cmd+i; W 5; shot s10-info
-	t=$(IT ocr "$E2E_OUT/s10-info.png" 0 30 1280 740); echo "info: $t" >> "$E2E_OUT/notes.txt"
+	t=$(IT ocr "$E2E_OUT/s10-info.png" 0 30 280 700);      # the info window opens at the top left (10,30, 265 wide): OCR of the whole screen read the wallpaper and the widgets into it echo "info: $t" >> "$E2E_OUT/notes.txt"
 	ck "Cmd-I opens an info window with 'Kind' and 'Size'" "has Kind '$t' && has Size '$t'"
 	g 'dmesg | grep -c "Finder.*died"' > "$E2E_OUT/died-before-closing-info"
 	V key cmd+w; W 4
