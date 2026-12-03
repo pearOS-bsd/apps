@@ -88,6 +88,32 @@ M_FINDER=73; M_FILE=126; M_EDIT=170; M_VIEW=217; M_GO=261; M_WINDOW=315; M_HELP=
 menu_open() { V click "$1" 15; W 3; }
 finder_pid() { g 'pgrep -x Finder | head -1'; }
 close_all() { V click 640 20 key Escape; V key cmd+alt+w; W 1.5; }
+
+# ---- known state before every scenario (cascade guard) -------------------------------------------------------
+# A scenario that fails half way leaves things that make every later one fail the same way: a popup menu that is still open (it takes
+# every key and click), Finder windows (the next window opens under or beside them, the .DS_Store of the folder remembers the last view),
+# a started Preview / TextEdit that took the key focus.  recover_ui puts all of that right through the Finder itself (no kill -9:
+# that can wedge the window server), and restarts the Finder with SIGTERM (launchd starts a new one) when it does not answer.
+kill_strays() { g 'for a in Preview TextEdit Stickies Notes; do pkill -TERM -x $a; done; true'; }
+# finder_alive: the Finder's run loop answers: a window opened through the test aid shows up (and is closed again by the caller)
+finder_alive() { local _i; open_win /Users/alex 0 >/dev/null 2>&1; for _i in 1 2 3 4; do cur; winfind "$E2E_OUT/cur.png" >/dev/null && return 0; V settle 1.5; done; return 1; }
+# any_window: a Finder window (red close button) is on the screen
+any_window() { cur; winfind "$E2E_OUT/cur.png" >/dev/null; }
+# close_windows: close every Finder window with the Finder's own commands (Escape for a popup, Cmd-Option-W, then Cmd-W / the red button)
+close_windows() { local _i _p
+	for _i in 1 2 3 4; do V key Escape; V click 640 20; V key Escape; V key cmd+alt+w; W 1.5; any_window || return 0
+		V key cmd+w; W 1; any_window || return 0
+		if _p=$(winfind "$E2E_OUT/cur.png"); then set -- $_p; V click "$1" "$2"; W 1.5; fi; done
+	! any_window; }
+restart_finder() { echo "restart_finder: $*" >> "$E2E_OUT/notes.txt"; g 'kill -TERM $(pgrep -x Finder)' ; sleep 6; ensure_finder; g 'touch /tmp/finder-debug; chmod 666 /tmp/finder-debug'; P_START=$(finder_pid); V click 640 400; W 2; }       # P_START: s10 / s14 compare the Finder's pid with the one of the start; a restart made here is not a crash
+# recover_ui: strays gone, no popup, no window, the Finder alive; the folder fixtures' remembered window state removed
+recover_ui() { local _try
+	kill_strays
+	for _try in 1 2; do       # one restart at most: every restart of a Finder (and of the Dock) risks the window server's wedge, a third one only makes it worse
+		close_windows
+		if finder_alive; then close_windows; g 'rm -f /Users/alex/Documents/e2e/.DS_Store /Users/alex/Desktop/.DS_Store' ; any_window || return 0; fi
+		restart_finder "not alive or a window stuck (attempt $_try)"; done
+	return 1; }
 # desktop fixture (5 known items in one column) and the folder fixtures
 fixture() { scp -q $SSHK -P "$E2E_SSHPORT" "$E2E_DIR/fixture-photo.png" root@localhost:/tmp/fixture-photo.png; gs <<'EOF2'
 cd /Users/alex/Desktop && rm -rf ./* ./.[!.]* 2>/dev/null; sleep 5; rm -rf ./.[!.]* 2>/dev/null
