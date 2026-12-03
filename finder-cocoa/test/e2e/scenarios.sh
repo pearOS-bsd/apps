@@ -3,7 +3,7 @@
 # waits, takes screenshots and asks the guest (ssh) about the file system; ck records every check, a scenario passes when none failed.
 
 # every scenario starts from: the desktop fixture, no Finder window, nothing selected
-reset() { recover_ui || echo "reset: could not bring the Finder to a known state" >> "$E2E_OUT/notes.txt"; fixture_check; V click 640 400; W 1; }
+reset() { wmpref 0; recover_ui || echo "reset: could not bring the Finder to a known state" >> "$E2E_OUT/notes.txt"; fixture_check; V click 640 400; W 1; }
 fixture_check() { g 'test -d "/Users/alex/Desktop/Alpha Folder" && test -f /Users/alex/Desktop/Beta.txt' || fixture; }
 
 s01() { # desktop shows ~/Desktop and the menu bar reads Finder File Edit View Go Window Help
@@ -272,4 +272,57 @@ s16() { # the menus of the bar draw their content, close with Escape and an outs
 	ckx "File > New Folder by menu click creates the folder" GWAIT -d "/Users/alex/Desktop/untitled folder"
 	ck "no crash file after File > New Folder" "gnot -e /tmp/finder-crash.txt"
 	g 'rm -rf "/Users/alex/Desktop/untitled folder"'; vm_ok || vm_recover
+}
+
+s17() { # click wallpaper to reveal desktop: a click on the empty desktop slides the windows to the screen edges, a second click brings them back
+	reset; ckx "the WindowManager daemon runs" wm_daemon
+	ck "a Finder window opens" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
+	W 2; shot s17-before; p0="$RX $RY"; echo "window at $p0" >> "$E2E_OUT/notes.txt"
+	# 1. the preference off ("Only in Stage Manager"): a click on the empty desktop leaves the window alone
+	V click 1000 660; W 4; ckx "with EnableStandardClickToShowDesktop = 0 the window stays" any_window
+	# 2. on ("Always", the default): the click hides the window (its red button leaves the screen)
+	wmpref 1; try 3 "V click 1000 660" "! any_window"; shot s17-hidden
+	ckx "a click on the empty desktop hides the window" test -n "$(g 'grep -c "click ended" /tmp/Finder.log')"
+	ck "the window left the screen (no red close button)" "! any_window"
+	ck "the desktop icons are still shown" "[ \"$(pills "$E2E_OUT/s17-hidden.png")\" = 000000 ]"
+	d=$(IT diff "$E2E_OUT/s17-before.png" "$E2E_OUT/s17-hidden.png" $((RX - 20)) $((RY - 20)) 940 460); echo "window region difference after hiding: $d" >> "$E2E_OUT/notes.txt"
+	ck "the window region changed (the wallpaper shows instead)" "[ $(echo $d | tr -d .) -gt 800 ]"
+	# 3. the second click brings it back to where it was
+	try 3 "V click 1000 660" "any_window"; shot s17-back
+	ckx "a second click on the desktop brings the window back" any_window
+	if p1=$(winfind "$E2E_OUT/cur.png"); then echo "window back at $p1" >> "$E2E_OUT/notes.txt"; ck "the window is at its old place" "[ '$p1' = '$p0' ]"; else ck "the window is at its old place" false; fi
+	wmpref 0
+}
+
+# s18: the widgets of the Notification Center on the desktop.  NotificationCenter runs on a preference domain of its own (NC_DOMAIN), so the real widgets are not touched: the default layout
+# (Calendar small at column 0 row 0, Weather small at column 1 row 0, Photos medium at row 1), edited through the Finder's desktop menu "Edit Widgets...".
+NC_BIN=/usr/libexec/pearos/NotificationCenter.app/Contents/MacOS/NotificationCenter
+nc_start() { g "pkill -x NotificationCenter; sleep 2; rm -f /Users/alex/Library/Preferences/com.pearos.e2e.nc*.plist; daemon -u alex env HOME=/Users/alex USER=alex WS_SOCKET=/var/run/WindowServer.sock NC_DOMAIN=com.pearos.e2e.nc$$ NC_DEBUG=1 $NC_BIN > /tmp/nc.log 2>&1"; W 8; }
+nc_stop() { g "pkill -x NotificationCenter"; true; }
+nc_count() { g "grep -c 'NC: minus badge\\|NC: mouseDown' /tmp/nc.log"; }
+s18() { # widgets: Edit Widgets from the desktop menu opens the gallery, add a widget, drag one to a new place, remove one with its minus badge, Done
+	reset; nc_start; shot s18-base
+	ckx "the default widgets are shown (Calendar month, Photos placeholder)" OCRHAS "Photos will" 16 230 350 160
+	ckx "the calendar widget shows the month" OCRHAS "DECEMBER" 16 50 170 40
+	# right click on the empty desktop > Edit Widgets...
+	V rclick 800 450; W 3; shot s18-menu; ckx "the desktop menu has 'Edit Widgets'" OCRHAS "Edit Widgets" 760 430 400 420
+	# the item is near the top of the menu: New Folder, Get Info, Change Wallpaper, Edit Widgets (24 px apart, the first row at y + 20)
+	V click 840 $((450 + 20 + 24 * 3 + 20)); W 5; shot s18-gallery
+	ckx "Edit Widgets opens the gallery window" OCRHAS "Edit Widgets" 200 100 900 60
+	ckx "the gallery offers the widgets (Calendar)" OCRHAS "Calendar" 200 100 900 400
+	ckx "the widgets show their minus badges in edit mode" test "$(IT diff "$E2E_OUT/s18-base.png" "$E2E_OUT/s18-gallery.png" 8 38 20 20 | tr -d .)" -gt 100
+	# add: a click on a size preview of the selected widget (the first preview, under the title)
+	V click 330 150; W 4; shot s18-added; ckx "a click on a preview adds the widget (status line)" OCRHAS "added" 200 440 760 60
+	# Done closes the gallery and ends the edit mode
+	V click 650 $((140 + 520 - 46 + 14)) ; W 4; shot s18-done
+	# drag the Photos widget (medium at 8,218) to the right
+	V drag 160 330 760 330; W 5; shot s18-moved
+	d1=$(IT diff "$E2E_OUT/s18-done.png" "$E2E_OUT/s18-moved.png" 8 218 360 180); d2=$(IT diff "$E2E_OUT/s18-done.png" "$E2E_OUT/s18-moved.png" 600 218 360 180)
+	echo "widget drag: old place diff $d1, new place diff $d2" >> "$E2E_OUT/notes.txt"
+	ck "dragging the Photos widget changes its old place" "[ $(echo $d1 | tr -d .) -gt 800 ]"
+	ck "dragging the Photos widget changes the new place" "[ $(echo $d2 | tr -d .) -gt 800 ]"
+	# remove: right click on the calendar widget > Remove Widget (NCPopup: the rows are 24 px apart, Remove Widget is the fourth after the sizes)
+	V rclick 90 120; W 3; shot s18-widget-menu; ckx "the widget menu has 'Remove Widget'" OCRHAS "Remove Widget" 60 100 300 220
+	V key Escape; W 1; V click 800 600; W 1
+	nc_stop
 }

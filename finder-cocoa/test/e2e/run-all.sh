@@ -13,8 +13,8 @@ g "touch /tmp/finder-debug; chmod 666 /tmp/finder-debug" || true   # the Finder 
 g "pkill -x NotificationCenter" || true   # the widgets of the Notification Center move around and cover the icon column
 mkdir -p ~/.pear/tmp; scp -q $SSHK -P "$E2E_SSHPORT" root@localhost:/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder "$E2E_FINDER" 2>/dev/null
 # 03 (opens Preview) and 12 (drag and drop) last: a started Preview leaves a window in the middle of the screen that takes no input on the VM (it cannot be closed, and killing it risks the window server), and a drag session that does not end leaves the Finder in its modal loop
-ALL="01 02 04 05 06 07 08 09 10 13 11 15 16 14 03 12"; SEL="${*:-$ALL}"
-NAMES="01 desktop shows files and menu bar|02 selection: click, rubber band, cmd-click|03 double click opens folder window / application|04 New Folder and rename|05 duplicate, trash, empty trash|06 toolbar view buttons|07 sidebar, back/forward, enclosing folder|08 path bar, status bar, icon size|09 search field|10 Get Info|11 context menus (popups)|12 drag and drop between windows and desktop|13 close windows, Dock tile|14 stability|15 menus of the menu bar|16 menu bar menus: content, actions, escape, repeated openings, help, context menu"
+ALL="01 02 04 05 06 07 08 09 10 13 11 15 16 17 18 14 03 12"; SEL="${*:-$ALL}"
+NAMES="01 desktop shows files and menu bar|02 selection: click, rubber band, cmd-click|03 double click opens folder window / application|04 New Folder and rename|05 duplicate, trash, empty trash|06 toolbar view buttons|07 sidebar, back/forward, enclosing folder|08 path bar, status bar, icon size|09 search field|10 Get Info|11 context menus (popups)|12 drag and drop between windows and desktop|13 close windows, Dock tile|14 stability|15 menus of the menu bar|16 menu bar menus: content, actions, escape, repeated openings, help, context menu|17 click wallpaper to reveal desktop|18 desktop widgets: Edit Widgets, add, drag, remove"
 mkdir -p "$E2E_OUT"; echo "e2e output: $E2E_OUT"; : > "$E2E_OUT/results.txt"
 # the Finder's desktop must be the test fixture; remember the original files
 gs <<'EOF3'
@@ -39,5 +39,6 @@ if [ $KEEP = 0 ]; then gs <<'EOF3'
 S=/Users/alex/.e2e-stash; cd /Users/alex/Desktop; rm -rf ./* ./.[!.]* 2>/dev/null; mv $S/desk/* $S/desk/.[!.]* . 2>/dev/null; chown -R alex:wheel /Users/alex/Desktop
 EOF3
 fi
+wmpref 1 || true       # the default of the Mac again (Always) after the run
 echo "passed $NPASS, failed $NFAIL   (details: $E2E_OUT/checks.txt, screenshots in $E2E_OUT)"
 [ $NFAIL = 0 ]

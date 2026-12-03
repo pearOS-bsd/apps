@@ -193,3 +193,10 @@ for w in sys.argv[2:]:
     p = i
 PY
 }
+
+# ---- click wallpaper to reveal desktop (com.apple.WindowManager EnableStandardClickToShowDesktop) ------------------------------------------------
+# wmpref 0|1: the preference through the Finder's test aid (/tmp/finder-wmpref; there is no defaults(1) on the image).  Every scenario but s17 runs with 0: the harness clicks the empty
+# desktop all the time (deselect, activate the Finder) and with 1 each such click would slide every window to the screen edge.
+wmpref() { g "printf '%s' '$1' > /tmp/finder-wmpref; chmod 666 /tmp/finder-wmpref; chown alex /tmp/finder-wmpref"; local _i; for _i in 1 2 3 4 5 6 7 8; do sleep 1; g 'test ! -e /tmp/finder-wmpref' && break; done; WMPREF=$1; }
+# wm_daemon: the WindowManager daemon (d/darwin/windowmanager, showdesktop.c) runs ("wm-stub" is the name a test copy gets: the window server gives the Dock's rights to the executables Dock, wm-stub and WindowManager)
+wm_daemon() { g 'pgrep -x WindowManager || pgrep -x wm-stub'; }

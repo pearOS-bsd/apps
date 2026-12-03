@@ -4,7 +4,7 @@ Black-box tests of the Cocoa Finder (`apps/finder-cocoa`) on the pearOS ISO runn
 VNC `127.0.0.1:5909` = 1280x800, ssh `-p 2224`).  Input goes in through the VNC server (pointer and keys like a user),
 the result is read from screenshots (OCR, pixel counts) and from the guest file system (ssh).
 
-    ./run-all.sh              # all 15 scenarios, PASS / FAIL per scenario, screenshots in out/<time>/
+    ./run-all.sh              # all 18 scenarios, PASS / FAIL per scenario, screenshots in out/<time>/
     ./run-all.sh 02 06        # some scenarios
     ./run-all.sh -k 04        # keep the fixture (do not put the original Desktop files back)
     ./one.sh s06              # one scenario without the bookkeeping (debug)
