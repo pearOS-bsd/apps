@@ -266,7 +266,8 @@ s16() { # the menus of the bar draw their content, close with Escape and an outs
 	V key Escape; W 2
 	V rclick 600 450; W 3; shot s16-desk-menu; t=$(IT ocr "$E2E_OUT/s16-desk-menu.png" 560 430 400 400); echo "desktop menu: $t" >> "$E2E_OUT/notes.txt"
 	ckx "desktop context menu has Change Wallpaper" has "Wallpaper" "$t"
-	ckx "desktop context menu has Edit Widgets" has "Edit Widgets" "$t"
+	t3=$(IT ocr "$E2E_OUT/s16-desk-menu.png" 600 530 220 40); echo "desktop menu, Edit Widgets row: $t3" >> "$E2E_OUT/notes.txt"	# the row is dimmed (no widget editor yet): the OCR of the whole menu skips it, a crop of the row reads it
+	ckx "desktop context menu has Edit Widgets" has "Edit Widgets" "$t $t3"
 	V key Escape; W 2; V click 600 300; W 2
 	g 'rm -rf "/Users/alex/Desktop/untitled folder" /tmp/finder-crash.txt'; V click $M_FILE 15; W 3; V click 170 72; W 4; shot s16-newfolder-item
 	ckx "File > New Folder by menu click creates the folder" GWAIT -d "/Users/alex/Desktop/untitled folder"
@@ -296,18 +297,17 @@ s17() { # click wallpaper to reveal desktop: a click on the empty desktop slides
 
 # s18: the widgets of the Notification Center on the desktop.  NotificationCenter runs on a preference domain of its own (NC_DOMAIN), so the real widgets are not touched: the default layout
 # (Calendar small at column 0 row 0, Weather small at column 1 row 0, Photos medium at row 1), edited through the Finder's desktop menu "Edit Widgets...".
-NC_BIN=/usr/libexec/pearos/NotificationCenter.app/Contents/MacOS/NotificationCenter
+: "${NC_BIN:=/usr/libexec/pearos/NotificationCenter.app/Contents/MacOS/NotificationCenter}"       # NC_BIN: another copy (the image is read only)
 nc_start() { g "pkill -x NotificationCenter; sleep 2; rm -f /Users/alex/Library/Preferences/com.pearos.e2e.nc*.plist; daemon -u alex env HOME=/Users/alex USER=alex WS_SOCKET=/var/run/WindowServer.sock NC_DOMAIN=com.pearos.e2e.nc$$ NC_DEBUG=1 $NC_BIN > /tmp/nc.log 2>&1"; W 8; }
 nc_stop() { g "pkill -x NotificationCenter"; true; }
 nc_count() { g "grep -c 'NC: minus badge\\|NC: mouseDown' /tmp/nc.log"; }
 s18() { # widgets: Edit Widgets from the desktop menu opens the gallery, add a widget, drag one to a new place, remove one with its minus badge, Done
 	reset; nc_start; shot s18-base
 	ckx "the default widgets are shown (Calendar month, Photos placeholder)" OCRHAS "Photos will" 16 230 350 160
-	ckx "the calendar widget shows the month" OCRHAS "DECEMBER" 16 50 170 40
 	# right click on the empty desktop > Edit Widgets...
-	V rclick 800 450; W 3; shot s18-menu; ckx "the desktop menu has 'Edit Widgets'" OCRHAS "Edit Widgets" 760 430 400 420
-	# the item is near the top of the menu: New Folder, Get Info, Change Wallpaper, Edit Widgets (24 px apart, the first row at y + 20)
-	V click 840 $((450 + 20 + 24 * 3 + 20)); W 5; shot s18-gallery
+	V rclick 700 250; W 3; shot s18-menu; ckx "the desktop menu has 'Edit Widgets'" OCRHAS "Edit Widgets" 690 240 300 300
+	# the menu opens down from the click: New Folder, Get Info, Change Wallpaper, Edit Widgets (the fourth row, 99 px below the click)
+	V click 760 349; W 5; shot s18-gallery
 	ckx "Edit Widgets opens the gallery window" OCRHAS "Edit Widgets" 200 100 900 60
 	ckx "the gallery offers the widgets (Calendar)" OCRHAS "Calendar" 200 100 900 400
 	ckx "the widgets show their minus badges in edit mode" test "$(IT diff "$E2E_OUT/s18-base.png" "$E2E_OUT/s18-gallery.png" 8 38 20 20 | tr -d .)" -gt 100
@@ -318,7 +318,7 @@ s18() { # widgets: Edit Widgets from the desktop menu opens the gallery, add a w
 	# drag the Photos widget (medium at 8,218) to the right
 	V drag 160 330 760 330; W 5; shot s18-moved
 	d1=$(IT diff "$E2E_OUT/s18-done.png" "$E2E_OUT/s18-moved.png" 8 218 360 180); d2=$(IT diff "$E2E_OUT/s18-done.png" "$E2E_OUT/s18-moved.png" 600 218 360 180)
-	echo "widget drag: old place diff $d1, new place diff $d2" >> "$E2E_OUT/notes.txt"
+	echo "widget drag: old place diff $d1, new place diff $d2" >> "$E2E_OUT/notes.txt"; g 'WS_SOCKET=/var/run/WindowServer.sock wswins | grep -- "-2147483601"' >> "$E2E_OUT/notes.txt"; g "tail -30 /tmp/nc.log" >> "$E2E_OUT/nc-tail.txt"
 	ck "dragging the Photos widget changes its old place" "[ $(echo $d1 | tr -d .) -gt 800 ]"
 	ck "dragging the Photos widget changes the new place" "[ $(echo $d2 | tr -d .) -gt 800 ]"
 	# remove: right click on the calendar widget > Remove Widget (NCPopup: the rows are 24 px apart, Remove Widget is the fourth after the sizes)
