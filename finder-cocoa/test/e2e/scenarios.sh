@@ -45,16 +45,16 @@ s03() { # double click: folder opens a window titled with its name; files open a
 		ckx "the window is titled 'Alpha Folder'" has "Alpha Folder" "$t"
 		ckx "the window lists inside.txt" has inside.txt "$(IT ocr "$E2E_OUT/s03-folder.png" $((RX + 170)) $((RY + 20)) 700 380)"; fi
 	P0=$(finder_pid); close_all; V click 600 450; W 1
-	g 'pkill -x TextEdit' ; V dclick $(slot_x) $(slot_y 1); W 12; shot s03-textfile
+	V dclick $(slot_x) $(slot_y 1); W 12; shot s03-textfile
 	g 'ps -axo pid,etime,command | grep -iE "TextEdit|Preview|Stickies" | grep -v grep | cut -c1-150' >> "$E2E_OUT/notes.txt"
 	echo "double click on a txt file started: $(g 'pgrep -l -f "TextEdit|Notes|Preview|Stickies" | grep -v pgrep' | tr '\n' ' ')" >> "$E2E_OUT/notes.txt"
 	ck "the Finder survived opening a text file" "[ '$(finder_pid)' = '$P0' ]"
-	g 'pkill -x TextEdit; pkill -x Preview; pkill -x Stickies'; W 2
+	kill_strays; W 2
 	n0=$(g 'grep -c "openPath /Users/alex/Desktop/Delta.png" /tmp/Finder.log'); n0=${n0:-0}
 	for _k in 1 2 3; do V dclick $(slot_x) $(slot_y 2); W 4; [ "$(g 'grep -c "openPath /Users/alex/Desktop/Delta.png" /tmp/Finder.log')" -gt "$n0" ] 2>/dev/null && break; echo "double click on Delta.png: no openPath (attempt $_k)" >> "$E2E_OUT/lost-input.txt"; V click 600 450; W 1.5; done   # the window server counts clicks within 0.5 s: on the slow VM a pair can come apart (clickCount 1, 1): again
 	W 8; shot s03-png; ck "the Finder survived opening a png" "[ '$(finder_pid)' = '$P0' ]"
 	ckx "double click on Delta.png starts Preview" PWAIT Preview; echo "Finder log after opening files:" >> "$E2E_OUT/notes.txt"; g 'tail -6 /tmp/Finder.log' >> "$E2E_OUT/notes.txt"
-	g 'pkill -x Preview; pkill -x TextEdit'; W 2; V click 600 450; W 1
+	kill_strays; W 2; V click 600 450; W 1
 }
 
 s04() { # New Folder: menu click and Cmd-Shift-N, rename with typing

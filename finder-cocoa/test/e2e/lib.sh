@@ -94,21 +94,29 @@ close_all() { V click 640 20 key Escape; V key cmd+alt+w; W 1.5; }
 # every key and click), Finder windows (the next window opens under or beside them, the .DS_Store of the folder remembers the last view),
 # a started Preview / TextEdit that took the key focus.  recover_ui puts all of that right through the Finder itself (no kill -9:
 # that can wedge the window server), and restarts the Finder with SIGTERM (launchd starts a new one) when it does not answer.
-kill_strays() { g 'for a in Preview TextEdit Stickies Notes; do pkill -TERM -x $a; done; true'; }
-# finder_alive: the Finder's run loop answers: a window opened through the test aid shows up (and is closed again by the caller)
-finder_alive() { local _i; open_win /Users/alex 0 >/dev/null 2>&1; for _i in 1 2 3 4; do cur; winfind "$E2E_OUT/cur.png" >/dev/null && return 0; V settle 1.5; done; return 1; }
+# A started application (Preview, TextEdit) is left alone unless it is in front: then Cmd-Q quits it as a user would.  Never kill one: SIGTERM stays pending in these
+# processes (procstat -i: a Cocoa application's threads block it) and SIGKILL of a window server client wedges the window server of the VM (the screen stops
+# updating, the Dock and menu bar lose their windows: FINDER-E2E.md bug 7); a Preview that stays does not harm the Finder's scenarios when they start by activating it
+# (the click on the desktop in close_windows, the click into the new window in win_open).
+STRAYS="Preview TextEdit Stickies Notes"
+strays_running() { g "for a in $STRAYS; do pgrep -x \$a; done" | grep -q .; }
+kill_strays() { strays_running || return 0
+	V key cmd+q; W 3; strays_running && echo "kill_strays: a started application is still running after Cmd-Q (left alone)" >> "$E2E_OUT/notes.txt"; return 0; }
+# finder_alive: the Finder's run loop answers: a window asked for through the test aid is built (the debug log gets its updateStatus line; the screen is not looked at: a window of an inactive application has grey traffic lights)
+finder_alive() { local _n _i; _n=$(g 'grep -c "updateStatus" /tmp/Finder.log'); open_win /Users/alex 0 >/dev/null 2>&1
+	for _i in 1 2 3 4 5 6; do [ "$(g 'grep -c "updateStatus" /tmp/Finder.log')" -gt "${_n:-0}" ] 2>/dev/null && return 0; V settle 2; done; return 1; }
 # any_window: a Finder window (red close button) is on the screen
 any_window() { cur; winfind "$E2E_OUT/cur.png" >/dev/null; }
 # close_windows: close every Finder window with the Finder's own commands (Escape for a popup, Cmd-Option-W, then Cmd-W / the red button)
 close_windows() { local _i _p
-	for _i in 1 2 3 4; do V key Escape; V click 640 20; V key Escape; V key cmd+alt+w; W 1.5; any_window || return 0
+	for _i in 1 2 3 4; do V key Escape; V click 640 20; V key Escape; V click 700 660; V key cmd+alt+w; W 1.5; any_window || return 0       # the click on the desktop makes the Finder the active application (a Preview that started in front keeps the keys otherwise)
 		V key cmd+w; W 1; any_window || return 0
 		if _p=$(winfind "$E2E_OUT/cur.png"); then set -- $_p; V click "$1" "$2"; W 1.5; fi; done
 	! any_window; }
 restart_finder() { echo "restart_finder: $*" >> "$E2E_OUT/notes.txt"; g 'kill -TERM $(pgrep -x Finder)' ; sleep 6; ensure_finder; g 'touch /tmp/finder-debug; chmod 666 /tmp/finder-debug'; P_START=$(finder_pid); V click 640 400; W 2; }       # P_START: s10 / s14 compare the Finder's pid with the one of the start; a restart made here is not a crash
 # recover_ui: strays gone, no popup, no window, the Finder alive; the folder fixtures' remembered window state removed
 recover_ui() { local _try
-	kill_strays
+	:       # started applications are left alone (see kill_strays)
 	for _try in 1 2; do       # one restart at most: every restart of a Finder (and of the Dock) risks the window server's wedge, a third one only makes it worse
 		close_windows
 		if finder_alive; then close_windows; g 'rm -f /Users/alex/Documents/e2e/.DS_Store /Users/alex/Desktop/.DS_Store' ; any_window || return 0; fi
