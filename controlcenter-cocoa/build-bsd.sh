@@ -9,6 +9,8 @@ rm -rf "$OUT/ravyn"; mkdir -p "$OUT/o" "$OUT/hdr/IOKit/ps" "$OUT/hdr/CoreText" "
 cp "$P/IOKit/upstream/IOKitUser/ps.subproj"/*.h "$OUT/hdr/IOKit/ps/"; cp "$P/CoreText/upstream/ravynos-CoreText"/*.h "$OUT/hdr/CoreText/"
 # ravynOS' CoreGraphics headers say `typedef float CGFloat`; Apple's CGFloat is a double on 64 bits and that is what the real frameworks (and every struct they pass: CGPoint, CGRect) use: a copy of the tree with the right type
 cp -R "$W/sdk/ravyn" "$OUT/ravyn"; grep -rl "typedef float CGFloat;" "$OUT/ravyn" | while read f; do sed -i.bak "s/typedef float CGFloat;/typedef double CGFloat;/" "$f"; rm -f "$f.bak"; done
+# NSComparisonResult is an NSInteger enum on the Mac: a comparator block compiled against the int enum returns -1 as 0x00000000ffffffff and sortUsingComparator: runs backwards (dyld 078ce9d, docs/development/SCROLL-VIEWS.md)
+sed -i.bak "s/typedef enum NSComparisonResult {/typedef enum NSComparisonResult : long {/" "$OUT/ravyn/Foundation/NSObject.h"; rm -f "$OUT/ravyn/Foundation/NSObject.h.bak"
 # the same headers spell `float` in the prototypes of the drawing functions (CGContextSetRGBFillColor(c, float r, ...)): Apple's take CGFloat, and a call made with floats would pass garbage (everything drawn transparent)
 python3 - "$OUT/ravyn/CoreGraphics" <<'PY'
 import re, sys, glob
