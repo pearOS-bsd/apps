@@ -1,6 +1,7 @@
 #import "DockActions.h"
 #import "layout/dock_layout.h"
 #import "DockBounce.h"
+#import "DockRunning.h"
 #import <CoreServices/CoreServices.h>
 #import <ApplicationServices/ApplicationServices.h>
 void DockOpenTile(DockTile *t)
@@ -12,6 +13,12 @@ void DockOpenTile(DockTile *t)
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 	LSOpenCFURLRef((__bridge CFURLRef)u, NULL);
 #pragma clang diagnostic pop
+	/* The real Dock's click on a running application ends in LaunchServices sending it the Apple Event 'rapp' (kAEReopenApplication), which AppKit turns into applicationShouldHandleReopen:hasVisibleWindows:
+	 * (the Finder opens a window when it has none).  pearOS has no Apple Event routing between processes yet (appleeventsd only answers the check-in; AESendMessage by bundle id gives -600, see
+	 * docs/development/FINDER-E2E.md "Run 4"), so until it has, the Dock also posts the distributed notification that the GNUstep Dock posted and the Cocoa Finder listens to (main.m dockReopen:). */
+	if (t.running && t.path.length) for (NSDictionary *a in DockRunningApplications()) if ([[a[@"path"] stringByStandardizingPath] isEqualToString: [t.path stringByStandardizingPath]] && [a[@"pid"] intValue] > 0) {
+		[[NSDistributedNotificationCenter defaultCenter] postNotificationName: @"com.wsbsd.dock.reopen" object: nil userInfo: @{ @"path": t.path, @"pid": a[@"pid"] } deliverImmediately: YES]; break;
+	}
 }
 void DockQuitTile(DockTile *t)
 {
