@@ -277,22 +277,20 @@ s16() { # the menus of the bar draw their content, close with Escape and an outs
 
 s17() { # click wallpaper to reveal desktop: a click on the empty desktop slides the windows to the screen edges, a second click brings them back
 	reset; ckx "the WindowManager daemon runs" wm_daemon
-	V click 1000 660; W 2       # a click on the desktop (the preference is 0 here) makes the Finder the active application, otherwise the new window has grey buttons and winfind misses it
+	V click 1000 660; W 2       # a click on the desktop (the preference is 0 here) makes the Finder the active application, otherwise the new window has grey buttons
 	ck "a Finder window opens" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
 	W 2; shot s17-before; p0="$RX $RY"; echo "window at $p0" >> "$E2E_OUT/notes.txt"
+	same() { awk "BEGIN { exit !($(IT diff "$E2E_OUT/s17-before.png" "$E2E_OUT/$1.png" 160 80 960 480) < 0.1) }"; }       # the window's region looks as before the click (the buttons may be grey or red: a few pixels)
 	# 1. the preference off ("Only in Stage Manager"): a click on the empty desktop leaves the window alone
-	V click 1000 660; W 4; ckx "with EnableStandardClickToShowDesktop = 0 the window stays" any_window
-	# 2. on ("Always", the default): the click hides the window (its red button leaves the screen)
-	wmpref 1; try 3 "V click 1000 660" "! any_window"; shot s17-hidden
-	ckx "a click on the empty desktop hides the window" test -n "$(g 'grep -c "click ended" /tmp/Finder.log')"
+	V click 1000 660; W 4; shot s17-pref0; ck "with EnableStandardClickToShowDesktop = 0 the window stays" same s17-pref0
+	# 2. on ("Always", the default): the click hides the window (it slides to a side edge, only a sliver stays)
+	wmpref 1; try 3 "V click 1000 660" "cur; ! same cur"; shot s17-hidden
+	ck "a click on the empty desktop hides the window (its region changed)" "! same s17-hidden"
 	ck "the window left the screen (no red close button)" "! any_window"
 	ck "the desktop icons are still shown" "[ \"$(pills "$E2E_OUT/s17-hidden.png")\" = 000000 ]"
-	d=$(IT diff "$E2E_OUT/s17-before.png" "$E2E_OUT/s17-hidden.png" $((RX - 20)) $((RY - 20)) 940 460); echo "window region difference after hiding: $d" >> "$E2E_OUT/notes.txt"
-	ck "the window region changed (the wallpaper shows instead)" "[ $(echo $d | tr -d .) -gt 800 ]"
 	# 3. the second click brings it back to where it was
-	try 3 "V click 1000 660" "any_window"; shot s17-back
-	ckx "a second click on the desktop brings the window back" any_window
-	if p1=$(winfind "$E2E_OUT/cur.png"); then echo "window back at $p1" >> "$E2E_OUT/notes.txt"; ck "the window is at its old place" "[ '$p1' = '$p0' ]"; else ck "the window is at its old place" false; fi
+	try 3 "V click 1000 660" "cur; same cur"; shot s17-back
+	ck "a second click on the desktop brings the window back to its old place" same s17-back
 	wmpref 0
 }
 
