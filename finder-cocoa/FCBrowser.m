@@ -26,8 +26,28 @@ static NSString *const kBack = @"back", *const kViews = @"views", *const kGroup 
 static BOOL Pref(NSString *k, BOOL d) { id v = CFBridgingRelease(CFPreferencesCopyAppValue((__bridge CFStringRef)k, CFSTR("com.apple.finder"))); return v ? [v boolValue] : d; }
 static void SetPref(NSString *k, BOOL on) { CFPreferencesSetAppValue((__bridge CFStringRef)k, on ? kCFBooleanTrue : kCFBooleanFalse, CFSTR("com.apple.finder")); CFPreferencesAppSynchronize(CFSTR("com.apple.finder")); }
 
+/* the status bar's text: a view that draws its string itself, centred in its bounds.  An NSTextField there came out drawn about its left edge (half a width too far left, under the sidebar,
+ * cut) on the first window after a boot of pearOS: the text field's own layers are placed by commits that can be lost, a view with its own drawRect has one layer and one content */
+@interface FCStatusLabel : NSView
+@property (copy, nonatomic) NSString *stringValue;
+@end
+@implementation FCStatusLabel
+- (void)setStringValue:(NSString *)s { if ([s isEqualToString: _stringValue]) return; _stringValue = [s copy]; [self setNeedsDisplay: YES]; }
+- (BOOL)isFlipped { return YES; }
+- (void)drawRect:(NSRect)dirty
+{
+	if (!_stringValue.length) return;
+	NSMutableParagraphStyle *ps = [NSMutableParagraphStyle new]; ps.alignment = NSTextAlignmentCenter;
+	NSDictionary *a = @{ NSFontAttributeName: [NSFont systemFontOfSize: 11 weight: NSFontWeightRegular], NSForegroundColorAttributeName: [NSColor secondaryLabelColor], NSParagraphStyleAttributeName: ps };
+	NSSize z = [_stringValue sizeWithAttributes: a]; [_stringValue drawWithRect: NSMakeRect(0, floor((NSHeight(self.bounds) - z.height) / 2), NSWidth(self.bounds), ceil(z.height)) options: NSStringDrawingUsesLineFragmentOrigin attributes: a];
+}
+- (BOOL)isAccessibilityElement { return YES; }
+- (NSAccessibilityRole)accessibilityRole { return @"AXStaticText"; }
+- (id)accessibilityValue { return _stringValue; }
+@end
+
 @implementation FCBrowser
-{ NSWindow *window; NSString *folder; NSMutableArray<NSString *> *back, *forward; NSToolbarItemGroup *navGroup, *viewGroup; NSView<FCFolderContent> *content; NSTextField *status; NSSlider *sizeSlider; NSSearchField *searchField; NSView *pathBar; BOOL statusShown, pathShown; FCBrowserContainer *container; FCSidebarController *sidebarVC; NSSplitViewItem *sidebarItem; FCPreviewPane *pane; NSView *manualRoot, *manualSide; NSInteger viewMode; dispatch_source_t watch; }
+{ NSWindow *window; NSString *folder; NSMutableArray<NSString *> *back, *forward; NSToolbarItemGroup *navGroup, *viewGroup; NSView<FCFolderContent> *content; FCStatusLabel *status; NSSlider *sizeSlider; NSSearchField *searchField; NSView *pathBar; BOOL statusShown, pathShown; FCBrowserContainer *container; FCSidebarController *sidebarVC; NSSplitViewItem *sidebarItem; FCPreviewPane *pane; NSView *manualRoot, *manualSide; NSInteger viewMode; dispatch_source_t watch; }
 @synthesize window = window, folder = folder;
 
 /* a test aid like /tmp/finder-open: /tmp/finder-do holds one command per line for the front window: "select NAME", "info NAME" (Get Info), "settings", "statusbar", "pathbar", "sidebar", "mode N", "size N" (icon size), "frame X Y W H" (top left origin), "dark" */
@@ -119,7 +139,7 @@ static NSArray *ViewCodes(void) { return @[ @"icnv", @"Nlsv", @"clmv", @"glyv" ]
 - (void)makeStatusViews
 {
 	double v = sizeSlider ? sizeSlider.doubleValue : 64; NSString *t = status.stringValue;
-	status = [[NSTextField alloc] initWithFrame: NSMakeRect(0, 5, 720, 18)]; status.alignment = NSTextAlignmentCenter; status.font = [NSFont systemFontOfSize: 11 weight: NSFontWeightRegular]; status.autoresizingMask = NSViewWidthSizable; status.editable = NO; status.bordered = NO; status.drawsBackground = NO; status.textColor = [NSColor secondaryLabelColor];
+	status = [[FCStatusLabel alloc] initWithFrame: NSMakeRect(0, 5, 720, 18)]; status.autoresizingMask = NSViewWidthSizable;
 	sizeSlider = [[NSSlider alloc] initWithFrame: NSMakeRect(720 - 98, 6, 82, 16)]; sizeSlider.minValue = 16; sizeSlider.maxValue = 128; sizeSlider.doubleValue = 64; sizeSlider.target = self; sizeSlider.action = @selector(sliderMoved:); sizeSlider.accessibilityLabel = @"resize icon"; sizeSlider.autoresizingMask = NSViewMinXMargin;
 	sizeSlider.doubleValue = v; if (t.length) status.stringValue = t;
 }
@@ -153,6 +173,7 @@ static NSArray *ViewCodes(void) { return @[ @"icnv", @"Nlsv", @"clmv", @"glyv" ]
 {
 	NSUInteger n = content.itemCount, sel = [content selectedPaths].count; NSDictionary *fs = [[NSFileManager defaultManager] attributesOfFileSystemForPath: folder error: NULL]; unsigned long long free = [fs[NSFileSystemFreeSize] unsignedLongLongValue];
 	status.stringValue = sel ? [NSString stringWithFormat: @"%lu of %lu selected", (unsigned long)sel, (unsigned long)n] : [NSString stringWithFormat: @"%lu item%@, %@ available", (unsigned long)n, n == 1 ? @"" : @"s", FCSizeString(free)];
+	FCDebug(@"updateStatus: '%@' status frame %@ superview %@ container %@ slider %@", status.stringValue, NSStringFromRect(status.frame), status.superview, NSStringFromRect(container.frame), NSStringFromRect(sizeSlider.frame));
 }
 - (void)selectionChanged { [self updateStatus]; [[FCController shared] contextChanged]; if (viewMode >= 2) { [self relayout]; [pane setPaths: [content selectedPaths]]; } }
 - (void)watchFolder
