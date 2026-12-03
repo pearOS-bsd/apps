@@ -35,4 +35,6 @@ Things learned about the VM (they shape the client):
 * After a popup menu, a Finder crash or a Finder restart the window server of the VM may stop showing new windows;
   `vm_ok` / `vm_recover` (`vmboot.sh`) detect and fix it (about 5 minutes).
 
+Known state before every scenario (`recover_ui`, run by `reset`): popup closed, no Finder window, the Finder the active application, a window built and its title found (`probe_window`); a Finder that builds no window is restarted once (SIGTERM), a degraded window server gets the VM rebooted (`reboot_vm`).  Never kill Preview or the Dock (SIGTERM stays pending, SIGKILL / a Dock restart wedge the VM); `winfind` ignores Preview's window (`E2E_FOREIGN_WIN`).  `run-all.sh` runs s03 (opens Preview) and s12 (drag) last.
+
 Results and the bug list: `docs/development/FINDER-E2E.md`.
