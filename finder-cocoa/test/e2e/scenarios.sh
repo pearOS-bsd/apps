@@ -91,7 +91,8 @@ s05() { # Cmd-D duplicate, Cmd-Delete trash, Empty Trash
 
 # ---- scenarios with a Finder window --------------------------------------------------------------------------
 # win_open PATH MODE: open a window through the test aid and set RX RY (red close button) from a screenshot; returns 1 without a window
-win_open() { local _w _p; open_win "$1" "$2"; for _w in 1 2 3 4 5 6; do cur; if _p=$(winfind "$E2E_OUT/cur.png"); then set -- $_p; RX=$1; RY=$2; return 0; fi; V settle 2; done; return 1; }
+# a window that opens while another window (an info window left by Get Info) is the key one has grey traffic lights, which winfind does not see: after 3 looks click into the new window's empty content to make it the key window
+win_open() { local _w _p; open_win "$1" "$2"; for _w in 1 2 3 4 5 6; do cur; if _p=$(winfind "$E2E_OUT/cur.png"); then set -- $_p; RX=$1; RY=$2; return 0; fi; [ $_w = 3 ] && V click 700 480; V settle 2; done; return 1; }
 # content of the window's icon / list area, by OCR
 wocr() { IT ocr "$E2E_OUT/cur.png" $((RX + ${1})) $((RY + ${2})) ${3} ${4}; }
 
@@ -181,6 +182,7 @@ s10() { # Get Info (Cmd-I) on a selected file
 	g 'dmesg | grep -c "Finder.*died"' > "$E2E_OUT/died-before-closing-info"
 	V key cmd+w; W 4
 	ck "closing the info window does not kill the Finder" "[ '$(finder_pid)' = '$P_START' ]"
+	V key cmd+alt+w; W 2       # the list window too: the next scenario must not start with an inactive window
 }
 
 s11() { # context menus on the desktop and on an icon (a popup menu: the VM may wedge afterwards, vm_check reboots it)
@@ -228,7 +230,8 @@ s14() { # stability: no Finder crash in dmesg, one Finder process since the star
 
 s15() { # the menus of the menu bar (popup menus: see s11)
 	vm_check; reset
-	for m in "Edit:$M_EDIT:Undo" "View:$M_VIEW:Icons" "Go:$M_GO:Documents" "Window:$M_WINDOW:Minimize" "Help:$M_HELP:Guide" "File:$M_FILE:Finder Window"; do
+	# the row looked for is an enabled one: with only the desktop the real menus dim Undo, as Icons, Minimize ... (real-06-menus.txt) and OCR does not read dimmed text
+	for m in "Edit:$M_EDIT:Select All" "View:$M_VIEW:Sort By" "Go:$M_GO:Documents" "Window:$M_WINDOW:Cycle Through" "Help:$M_HELP:Guide" "File:$M_FILE:Finder Window"; do
 		name=${m%%:*}; r=${m#*:}; x=${r%%:*}; want=${r#*:}; V click $x 15; W 3; shot s15-$name
 		t=$(IT ocr "$E2E_OUT/s15-$name.png" 0 28 520 760); echo "$name menu: $t" >> "$E2E_OUT/notes.txt"
 		ckx "the $name menu shows '$want'" has "$want" "$t"
@@ -244,15 +247,15 @@ s15() { # the menus of the menu bar (popup menus: see s11)
 s16() { # the menus of the bar draw their content, close with Escape and an outside click; many openings in a row; Help; desktop context menu rows; File > New Folder by click
 	vm_check; reset
 	V click $M_FILE 15; W 3; shot s16-file; t=$(IT ocr "$E2E_OUT/s16-file.png" 0 28 520 760); echo "File menu: $t" >> "$E2E_OUT/notes.txt"
-	ckx "File menu content is drawn: New Folder with Selection" has "New Folder with Selection" "$t"
-	ckx "File menu content is drawn: Open With" has "Open With" "$t"
+	ckx "File menu content is drawn: New Finder Window" has "New Finder Window" "$t"
+	ckx "File menu content is drawn: Get Info" has "Get Info" "$t"
 	V key Escape; W 2; shot s16-file-esc; t2=$(IT ocr "$E2E_OUT/s16-file-esc.png" 0 28 520 760)
-	ckx "Escape closes the File menu" has_not "Open With" "$t2"
+	ckx "Escape closes the File menu" has_not "Get Info" "$t2"
 	V click $M_GO 15; W 3; V click 640 600; W 2; shot s16-go-outside; t2=$(IT ocr "$E2E_OUT/s16-go-outside.png" 0 28 520 760)
 	ckx "a click outside closes the Go menu" has_not "Utilities" "$t2"
 	for i in 1 2 3 4 5 6 7 8 9 10 11 12; do V click $M_FILE 15; W 2; V key Escape; W 1; V click $M_GO 15; W 2; V key Escape; W 1; done
 	V click $M_FILE 15; W 3; shot s16-file-again; t=$(IT ocr "$E2E_OUT/s16-file-again.png" 0 28 520 760)
-	ckx "File menu still has content after 24 openings (one render context per menu opening)" has "Open With" "$t"
+	ckx "File menu still has content after 24 openings (one render context per menu opening)" has "Get Info" "$t"
 	V key Escape; W 2
 	V click $M_HELP 15; W 3; shot s16-help; t=$(IT ocr "$E2E_OUT/s16-help.png" 0 28 520 400); echo "Help menu: $t" >> "$E2E_OUT/notes.txt"
 	ckx "Help menu has Mac User Guide" has "Mac User Guide" "$t"
