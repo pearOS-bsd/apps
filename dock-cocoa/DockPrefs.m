@@ -28,9 +28,6 @@
 		if (!p.length || ![[NSFileManager defaultManager] fileExistsAtPath: p]) continue;
 		NSString *rp = [p stringByResolvingSymlinksInPath];
 		NSDictionary *info = [NSDictionary dictionaryWithContentsOfFile: [rp stringByAppendingPathComponent: @"Contents/Info.plist"]];
-		/* the image carries the resources of Apple's applications (icon, Info.plist) but not their programs: a bundle that has no executable cannot be opened, so it is not an installed application (inferred, as above) */
-		NSString *exe = info[@"CFBundleExecutable"];
-		if (!exe.length || ![[NSFileManager defaultManager] isExecutableFileAtPath: [rp stringByAppendingPathComponent: [@"Contents/MacOS" stringByAppendingPathComponent: exe]]]) continue;
 		[apps addObject: [DockModel tileDictionaryForPath: rp label: info[@"CFBundleDisplayName"] ?: info[@"CFBundleName"] bundleIdentifier: info[@"CFBundleIdentifier"]]];
 	}
 	CFPreferencesSetAppValue(CFSTR("persistent-apps"), (__bridge CFPropertyListRef)apps, CFSTR("com.apple.dock"));
