@@ -17,7 +17,7 @@ BOOL FCDarkAppearance(void)
 void FCMarkTemplate(NSImage *im) { [im setTemplate: !FCDarkAppearance()]; }
 NSImage *FCSymbolForAppearance(NSString *name, CGFloat size, CGFloat grey, BOOL dk);
 NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey) { return FCSymbolForAppearance(name, size, grey, FCDarkAppearance()); }
-/* dk: bake the Dark ink.  Menus ask for NO: pearOS draws a menu light even in a Dark application (measured: the menu keeps its light material whatever NSMenu.appearance says), so their glyphs keep the light ink */
+/* dk: bake the Dark ink.  Menus ask with the SYSTEM theme (FCMenu.m MenuDark): a menu follows SLSGetAppearanceThemeLegacy, not NSApp.appearance / NSMenu.appearance (docs MENUS.md section 8) */
 NSImage *FCSymbolForAppearance(NSString *name, CGFloat size, CGFloat grey, BOOL dk)
 {
 	if (dk) grey = 233; static int last = -1; if (last != (int)dk) { last = dk; FCDebug(@"FCSymbol %@: dark %d grey %.0f (appearance %@ / effective %@)", name, dk, grey, [NSApp valueForKeyPath: @"appearance.name"], [NSApp valueForKeyPath: @"effectiveAppearance.name"]); }
