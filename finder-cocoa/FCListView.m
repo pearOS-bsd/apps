@@ -69,6 +69,13 @@
 	[table selectRowIndexes: s byExtendingSelection: NO]; if (s.count && table.window && table.window.firstResponder != table) [table.window makeFirstResponder: table];       /* a selection is drawn in the accent colour only while the table has the focus */
 	FCDebug(@"list: style %ld first responder %@ window key %d", (long)table.style, table.window.firstResponder, (int)table.window.isKeyWindow);
 }
+- (NSRect)quickLookWindowRectForPath:(NSString *)p
+{
+	FCEntry *e = byPath[p]; NSInteger r = e ? [table rowForItem: e] : -1; if (r < 0) return NSZeroRect;
+	NSTableCellView *cv = [table viewAtColumn: 0 row: r makeIfNecessary: NO]; NSRect ir = cv.imageView ? [table convertRect: cv.imageView.bounds fromView: cv.imageView] : NSMakeRect(NSMinX([table frameOfCellAtColumn: 0 row: r]) + 2, NSMinY([table rectOfRow: r]) + 2, 16, 16);
+	return NSIntersectsRect(ir, table.visibleRect) ? [table convertRect: ir toView: nil] : NSZeroRect;
+}
+- (NSImage *)quickLookImageForPath:(NSString *)p { return byPath[p]->icon; }
 - (void)selectAll { [table selectAll: nil]; }
 - (void)deselectAll { [table deselectAll: nil]; }
 - (void)beginRename

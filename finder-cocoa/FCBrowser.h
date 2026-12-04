@@ -17,6 +17,8 @@
 - (void)setFilter:(NSString *)text;
 - (void)setIconSize:(CGFloat)size;
 - (void)setSortKey:(NSString *)key;       /* name, kind, modified, created, size, none */
+- (NSRect)quickLookWindowRectForPath:(NSString *)path;      /* Quick Look (FCQuickLook.m): the item's icon in window coordinates, NSZeroRect when it is not visible */
+- (NSImage *)quickLookImageForPath:(NSString *)path;
 @end
 @interface FCIconContent : NSView <FCFolderContent> @end
 @interface FCListContent : NSView <FCFolderContent> @end

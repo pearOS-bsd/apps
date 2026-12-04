@@ -25,6 +25,11 @@ void FCHeapWatchStopSoon(int seconds);
 - (void)beginRename;
 - (void)selectAllItems;
 - (void)deselectAllItems;
+@optional
+/* Quick Look (FCQuickLook.m): where the item's icon is on the screen (the zoom starts and ends there; NSZeroRect when it is not visible), its image, and the window that takes the keys the panel does not use */
+- (NSRect)quickLookScreenFrameForPath:(NSString *)path;
+- (NSImage *)quickLookImageForPath:(NSString *)path;
+- (NSWindow *)quickLookWindow;
 @end
 
 @interface FCController : NSObject <NSApplicationDelegate, NSMenuDelegate>
@@ -49,6 +54,15 @@ NSArray<NSString *> *FCCopyPaths(NSArray<NSString *> *paths, NSString *dest, BOO
 NSString *FCKindOfPath(NSString *path);
 NSString *FCSizeString(unsigned long long bytes);
 BOOL FCPathIsFolderLike(NSString *path);                  /* a folder that is not an application or another package */
+
+/* Quick Look (FCQuickLook.m): the real QLPreviewPanel with the Finder as its data source and delegate */
+BOOL FCQuickLookShowing(void);
+void FCQuickLookToggle(BOOL fullScreen);                  /* Space, Cmd-Y (NO), Opt-Cmd-Y / Slideshow (YES) */
+void FCQuickLookUpdate(void);                             /* the selection or the key window changed */
+void FCQuickLookBegin(id panel);                          /* the responder chain's begin/endPreviewPanelControl: */
+void FCQuickLookEnd(id panel);
+void FCQuickLookInstallSpaceKey(void);
+id<FCContext> FCQuickLookContext(void);                   /* the context the panel belongs to while it shows (the panel itself is the key window then) */
 
 /* the menus */
 NSMenu *FCBuildMainMenu(id target);

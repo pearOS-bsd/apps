@@ -18,12 +18,17 @@ static FCController *gShared;
 - (id<FCContext>)activeContext
 {
 	NSWindow *k = NSApp.keyWindow; id c = k.delegate; if ([c conformsToProtocol: @protocol(FCContext)]) return c;
+	if ([NSStringFromClass([k class]) hasPrefix: @"QL"]) { id q = FCQuickLookContext(); if (q) return q; }
 	return FCTheDesktopView();
 }
-- (void)contextChanged { }
+- (void)contextChanged { FCQuickLookUpdate(); }
+/* the responder chain's answer for QLPreviewPanel (the real Finder: FIFinderView; it hands begin and end to its one TQLPreviewWindowController) */
+- (BOOL)acceptsPreviewPanelControl:(id)panel { return YES; }
+- (void)beginPreviewPanelControl:(id)panel { FCQuickLookBegin(panel); }
+- (void)endPreviewPanelControl:(id)panel { FCQuickLookEnd(panel); }
 - (void)applicationDidFinishLaunching:(NSNotification *)n
 {
-	gShared = self; NSApp.mainMenu = FCBuildMainMenu(self); FCCreateDesktopWindows();
+	gShared = self; NSApp.mainMenu = FCBuildMainMenu(self); FCCreateDesktopWindows(); FCQuickLookInstallSpaceKey();
 	/* what the Dock and the other programs of pearOS send to the Finder (the GNUstep Finder listened to the same names) */
 	NSDistributedNotificationCenter *dc = [NSDistributedNotificationCenter defaultCenter];
 	[dc addObserver: self selector: @selector(dockReopen:) name: @"com.wsbsd.dock.reopen" object: nil];
@@ -82,7 +87,7 @@ static BOOL FCHandOn(SEL text, id sender) { NSText *t = FCFieldEditor(); if (!t)
 {
 	SEL a = item.action; id<FCContext> c = self.activeContext; NSUInteger n = [c selectedPaths].count;
 	if (FCFieldEditor() && (a == @selector(cmdSelectAll:) || a == @selector(cmdCopy:) || a == @selector(cmdCut:) || a == @selector(cmdPaste:))) return YES;
-	if (a == @selector(cmdOpen:) || a == @selector(cmdRename:) || a == @selector(cmdGetInfo:) || a == @selector(cmdDuplicate:) || a == @selector(cmdMakeAlias:) || a == @selector(cmdTrash:) || a == @selector(cmdCopy:) || a == @selector(cmdCopyPathname:) || a == @selector(cmdQuickLook:) || a == @selector(cmdDeleteImmediately:) || a == @selector(cmdCut:)) return a == @selector(cmdGetInfo:) ? YES : n > 0;
+	if (a == @selector(cmdOpen:) || a == @selector(cmdRename:) || a == @selector(cmdGetInfo:) || a == @selector(cmdDuplicate:) || a == @selector(cmdMakeAlias:) || a == @selector(cmdTrash:) || a == @selector(cmdCopy:) || a == @selector(cmdCopyPathname:) || a == @selector(cmdQuickLook:) || a == @selector(cmdSlideshow:) || a == @selector(cmdDeleteImmediately:) || a == @selector(cmdCut:)) return a == @selector(cmdGetInfo:) ? YES : n > 0;
 	if (a == @selector(cmdRename:)) return n == 1;
 	if (a == @selector(cmdPaste:) || a == @selector(cmdMoveHere:)) return [NSPasteboard.generalPasteboard canReadObjectForClasses: @[ [NSURL class] ] options: @{ NSPasteboardURLReadingFileURLsOnlyKey: @YES }];
 	/* with no window the real Finder's menu reads "Hide Sidebar", "Hide Toolbar" (real-06-menus.txt, taken with only the desktop) and is disabled */
@@ -141,7 +146,8 @@ static BOOL FCHandOn(SEL text, id sender) { NSText *t = FCFieldEditor(); if (!t)
 	if (r == NSAlertFirstButtonReturn) FCEmptyTrash(); else if (r != NSAlertFirstButtonReturn + 1) FCConfirmPanel(msg, inf, @"Empty Trash", ^{ FCEmptyTrash(); });       /* no modal session: ask in a window of our own */
 }
 - (void)cmdGetInfo:(id)s { NSArray *sel = [self.activeContext selectedPaths]; if (!sel.count) sel = @[ [self.activeContext targetFolder] ]; for (NSString *p in sel) FCShowGetInfo(p); }
-- (void)cmdQuickLook:(id)s { NSArray *sel = [self.activeContext selectedPaths]; if (sel.count) FCShowQuickLook(sel[0]); }
+- (void)cmdQuickLook:(id)s { FCQuickLookToggle(NO); }
+- (void)cmdSlideshow:(id)s { FCQuickLookToggle(YES); }
 - (void)cmdSettings:(id)s { FCShowSettings(); }
 /* menus are filled in as they open (the delegate of every menu of the bar): File > Open With (the applications Launch Services knows for the first selected item), the titles that name the selection
  * ("New Folder with “x”", "Copy “x”", "Paste Item"), the tag colours row */
@@ -161,6 +167,9 @@ extern void FCRefreshMenuIcons(NSMenu *m);
 	if ([menu.title isEqualToString: @"File"]) {
 		NSMenuItem *nf = [menu itemWithTitle: @"New Folder with Selection"] ?: [menu itemWithTitle: @"New Folder with Selection"]; for (NSMenuItem *i in menu.itemArray) if (i.action == @selector(cmdNewFolderWithSelection:)) nf = i;
 		nf.title = sel.count ? [@"New Folder with " stringByAppendingString: FCSelName(sel)] : @"New Folder with Selection";
+		/* measured on the real Finder (QUICKLOOK.md): "Quick Look" / "Close Quick Look" while the panel shows, and "Slideshow “name”" (plain "Slideshow" while the panel shows) */
+		BOOL ql = FCQuickLookShowing();
+		for (NSMenuItem *i in menu.itemArray) { if (i.action == @selector(cmdQuickLook:)) i.title = ql ? @"Close Quick Look" : @"Quick Look"; else if (i.action == @selector(cmdSlideshow:)) i.title = !ql && sel.count ? [@"Slideshow " stringByAppendingString: FCSelName(sel)] : @"Slideshow"; }
 		/* the tag colours row sits where the placeholder item with the empty title is */
 		for (NSMenuItem *i in menu.itemArray) if (!i.isSeparatorItem && !i.title.length && !i.view) i.view = FCTagsRowView();
 	} else if ([menu.title isEqualToString: @"Edit"]) {

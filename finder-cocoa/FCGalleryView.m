@@ -52,6 +52,13 @@
 - (NSUInteger)itemCount { return entries.count; }
 - (NSArray<NSString *> *)selectedPaths { FCEntry *e = strip->selected >= 0 && strip->selected < (NSInteger)entries.count ? entries[strip->selected] : nil; return e ? @[ e->path ] : @[]; }
 - (void)selectPaths:(NSArray<NSString *> *)paths { for (NSUInteger i = 0; i < entries.count; i++) if ([paths containsObject: entries[i]->path]) { strip->selected = (NSInteger)i; break; } [strip setNeedsDisplay: YES]; [self stripChanged]; }
+- (NSRect)quickLookWindowRectForPath:(NSString *)p
+{
+	FCEntry *e = strip->selected >= 0 && strip->selected < (NSInteger)entries.count ? entries[strip->selected] : nil; if (!e || ![e->path isEqualToString: p]) return NSZeroRect;
+	CGFloat W = NSWidth(self.bounds), H = NSHeight(self.bounds); NSRect box = NSMakeRect(32, 92, W - 66, H - 32 - 92); if (NSHeight(box) < 40 || !e->icon) return NSZeroRect;       /* the large preview, as drawRect: lays it out */
+	NSRect area = NSInsetRect(box, 12, 12); NSSize s = e->icon.size; CGFloat k = MIN(MIN(NSWidth(area) / s.width, NSHeight(area) / s.height), e->thumb ? 4 : 2.5); return [self convertRect: NSMakeRect(NSMidX(area) - s.width * k / 2, NSMidY(area) - s.height * k / 2, s.width * k, s.height * k) toView: nil];
+}
+- (NSImage *)quickLookImageForPath:(NSString *)p { for (FCEntry *e in entries) if ([e->path isEqualToString: p]) return e->icon; return nil; }
 - (void)beginRename { }
 - (void)selectAll { }
 - (void)deselectAll { }

@@ -1,0 +1,140 @@
+/* Quick Look: Space, File > Quick Look (Cmd-Y), File > Slideshow (Opt-Cmd-Y).  Done the way the real Finder does it (docs/development/QUICKLOOK.md has the evidence):
+ * Apple's own QLPreviewPanel (QuickLookUI.framework; its UI runs in QuickLookUIService, the panel is the remote's proxy in this process) with the Finder as data source and delegate.
+ *   - the responder chain: FIFinderView / the browser controllers answer acceptsPreviewPanelControl: / beginPreviewPanelControl: / endPreviewPanelControl: and hand them to ONE object, TQLPreviewWindowController
+ *     (+controller); here FCController does the first and FCQuickLook is the one object;
+ *   - numberOfPreviewItemsInPreviewPanel: / previewPanel:previewItemAtIndex: : the selected items (cmdQuickLook: = togglePreviewPanelWithFullScreen:NO: the panel closes when it shows);
+ *   - previewPanel:sourceFrameOnScreenForPreviewItem: = the view's globalZoomRectForNode:, previewPanel:transitionImageForPreviewItem:contentRect: = zoomImageForNode:contentRect: (the zoom from and into the icon);
+ *   - previewPanel:handleEvent: = quickLookHandleEvent: : a key the panel does not use (the arrows) is sent to the Finder window, which moves its selection; the selection's change updates the panel (updatePreviewPanel).
+ * QuickLookUI is loaded by name (dlopen + NSClassFromString): the same source builds on a Mac and on pearOS without the framework's headers. */
+#import "FCCommon.h"
+#import "FCEntry.h"
+#import "FCBrowser.h"
+#import <objc/message.h>
+#include <dlfcn.h>
+
+/* the panel's methods, declared on NSObject so that no QuickLookUI header is needed */
+@interface NSObject (FCQLPanel)
+- (void)reloadData;
+- (void)refreshCurrentPreviewItem;
+- (NSInteger)currentPreviewItemIndex;
+- (void)setCurrentPreviewItemIndex:(NSInteger)i;
+- (void)setDataSource:(id)d;
+- (id)dataSource;
+- (void)updateController;
+- (id)currentController;
+- (BOOL)enterFullScreenMode:(id)screen withOptions:(NSDictionary *)options;
+- (void)exitFullScreenModeWithOptions:(NSDictionary *)options;
+- (BOOL)isInFullScreenMode;
+@end
+
+static NSWindow *FCQLPanel(BOOL create)
+{
+	static Class C; if (!C) { C = NSClassFromString(@"QLPreviewPanel"); if (!C) { dlopen("/System/Library/Frameworks/QuickLookUI.framework/QuickLookUI", RTLD_NOW); C = NSClassFromString(@"QLPreviewPanel"); } }
+	if (!C) return nil;
+	if (!create && ![C respondsToSelector: @selector(sharedPreviewPanelExists)] ) return nil;
+	if (!create && !((BOOL (*)(id, SEL))objc_msgSend)(C, @selector(sharedPreviewPanelExists))) return nil;
+	return ((id (*)(id, SEL))objc_msgSend)(C, @selector(sharedPreviewPanel));
+}
+
+void FCShowQuickLook(NSString *path);       /* FCPanels.m: a plain window, for a system without QuickLookUI */
+
+@interface FCQuickLook : NSObject
++ (FCQuickLook *)controller;
+- (BOOL)panelIsShowing;
+- (void)toggleFullScreen:(BOOL)full;
+- (void)updatePreviewPanel;
+@end
+
+@implementation FCQuickLook
+{ NSWindow *panel; id<FCContext> owner; NSArray<NSURL *> *items; NSString *lastSelection; BOOL controlling; }
++ (FCQuickLook *)controller { static FCQuickLook *c; static dispatch_once_t once; dispatch_once(&once, ^{ c = [FCQuickLook new]; }); return c; }
+- (BOOL)panelIsShowing { NSWindow *p = FCQLPanel(NO); return p && p.isVisible; }
+/* the Finder window (or the desktop) the panel belongs to: the active view controller of TQLPreviewWindowController.  While the panel is the key window the application's active context is the desktop's (the panel's delegate is not a
+ * context), so the one that was active when the panel opened, or the last that was key, is kept */
+- (id<FCContext>)context
+{
+	NSWindow *k = NSApp.keyWindow; BOOL inPanel = k && (k == panel || [NSStringFromClass([k class]) hasPrefix: @"QL"]);
+	if (!inPanel) owner = [FCController shared].activeContext; else if (!owner) owner = FCTheDesktopView(); return owner;
+}
+- (void)loadItems
+{
+	NSMutableArray *a = [NSMutableArray array]; for (NSString *p in [[self context] selectedPaths]) [a addObject: [NSURL fileURLWithPath: p]]; items = a;
+}
+/* what the Finder does on Space and Cmd-Y: close the panel when it is open, else open it on the selection (nothing selected: nothing) */
+- (void)toggleFullScreen:(BOOL)full
+{
+	NSWindow *p = FCQLPanel(YES); if (!p) { FCDebug(@"quicklook: QLPreviewPanel is not available: the plain window"); NSArray *sel = [[self context] selectedPaths]; if (sel.count) FCShowQuickLook(sel[0]); return; }
+	if (p.isVisible) { if (full && ![p isInFullScreenMode]) { [p enterFullScreenMode: nil withOptions: nil]; return; } if ([p isInFullScreenMode]) [p exitFullScreenModeWithOptions: nil]; [p orderOut: nil]; return; }
+	if (![[self context] selectedPaths].count) return;
+	[self loadItems]; FCDebug(@"quicklook: opening on %lu items, full screen %d", (unsigned long)items.count, full);
+	if (full) [p enterFullScreenMode: nil withOptions: nil]; else [p makeKeyAndOrderFront: nil];
+}
+
+/* ---- the panel's controller (the object that has the responder chain's answer) ---- */
+- (void)beginPreviewPanelControl:(NSWindow *)p
+{
+	panel = p; controlling = YES; [self loadItems]; p.delegate = (id)self; [p setDataSource: self]; FCDebug(@"quicklook: beginPreviewPanelControl, %lu items", (unsigned long)items.count);
+	[self updatePreviewPanel];
+}
+- (void)endPreviewPanelControl:(NSWindow *)p
+{
+	FCDebug(@"quicklook: endPreviewPanelControl"); controlling = NO; if (panel == p) panel = nil; items = nil; owner = nil;
+}
+/* the selection changed (or the key window): the panel shows the new selection, on the item that is the first of it */
+- (void)updatePreviewPanel
+{
+	if (!controlling || !panel || ![self panelIsShowing]) { if (controlling && panel && !panel.isVisible) [self loadItems]; return; }
+	NSArray *old = items; [self loadItems]; if ([old isEqualToArray: items]) return;
+	[panel reloadData]; if (items.count) [panel setCurrentPreviewItemIndex: 0];
+}
+
+/* ---- QLPreviewPanelDataSource ---- */
+- (NSInteger)numberOfPreviewItemsInPreviewPanel:(id)p { return (NSInteger)items.count; }
+- (id)previewPanel:(id)p previewItemAtIndex:(NSInteger)i { return i >= 0 && i < (NSInteger)items.count ? items[i] : nil; }
+
+/* ---- QLPreviewPanelDelegate ---- */
+- (BOOL)previewPanel:(id)p handleEvent:(NSEvent *)e
+{
+	/* TQLPreviewWindowController: a key down with Command held is checked first (FUN_1004e8294: the panel's own shortcuts), the rest goes to the view controller's quickLookHandleEvent:, which sends it to the window */
+	if (e.type != NSEventTypeKeyDown || (e.modifierFlags & NSEventModifierFlagCommand)) return NO;
+	NSWindow *w = [self contextWindow]; if (!w) return NO; FCDebug(@"quicklook: handleEvent key %@ -> %@", e.charactersIgnoringModifiers, w); [w sendEvent: e]; return YES;
+}
+- (NSWindow *)contextWindow
+{
+	id<FCContext> c = [self context]; if ([c respondsToSelector: @selector(quickLookWindow)]) return [c quickLookWindow]; return nil;
+}
+- (NSRect)previewPanel:(id)p sourceFrameOnScreenForPreviewItem:(id)item
+{
+	id<FCContext> c = [self context]; NSString *path = [item respondsToSelector: @selector(path)] ? [item path] : nil;
+	if (!path || ![c respondsToSelector: @selector(quickLookScreenFrameForPath:)]) return NSZeroRect;
+	NSRect r = [c quickLookScreenFrameForPath: path]; FCDebug(@"quicklook: source frame of %@ = %@", path.lastPathComponent, NSStringFromRect(r)); return r;
+}
+- (id)previewPanel:(id)p transitionImageForPreviewItem:(id)item contentRect:(NSRect *)cr
+{
+	id<FCContext> c = [self context]; NSString *path = [item respondsToSelector: @selector(path)] ? [item path] : nil; if (!path) return nil;
+	NSImage *im = [c respondsToSelector: @selector(quickLookImageForPath:)] ? [c quickLookImageForPath: path] : nil; if (!im) im = [[NSWorkspace sharedWorkspace] iconForFile: path];
+	if (cr && im) *cr = NSMakeRect(0, 0, im.size.width, im.size.height); return im;
+}
+@end
+
+/* ---- what the application calls ---- */
+BOOL FCQuickLookShowing(void) { return [[FCQuickLook controller] panelIsShowing]; }
+void FCQuickLookToggle(BOOL fullScreen) { [[FCQuickLook controller] toggleFullScreen: fullScreen]; }
+void FCQuickLookUpdate(void) { if (FCQLPanel(NO)) [[FCQuickLook controller] updatePreviewPanel]; }
+BOOL FCQuickLookAccepts(void) { return YES; }
+void FCQuickLookBegin(id panel) { [[FCQuickLook controller] beginPreviewPanelControl: panel]; }
+void FCQuickLookEnd(id panel) { [[FCQuickLook controller] endPreviewPanelControl: panel]; }
+
+/* Space opens and closes the panel from the Finder's windows and the desktop (the Finder's views do it in keyDown:; one monitor does it for every view here).  With the panel key, Space and Esc are the panel's own. */
+void FCQuickLookInstallSpaceKey(void)
+{
+	[NSEvent addLocalMonitorForEventsMatchingMask: NSEventMaskKeyDown handler: ^NSEvent *(NSEvent *e) {
+		if (e.isARepeat || (e.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagControl | NSEventModifierFlagOption | NSEventModifierFlagShift))) return e;
+		if (![e.charactersIgnoringModifiers isEqualToString: @" "]) return e;
+		NSWindow *k = NSApp.keyWindow; if (!k || [NSStringFromClass([k class]) hasPrefix: @"QL"]) return e;
+		if ([k.firstResponder isKindOfClass: [NSText class]]) return e;       /* typing a name or a search */
+		if (![k.delegate conformsToProtocol: @protocol(FCContext)] && k != FCTheDesktopView().window) return e;
+		FCDebug(@"quicklook: Space in %@", k); FCQuickLookToggle(NO); return nil;
+	}];
+}
+id<FCContext> FCQuickLookContext(void) { return [[FCQuickLook controller] panelIsShowing] ? [[FCQuickLook controller] context] : nil; }

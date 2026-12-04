@@ -202,6 +202,13 @@ static const CGFloat kPad = 10;
 - (NSUInteger)itemCount { return grid->entries.count; }
 - (NSArray<NSString *> *)selectedPaths { NSMutableArray *a = [NSMutableArray array]; for (FCEntry *e in grid->entries) if (e->selected) [a addObject: e->path]; return a; }
 - (void)selectPaths:(NSArray<NSString *> *)paths { for (FCEntry *e in grid->entries) e->selected = [paths containsObject: e->path]; [grid setNeedsDisplay: YES]; }
+- (NSRect)quickLookWindowRectForPath:(NSString *)p
+{
+	for (NSUInteger i = 0; i < grid->entries.count; i++) { FCEntry *e = grid->entries[i]; if (![e->path isEqualToString: p]) continue; NSRect r = [grid iconRect: i]; if (e->thumb && e->icon) { NSSize s = e->icon.size; r = NSMakeRect(NSMidX(r) - s.width / 2, NSMidY(r) - s.height / 2, s.width, s.height); }
+		return NSIntersectsRect(r, grid.visibleRect) ? [grid convertRect: r toView: nil] : NSZeroRect; }
+	return NSZeroRect;
+}
+- (NSImage *)quickLookImageForPath:(NSString *)p { for (FCEntry *e in grid->entries) if ([e->path isEqualToString: p]) return e->icon; return nil; }
 - (void)beginRename { [grid beginRename]; }
 - (void)selectAll { for (FCEntry *e in grid->entries) e->selected = YES; [grid setNeedsDisplay: YES]; }
 - (void)deselectAll { for (FCEntry *e in grid->entries) e->selected = NO; [grid setNeedsDisplay: YES]; }

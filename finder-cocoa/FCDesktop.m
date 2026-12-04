@@ -253,6 +253,11 @@ static long long FCMTime(NSString *dir) { struct stat sb; return stat(dir.fileSy
 - (NSString *)targetFolder { return [self desktopPath]; }
 - (void)selectPaths:(NSArray<NSString *> *)paths { for (FCItem *i in items) i->selected = [paths containsObject: i->path]; [self setNeedsDisplay: YES]; [[FCController shared] contextChanged]; }
 - (void)reloadContents { [self reload]; }
+/* Quick Look: the zoom starts at the icon and ends in it */
+- (FCItem *)itemForPath:(NSString *)p { for (FCItem *i in items) if ([i->path isEqualToString: p]) return i; return nil; }
+- (NSRect)quickLookScreenFrameForPath:(NSString *)p { FCItem *i = [self itemForPath: p]; if (!i || !self.window) return NSZeroRect; return [self.window convertRectToScreen: [self convertRect: [self iconRect: i] toView: nil]]; }
+- (NSImage *)quickLookImageForPath:(NSString *)p { return [self itemForPath: p]->icon; }
+- (NSWindow *)quickLookWindow { return self.window; }
 - (void)selectAllItems { for (FCItem *i in items) i->selected = YES; [self setNeedsDisplay: YES]; [[FCController shared] contextChanged]; }
 - (void)deselectAllItems { for (FCItem *i in items) i->selected = NO; [self setNeedsDisplay: YES]; [[FCController shared] contextChanged]; }
 - (void)beginRename

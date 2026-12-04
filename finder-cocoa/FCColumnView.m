@@ -58,6 +58,12 @@ static const CGFloat kColumnW = 232;       /* the real column pitch: 221 wide an
 	for (NSString *p in paths) { if (![p.stringByDeletingLastPathComponent isEqualToString: folder] || !chain) continue; NSUInteger i = [[self childrenOf: folder] indexOfObject: p]; if (i != NSNotFound) [ips addObject: [chain indexPathByAddingIndex: i]]; }
 	if (ips.count) { browser.selectionIndexPaths = ips; [self fitBrowser]; }
 }
+- (NSRect)quickLookWindowRectForPath:(NSString *)p
+{
+	NSString *parent = p.stringByDeletingLastPathComponent; NSInteger col = (NSInteger)p.pathComponents.count - 2; NSUInteger row = [[self childrenOf: parent] indexOfObject: p]; if (col < 0 || row == NSNotFound || col > browser.lastColumn) return NSZeroRect;
+	NSRect rr = [browser frameOfRow: (NSInteger)row inColumn: col]; NSRect ir = NSMakeRect(NSMinX(rr) + 8, NSMidY(rr) - 8, 16, 16); return NSIntersectsRect(ir, browser.visibleRect) ? [browser convertRect: ir toView: nil] : NSZeroRect;
+}
+- (NSImage *)quickLookImageForPath:(NSString *)p { return icons[p]; }
 - (void)beginRename { }
 - (void)selectAll { }
 - (void)deselectAll { browser.selectionIndexPaths = chain ? @[ chain ] : @[]; [self fitBrowser]; }

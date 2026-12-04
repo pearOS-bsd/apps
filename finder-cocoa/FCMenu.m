@@ -123,7 +123,7 @@ NSMenu *FCBuildMainMenu(id target)
 		I(@"Get Info", @"cmdGetInfo:", @"i", 0), I(@"Show Inspector", @"cmdGetInfo:", @"i", O2 | ALT), I(@"Get Summary Info", @"cmdGetInfo:", @"i", K4 | ALT), I(@"Rename", @"cmdRename:", nil, N8),
 		I(@"Compress", @"cmdCompress:", nil, N8), I(@"Compress", @"cmdCompress:", nil, O2 | ALT),
 		I(@"Duplicate", @"cmdDuplicate:", @"d", 0), I(@"Duplicate Exactly", @"cmdDuplicate:", @"d", S1 | O2 | ALT), I(@"Make Alias", @"cmdMakeAlias:", @"a", K4),
-		I(@"Quick Look", @"cmdQuickLook:", @"y", 0), I(@"Slideshow", nil, @"y", O2 | ALT), I(@"Print", @"cmdInert:", @"p", 0), SEP,
+		I(@"Quick Look", @"cmdQuickLook:", @"y", 0), I(@"Slideshow", @"cmdSlideshow:", @"y", O2 | ALT), I(@"Print", @"cmdInert:", @"p", 0), SEP,
 		I(@"Share…", @"cmdInert:", nil, N8), I(@"Manage Shared File…", nil, nil, N8), SEP,
 		I(@"Show Original", @"cmdShowOriginal:", @"r", 0), I(@"Add to Sidebar", @"cmdInert:", @"t", K4), I(@"Add to Dock", nil, @"t", S1 | K4 | ALT), SEP,
 		I(@"Move to Trash", @"cmdTrash:", del, 0), I(@"Delete Immediately…", @"cmdDeleteImmediately:", del, O2 | ALT), I(@"Eject", @"cmdEject:", @"e", 0), I(@"Eject", @"cmdEject:", @"e", K4 | ALT), I(@"Eject", @"cmdEject:", @"e", O2 | ALT), SEP,

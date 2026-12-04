@@ -268,4 +268,7 @@ static void DumpLayer(id layer, int depth)
 - (void)beginRename { [content beginRename]; }
 - (void)selectAllItems { [content selectAll]; [self updateStatus]; }
 - (void)deselectAllItems { [content deselectAll]; [self updateStatus]; }
+- (NSRect)quickLookScreenFrameForPath:(NSString *)p { if (![content respondsToSelector: @selector(quickLookWindowRectForPath:)]) return NSZeroRect; NSRect r = [content quickLookWindowRectForPath: p]; return NSIsEmptyRect(r) ? NSZeroRect : [window convertRectToScreen: r]; }
+- (NSImage *)quickLookImageForPath:(NSString *)p { return [content respondsToSelector: @selector(quickLookImageForPath:)] ? [content quickLookImageForPath: p] : nil; }
+- (NSWindow *)quickLookWindow { return window; }
 @end
