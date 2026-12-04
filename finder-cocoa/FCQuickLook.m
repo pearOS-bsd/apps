@@ -85,27 +85,46 @@ void FCShowQuickLook(NSString *path);       /* FCPanels.m: a plain window, for a
 static void FCQLDiagnose(NSString *path)
 {
 	if (access("/tmp/finder-debug", F_OK)) return; int (*q)(const char *, const char *, void **) = dlsym(RTLD_DEFAULT, "sandbox_query_approval_policy_for_path"); void *policy = (void *)0x1; int r = q ? q("file-read-data", path.fileSystemRepresentation, &policy) : -99;
+	{ Class C = NSClassFromString(@"NSImage"); SEL sel = NSSelectorFromString(@"imageWithSystemSymbolName:accessibilityDescription:"); NSMutableString *r = [NSMutableString string];
+		for (NSString *n in @[ @"square.and.arrow.up", @"xmark.circle", @"xmark.circle.fill", @"arrow.up.left.and.arrow.down.right", @"arrow.up.left.and.arrow.down.right.circle", @"arrow.down.right.and.arrow.up.left", @"arrow.backward", @"arrow.forward", @"square.grid.2x2", @"rotate.left", @"lock.doc", @"pencil.tip.crop.circle", @"info.circle.and.sparkles", @"play.fill", @"chevron.backward" ])
+			[r appendFormat: @"%@=%d ", n, [C respondsToSelector: sel] && ((id (*)(id, SEL, id, id))objc_msgSend)(C, sel, n, nil) != nil];
+		FCDebug(@"quicklook: symbols resolved: %@", r); }
 	int (*gp)(int, int) = dlsym(RTLD_DEFAULT, "getiopolicy_np"), (*sp)(int, int, int) = dlsym(RTLD_DEFAULT, "setiopolicy_np");
 	if (gp && sp) { int a = gp(3, 1), b = sp(3, 1, 1), c = gp(3, 1), d = sp(3, 1, 0), e = gp(3, 1); FCDebug(@"quicklook: iopolicy (materialize, thread): get %d, set 1 -> %d, get %d, set 0 -> %d, get %d", a, b, c, d, e); }
 	FCDebug(@"quicklook: sandbox_query_approval_policy_for_path(%@) = %d, policy %@; main bundle id %@", path, r, policy == (void *)0x1 ? @"(untouched)" : policy ? [NSString stringWithFormat: @"%p: \"%s\"", policy, (const char *)policy] : @"NULL", NSBundle.mainBundle.bundleIdentifier);
 }
 
 /* ---- the panel's controller (the object that has the responder chain's answer) ---- */
+/* a debugging aid (/tmp/finder-debug): what AppKit and the window server each say about the panel, written whenever one of them changes */
+static void FCQLWatch(NSWindow *w)
+{
+	if (access("/tmp/finder-debug", F_OK)) return; __weak NSWindow *ww = w; __block NSString *last = @""; __block int n = 0;
+	[NSTimer scheduledTimerWithTimeInterval: 0.1 repeats: YES block: ^(NSTimer *t) {
+		NSWindow *x = ww; if (!x || ++n > 600) { [t invalidate]; return; }
+		int (*main_)(void) = dlsym(RTLD_DEFAULT, "SLSMainConnectionID"); int (*isin)(int, uint32_t, uint8_t *) = dlsym(RTLD_DEFAULT, "SLSWindowIsOrderedIn"); uint8_t in = 9; long wn = [[x valueForKey: @"windowNumber"] longValue];
+		if (main_ && isin) isin(main_(), (uint32_t)wn, &in);
+		NSString *now = [NSString stringWithFormat: @"visible %d, window server ordered in %d, occlusion %@, alpha %.2f", (int)x.isVisible, in, [x valueForKey: @"occlusionState"], [[x valueForKey: @"alphaValue"] doubleValue]];
+		if (![now isEqualToString: last]) { FCDebug(@"quicklook: watch %d (0.1 s ticks): panel %ld %@", n, wn, now); last = now; }
+	}];
+}
+
 - (void)beginPreviewPanelControl:(NSWindow *)p
 {
+	FCQLWatch(p);
 	if ([[[self context] selectedPaths] count]) FCQLDiagnose([[self context] selectedPaths][0]); panel = p; controlling = YES; [self trackSelection]; [self loadItems]; p.delegate = (id)self; [p setDataSource: self]; FCDebug(@"quicklook: beginPreviewPanelControl, %lu items, current %ld", (unsigned long)items.count, (long)[self focusIndex]);
 	[p reloadData]; if (items.count) [p setCurrentPreviewItemIndex: [self focusIndex]];
 }
 - (void)endPreviewPanelControl:(NSWindow *)p
 {
 	FCDebug(@"quicklook: endPreviewPanelControl, panel visible %d", (int)p.isVisible); controlling = NO; if (panel == p) panel = nil; items = nil; owner = nil;
-	/* the panel ends the control when it closes.  AppKit already counts it as hidden (isVisible NO) but on pearOS the window server still shows it ("No items selected"): AppKit hides a window
-	 * that has a close animation only when the animation has run, and the window server has no animation to run.  Without an animation orderOut: is the plain order-out, so the panel gets
-	 * animationBehavior none and is ordered out again once its own close had its time (never needed on the Mac: the panel is gone by then) */
+	/* the panel ends the control when it closes (QLPreviewPanel's closing block: willClose -> endPreviewPanelControl:, then -[NSWindow close] = orderOut:).  On pearOS the window server was seen to keep the
+	 * panel on the screen after AppKit had counted it as hidden (isVisible NO, the window server's SLSWindowIsOrderedIn still 1: AppKit sent no order-out for it, docs/development/QUICKLOOK.md): once the close
+	 * had its time the window server's answer is compared with AppKit's and a window that AppKit hides but the window server shows is ordered out through SkyLight (never needed on the Mac). */
 	__weak NSWindow *wp = p; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-		NSWindow *w = wp; if (!w || [[FCQuickLook controller] panelHasControl]) return;
-		FCDebug(@"quicklook: 1.2 s after the end: panel visible %d, behavior %ld: ordering it out without animation", (int)w.isVisible, (long)[[w valueForKey: @"animationBehavior"] longValue]);
-		[w setValue: @2 forKey: @"animationBehavior"]; [w orderOut: nil];
+		NSWindow *w = wp; if (!w || [[FCQuickLook controller] panelHasControl] || w.isVisible) return;
+		int (*main_)(void) = dlsym(RTLD_DEFAULT, "SLSMainConnectionID"); int (*isin)(int, uint32_t, uint8_t *) = dlsym(RTLD_DEFAULT, "SLSWindowIsOrderedIn"); int (*order)(int, uint32_t, int, uint32_t) = dlsym(RTLD_DEFAULT, "SLSOrderWindow");
+		long wn = [[w valueForKey: @"windowNumber"] longValue]; uint8_t in = 0; if (!main_ || !isin || !order || wn <= 0 || isin(main_(), (uint32_t)wn, &in) != 0 || !in) return;
+		int rc = order(main_(), (uint32_t)wn, 0, 0); FCDebug(@"quicklook: window %ld is hidden for AppKit but ordered in at the window server: SLSOrderWindow out = %d", wn, rc);
 	});
 }
 /* the selection changed (or the key window): the panel shows the new selection, on the item that is the first of it */
