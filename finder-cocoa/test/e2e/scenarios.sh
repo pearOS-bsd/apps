@@ -243,7 +243,8 @@ s15() { # the menus of the menu bar (popup menus: see s11)
 	# the row looked for is an enabled one: with only the desktop the real menus dim Undo, as Icons, Minimize ... (real-06-menus.txt) and OCR does not read dimmed text
 	for m in "Edit:$M_EDIT:Select All" "View:$M_VIEW:Sort By" "Go:$M_GO:Documents" "Window:$M_WINDOW:Cycle Through" "Help:$M_HELP:Guide" "File:$M_FILE:Finder Window"; do
 		name=${m%%:*}; r=${m#*:}; x=${r%%:*}; want=${r#*:}; V click $x 15; W 3; shot s15-$name
-		t=$(IT ocr "$E2E_OUT/s15-$name.png" 0 28 520 760); echo "$name menu: $t" >> "$E2E_OUT/notes.txt"
+		crop="0 28 520 760"; [ $name = Help ] && crop="300 28 260 120"; [ $name = Go ] && crop="235 28 245 480"     # the two-row Help menu: a crop of the menu itself (the big crop makes tesseract return nothing, as in s16); Go: the menu only (the Notification Center's widgets under the translucent menu are read as text and the row was lost once)
+		t=$(IT ocr "$E2E_OUT/s15-$name.png" $crop); echo "$name menu: $t" >> "$E2E_OUT/notes.txt"
 		ckx "the $name menu shows '$want'" has "$want" "$t"
 		V key Escape; W 2; V click 640 600; W 2
 		ck "the screen still updates after the $name menu (the clock is drawn)" vm_ok
@@ -317,6 +318,8 @@ s18() { # widgets: Edit Widgets from the desktop menu opens the gallery, add a w
 	V rclick 700 250; W 3; shot s18-menu; ckx "the desktop menu has 'Edit Widgets'" OCRHAS "Edit Widgets" 690 240 300 300
 	# the menu opens down from the click: New Folder, Get Info, Change Wallpaper, Edit Widgets (the fourth row, 99 px below the click)
 	V click 760 349; W 5; shot s18-gallery
+	# the first gallery after a boot can take 20 s to draw its content (the frame is there, the widgets are not drawn yet): wait for its title up to 4 times 5 s
+	for _i in 1 2 3 4; do has "Edit Widgets" "$(IT ocr "$E2E_OUT/s18-gallery.png" 400 114 480 24)" && break; W 5; shot s18-gallery; done
 	ckx "Edit Widgets opens the gallery window" OCRHAS "Edit Widgets" 400 114 480 24
 	ckx "the gallery offers the widgets (Calendar)" OCRHAS "Calendar" 200 100 900 400
 	ckx "the widgets show their minus badges in edit mode" test "$(IT diff "$E2E_OUT/s18-base.png" "$E2E_OUT/s18-gallery.png" 8 38 20 20 | tr -d .)" -gt 100
@@ -336,35 +339,43 @@ s18() { # widgets: Edit Widgets from the desktop menu opens the gallery, add a w
 	nc_stop
 }
 
-# s20: Quick Look (docs/development/QUICKLOOK.md).  Space opens Apple's QLPreviewPanel on the selected item of the desktop or of a window, Space (or Esc) closes it; the panel's title bar names the item and
-# its body shows the text of a file (OCR), a folder's name and details, a picture; the arrow keys change the item (the Finder moves its selection); Cmd-Y does what Space does.
-QL_BOX="200 50 880 330"       # x y w h: the panel's title bar and the top of its body (the panel is centred on the 1280 x 800 screen)
+# s20: Quick Look (docs/development/QUICKLOOK.md).  Space opens Apple's QLPreviewPanel on the selected item of the desktop or of a window, Space (or Esc) closes it; the panel's title names the item and its body
+# shows the text of a file (OCR) or, for what the system cannot preview yet (a folder, a picture: they need QuickLookUIService, see the document), the name, kind and size; the arrow keys change the item (the
+# Finder moves its selection); Cmd-Y does what Space does.  The panel is not centred (a small one opens low on the left, a text one high), so the OCR box is the whole area left of the desktop's icons.
+QL_BOX="230 60 820 640"       # x y w h
 ql_open() { OCRHAS "$1" $QL_BOX; }
+# the Finder's debug log counts the panel's control: begin (opened) and end (closed); a key that toggles the panel is pressed again only when the first press did not change that (a lost key), never while the
+# panel is still opening (Space twice would close it)
+ql_cnt() { g "grep -c 'quicklook: $1' /tmp/Finder.log" 2>/dev/null; }
+ql_isopen() { [ "$(ql_cnt beginPreviewPanelControl)" -gt "$(ql_cnt endPreviewPanelControl)" ]; }
+ql_press() { local want=$1 k; shift; for k in 1 2 3; do ql_isopen && [ $want = open ] && return 0; ql_isopen || { [ $want = closed ] && return 0; }; V key "$@"; local j; for j in $(seq 1 15); do sleep 2; if ql_isopen; then [ $want = open ] && { W 6; return 0; }; else [ $want = closed ] && { W 6; return 0; }; fi; done; done; return 1; }
 ql_gone() { cur; ! has "$1" "$(IT ocr "$E2E_OUT/cur.png" $QL_BOX)"; }
 s20() { # Quick Look: Space on a text file, a folder and a picture; arrows; Esc; Cmd-Y; in a window (list view)
 	reset; g 'printf "Quick Look preview text\n" > /Users/alex/Desktop/Beta.txt; chown alex /Users/alex/Desktop/Beta.txt'; W 3
-	V click $(slot_x) $(slot_y 1); W 2; ck "Beta.txt is selected" "PILLS 010000"
-	V key space; W 4; ckx "Space opens the preview panel: its title names Beta.txt" try 3 "true" "ql_open Beta.txt"; shot s20-text
-	ckx "the panel shows the file's text" OCRHAS "preview text" 200 50 880 600
-	V key space; W 3; ckx "Space closes the panel" try 2 "true" "ql_gone Beta.txt"; shot s20-closed
+	V click $(slot_x) $(slot_y 1); W 2; ckx "Beta.txt is selected" try 3 "V click $(slot_x) $(slot_y 1)" "PILLS 010000"
+	ckx "Space opens the preview panel" ql_press open space; ckx "its title names Beta.txt" try 3 "W 3" "ql_open Beta.txt"; shot s20-text
+	ckx "the panel shows the file's text" try 2 "W 4" "OCRHAS 'preview text' $QL_BOX"
+	ckx "Space closes the panel" ql_press closed space; ckx "the panel is gone from the screen" try 3 "W 3" "ql_gone Beta.txt"; shot s20-closed
 	# a folder
-	V click $(slot_x) $(slot_y 0); W 2; V key space; W 4; ckx "Space on a folder: the panel names Alpha Folder" try 3 "true" "ql_open 'Alpha Folder'"; shot s20-folder
-	ckx "the folder's preview says Folder" OCRHAS "Folder" 200 50 880 600
-	V key Escape; W 3; ckx "Esc closes the panel" try 2 "true" "ql_gone 'Alpha Folder'"
+	ckx "the Alpha Folder icon is selected" try 3 "V click $(slot_x) $(slot_y 0)" "PILLS 100000"
+	ckx "Space on a folder opens the panel" ql_press open space; ckx "the panel names Alpha Folder" try 3 "W 3" "ql_open 'Alpha Folder'"; shot s20-folder
+	ckx "the folder's preview tells its contents (1 item)" try 2 "W 4" "OCRHAS 'item' $QL_BOX"
+	ckx "Esc closes the panel" ql_press closed Escape; ckx "the folder panel is gone" try 3 "W 3" "ql_gone 'Alpha Folder'"
 	# a picture
-	V click $(slot_x) $(slot_y 2); W 2; V key space; W 4; ckx "Space on a picture: the panel names Delta.png" try 3 "true" "ql_open Delta.png"; shot s20-png
-	ckx "the picture preview offers Open with Preview" OCRHAS "Preview" 200 50 880 100
+	ckx "the Delta.png icon is selected" try 3 "V click $(slot_x) $(slot_y 2)" "PILLS 001000"
+	ckx "Space on a picture opens the panel" ql_press open space; ckx "the panel names Delta.png" try 3 "W 3" "ql_open Delta.png"; shot s20-png
+	ckx "the picture's preview says PNG image" try 2 "W 4" "OCRHAS 'PNG image' $QL_BOX"
 	# arrows: with the panel open the Finder's selection moves and the panel follows (Delta.png -> Epsilon.txt on the desktop)
-	V key Down; W 4; ckx "Down arrow: the panel shows the next icon (Epsilon.txt)" try 3 "true" "ql_open Epsilon.txt"; shot s20-arrow
-	ckx "the Finder's selection moved with the panel" "PILLS 000100"
-	V key Up; W 3; V key Up; W 4; ckx "Up arrow twice: back on Beta.txt" try 3 "true" "ql_open Beta.txt"
+	V key Down; W 5; ckx "Down arrow: the panel shows the next icon (Epsilon.txt)" try 3 "W 4" "ql_open Epsilon.txt"; shot s20-arrow
+	ckx "the Finder's selection moved with the panel" try 3 "W 3" "PILLS 000100"
+	V key Up; W 4; V key Up; W 5; ckx "Up arrow twice: back on Beta.txt" try 3 "W 4" "ql_open Beta.txt"
 	# Cmd-Y closes and opens it
-	V key cmd+y; W 3; ckx "Cmd-Y closes the panel" try 2 "true" "ql_gone Beta.txt"
-	V key cmd+y; W 4; ckx "Cmd-Y opens it again" try 2 "true" "ql_open Beta.txt"; V key Escape; W 3
+	ckx "Cmd-Y closes the panel" ql_press closed cmd+y; ckx "the panel is gone (Cmd-Y)" try 3 "W 3" "ql_gone Beta.txt"
+	ckx "Cmd-Y opens it again" ql_press open cmd+y; ckx "the panel names Beta.txt again" try 3 "W 3" "ql_open Beta.txt"; ql_press closed Escape
 	# in a window (list view): Space on a selected row, Down changes the item
 	close_all; ck "a Finder window opens in the list view" win_open /Users/alex/Documents/e2e 1; [ -z "$RX" ] && { g 'printf "b\n" > /Users/alex/Desktop/Beta.txt'; return; }
-	W 2; V click $((RX + 330)) $((RY + 90)); W 2; V key space; W 4; shot s20-window; cur; t1=$(IT ocr "$E2E_OUT/cur.png" $QL_BOX); echo "window panel: $t1" >> "$E2E_OUT/notes.txt"
-	ckx "Space in a window opens the panel (a .txt / .csv / .png / Folder title)" has "." "$t1"
-	V key Down; W 4; cur; t2=$(IT ocr "$E2E_OUT/cur.png" $QL_BOX); echo "window panel after Down: $t2" >> "$E2E_OUT/notes.txt"; ck "Down in the panel changes the previewed item" "[ '$t1' != '$t2' ]"
-	V key Escape; W 3; close_all; g 'printf "b\n" > /Users/alex/Desktop/Beta.txt; chown alex /Users/alex/Desktop/Beta.txt'
+	W 2; V click $((RX + 330)) $((RY + 90)); W 2; ql_press open space; shot s20-window; cur; t1=$(IT ocr "$E2E_OUT/cur.png" $QL_BOX); echo "window panel: $t1" >> "$E2E_OUT/notes.txt"
+	ckx "Space in a window opens the panel (a title with an extension)" has "." "$t1"
+	V key Down; W 6; cur; t2=$(IT ocr "$E2E_OUT/cur.png" $QL_BOX); echo "window panel after Down: $t2" >> "$E2E_OUT/notes.txt"; ck "Down in the panel changes the previewed item" "[ '$t1' != '$t2' ]"
+	ql_press closed Escape; close_all; g 'printf "b\n" > /Users/alex/Desktop/Beta.txt; chown alex /Users/alex/Desktop/Beta.txt'
 }
