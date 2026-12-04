@@ -128,7 +128,7 @@ static const CGFloat kPad = 10;
 	[self setNeedsDisplay: YES]; [content.owner selectionChanged];
 }
 - (void)draggingSession:(id)s willBeginAtPoint:(NSPoint)p { FCHeapPhase("session begins"); FCDebug(@"drag: session begins"); }
-- (void)draggingSession:(id)s endedAtPoint:(NSPoint)p operation:(NSDragOperation)op { FCHeapPhase("session ended"); FCDebug(@"drag: session ended, operation %lu", (unsigned long)op); FCHeapWatchStopSoon(8); }
+- (void)draggingSession:(id)s endedAtPoint:(NSPoint)p operation:(NSDragOperation)op { if (getenv("FC_KEEPSESSION")) (void)CFBridgingRetain(s); /* test: the session (and with it CoreDrag's drag info) is never released */ FCHeapPhase("session ended"); FCDebug(@"drag: session ended, operation %lu", (unsigned long)op); FCHeapWatchStopSoon(8); }
 - (NSDragOperation)draggingSession:(id)s sourceOperationMaskForDraggingContext:(NSDraggingContext)c { return NSDragOperationCopy | NSDragOperationMove; }
 - (NSString *)dropTargetAt:(NSPoint)p { NSInteger i = [self indexAt: p]; if (i >= 0 && FCPathIsFolderLike(entries[i]->path)) return entries[i]->path; return folder; }
 - (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)info { FCDebug(@"drag: entered with %@", FCPathsOfDrag(info)); return FCDropOperation(info, [self dropTargetAt: [self convertPoint: info.draggingLocation fromView: nil]]); }
