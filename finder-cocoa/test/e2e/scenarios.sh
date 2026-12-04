@@ -94,7 +94,12 @@ s05() { # Cmd-D duplicate, Cmd-Delete trash, Empty Trash
 # ---- scenarios with a Finder window --------------------------------------------------------------------------
 # win_open PATH MODE: open a window through the test aid and set RX RY (red close button) from a screenshot; returns 1 without a window
 # a window that opens while another window (an info window left by Get Info) is the key one has grey traffic lights, which winfind does not see: after 3 looks click into the new window's empty content to make it the key window
-win_open() { local _w _p; open_win "$1" "$2"; for _w in 1 2 3 4 5 6; do cur; if _p=$(winfind "$E2E_OUT/cur.png"); then set -- $_p; RX=$1; RY=$2; return 0; fi; [ $_w = 3 ] && V click 700 480; V settle 2; done; return 1; }
+_win_open() { local _w _p _a="$1" _b="$2"; open_win "$_a" "$_b"; for _w in 1 2 3 4 5 6; do cur; if _p=$(winfind "$E2E_OUT/cur.png"); then set -- $_p; RX=$1; RY=$2; return 0; fi; [ $_w = 3 ] && V click 700 480; V settle 2; done; return 1; }
+# chrome_bad: the window's title is drawn at the window's left edge, under the traffic lights (the lost layer position of the window server, FINDER-E2E.md): dark pixels where a good window is blank (needs RX RY and a fresh cur.png)
+chrome_bad() { [ "$(IT count "$E2E_OUT/cur.png" 0 0 0 110 $((RX - 25)) $((RY + 10)) 70 22)" -gt 30 ]; }
+# a window that came out with wrong chrome (after some ten windows since the boot) makes every check of the scenario read garbage: the VM is rebooted once and the window opened again
+win_open() { local _a="$1" _b="$2"; _win_open "$_a" "$_b" || return 1; chrome_bad || return 0
+	echo "win_open: the new window has its title at the left edge (degraded window server): rebooting the VM" >> "$E2E_OUT/notes.txt"; reboot_vm "win_open: chrome of the new window wrong"; reset; _win_open "$_a" "$_b"; }
 # content of the window's icon / list area, by OCR
 wocr() { IT ocr "$E2E_OUT/cur.png" $((RX + ${1})) $((RY + ${2})) ${3} ${4}; }
 
