@@ -9,7 +9,7 @@
 @implementation FCFlipped - (BOOL)isFlipped { return YES; } @end
 static NSMutableDictionary *gInfo;
 static const CGFloat kWidth = 265, kMargin = 14, kSection = 20;      /* measured on the real Get Info: 265 wide, section headers 20, label column ending at 67, values from 72 */
-extern NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey);
+extern NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey); extern void FCMarkTemplate(NSImage *im);
 
 static NSTextField *Text(NSString *s, CGFloat size, NSFontWeight w, NSColor *c, NSTextAlignment al)
 {
@@ -54,7 +54,7 @@ static NSString *WhereString(NSString *dir)
 - (void)drawRect:(NSRect)r
 {
 	[[NSColor.separatorColor colorWithAlphaComponent: 0.7] setFill]; NSRectFill(NSMakeRect(0, 0, NSWidth(self.bounds), 1));
-	NSImage *chev = FCSymbol(open ? @"chevron.down" : @"chevron.right", 9, 0); [chev setTemplate: YES];
+	NSImage *chev = FCSymbol(open ? @"chevron.down" : @"chevron.right", 9, 0); FCMarkTemplate(chev);
 	[chev drawInRect: NSMakeRect(6, 6, 9, 9) fromRect: NSZeroRect operation: NSCompositingOperationSourceOver fraction: 0.7 respectFlipped: YES hints: nil];
 	[[title stringByAppendingString: @":"] drawAtPoint: NSMakePoint(20, 3) withAttributes: @{ NSFontAttributeName: [NSFont systemFontOfSize: 11 weight: NSFontWeightMedium], NSForegroundColorAttributeName: NSColor.labelColor }];
 }
