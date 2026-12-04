@@ -7,8 +7,9 @@
 #undef NSTask
 enum { NSCalendarUnitYear = 4, NSCalendarUnitMonth = 8, NSCalendarUnitDay = 16, NSCalendarUnitHour = 32, NSCalendarUnitMinute = 64, NSCalendarUnitSecond = 128, NSCalendarUnitWeekday = 512 };
 
-typedef NS_ENUM(NSInteger, NSEventType) { NSEventTypeLeftMouseDown = 1, NSEventTypeLeftMouseUp = 2, NSEventTypeRightMouseDown = 3, NSEventTypeLeftMouseDragged = 6 };
-typedef NS_OPTIONS(NSUInteger, NSEventMask) { NSEventMaskLeftMouseUp = 1 << 2, NSEventMaskLeftMouseDragged = 1 << 6 };
+/* NSEventType and NSEventMask (with their key-down members) come from FCAppKit.h (Quick Look); the mouse members are added here, with Apple's values (a second typedef of the two types does not compile) */
+enum { NSEventTypeLeftMouseDown = 1, NSEventTypeLeftMouseUp = 2, NSEventTypeRightMouseDown = 3, NSEventTypeLeftMouseDragged = 6 };
+enum { NSEventMaskLeftMouseUp = 1 << 2, NSEventMaskLeftMouseDragged = 1 << 6 };
 enum { NSVisualEffectMaterialUnderWindowBackground = 21, NSVisualEffectMaterialHUDWindow = 13, NSVisualEffectMaterialPopover = 6, NSVisualEffectMaterialWindowBackground = 12 };
 enum { NSVisualEffectStateActive = 1 };
 enum { NSWindowStyleMaskFullSizeContentView = 1 << 15 };
@@ -30,7 +31,7 @@ void NSRectClip(NSRect r);
 @interface NSVisualEffectView (NC) @property (strong) NSImage *maskImage; @property (getter=isEmphasized) BOOL emphasized; @end
 @interface NSWindow (NC) @property BOOL ignoresMouseEvents, movableByWindowBackground, canHide; @property (readonly) NSRect frame; - (void)setFrame:(NSRect)f display:(BOOL)d; - (void)setFrame:(NSRect)f display:(BOOL)d animate:(BOOL)a;
 - (void)orderFront:(id)s; - (void)orderOut:(id)s; - (void)close; - (void)makeKeyAndOrderFront:(id)s; - (void)setReleasedWhenClosed:(BOOL)f; @property (readonly) NSPoint mouseLocationOutsideOfEventStream; - (NSPoint)convertPointToScreen:(NSPoint)p; - (BOOL)isVisible; - (void)center; - (void)setIsVisible:(BOOL)v; - (NSEvent *)nextEventMatchingMask:(NSEventMask)m; @end
-@interface NSEvent (NC) @property (readonly) NSEventType type; @property (readonly) NSWindow *window; @property (readonly) CGFloat deltaX, deltaY; + (NSPoint)mouseLocation; @end
+@interface NSEvent (NC) @property (readonly) NSWindow *window; @property (readonly) CGFloat deltaX, deltaY; + (NSPoint)mouseLocation; @end
 @interface NSView (NC) @property (readonly, copy) NSArray *subviews; - (void)mouseDown:(NSEvent *)e; - (void)mouseDragged:(NSEvent *)e; - (void)mouseUp:(NSEvent *)e; - (void)rightMouseDown:(NSEvent *)e; - (BOOL)acceptsFirstMouse:(NSEvent *)e;
 - (NSView *)hitTest:(NSPoint)p; - (BOOL)mouseDownCanMoveWindow; - (void)addTrackingRect:(NSRect)r; @property (copy) NSString *toolTip; @end
 @interface NSMenu (NC) + (void)popUpContextMenu:(NSMenu *)m withEvent:(NSEvent *)e forView:(NSView *)v; - (BOOL)popUpMenuPositioningItem:(NSMenuItem *)i atLocation:(NSPoint)l inView:(NSView *)v; @property BOOL autoenablesItems; @end
