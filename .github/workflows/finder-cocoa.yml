@@ -1,0 +1,20 @@
+name: finder-cocoa
+# the Cocoa Finder (one source for pearOS and the Mac) builds against the real AppKit on a Mac; Quick Look uses QuickLookUI by name (dlopen), so the build has no QuickLookUI dependency
+on:
+  push:
+    paths: ['finder-cocoa/**', 'dock-cocoa/DockIcons.*', 'controlcenter-cocoa/CCSymbols.*', '.github/workflows/finder-cocoa.yml']
+  pull_request:
+    paths: ['finder-cocoa/**', 'dock-cocoa/DockIcons.*', 'controlcenter-cocoa/CCSymbols.*', '.github/workflows/finder-cocoa.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: build
+        run: |
+          cd finder-cocoa
+          clang -fobjc-arc -O1 -Wno-deprecated-declarations -o /tmp/Finder *.m ../dock-cocoa/DockIcons.m ../controlcenter-cocoa/CCSymbols.m -framework Cocoa -framework ImageIO -framework QuartzCore -framework UniformTypeIdentifiers
+      - name: Quick Look is not linked (QuickLookUI is loaded by name)
+        run: |
+          ! otool -L /tmp/Finder | grep -q QuickLookUI
+          nm /tmp/Finder | grep -q FCQuickLookToggle
