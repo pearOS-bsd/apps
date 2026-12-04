@@ -335,3 +335,36 @@ s18() { # widgets: Edit Widgets from the desktop menu opens the gallery, add a w
 	V key Escape; W 1; V click 800 600; W 1
 	nc_stop
 }
+
+# s20: Quick Look (docs/development/QUICKLOOK.md).  Space opens Apple's QLPreviewPanel on the selected item of the desktop or of a window, Space (or Esc) closes it; the panel's title bar names the item and
+# its body shows the text of a file (OCR), a folder's name and details, a picture; the arrow keys change the item (the Finder moves its selection); Cmd-Y does what Space does.
+QL_BOX="200 50 880 330"       # x y w h: the panel's title bar and the top of its body (the panel is centred on the 1280 x 800 screen)
+ql_open() { OCRHAS "$1" $QL_BOX; }
+ql_gone() { cur; ! has "$1" "$(IT ocr "$E2E_OUT/cur.png" $QL_BOX)"; }
+s20() { # Quick Look: Space on a text file, a folder and a picture; arrows; Esc; Cmd-Y; in a window (list view)
+	reset; g 'printf "Quick Look preview text\n" > /Users/alex/Desktop/Beta.txt; chown alex /Users/alex/Desktop/Beta.txt'; W 3
+	V click $(slot_x) $(slot_y 1); W 2; ck "Beta.txt is selected" "PILLS 010000"
+	V key space; W 4; ckx "Space opens the preview panel: its title names Beta.txt" try 3 "true" "ql_open Beta.txt"; shot s20-text
+	ckx "the panel shows the file's text" OCRHAS "preview text" 200 50 880 600
+	V key space; W 3; ckx "Space closes the panel" try 2 "true" "ql_gone Beta.txt"; shot s20-closed
+	# a folder
+	V click $(slot_x) $(slot_y 0); W 2; V key space; W 4; ckx "Space on a folder: the panel names Alpha Folder" try 3 "true" "ql_open 'Alpha Folder'"; shot s20-folder
+	ckx "the folder's preview says Folder" OCRHAS "Folder" 200 50 880 600
+	V key Escape; W 3; ckx "Esc closes the panel" try 2 "true" "ql_gone 'Alpha Folder'"
+	# a picture
+	V click $(slot_x) $(slot_y 2); W 2; V key space; W 4; ckx "Space on a picture: the panel names Delta.png" try 3 "true" "ql_open Delta.png"; shot s20-png
+	ckx "the picture preview offers Open with Preview" OCRHAS "Preview" 200 50 880 100
+	# arrows: with the panel open the Finder's selection moves and the panel follows (Delta.png -> Epsilon.txt on the desktop)
+	V key Down; W 4; ckx "Down arrow: the panel shows the next icon (Epsilon.txt)" try 3 "true" "ql_open Epsilon.txt"; shot s20-arrow
+	ckx "the Finder's selection moved with the panel" "PILLS 000100"
+	V key Up; W 3; V key Up; W 4; ckx "Up arrow twice: back on Beta.txt" try 3 "true" "ql_open Beta.txt"
+	# Cmd-Y closes and opens it
+	V key cmd+y; W 3; ckx "Cmd-Y closes the panel" try 2 "true" "ql_gone Beta.txt"
+	V key cmd+y; W 4; ckx "Cmd-Y opens it again" try 2 "true" "ql_open Beta.txt"; V key Escape; W 3
+	# in a window (list view): Space on a selected row, Down changes the item
+	close_all; ck "a Finder window opens in the list view" win_open /Users/alex/Documents/e2e 1; [ -z "$RX" ] && { g 'printf "b\n" > /Users/alex/Desktop/Beta.txt'; return; }
+	W 2; V click $((RX + 330)) $((RY + 90)); W 2; V key space; W 4; shot s20-window; cur; t1=$(IT ocr "$E2E_OUT/cur.png" $QL_BOX); echo "window panel: $t1" >> "$E2E_OUT/notes.txt"
+	ckx "Space in a window opens the panel (a .txt / .csv / .png / Folder title)" has "." "$t1"
+	V key Down; W 4; cur; t2=$(IT ocr "$E2E_OUT/cur.png" $QL_BOX); echo "window panel after Down: $t2" >> "$E2E_OUT/notes.txt"; ck "Down in the panel changes the previewed item" "[ '$t1' != '$t2' ]"
+	V key Escape; W 3; close_all; g 'printf "b\n" > /Users/alex/Desktop/Beta.txt; chown alex /Users/alex/Desktop/Beta.txt'
+}

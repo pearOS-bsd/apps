@@ -99,9 +99,14 @@ static void FCQLDiagnose(NSString *path)
 - (void)endPreviewPanelControl:(NSWindow *)p
 {
 	FCDebug(@"quicklook: endPreviewPanelControl, panel visible %d", (int)p.isVisible); controlling = NO; if (panel == p) panel = nil; items = nil; owner = nil;
-	/* the panel ends the control when it closes.  On the Mac it is gone by then or a moment later (its close animation); where the animation's completion never comes (pearOS: the panel stayed on the screen
-	 * as "No items selected") it is ordered out here once the animation had its time */
-	__weak NSWindow *wp = p; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ NSWindow *w = wp; if (w && w.isVisible && ![[FCQuickLook controller] panelHasControl]) { FCDebug(@"quicklook: the panel is still on the screen after it closed: ordering it out"); [w orderOut: nil]; } });
+	/* the panel ends the control when it closes.  AppKit already counts it as hidden (isVisible NO) but on pearOS the window server still shows it ("No items selected"): AppKit hides a window
+	 * that has a close animation only when the animation has run, and the window server has no animation to run.  Without an animation orderOut: is the plain order-out, so the panel gets
+	 * animationBehavior none and is ordered out again once its own close had its time (never needed on the Mac: the panel is gone by then) */
+	__weak NSWindow *wp = p; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+		NSWindow *w = wp; if (!w || [[FCQuickLook controller] panelHasControl]) return;
+		FCDebug(@"quicklook: 1.2 s after the end: panel visible %d, behavior %ld: ordering it out without animation", (int)w.isVisible, (long)[[w valueForKey: @"animationBehavior"] longValue]);
+		[w setValue: @2 forKey: @"animationBehavior"]; [w orderOut: nil];
+	});
 }
 /* the selection changed (or the key window): the panel shows the new selection, on the item that is the first of it */
 - (void)updatePreviewPanel
