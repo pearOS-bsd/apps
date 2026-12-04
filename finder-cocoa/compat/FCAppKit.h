@@ -207,3 +207,11 @@ enum { NSModalResponseOK = 1 };
 @interface NSSearchField (FCPlaceholder) @property (copy) NSString *placeholderString; @end
 @interface NSCharacterSet (FCURL) + (NSCharacterSet *)URLQueryAllowedCharacterSet; @end
 @interface NSString (FCPercent) - (NSString *)stringByAddingPercentEncodingWithAllowedCharacters:(NSCharacterSet *)set; @end
+/* Quick Look (FCQuickLook.m) */
+typedef NS_ENUM(NSUInteger, NSEventType) { NSEventTypeKeyDown = 10 };
+typedef NS_OPTIONS(unsigned long long, NSEventMask) { NSEventMaskKeyDown = 1ULL << NSEventTypeKeyDown };
+@interface NSEvent (FCQuickLook) @property (readonly) NSEventType type; @property (readonly, getter=isARepeat) BOOL ARepeat; + (id)addLocalMonitorForEventsMatchingMask:(NSEventMask)mask handler:(NSEvent *(^)(NSEvent *))block; @end
+@interface NSWindow (FCQuickLook) - (void)orderOut:(id)s; - (void)sendEvent:(NSEvent *)e; @property (readonly, getter=isVisible) BOOL visible; @end
+@interface NSView (FCQuickLookGeometry) - (NSRect)convertRect:(NSRect)r fromView:(NSView *)v; @property (readonly) NSRect visibleRect; @end
+@interface NSTableView (FCQuickLook) - (NSRect)frameOfCellAtColumn:(NSInteger)c row:(NSInteger)r; - (NSRect)rectOfRow:(NSInteger)r; @end
+@interface NSBrowser (FCQuickLook) - (NSRect)frameOfRow:(NSInteger)row inColumn:(NSInteger)col; @end
