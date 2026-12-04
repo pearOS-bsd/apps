@@ -91,7 +91,10 @@ NSDragOperation FCDropOperation(id<NSDraggingInfo> info, NSString *dest)
 {
 	NSArray *paths = FCPathsOfDrag(info); if (!paths.count || !FCPathIsFolderLike(dest)) return NSDragOperationNone;
 	for (NSString *p in paths) if ([dest isEqualToString: p] || [dest hasPrefix: [p stringByAppendingString: @"/"]]) return NSDragOperationNone;       /* not into itself */
-	if ([NSEvent modifierFlags] & NSEventModifierFlagOption) return NSDragOperationCopy;
+	/* the Finder's modifiers (macOS Help, "Move or copy items"): Option copies, Command moves (also to another volume), nothing moves on the same volume and copies to another one */
+	NSEventModifierFlags mods = [NSEvent modifierFlags];
+	if (mods & NSEventModifierFlagOption) return NSDragOperationCopy;
+	if (mods & NSEventModifierFlagCommand) return NSDragOperationMove;
 	return SameVolume(paths[0], dest) ? NSDragOperationMove : NSDragOperationCopy;
 }
 BOOL FCPerformDrop(id<NSDraggingInfo> info, NSString *dest)
