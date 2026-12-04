@@ -16,8 +16,10 @@ void DockOpenTile(DockTile *t)
 	/* The real Dock's click on a running application ends in LaunchServices sending it the Apple Event 'rapp' (kAEReopenApplication), which AppKit turns into applicationShouldHandleReopen:hasVisibleWindows:
 	 * (the Finder opens a window when it has none).  pearOS has no Apple Event routing between processes yet (appleeventsd only answers the check-in; AESendMessage by bundle id gives -600, see
 	 * docs/development/FINDER-E2E.md "Run 4"), so until it has, the Dock also posts the distributed notification that the GNUstep Dock posted and the Cocoa Finder listens to (main.m dockReopen:). */
-	if (t.running && t.path.length) for (NSDictionary *a in DockRunningApplications()) if ([[a[@"path"] stringByStandardizingPath] isEqualToString: [t.path stringByStandardizingPath]] && [a[@"pid"] intValue] > 0) {
-		[[NSDistributedNotificationCenter defaultCenter] postNotificationName: @"com.wsbsd.dock.reopen" object: nil userInfo: @{ @"path": t.path, @"pid": a[@"pid"] } deliverImmediately: YES]; break;
+	/* by path, and with the pid when the running list has the application: the Finder takes either (its own bundle path or its pid; the running list can lag or hold an earlier instance, and then no notification went out at all) */
+	if (t.kind == DOCK_APP && t.path.length) {
+		int pid = 0; for (NSDictionary *a in DockRunningApplications()) if ([[a[@"path"] stringByStandardizingPath] isEqualToString: [t.path stringByStandardizingPath]]) { pid = [a[@"pid"] intValue]; break; }
+		[[NSDistributedNotificationCenter defaultCenter] postNotificationName: @"com.wsbsd.dock.reopen" object: nil userInfo: @{ @"path": t.path, @"pid": @(pid) } deliverImmediately: YES];
 	}
 }
 void DockQuitTile(DockTile *t)

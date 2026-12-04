@@ -36,7 +36,7 @@ static FCController *gShared;
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)a { return NO; }
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)a hasVisibleWindows:(BOOL)flag { if (![self hasBrowser]) [self cmdNewWindow: nil]; return YES; }
-- (void)dockReopen:(NSNotification *)n { if ([n.userInfo[@"pid"] intValue] != (int)getpid()) return; [NSApp activateIgnoringOtherApps: YES]; if (![self hasBrowser]) [self cmdNewWindow: nil]; }
+- (void)dockReopen:(NSNotification *)n { NSString *tp = [n.userInfo[@"path"] description]; BOOL mine = [n.userInfo[@"pid"] intValue] == (int)getpid() || (tp.length && [tp.stringByStandardizingPath isEqualToString: NSBundle.mainBundle.bundlePath.stringByStandardizingPath]); FCDebug(@"dockReopen: pid %@ path %@ mine %d", n.userInfo[@"pid"], tp, mine); if (!mine) return;       /* the Dock names the tile's application by path and pid: the pid can be a stale one of an earlier instance in the running list */ [NSApp activateIgnoringOtherApps: YES]; if (![self hasBrowser]) [self cmdNewWindow: nil]; }
 - (void)finderOpen:(NSNotification *)n { NSString *p = n.userInfo[@"path"]; if (p.length) [self openFolder: p.stringByDeletingLastPathComponent.length && !FCPathIsFolderLike(p) ? p.stringByDeletingLastPathComponent : p]; }
 - (BOOL)hasBrowser { return [FCBrowser hasBrowsers]; }
 
