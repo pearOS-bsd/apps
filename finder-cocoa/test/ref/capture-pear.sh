@@ -30,6 +30,13 @@ if [ -n "$FINDER_BIN" ]; then
 		g "rm -f $F; cp /tmp/Finder.cocoa $F; chmod 755 $F"; restart_finder "capture-pear: new Finder"; W 5
 	fi
 fi
+# DYLD_BIN=/path/to/dyld (built by dyld/tools/sdk/build-dyld.sh with the version map past macOS 14.3): put into /usr/lib/dyld, then the Finder is restarted (a reboot of the VM, here or before, brings the ISO's dyld back: this is why it is done after recover_ui).
+# Without it a Finder linked with SDK 26 stays in the classic look (docs/development/FINDER-PIXEL-DIFF.md item 4)
+if [ -n "${DYLD_BIN:-}" ]; then
+	scp -q $SSHK -P "$E2E_SSHPORT" "$DYLD_BIN" root@localhost:/tmp/dyld.new
+	g 'test -f /tmp/dyld.orig-glass || cp /usr/lib/dyld /tmp/dyld.orig-glass; cp /tmp/dyld.new /usr/lib/dyld.tmp && chmod 755 /usr/lib/dyld.tmp && mv /usr/lib/dyld.tmp /usr/lib/dyld'
+	restart_finder "capture-pear: new dyld"; W 5
+fi
 # NC_BIN=/path/to/NotificationCenter (built by apps/notificationcenter-cocoa/build-bsd.sh): the one that honours com.apple.WindowManager StandardHideWidgets (the Mac scene hides the widgets); /usr/libexec/pearos is
 # read-only, so the app bundle is copied to a tmpfs and nullfs-mounted over it, then the running one is stopped (launchd starts the new one)
 if [ -n "${NC_BIN:-}" ]; then
