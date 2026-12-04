@@ -230,7 +230,7 @@ s13() { # Cmd-W closes the window; the Dock's Finder tile opens a window when th
 s14() { # stability: no Finder crash in dmesg, one Finder process since the start, idle CPU
 	ck "dmesg has no 'Finder died' line" "! g \"dmesg | grep -E 'Finder.*(died|signal)'\""
 	ck "the Finder is the same process as at the start of the run" "[ '$(finder_pid)' = '$P_START' ]"
-	cpu=$(g 'top -b -d 2 -s 2 -o cpu 6 | grep -E " Finder$" | tail -1 | awk "{print \$(NF-1)}" | tr -d %'); echo "Finder idle CPU: $cpu%" >> "$E2E_OUT/notes.txt"
+	cpu=$(g 'top -b -d 2 -s 2 -o cpu 60 | grep -E " Finder$" | tail -1 | awk "{print \$(NF-1)}" | tr -d %'); echo "Finder idle CPU: $cpu%" >> "$E2E_OUT/notes.txt"
 	ck "the Finder uses under 10 % CPU when idle" "[ \"\${cpu%%.*}\" -lt 10 ] 2>/dev/null"
 	rss=$(g 'ps -o rss= -p $(pgrep -x Finder | head -1)'); echo "Finder RSS: $((rss / 1024)) MB" >> "$E2E_OUT/notes.txt"
 	ck "the Finder's resident memory is under 600 MB" "[ ${rss:-0} -lt 614400 ]"
@@ -265,7 +265,7 @@ s16() { # the menus of the bar draw their content, close with Escape and an outs
 	V click $M_FILE 15; W 3; shot s16-file-again; t=$(IT ocr "$E2E_OUT/s16-file-again.png" 0 28 520 760)
 	ckx "File menu still has content after 24 openings (one render context per menu opening)" has "Get Info" "$t"
 	V key Escape; W 2
-	V click $M_HELP 15; W 3; shot s16-help; t=$(IT ocr "$E2E_OUT/s16-help.png" 0 28 520 400); echo "Help menu: $t" >> "$E2E_OUT/notes.txt"
+	V click $M_HELP 15; W 3; shot s16-help; t=$(IT ocr "$E2E_OUT/s16-help.png" 300 28 260 120); echo "Help menu: $t" >> "$E2E_OUT/notes.txt"
 	ckx "Help menu has Mac User Guide" has "Mac User Guide" "$t"
 	ckx "Help menu has Tips for Your Mac" has "Tips for Your Mac" "$t"
 	V key Escape; W 2
