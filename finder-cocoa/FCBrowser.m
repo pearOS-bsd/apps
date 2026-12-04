@@ -8,6 +8,7 @@
 #import "FCPreviewPane.h"
 #import "FCEntry.h"
 #import "../controlcenter-cocoa/CCSymbols.h"
+#include <dlfcn.h>
 #include <unistd.h>
 #include <fcntl.h>
 
@@ -51,7 +52,7 @@ static void SetPref(NSString *k, BOOL on) { CFPreferencesSetAppValue((__bridge C
 @synthesize window = window, folder = folder;
 
 /* a test aid like /tmp/finder-open: /tmp/finder-do holds one command per line for the front window: "select NAME", "info NAME" (Get Info), "settings", "statusbar", "pathbar", "sidebar", "mode N", "size N" (icon size), "frame X Y W H" (top left origin), "dark" */
-extern void FCShowGetInfo(NSString *path); extern void FCShowSettings(void);
+extern void FCLayerDump(void); extern void FCSolProbe(NSWindow *w); extern void FCShowGetInfo(NSString *path); extern void FCShowSettings(void);
 static void FCTestAid(void)
 {
 	NSString *p = [NSString stringWithContentsOfFile: @"/tmp/finder-do" encoding: NSUTF8StringEncoding error: NULL]; if (!p.length) return; [[NSFileManager defaultManager] removeItemAtPath: @"/tmp/finder-do" error: NULL]; FCBrowser *b = [FCBrowser frontBrowser];
@@ -68,6 +69,9 @@ static void FCTestAid(void)
 		else if ([cmd isEqualToString: @"frame"]) { NSArray *a = [arg componentsSeparatedByString: @" "]; if (a.count == 4) { NSRect sf = NSScreen.mainScreen.frame; [b.window setFrame: NSMakeRect([a[0] doubleValue], sf.size.height - [a[1] doubleValue] - [a[3] doubleValue], [a[2] doubleValue], [a[3] doubleValue]) display: YES]; } }
 		else if ([cmd isEqualToString: @"dark"]) { id ap = [NSClassFromString(@"NSAppearance") performSelector: NSSelectorFromString(@"appearanceNamed:") withObject: @"NSAppearanceNameDarkAqua"]; [NSApp setValue: ap forKey: @"appearance"]; FCDebug(@"dark aid: appearance %@ -> %@ (effective %@)", ap, [NSApp valueForKeyPath: @"appearance.name"], [NSApp valueForKeyPath: @"effectiveAppearance.name"]);
 			}       /* the menus too: the system draws a menu with its own appearance, not the application's */
+		else if ([cmd isEqualToString: @"solprobe"]) FCSolProbe(b.window);
+		else if ([cmd isEqualToString: @"layerdump"]) FCLayerDump();      /* the view and layer tree of every window to /tmp/layerdump-PID.txt (FCLayerDump.m) */
+		else if ([cmd isEqualToString: @"theme"]) { void *sl = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY); void (*set)(int) = sl ? dlsym(sl, "SLSSetAppearanceThemeLegacy") : NULL; if (set) set([arg isEqualToString: @"dark"] ? 1 : 0); FCDebug(@"theme aid: system appearance %@ (SLSSetAppearanceThemeLegacy %p)", arg, set); }      /* the SYSTEM appearance (what Control Center's Dark Mode toggle does): menus and the bar follow it, the "dark" aid above is only this application's */
 		else if ([cmd isEqualToString: @"mode"]) [b setViewMode: arg.integerValue]; else if ([cmd isEqualToString: @"size"]) [b setIconSize: arg.doubleValue];
 	}
 }

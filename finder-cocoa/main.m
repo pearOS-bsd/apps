@@ -142,8 +142,10 @@ static NSString *FCSelName(NSArray *sel) { return sel.count == 1 ? [NSString str
 	for (NSURL *u in apps) { NSString *n = [[NSFileManager defaultManager] displayNameAtPath: u.path]; NSMenuItem *it = [sub addItemWithTitle: n.stringByDeletingPathExtension action: @selector(cmdOpenWith:) keyEquivalent: @""]; it.target = self; it.representedObject = u.path; }
 	if (apps.count) [sub addItem: NSMenuItem.separatorItem]; NSMenuItem *o = [sub addItemWithTitle: @"Other…" action: @selector(cmdOpenWithOther:) keyEquivalent: @""]; o.target = self;
 }
+extern void FCRefreshMenuIcons(NSMenu *m);
 - (void)menuNeedsUpdate:(NSMenu *)menu
 {
+	FCRefreshMenuIcons(menu);
 	id<FCContext> c = self.activeContext; NSArray *sel = [c selectedPaths]; BOOL desk = c == FCTheDesktopView();
 	if ([menu.title isEqualToString: @"File"]) {
 		NSMenuItem *nf = [menu itemWithTitle: @"New Folder with Selection"] ?: [menu itemWithTitle: @"New Folder with Selection"]; for (NSMenuItem *i in menu.itemArray) if (i.action == @selector(cmdNewFolderWithSelection:)) nf = i;
@@ -265,7 +267,8 @@ static void FCCrashHandler(int sig, siginfo_t *si, void *ctx)
 {
 	int fd = open("/tmp/finder-crash.txt", O_WRONLY | O_CREAT | O_TRUNC, 0644); if (fd < 0) _exit(1);
 	char b[512]; ucontext_t *uc = ctx; void **fp = (void **)uc->uc_mcontext->__ss.__rbp; void *pc = (void *)uc->uc_mcontext->__ss.__rip;
-	int l = snprintf(b, sizeof b, "signal %d pc %p fp %p\n", sig, pc, (void *)fp); write(fd, b, l);
+	int l = snprintf(b, sizeof b, "signal %d pc %p fp %p fault address %p\n", sig, pc, (void *)fp, si ? si->si_addr : NULL); write(fd, b, l);
+	l = snprintf(b, sizeof b, "rax %llx rbx %llx rcx %llx rdx %llx rsi %llx rdi %llx r8 %llx r9 %llx r10 %llx r11 %llx r12 %llx r13 %llx r14 %llx r15 %llx rsp %llx\n", uc->uc_mcontext->__ss.__rax, uc->uc_mcontext->__ss.__rbx, uc->uc_mcontext->__ss.__rcx, uc->uc_mcontext->__ss.__rdx, uc->uc_mcontext->__ss.__rsi, uc->uc_mcontext->__ss.__rdi, uc->uc_mcontext->__ss.__r8, uc->uc_mcontext->__ss.__r9, uc->uc_mcontext->__ss.__r10, uc->uc_mcontext->__ss.__r11, uc->uc_mcontext->__ss.__r12, uc->uc_mcontext->__ss.__r13, uc->uc_mcontext->__ss.__r14, uc->uc_mcontext->__ss.__r15, uc->uc_mcontext->__ss.__rsp); write(fd, b, l);
 	for (int i = 0; i < 40; i++) {
 		Dl_info di; memset(&di, 0, sizeof di); dladdr(pc, &di);
 		l = snprintf(b, sizeof b, "%2d %p %s +%lx  %s +%lx\n", i, pc, di.dli_fname ?: "?", (unsigned long)((char *)pc - (char *)di.dli_fbase), di.dli_sname ?: "?", di.dli_saddr ? (unsigned long)((char *)pc - (char *)di.dli_saddr) : 0UL); write(fd, b, l);

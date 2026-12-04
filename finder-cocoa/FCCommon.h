@@ -11,6 +11,11 @@
 /* a log line only while /tmp/finder-debug exists (a test aid, see the README) */
 #define FCDebug(...) do { if (access("/tmp/finder-debug", F_OK) == 0) NSLog(__VA_ARGS__); } while (0)
 
+/* FCHeapWatch.m: a debugging aid (FC_HEAPWATCH in the environment): the malloc heap is checked in a thread during a drag session */
+void FCHeapPhase(const char *phase);
+void FCHeapWatchStart(void);
+void FCHeapWatchStopSoon(int seconds);
+
 /* what the menu commands act on: the desktop, or the browser window that is key */
 @protocol FCContext <NSObject>
 - (NSArray<NSString *> *)selectedPaths;

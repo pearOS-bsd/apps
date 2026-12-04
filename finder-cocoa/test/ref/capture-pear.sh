@@ -40,11 +40,11 @@ if [ -n "${NC_BIN:-}" ]; then
 	fi
 fi
 # preferences go through cfprefsd (which keeps them in memory: a file written under it is not seen) by the Finder's test aid "pref": hidden widgets (Notification Center polls the key) and the Dark appearance of the
-# Mac scene's Dark appearance is NOT a preference here: AppleInterfaceStyle in NSGlobalDomain is not honoured by AppKit on pearOS (measured), the Finder's test aid "dark" sets NSApp.appearance
+# the Mac scene is in the Dark SYSTEM appearance: not a preference here (AppleInterfaceStyle is not read), the Finder test aid "theme dark" sets the system theme (SLSSetAppearanceThemeLegacy, what Control Center does: windows, menus and the bar follow it), "dark" the application's
 open_win /Users/alex 0; W 3
 g "printf 'pref com.apple.WindowManager StandardHideWidgets bool 1\npref com.apple.WindowManager StageManagerHideWidgets bool 1\npref com.apple.finder ShowStatusBar bool 0\npref com.apple.finder ShowPathbar bool 0\npref -g AppleICUForce24HourTime bool 1\npref -g com.apple.SwiftUI.IgnoreSolariumLinkedOnCheck bool 0\n' > /tmp/finder-do.tmp; chown alex /tmp/finder-do.tmp; mv /tmp/finder-do.tmp /tmp/finder-do"; W 5
 g 'strings /Users/alex/Library/Preferences/.GlobalPreferences.plist; mount | grep nullfs | tail -2; md5 -q /usr/libexec/pearos/NotificationCenter.app/Contents/MacOS/NotificationCenter' > "$OUT/.pear-work/prefs.txt" 2>&1
-open_win /Users/alex 0; W 4; aid dark; W 5; V key cmd+alt+w; W 2
+open_win /Users/alex 0; W 4; aid "theme dark"; W 3; aid dark; W 5; V key cmd+alt+w; W 2
 g 'touch /tmp/finder-debug; chmod 666 /tmp/finder-debug'
 fixture
 # the guest's report copier (rc.d/macdesktop, every 5 s for 10 minutes after a start of that script, also one started by other work) puts "GPU report.txt" ... on the Desktop: clear them until none comes back

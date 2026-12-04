@@ -57,9 +57,10 @@ static const CGFloat kPad = 10;
 - (NSRect)iconRect:(NSUInteger)i { NSRect r = [self cellRect: i]; return NSMakeRect(NSMinX(r) + 24, NSMinY(r) + 4, isize, isize); }
 - (void)reload
 {
-	NSArray *old = entries; NSMutableDictionary *byPath = [NSMutableDictionary dictionary]; for (FCEntry *e in old) byPath[e->path] = e; NSMutableArray *next = [NSMutableArray array];
-	for (FCEntry *e in [FCEntry entriesOfFolder: folder showHidden: NO]) { FCEntry *o = byPath[e->path]; FCEntry *x = o ?: e; if (o) [x refreshAttributes]; [next addObject: x]; if (!x->asked) { __weak FCIconGrid *w = self; [x loadIconPixels: 128 changed: ^{ FCIconGrid *g = w; if (g && g.window) [g setNeedsDisplay: YES]; }]; } }
-	all = next; [self applyFilter]; [self layoutSize]; [self setNeedsDisplay: YES]; [content.owner selectionChanged];
+	FCHeapPhase("reload begins"); NSArray *old = entries; NSMutableDictionary *byPath = [NSMutableDictionary dictionary]; for (FCEntry *e in old) byPath[e->path] = e; NSMutableArray *next = [NSMutableArray array];
+	NSArray *listed = [FCEntry entriesOfFolder: folder showHidden: NO]; FCHeapPhase("reload listed");
+	for (FCEntry *e in listed) { FCEntry *o = byPath[e->path]; FCEntry *x = o ?: e; if (o) [x refreshAttributes]; [next addObject: x]; if (!x->asked) { __weak FCIconGrid *w = self; [x loadIconPixels: 128 changed: ^{ FCIconGrid *g = w; if (g && g.window) [g setNeedsDisplay: YES]; }]; } }
+	FCHeapPhase("reload icons asked"); all = next; [self applyFilter]; [self layoutSize]; FCHeapPhase("reload laid out"); [self setNeedsDisplay: YES]; [content.owner selectionChanged]; FCHeapPhase("reload done");
 }
 - (void)applyFilter
 {
@@ -126,13 +127,13 @@ static const CGFloat kPad = 10;
 	else { if (!cmd && !shift) for (FCEntry *o in entries) o->selected = NO; dragStart = p; rubbering = YES; rubber = NSMakeRect(p.x, p.y, 0, 0); }
 	[self setNeedsDisplay: YES]; [content.owner selectionChanged];
 }
-- (void)draggingSession:(id)s willBeginAtPoint:(NSPoint)p { FCDebug(@"drag: session begins"); }
-- (void)draggingSession:(id)s endedAtPoint:(NSPoint)p operation:(NSDragOperation)op { FCDebug(@"drag: session ended, operation %lu", (unsigned long)op); }
+- (void)draggingSession:(id)s willBeginAtPoint:(NSPoint)p { FCHeapPhase("session begins"); FCDebug(@"drag: session begins"); }
+- (void)draggingSession:(id)s endedAtPoint:(NSPoint)p operation:(NSDragOperation)op { FCHeapPhase("session ended"); FCDebug(@"drag: session ended, operation %lu", (unsigned long)op); FCHeapWatchStopSoon(8); }
 - (NSDragOperation)draggingSession:(id)s sourceOperationMaskForDraggingContext:(NSDraggingContext)c { return NSDragOperationCopy | NSDragOperationMove; }
 - (NSString *)dropTargetAt:(NSPoint)p { NSInteger i = [self indexAt: p]; if (i >= 0 && FCPathIsFolderLike(entries[i]->path)) return entries[i]->path; return folder; }
 - (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)info { FCDebug(@"drag: entered with %@", FCPathsOfDrag(info)); return FCDropOperation(info, [self dropTargetAt: [self convertPoint: info.draggingLocation fromView: nil]]); }
 - (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)info { return [self draggingEntered: info]; }
-- (BOOL)performDragOperation:(id<NSDraggingInfo>)info { BOOL ok = FCPerformDrop(info, [self dropTargetAt: [self convertPoint: info.draggingLocation fromView: nil]]); [self reload]; return ok; }
+- (BOOL)performDragOperation:(id<NSDraggingInfo>)info { FCHeapWatchStart(); FCHeapPhase("perform begins"); BOOL ok = FCPerformDrop(info, [self dropTargetAt: [self convertPoint: info.draggingLocation fromView: nil]]); FCHeapPhase("perform dropped"); [self reload]; FCHeapPhase("perform reloaded"); return ok; }
 - (void)mouseDragged:(NSEvent *)ev
 {
 	if (dragCandidate >= 0 && !rubbering) {

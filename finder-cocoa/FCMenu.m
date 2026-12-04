@@ -3,6 +3,7 @@
  * file): 1 Shift, 2 Option, 4 Control, 8 no Command, 16 Fn/Globe; the Command key is part of a shortcut unless bit 8 is set.  ALT marks an alternate item (shown instead of the one above it
  * while its modifiers are held).  An item whose command the controller does not implement has no action, so AppKit shows it disabled.  The Apple menu is the system's (the menu bar draws it). */
 #import "FCCommon.h"
+#include <dlfcn.h>
 
 enum { S1 = 1, O2 = 2, K4 = 4, N8 = 8, F16 = 16, ALT = 0x100 };
 static NSString *Fn(unichar c) { return [NSString stringWithCharacters: &c length: 1]; }
@@ -14,6 +15,12 @@ static NSArray *S(NSString *t, NSArray *rows) { return @[ t, rows ]; }
 /* the glyphs in front of the items (macOS 26 menus have them, real-03-menu-*.png and real-04-desktop-contextmenu.png).  The names are SF Symbols read from the system's catalogs (FCSymbol); a name the
  * catalog does not have just gives no icon.  The pairing of titles and symbols was made by eye from those pictures (unverified: the exact symbol names). */
 NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey); extern void FCMarkTemplate(NSImage *im); extern BOOL FCDarkAppearance(void); extern NSImage *FCSymbolForAppearance(NSString *name, CGFloat size, CGFloat grey, BOOL dk);
+/* a menu is drawn with the SYSTEM appearance on pearOS (measured: SLSSetAppearanceThemeLegacy dark gives the dark material and white text, the application's own appearance does not reach the menu): its glyphs take the ink of that theme */
+static BOOL MenuDark(void)
+{
+	static int (*get)(void); static BOOL tried; if (!tried) { tried = YES; void *sl = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY); if (sl) get = dlsym(sl, "SLSGetAppearanceThemeLegacy"); }
+	return get ? get() != 0 : FCDarkAppearance();
+}
 static NSImage *MenuIcon(NSString *title)
 {
 	static NSDictionary *names; static NSMutableDictionary *cache;
@@ -29,9 +36,11 @@ static NSImage *MenuIcon(NSString *title)
 		@"Computer": @"desktopcomputer", @"AirDrop": @"airdrop", @"Network": @"network", @"iCloud Drive": @"icloud", @"Shared": @"folder.badge.person.crop", @"Applications": @"app", @"Utilities": @"wrench.and.screwdriver",
 		@"Recent Folders": @"clock", @"Go to Folder…": @"folder.badge.gearshape", @"Connect to Server…": @"display" }; }
 	NSString *key = title; if ([title hasPrefix: @"Copy “"] || [title isEqualToString: @"Copy"]) key = @"Copy"; if ([title hasPrefix: @"Compress"]) key = @"Compress"; if ([title hasPrefix: @"Quick Look"]) key = @"Quick Look"; if ([title hasPrefix: @"Paste"]) key = @"Paste";
-	NSString *n = names[key]; if (!n) return nil; id c = cache[n]; if (c) return c;
-	NSImage *im = FCSymbolForAppearance(n, 16, 60, NO); [im setTemplate: YES]; cache[n] = im ?: (id)NSNull.null; return im;
+	NSString *n = names[key]; if (!n) return nil; BOOL dk = MenuDark(); NSString *ck = dk ? [@"d:" stringByAppendingString: n] : n; id c = cache[ck]; if (c) return c;
+	NSImage *im = FCSymbolForAppearance(n, 16, 60, dk); [im setTemplate: !dk]; cache[ck] = im ?: (id)NSNull.null; return im;
 }
+/* the glyphs follow the system theme, which can change after the menus were built (Control Center's Dark Mode): called when a menu opens */
+void FCRefreshMenuIcons(NSMenu *m) { for (NSMenuItem *it in m.itemArray) { if (it.alternate) continue; id im = MenuIcon(it.title); if ([im isKindOfClass: [NSImage class]] && it.image != im) it.image = im; } }
 
 NSView *FCTagsRowView(void);
 static NSMenu *Build(NSString *title, NSArray *rows, id target)
