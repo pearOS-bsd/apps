@@ -103,6 +103,7 @@ void FCSolProbe(NSWindow *w)
 {
 	NSMutableString *s = [NSMutableString string]; FCDyldBV a = { 1, 0x001a0000 }, b = { 0xffffffff, 0x07e90000 }; Class sol = NSClassFromString(@"_NSSolarium");
 	[s appendFormat: @"sdk version %08x; sdk_at_least(macOS 26) %d, (any platform fall 2025 0x07e90000) %d\n", dyld_get_program_sdk_version(), (int)dyld_program_sdk_at_least(a), (int)dyld_program_sdk_at_least(b)];
+	{ uint32_t lo = 0, hi = 0x08000000; while (hi - lo > 0x100) { uint32_t m = (lo + hi) / 2; FCDyldBV q = { 0xffffffff, m }; if (dyld_program_sdk_at_least(q)) lo = m; else hi = m; } [s appendFormat: @"program SDK version set ~ %08x\n", lo]; }
 	[s appendFormat: @"_NSSolarium class %@ isEnabled %d isEnabledIgnoringCompatibility %d\n", sol, (int)FCSendB((id)sol, "isEnabled"), (int)FCSendB((id)sol, "isEnabledIgnoringCompatibility")];
 	void *f1 = dlsym(RTLD_DEFAULT, "NSSolariumEnabled"), *f2 = dlsym(RTLD_DEFAULT, "NSSolariumEnabledIgnoringCompatibility");
 	[s appendFormat: @"NSSolariumEnabled() %d  NSSolariumEnabledIgnoringCompatibility() %d\n", f1 ? (int)((bool (*)(void))f1)() : -1, f2 ? (int)((bool (*)(void))f2)() : -1];
