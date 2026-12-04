@@ -42,17 +42,20 @@ fi
 # preferences go through cfprefsd (which keeps them in memory: a file written under it is not seen) by the Finder's test aid "pref": hidden widgets (Notification Center polls the key) and the Dark appearance of the
 # Mac scene's Dark appearance is NOT a preference here: AppleInterfaceStyle in NSGlobalDomain is not honoured by AppKit on pearOS (measured), the Finder's test aid "dark" sets NSApp.appearance
 open_win /Users/alex 0; W 3
-g "printf 'pref com.apple.WindowManager StandardHideWidgets bool 1\npref com.apple.WindowManager StageManagerHideWidgets bool 1\npref com.apple.finder ShowStatusBar bool 0\npref com.apple.finder ShowPathbar bool 0\npref -g com.apple.SwiftUI.IgnoreSolariumLinkedOnCheck bool 0\n' > /tmp/finder-do.tmp; chown alex /tmp/finder-do.tmp; mv /tmp/finder-do.tmp /tmp/finder-do"; W 5
+g "printf 'pref com.apple.WindowManager StandardHideWidgets bool 1\npref com.apple.WindowManager StageManagerHideWidgets bool 1\npref com.apple.finder ShowStatusBar bool 0\npref com.apple.finder ShowPathbar bool 0\npref -g AppleICUForce24HourTime bool 1\npref -g com.apple.SwiftUI.IgnoreSolariumLinkedOnCheck bool 0\n' > /tmp/finder-do.tmp; chown alex /tmp/finder-do.tmp; mv /tmp/finder-do.tmp /tmp/finder-do"; W 5
 g 'strings /Users/alex/Library/Preferences/.GlobalPreferences.plist; mount | grep nullfs | tail -2; md5 -q /usr/libexec/pearos/NotificationCenter.app/Contents/MacOS/NotificationCenter' > "$OUT/.pear-work/prefs.txt" 2>&1
 open_win /Users/alex 0; W 4; aid dark; W 5; V key cmd+alt+w; W 2
 g 'touch /tmp/finder-debug; chmod 666 /tmp/finder-debug'
 fixture
+# the guest's report copier (rc.d/macdesktop, every 5 s for 10 minutes after a start of that script, also one started by other work) puts "GPU report.txt" ... on the Desktop: clear them until none comes back
+for _i in $(seq 1 100); do g 'cd /Users/alex/Desktop && rm -f *report.txt "WindowServer log.txt" "GL diagnosis.txt" "GL probe"*.txt'; sleep 7; g 'ls /Users/alex/Desktop | grep -qE "report|WindowServer log|GL "' || break; done
 # the window folder of the Mac scene is called ftest (the title of the window shows it)
 g 'D=/Users/alex/Documents; rm -rf $D/ftest; cp -R $D/e2e $D/ftest; chown -R alex:wheel $D/ftest'
 # open_view MODE: icon 0, list 1, column 2, gallery 3.  The window must be OPENED at the Mac scene's frame (180,64 920x520; gallery 956x520): a frame set on a window that is already on the screen (the test aid
 # "frame") leaves the sidebar and toolbar layers at their old places on pearOS (WindowServer layer positions of a resized window).  The Finder reads /tmp/finder-frame ("X Y W H", once) for the next window.
 open_view() { local FW=920; [ "$1" = 3 ] && FW=956
 	V key cmd+alt+w; W 2; g "printf '180 64 $FW 520' > /tmp/finder-frame; chmod 666 /tmp/finder-frame"; open_win /Users/alex/Documents/ftest "$1"; W 6
+	V click 640 90; W 2      # an empty spot of the toolbar: the window becomes the key window (a window opened by the test aid is not; a selection is drawn grey in a window that is not key)
 	aid "select Beta document.txt"; W 5; }
 V click 640 300; W 2
 # only= scenes: ONLY="02-window-icon 03-menu-file" captures just those (names without the tag)
@@ -65,6 +68,6 @@ n=03; for t in "file 126" "edit 170" "view 217" "go 260"; do set -- $t; want $n-
 	V click "$2" 14; W 2; cap $n menu-$1; V key Escape; W 1; done
 V key cmd+alt+w; W 1
 if want 04-desktop-contextmenu; then V rclick 640 300; W 2; cap 04 desktop-contextmenu; V key Escape; W 1; fi
-if want 05-getinfo; then open_view 0; V key cmd+i; W 5; V click 800 500; W 2; V key cmd+w; W 3; cap 05 getinfo; V key cmd+alt+w; fi
+if want 05-getinfo; then open_view 0; aid "info Beta document.txt"; W 6; aid closewin; W 4; cap 05 getinfo; V key cmd+alt+w; fi
 scp -q $SSHK -P "$E2E_SSHPORT" root@localhost:/tmp/Finder.log "$OUT/.pear-work/Finder.log" 2>/dev/null
 echo "done: $OUT; compare with: python3 compare.py $OUT real pear"
