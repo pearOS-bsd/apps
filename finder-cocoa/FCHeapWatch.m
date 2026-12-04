@@ -8,6 +8,12 @@
 #include <stdio.h>
 #include <dlfcn.h>
 #include <mach/mach.h>
+/* the SDK stubs of the image build do not declare these two (the build then drops this file and the Finder fails to start on FCHeapPhase) */
+#ifndef mach_task_self
+extern mach_port_t mach_task_self_;
+#define mach_task_self() mach_task_self_
+#endif
+extern mach_port_t mach_thread_self(void);
 #include <time.h>
 extern int malloc_zone_check(void *zone);
 void FCHeapWatchLeakStart(void);
