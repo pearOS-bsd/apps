@@ -235,7 +235,20 @@ static long long FCMTime(NSString *dir) { struct stat sb; return stat(dir.fileSy
 	NSString *c = e.charactersIgnoringModifiers; FCController *ctl = [FCController shared];
 	if ([c isEqualToString: @"\r"] && !(e.modifierFlags & NSEventModifierFlagCommand)) [self beginRename];
 	else if ([c isEqualToString: @"\r"]) [ctl performSelector: @selector(cmdOpen:) withObject: nil];
+	else if (c.length == 1 && [self moveSelection: [c characterAtIndex: 0] extend: (e.modifierFlags & NSEventModifierFlagShift) != 0]) return;
 	else [super keyDown: e];
+}
+/* the arrow keys select the neighbouring icon in that direction (the real Finder does on the desktop, and Quick Look then shows it): of the icons beyond the selected one, along the arrow, the nearest, a mismatch across it counting four times */
+- (BOOL)moveSelection:(unichar)key extend:(BOOL)extend
+{
+	if (key < 0xF700 || key > 0xF703 || !items.count) return NO;
+	FCItem *cur = nil; for (FCItem *i in items) if (i->selected) cur = i; if (!cur) { for (FCItem *i in items) i->selected = NO; items[0]->selected = YES; [self setNeedsDisplay: YES]; [[FCController shared] contextChanged]; return YES; }
+	FCItem *best = nil; CGFloat bestScore = 1e30;
+	for (FCItem *i in items) {
+		if (i == cur) continue; CGFloat dx = i->pos.x - cur->pos.x, dy = i->pos.y - cur->pos.y, along = key == 0xF700 ? -dy : key == 0xF701 ? dy : key == 0xF702 ? -dx : dx, across = (key == 0xF700 || key == 0xF701) ? fabs(dx) : fabs(dy);
+		if (along < 8) continue; CGFloat score = along + 4 * across; if (score < bestScore) { bestScore = score; best = i; }
+	}
+	if (!best) return YES; if (!extend) for (FCItem *i in items) i->selected = NO; best->selected = YES; [self setNeedsDisplay: YES]; [[FCController shared] contextChanged]; return YES;
 }
 
 /* ---- sorting and arranging (View > Sort By, Clean Up) ---- */
