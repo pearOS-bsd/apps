@@ -41,6 +41,7 @@ void FCShowQuickLook(NSString *path);       /* FCPanels.m: a plain window, for a
 @interface FCQuickLook : NSObject
 + (FCQuickLook *)controller;
 - (BOOL)panelIsShowing;
+- (BOOL)panelHasControl;
 - (void)toggleFullScreen:(BOOL)full;
 - (void)updatePreviewPanel;
 @end
@@ -48,6 +49,7 @@ void FCShowQuickLook(NSString *path);       /* FCPanels.m: a plain window, for a
 @implementation FCQuickLook
 { NSWindow *panel; id<FCContext> owner; NSArray<NSURL *> *items; NSSet<NSString *> *prevSel; NSString *focus; NSString *lastSelection; BOOL controlling; }
 + (FCQuickLook *)controller { static FCQuickLook *c; static dispatch_once_t once; dispatch_once(&once, ^{ c = [FCQuickLook new]; }); return c; }
+- (BOOL)panelHasControl { return controlling; }
 - (BOOL)panelIsShowing { NSWindow *p = FCQLPanel(NO); return p && p.isVisible; }
 /* the Finder window (or the desktop) the panel belongs to: the active view controller of TQLPreviewWindowController.  While the panel is the key window the application's active context is the desktop's (the panel's delegate is not a
  * context), so the one that was active when the panel opened, or the last that was key, is kept */
@@ -87,7 +89,10 @@ void FCShowQuickLook(NSString *path);       /* FCPanels.m: a plain window, for a
 }
 - (void)endPreviewPanelControl:(NSWindow *)p
 {
-	FCDebug(@"quicklook: endPreviewPanelControl"); controlling = NO; if (panel == p) panel = nil; items = nil; owner = nil;
+	FCDebug(@"quicklook: endPreviewPanelControl, panel visible %d", (int)p.isVisible); controlling = NO; if (panel == p) panel = nil; items = nil; owner = nil;
+	/* the panel ends the control when it closes.  On the Mac it is gone by then or a moment later (its close animation); where the animation's completion never comes (pearOS: the panel stayed on the screen
+	 * as "No items selected") it is ordered out here once the animation had its time */
+	__weak NSWindow *wp = p; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ NSWindow *w = wp; if (w && w.isVisible && ![[FCQuickLook controller] panelHasControl]) { FCDebug(@"quicklook: the panel is still on the screen after it closed: ordering it out"); [w orderOut: nil]; } });
 }
 /* the selection changed (or the key window): the panel shows the new selection, on the item that is the first of it */
 - (void)updatePreviewPanel
