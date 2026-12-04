@@ -12,7 +12,8 @@ The Finder for Cocoa: one Objective-C source on the real AppKit, a Mach-O on pea
 | `FCSidebar.m` | the sidebar: an `NSOutlineView` (source list) with the real Finder's rows (Recents, Shared, Favorites, Locations, Tags), CoreGlyphs symbols; Finder Settings > Sidebar hides and shows items (`SidebarShow<Item>` in `com.apple.finder`) |
 | `FCPreviewPane.m` | the preview pane of the column view and the inspector of the gallery view (preview, name, Kind - size, Information, More...) |
 | `FCGetInfo.m` | Get Info: the inspector with the disclosure sections General, More Info, Name & Extension, Comments, Open with, Preview, Sharing & Permissions (open state in `FXInfoPanesExpanded`) |
-| `FCPanels.m` | Quick Look (a window), Settings (toolbar of four panes: General, Tags, Sidebar, Advanced) |
+| `FCQuickLook.m` | Quick Look: Apple's QLPreviewPanel (QuickLookUI, loaded by name) with the Finder as data source and delegate; Space, Cmd-Y, Opt-Cmd-Y (`docs/development/QUICKLOOK.md`) |
+| `FCPanels.m` | the plain Quick Look window (fallback without QuickLookUI), Settings (toolbar of four panes: General, Tags, Sidebar, Advanced) |
 | `FCEntry.m` | a file's model and its icon: IconServices as the Dock asks for it (`../dock-cocoa/DockIcons.m`), a picture's thumbnail from ImageIO |
 | `FCFileOps.m` | names that do not collide, new folder, duplicate, alias (bookmark file), trash, rename, copy and move, kind and size strings, drop operations |
 | `FCDSStore.m` | the `.DS_Store` reader and writer (kept from the GNUstep Finder: a real Finder opened what it wrote) |
