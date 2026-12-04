@@ -57,10 +57,17 @@ static void FCTestAid(void)
 	NSString *p = [NSString stringWithContentsOfFile: @"/tmp/finder-do" encoding: NSUTF8StringEncoding error: NULL]; if (!p.length) return; [[NSFileManager defaultManager] removeItemAtPath: @"/tmp/finder-do" error: NULL]; FCBrowser *b = [FCBrowser frontBrowser];
 	for (NSString *l in [p componentsSeparatedByString: @"\n"]) {
 		NSRange sp = [l rangeOfString: @" "]; NSString *cmd = sp.length ? [l substringToIndex: sp.location] : l, *arg = sp.length ? [l substringFromIndex: sp.location + 1] : @"";
+		if ([cmd isEqualToString: @"pref"]) {      /* "pref DOMAIN KEY bool|string VALUE": a preference written through cfprefsd as `defaults write` does (DOMAIN -g = NSGlobalDomain); the test scenes use it for Dark appearance and hidden widgets */
+			NSArray *a = [arg componentsSeparatedByString: @" "]; if (a.count == 4) {
+				CFStringRef dom = [a[0] isEqualToString: @"-g"] ? kCFPreferencesAnyApplication : (__bridge CFStringRef)a[0]; id v = [a[2] isEqualToString: @"bool"] ? (id)([a[3] boolValue] ? kCFBooleanTrue : kCFBooleanFalse) : (id)a[3];
+				CFPreferencesSetValue((__bridge CFStringRef)a[1], (__bridge CFPropertyListRef)v, dom, kCFPreferencesCurrentUser, kCFPreferencesAnyHost); CFPreferencesSynchronize(dom, kCFPreferencesCurrentUser, kCFPreferencesAnyHost); }
+			continue; }
+		if ([cmd isEqualToString: @"closewin"]) { [b.window close]; continue; }      /* closes the front Finder window (the Get Info scene has no window of the folder) */
 		if ([cmd isEqualToString: @"select"]) [b selectPaths: @[ [b.folder stringByAppendingPathComponent: arg] ]]; else if ([cmd isEqualToString: @"info"]) FCShowGetInfo([b.folder stringByAppendingPathComponent: arg]);
 		else if ([cmd isEqualToString: @"settings"]) FCShowSettings(); else if ([cmd isEqualToString: @"statusbar"]) [b toggleStatusBar]; else if ([cmd isEqualToString: @"pathbar"]) [b togglePathBar]; else if ([cmd isEqualToString: @"sidebar"]) [b toggleSidebar];
 		else if ([cmd isEqualToString: @"frame"]) { NSArray *a = [arg componentsSeparatedByString: @" "]; if (a.count == 4) { NSRect sf = NSScreen.mainScreen.frame; [b.window setFrame: NSMakeRect([a[0] doubleValue], sf.size.height - [a[1] doubleValue] - [a[3] doubleValue], [a[2] doubleValue], [a[3] doubleValue]) display: YES]; } }
-		else if ([cmd isEqualToString: @"dark"]) { id ap = [NSClassFromString(@"NSAppearance") performSelector: NSSelectorFromString(@"appearanceNamed:") withObject: @"NSAppearanceNameDarkAqua"]; [NSApp setValue: ap forKey: @"appearance"]; }
+		else if ([cmd isEqualToString: @"dark"]) { id ap = [NSClassFromString(@"NSAppearance") performSelector: NSSelectorFromString(@"appearanceNamed:") withObject: @"NSAppearanceNameDarkAqua"]; [NSApp setValue: ap forKey: @"appearance"];
+			void (^tint)(NSMenu *) = nil; __block void (^rec)(NSMenu *) = ^(NSMenu *m) { @try { [m setValue: ap forKey: @"appearance"]; } @catch (id e) {} for (NSMenuItem *i in m.itemArray) if (i.submenu) rec(i.submenu); }; tint = rec; if (NSApp.mainMenu) tint(NSApp.mainMenu); }       /* the menus too: the system draws a menu with its own appearance, not the application's */
 		else if ([cmd isEqualToString: @"mode"]) [b setViewMode: arg.integerValue]; else if ([cmd isEqualToString: @"size"]) [b setIconSize: arg.doubleValue];
 	}
 }
@@ -68,7 +75,7 @@ static void FCTestAid(void)
 {
 	if (!gBrowsers) gBrowsers = [NSMutableArray array];
 	static dispatch_once_t once; dispatch_once(&once, ^{ [NSTimer scheduledTimerWithTimeInterval: 1 repeats: YES block: ^(NSTimer *t) { FCTestAid(); }]; });
-	FCBrowser *b = [FCBrowser new]; [gBrowsers addObject: b]; [b buildWindow]; [b navigateTo: path history: NO]; [b.window makeKeyAndOrderFront: nil]; [b relayout]; if (access("/tmp/finder-debug", F_OK) == 0) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [b dumpLayers]; }); return b;
+	FCBrowser *b = [FCBrowser new]; [gBrowsers addObject: b]; [b buildWindow]; [b navigateTo: path history: NO]; [b restoreFolderBounds]; [b.window makeKeyAndOrderFront: nil]; [b relayout]; if (access("/tmp/finder-debug", F_OK) == 0) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [b dumpLayers]; }); return b;
 }
 + (BOOL)hasBrowsers { return gBrowsers.count > 0; }
 + (FCBrowser *)frontBrowser { for (FCBrowser *b in gBrowsers) if (b.window == NSApp.keyWindow) return b; return gBrowsers.lastObject; }
@@ -106,6 +113,17 @@ extern NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey);
 /* ---- navigation ---- */
 static NSArray *ViewCodes(void) { return @[ @"icnv", @"Nlsv", @"clmv", @"glyv" ]; }
 - (NSInteger)savedViewMode { id v = [[FCDSStore storeForFolder: folder] valueForName: @"." sid: @"vstl"]; NSUInteger i = [v isKindOfClass: [NSString class]] ? [ViewCodes() indexOfObject: v] : NSNotFound; return i == NSNotFound ? 0 : (NSInteger)i; }
+/* the window opens where the folder's .DS_Store (record bwsp, key WindowBounds "{{x, y}, {w, h}}", y from the top of the screen) says it was, as the real Finder does; before the window is ordered in:
+ * a frame set on a window that is already on the screen (the test aid "frame") leaves the layers of the sidebar and the toolbar at their old places on pearOS (WindowServer layer positions of a resized window) */
+- (void)restoreFolderBounds
+{
+	NSString *tf = [NSString stringWithContentsOfFile: @"/tmp/finder-frame" encoding: NSUTF8StringEncoding error: NULL];      /* a test aid: "X Y W H" (top left origin) for the next window; read once */
+	if (tf.length) { [[NSFileManager defaultManager] removeItemAtPath: @"/tmp/finder-frame" error: NULL]; NSArray *a = [[tf stringByTrimmingCharactersInSet: NSCharacterSet.whitespaceAndNewlineCharacterSet] componentsSeparatedByString: @" "];
+		if (a.count == 4) { NSRect sf = NSScreen.mainScreen.frame; [window setFrame: NSMakeRect([a[0] doubleValue], sf.size.height - [a[1] doubleValue] - [a[3] doubleValue], [a[2] doubleValue], [a[3] doubleValue]) display: NO]; return; } }
+	if (!folder.length || [folder isEqualToString: @"/"]) return; NSDictionary *bw = [[FCDSStore storeForFolder: folder] plistForName: @"." sid: @"bwsp"]; NSString *s = [bw[@"WindowBounds"] isKindOfClass: [NSString class]] ? bw[@"WindowBounds"] : nil; int x, y, w, h;
+	if (!s || sscanf(s.UTF8String, "{{%d, %d}, {%d, %d}}", &x, &y, &w, &h) != 4 || w < 300 || h < 200) return;
+	NSRect sf = NSScreen.mainScreen.frame; [window setFrame: NSMakeRect(x, sf.size.height - y - h, w, h) display: NO];
+}
 - (void)saveFolderState
 {
 	if (!folder.length || [folder isEqualToString: @"/"]) return; FCDSStore *ds = [FCDSStore storeForFolder: folder]; [ds setValue: ViewCodes()[viewMode] type: @"type" forName: @"." sid: @"vstl"];
@@ -217,7 +235,7 @@ static void DumpLayer(id layer, int depth)
 {
 	if ([ident isEqualToString: kBack]) {
 		NSToolbarItemGroup *g = [NSToolbarItemGroup groupWithItemIdentifier: ident images: @[ [self symbol: @"chevron.left" size: 15] ?: [NSImage new], [self symbol: @"chevron.right" size: 15] ?: [NSImage new] ] selectionMode: NSToolbarItemGroupSelectionModeMomentary labels: @[ @"Back", @"Forward" ] target: self action: @selector(navClicked:)];
-		g.label = @"Back/Forward"; g.paletteLabel = @"Back/Forward"; navGroup = g; [self updateNav]; return g;
+		g.label = @"Back/Forward"; g.paletteLabel = @"Back/Forward"; g.navigational = YES; navGroup = g;       /* navigational items sit at the leading edge, before the title (real Finder) */ [self updateNav]; return g;
 	}
 	if ([ident isEqualToString: kViews]) {
 		NSToolbarItemGroup *g = [NSToolbarItemGroup groupWithItemIdentifier: ident images: @[ [self symbol: @"square.grid.2x2" size: 15] ?: [NSImage new], [self symbol: @"list.bullet" size: 15] ?: [NSImage new], [self symbol: @"rectangle.split.3x1" size: 15] ?: [NSImage new], [self symbol: @"rectangle.on.rectangle" size: 15] ?: [NSImage new] ]

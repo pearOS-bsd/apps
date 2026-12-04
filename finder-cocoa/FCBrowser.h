@@ -48,6 +48,7 @@
 + (BOOL)hasBrowsers;
 + (FCBrowser *)frontBrowser;
 - (void)navigateTo:(NSString *)path history:(BOOL)push;
+- (void)restoreFolderBounds;
 - (void)goBack;
 - (void)goForward;
 - (void)goEnclosing;
