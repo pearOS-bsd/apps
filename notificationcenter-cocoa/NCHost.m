@@ -2,6 +2,7 @@
 #import "NCDraw.h"
 #import "NCPopup.h"
 
+static BOOL NCDesktopWidgetsHidden(void);
 static const NSWindowLevel kWidgetLevel = -2147483601;       /* two above the desktop icons' -2147483603, measured on the Mac */
 
 /* a widget's window never becomes key or main: a click on a widget does not take the focus from the application in front */
@@ -20,7 +21,7 @@ static const NSWindowLevel kWidgetLevel = -2147483601;       /* two above the de
 	NSRect sf = NSScreen.mainScreen.frame; _store = [[NCStore alloc] initWithVisibleSize: NSMakeSize(sf.size.width, sf.size.height - NCMenuBar)]; [_store load]; _windows = [NSMutableDictionary dictionary];
 	const char *st = getenv("NC_STYLE"); _forced = st ? (strcmp(st, "color") == 0 ? 1 : 2) : 0; _color = _forced != 2; _own = NSClassFromString(@"NSGlassEffectView") == Nil;
 	[self updateStyle]; [self syncWindows];
-	[self clockTick]; [NSTimer scheduledTimerWithTimeInterval: 2 repeats: YES block: ^(NSTimer *t) { [self updateStyle]; [self clockTick]; }];
+	[self clockTick]; [NSTimer scheduledTimerWithTimeInterval: 2 repeats: YES block: ^(NSTimer *t) { [self updateStyle]; [self clockTick]; if (NCDesktopWidgetsHidden() != (_windows.count == 0 && _store.widgets.count > 0)) [self syncWindows]; }];
 	if (getenv("NC_OPEN_GALLERY")) [self editWidgets: nil];
 	/* "Edit Widgets…" of the Finder's desktop menu (the Finder posts this; the Mac's Finder talks to Notification Center by a way we have not seen) */
 	[[NSDistributedNotificationCenter defaultCenter] addObserver: self selector: @selector(editWidgets:) name: @"com.wsbsd.widgets.edit" object: nil];
@@ -77,11 +78,17 @@ static const NSWindowLevel kWidgetLevel = -2147483601;       /* two above the de
 	NCWidgetView *v = [[NCWidgetView alloc] initWithFrame: box.bounds]; v->widget = w; v->host = self; v.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [box addSubview: v];
 	win.contentView = box; [win orderFront: nil]; return win;
 }
+/* System Settings > Desktop & Dock > "Show Widgets: On Desktop" off = com.apple.WindowManager StandardHideWidgets (Stage Manager off; with it on the key is StageManagerHideWidgets) */
+static BOOL NCDesktopWidgetsHidden(void)
+{
+	CFPreferencesAppSynchronize(CFSTR("com.apple.WindowManager")); Boolean ok = false; Boolean v = CFPreferencesGetAppBooleanValue(CFSTR("StandardHideWidgets"), CFSTR("com.apple.WindowManager"), &ok); return ok && v;
+}
 - (void)syncWindows
 {
-	NSMutableSet *live = [NSMutableSet set]; for (NCWidget *w in _store.widgets) [live addObject: w.uuid];
+	NSMutableSet *live = [NSMutableSet set]; BOOL hide = NCDesktopWidgetsHidden() && !_editing; for (NCWidget *w in _store.widgets) if (!hide) [live addObject: w.uuid];
 	for (NSString *u in [_windows.allKeys copy]) if (![live containsObject: u]) { NSWindow *win = _windows[u]; [win orderOut: nil]; [win close]; [_windows removeObjectForKey: u]; }
 	for (NCWidget *w in _store.widgets) {
+		if (hide) continue;
 		NSWindow *win = _windows[w.uuid]; NSRect fr = [self appKitFrameOf: w];
 		if (win && (fabs(win.frame.size.width - fr.size.width) > 0.5 || fabs(win.frame.size.height - fr.size.height) > 0.5)) { [win orderOut: nil]; [win close]; [_windows removeObjectForKey: w.uuid]; win = nil; }       /* another size: a new window */
 		if (!win) _windows[w.uuid] = [self makeWindowFor: w]; else if (!NSEqualRects(win.frame, fr)) [win setFrame: fr display: YES];
