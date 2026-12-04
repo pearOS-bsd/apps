@@ -84,7 +84,8 @@ static BOOL FCHandOn(SEL text, id sender) { NSText *t = FCFieldEditor(); if (!t)
 	if (a == @selector(cmdEmptyTrash:) || a == @selector(cmdEmptyTrashNow:)) return [[[NSFileManager defaultManager] contentsOfDirectoryAtPath: [NSHomeDirectory() stringByAppendingPathComponent: @".Trash"] error: NULL] count] > 0;       /* disabled while the Trash is empty, as the real one */
 	if (a == @selector(cmdFind:)) return [FCBrowser frontBrowser] != nil;
 	if (a == @selector(cmdEject:)) { for (NSString *p in [c selectedPaths]) if ([p hasPrefix: @"/Volumes/"]) return YES; return NO; }
-	if (a == @selector(cmdShowOriginal:)) return n > 0;
+	if (a == @selector(cmdShowOriginal:)) { for (NSString *p in [c selectedPaths]) { NSNumber *al = nil, *sl = nil; NSURL *u = [NSURL fileURLWithPath: p]; [u getResourceValue: &al forKey: (__bridge NSString *)kCFURLIsAliasFileKey error: NULL]; [u getResourceValue: &sl forKey: (__bridge NSString *)kCFURLIsSymbolicLinkKey error: NULL]; if (al.boolValue || sl.boolValue) return YES; } return NO; }       /* only for an alias (real-03-menu-file.png: dim for a plain file) */
+	if (a == @selector(cmdInert:)) return [item.title isEqualToString: @"New Smart Folder"] || n > 0;
 	if (a == @selector(cmdSnapToGrid:)) { item.state = FCTheDesktopView().snapToGrid ? NSControlStateValueOn : NSControlStateValueOff; return c == FCTheDesktopView(); }
 	if (a == @selector(cmdSortNone:) || a == @selector(cmdSortName:) || a == @selector(cmdSortKind:) || a == @selector(cmdSortModified:) || a == @selector(cmdSortCreated:) || a == @selector(cmdSortSize:) || a == @selector(cmdCleanUp:) || a == @selector(cmdCleanUpName:) || a == @selector(cmdCleanUpKind:) || a == @selector(cmdCleanUpModified:) || a == @selector(cmdCleanUpSize:)) return YES;
 	return YES;

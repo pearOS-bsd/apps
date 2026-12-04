@@ -33,10 +33,12 @@ static NSImage *MenuIcon(NSString *title)
 	NSImage *im = FCSymbol(n, 16, 60); [im setTemplate: YES]; cache[n] = im ?: (id)NSNull.null; return im;
 }
 
-NSView *FCTagsRowView(void);
+NSView *FCTagsRowView(void); extern BOOL FCDarkAppearance(void);
 static NSMenu *Build(NSString *title, NSArray *rows, id target)
 {
 	NSMenu *m = [[NSMenu alloc] initWithTitle: title]; m.autoenablesItems = YES;
+	/* a menu is drawn by the system with ITS appearance, and on pearOS that is not the application's: when the application is Dark (the test aid "dark", or a real setting) the menu is told */
+	if (FCDarkAppearance()) @try { [m setValue: [NSApp valueForKey: @"appearance"] forKey: @"appearance"]; } @catch (id e) {}
 	for (NSArray *r in rows) {
 		if (!r.count) { [m addItem: [NSMenuItem separatorItem]]; continue; }
 		if (r.count == 2) { NSMenuItem *it = [m addItemWithTitle: r[0] action: NULL keyEquivalent: @""]; it.submenu = Build(r[0], r[1], target); NSImage *im = MenuIcon(r[0]); if ([im isKindOfClass: [NSImage class]]) it.image = im; continue; }
@@ -108,17 +110,17 @@ NSMenu *FCBuildMainMenu(id target)
 	(void)finder;
 	Add(bar, @"File", @[
 		I(@"New Finder Window", @"cmdNewWindow:", @"n", 0), I(@"New Folder", @"cmdNewFolder:", @"n", S1), I(@"New Folder with Selection", @"cmdNewFolderWithSelection:", @"n", K4),
-		I(@"New Smart Folder", nil, nil, N8), I(@"New Tab", @"cmdNewTab:", @"t", 0),
+		I(@"New Smart Folder", @"cmdInert:", nil, N8), I(@"New Tab", @"cmdNewTab:", @"t", 0),
 		I(@"Open", @"cmdOpen:", @"o", 0), I(@"Open in New Tab", @"cmdOpenInNewTab:", @"o", K4 | ALT), I(@"Open and Close Window", @"cmdOpenAndClose:", @"o", O2 | ALT),
 		S(@"Open With", @[]), I(@"Always Open With", nil, nil, O2 | ALT), I(@"Close Window", @"performClose:", @"w", 0), I(@"Close All", @"cmdCloseAll:", @"w", O2 | ALT), SEP,
 		I(@"Get Info", @"cmdGetInfo:", @"i", 0), I(@"Show Inspector", @"cmdGetInfo:", @"i", O2 | ALT), I(@"Get Summary Info", @"cmdGetInfo:", @"i", K4 | ALT), I(@"Rename", @"cmdRename:", nil, N8),
 		I(@"Compress", @"cmdCompress:", nil, N8), I(@"Compress", @"cmdCompress:", nil, O2 | ALT),
 		I(@"Duplicate", @"cmdDuplicate:", @"d", 0), I(@"Duplicate Exactly", @"cmdDuplicate:", @"d", S1 | O2 | ALT), I(@"Make Alias", @"cmdMakeAlias:", @"a", K4),
-		I(@"Quick Look", @"cmdQuickLook:", @"y", 0), I(@"Slideshow", nil, @"y", O2 | ALT), I(@"Print", nil, @"p", 0), SEP,
-		I(@"Share…", nil, nil, N8), I(@"Manage Shared File…", nil, nil, N8), SEP,
-		I(@"Show Original", @"cmdShowOriginal:", @"r", 0), I(@"Add to Sidebar", @"cmdAddToSidebar:", @"t", K4), I(@"Add to Dock", nil, @"t", S1 | K4 | ALT), SEP,
+		I(@"Quick Look", @"cmdQuickLook:", @"y", 0), I(@"Slideshow", nil, @"y", O2 | ALT), I(@"Print", @"cmdInert:", @"p", 0), SEP,
+		I(@"Share…", @"cmdInert:", nil, N8), I(@"Manage Shared File…", nil, nil, N8), SEP,
+		I(@"Show Original", @"cmdShowOriginal:", @"r", 0), I(@"Add to Sidebar", @"cmdInert:", @"t", K4), I(@"Add to Dock", nil, @"t", S1 | K4 | ALT), SEP,
 		I(@"Move to Trash", @"cmdTrash:", del, 0), I(@"Delete Immediately…", @"cmdDeleteImmediately:", del, O2 | ALT), I(@"Eject", @"cmdEject:", @"e", 0), I(@"Eject", @"cmdEject:", @"e", K4 | ALT), I(@"Eject", @"cmdEject:", @"e", O2 | ALT), SEP,
-		I(@"", nil, nil, N8) /* the row of tag colours: replaced by FCTagsRowItem */, SEP,
+		I(@"", nil, nil, N8) /* the row of tag colours: replaced by FCTagsRowItem */, I(@"Tags…", @"cmdInert:", nil, N8), SEP,
 		I(@"Find", @"cmdFind:", @"f", 0), I(@"Find by Name…", @"cmdFind:", @"f", S1 | K4 | ALT) ], target);
 	Add(bar, @"Edit", @[
 		I(@"Undo", @"undo:", @"z", 0), I(@"Redo", @"redo:", @"z", S1), SEP,
@@ -184,3 +186,8 @@ static NSColor *TagColor(NSUInteger i) { CGFloat c[7][3] = { { 1, .27, .23 }, { 
 }
 @end
 NSView *FCTagsRowView(void) { return [[FCTagsRow alloc] initWithFrame: NSMakeRect(0, 0, 200, 30)]; }
+
+/* items of the real menus that this Finder does not implement (Smart Folder, Print, Share, Add to Sidebar, Tags...) are enabled as in the real File menu (real-03-menu-file.png) and do nothing: validateMenuItem: in main.m decides when */
+@implementation FCController (FCInert)
+- (void)cmdInert:(id)s { }
+@end
