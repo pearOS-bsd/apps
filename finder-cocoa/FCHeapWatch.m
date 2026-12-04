@@ -132,7 +132,7 @@ static int FCIsDrag(fc_zone *z, void *p)
 	if (!p || (unsigned long)p & 0xf) return 0;
 	size_t sz = z->size(z, p); if (sz < 0x90 || sz > 4096) return 0;
 	unsigned *w = (unsigned *)p;
-	return w[0x74 / 4] == 0x6e756c6c && w[0x84 / 4] == 0x756e6b6e;
+	return w[0x74 / 4] == 0x6e756c6c && w[0x80 / 4] == 0x756e6b6e;
 }
 
 static int FCCatch(fc_zone *z, void *p)
