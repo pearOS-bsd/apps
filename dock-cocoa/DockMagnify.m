@@ -4,16 +4,16 @@
 #import "layout/dock_layout.h"
 #import <math.h>
 @implementation DockMagnify
-{ DockController *ctl; NSTimer *timer; CGFloat str; CGFloat lastMouse; BOOL inZone; BOOL dirty; }
+{ DockController *ctl; NSTimer *timer; CGFloat str; CGFloat lastMouse; BOOL inZone; BOOL dirty; CGFloat drawnMouse; double drawnBounce; }
 - (CGFloat)strength { return str; }
 - (instancetype)initWithController:(DockController *)c
 {
 	if (!(self = [super init])) return nil;
-	ctl = c; lastMouse = 0;
+	ctl = c; lastMouse = 0; drawnMouse = -1e9;
 	timer = [NSTimer scheduledTimerWithTimeInterval: 1.0 / 60 target: self selector: @selector(tick) userInfo: nil repeats: YES];
 	return self;
 }
-- (void)modelChanged { str = 0; dirty = NO; }
+- (void)modelChanged { str = 0; dirty = NO; drawnMouse = -1e9; }
 static double G(double d)                       /* the magnification profile of the real Dock (fitted) */
 {
 	double u = fabs(d) / 175.0; if (u >= 1) return 0; return 0.5 * (1 + cos(M_PI * pow(u, 1.2)));
@@ -30,6 +30,11 @@ static double G(double d)                       /* the magnification profile of 
 	str += (target - str) * 0.35; if (fabs(target - str) < 0.01) str = target;      /* eased: about 0.1 s */
 	CGFloat mouse = ori == 0 ? p.x : p.y; if (now) lastMouse = mouse;
 	if (str == 0 && prev == 0 && !dirty) { m.magExtra = 0; for (DockTile *t0 in m.tiles) t0.magnified = NO; return; }
+	/* settled and the pointer has not moved since the last layout: nothing to draw.  Without this the tick laid the tiles out and flushed 60 times a second for as long as the pointer rested on the Dock, and
+	 * each flush waits for the window server (2 to 12 frames a second on the test VM), so the main thread served the run loop's other sources (the event tap: clicks) one in a second or so */
+	double bounceSum = 0; for (DockTile *tb in m.tiles) bounceSum += tb.bounce;      /* a bouncing tile changes the layout while the pointer rests */
+	if (str == prev && str > 0 && mouse == drawnMouse && bounceSum == drawnBounce) return;
+	drawnMouse = mouse; drawnBounce = bounceSum;
 	CGFloat mx = lastMouse;
 	NSArray<DockTile *> *tiles = m.tiles; NSUInteger n = tiles.count; if (!n) return;
 	double sl[n], c[n], base[n]; double delta = extra, sepgrow = 0.415 * delta * str;

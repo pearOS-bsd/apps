@@ -49,6 +49,13 @@ def keysym(name):
     raise SystemExit("unknown key " + name)
 
 
+def _press_log():
+    """CLICK_LOG=FILE: append the time (epoch seconds) of every button press: the latency of a click through the window server to a client is read against it (FINDER-E2E.md Run 9)"""
+    f = os.environ.get("CLICK_LOG")
+    if f:
+        with open(f, "a") as o: o.write("%.3f\n" % time.time())
+
+
 class VNC:
     def __init__(self, port):
         s = self.s = socket.create_connection(("127.0.0.1", port), 10); s.settimeout(30)
@@ -95,7 +102,7 @@ class VNC:
         self.pointer(x, y, 0); time.sleep(0.4)
         hold, gap = (CLICK_HOLD, 0.12) if n == 1 else (DCLICK_HOLD, 0.05)    # a double click: both presses within the system's interval (0.5 s, the window server counts them)
         for _ in range(n):       # the press must last more than ~100 ms: a faster click is lost (one frame at 9 FPS)
-            self.pointer(x, y, btn); time.sleep(hold); self.pointer(x, y, 0); time.sleep(gap)
+            self.pointer(x, y, btn); _press_log(); time.sleep(hold); self.pointer(x, y, 0); time.sleep(gap)
         for m in reversed(mods): self.keyev(m, 0)
         self.settle()
 
