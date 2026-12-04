@@ -8,8 +8,8 @@ SIP off) as THE Finder, to photograph the REAL Finder for the pixel comparison w
 |---|---|
 | `cgev.m` | pointer and key events (CGEvent) from ssh: `cgev click X Y`, `dclick`, `rclick`, `cmdclick`, `drag X1 Y1 X2 Y2`, `key cmd+shift+n`, `type TEXT`; build on the Mac: `clang -fobjc-arc -o ~/ref/cgev cgev.m -framework Cocoa -framework CoreGraphics`; needs the Accessibility TCC row of `sshd-keygen-wrapper` (exists) |
 | `capture-mac.sh [OUT] [TAG]` | the fixed scene and the reference pictures: desktop, a window in icon / list / column / gallery view, File / Edit / View / Go menus, the desktop's context menu, Get Info. TAG `real` drives the real Finder with AppleScript, TAG `cocoa` drives ours with its test aid `/tmp/finder-open` and clicks. `--fixture` only makes the files |
-| `capture-pear.sh [OUT]` | the same scene on the pearOS GPU test VM (pear-NN-name.png); then `python3 compare.py OUT real pear` |
-| `compare.py DIR [A B]` | `cmp-*.png` (real, ours, difference) and the share of differing pixels per picture |
+| `capture-pear.sh [OUT]` | the same scene on the pearOS GPU test VM (pear-NN-name.png); `FINDER_BIN=` / `NC_BIN=` put a built Finder / Notification Center in, `ONLY="02-window-icon"` takes some scenes; under `flock /tmp/glvm.lock`; then `python3 compare.py OUT real pear` |
+| `compare.py DIR [A B] [--out D]` | per picture: share of differing pixels outside the masks (menu bar right, Dock, FPS overlay, tooltip), mean difference, largest regions; `D/heat-*.png`, `D/cmp-*.png`, `D/report.md` (default `DIR/diff`, laptop only); results: `docs/development/FINDER-PIXEL-DIFF.md` |
 | `fcmac.sh` | copies the sources to the Mac, compiles with the real SDK (`clang -fobjc-arc ... -framework Cocoa`), makes `~/fc/Finder.app` (bundle identifier `com.apple.finder`) |
 | `finder-switch.sh ours\|real\|status` | which Finder runs |
 | `mac-e2e.sh [OUT] [TAG] [s01 ...]` | the 15 scenarios against the Mac; PASS / FAIL per scenario |
