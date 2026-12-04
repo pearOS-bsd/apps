@@ -13,13 +13,28 @@ BOOL FCDarkAppearance(void)
 	for (NSString *kp in @[ @"appearance.name", @"effectiveAppearance.name" ]) { NSString *n = nil; @try { n = [NSApp valueForKeyPath: kp]; } @catch (id e) {} if (n) return [n rangeOfString: @"Dark"].length > 0; }
 	return NO;
 }
-NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey)
+/* a baked glyph is a template image only in Light: on pearOS AppKit draws a template with the Aqua control colour even in a Dark application (the tint is not applied), the baked light ink must stay as it is */
+void FCMarkTemplate(NSImage *im) { [im setTemplate: !FCDarkAppearance()]; }
+NSImage *FCSymbolForAppearance(NSString *name, CGFloat size, CGFloat grey, BOOL dk);
+NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey) { return FCSymbolForAppearance(name, size, grey, FCDarkAppearance()); }
+/* dk: bake the Dark ink.  Menus ask for NO: pearOS draws a menu light even in a Dark application (measured: the menu keeps its light material whatever NSMenu.appearance says), so their glyphs keep the light ink */
+NSImage *FCSymbolForAppearance(NSString *name, CGFloat size, CGFloat grey, BOOL dk)
 {
-	BOOL dk = FCDarkAppearance(); if (dk) grey = 233; static int logged; if (logged++ < 3) FCDebug(@"FCSymbol %@ dark %d grey %.0f", name, dk, grey);
-	CGImageRef g = CCSymbolImage(name, size, grey, 1); if (g) return [[NSImage alloc] initWithCGImage: g size: NSMakeSize(size, size)];
-	Class C = NSClassFromString(@"NSImage"); SEL s = NSSelectorFromString(@"imageWithSystemSymbolName:accessibilityDescription:");
-	if ([C respondsToSelector: s]) return ((id (*)(id, SEL, id, id))objc_msgSend)(C, s, name, nil);
-	return nil;
+	if (dk) grey = 233; static int last = -1; if (last != (int)dk) { last = dk; FCDebug(@"FCSymbol %@: dark %d grey %.0f (appearance %@ / effective %@)", name, dk, grey, [NSApp valueForKeyPath: @"appearance.name"], [NSApp valueForKeyPath: @"effectiveAppearance.name"]); }
+	CGImageRef g = CCSymbolImage(name, size, grey, 1); NSImage *sys = nil;
+	if (!g) {      /* AppKit's own symbol (a name the catalogs read here do not have) */
+		Class C = NSClassFromString(@"NSImage"); SEL s = NSSelectorFromString(@"imageWithSystemSymbolName:accessibilityDescription:");
+		if ([C respondsToSelector: s]) sys = ((id (*)(id, SEL, id, id))objc_msgSend)(C, s, name, nil);
+		if (sys && dk) { NSRect r = NSMakeRect(0, 0, size * 2, size * 2); g = ((CGImageRef (*)(id, SEL, NSRect *, id, id))objc_msgSend)(sys, NSSelectorFromString(@"CGImageForProposedRect:context:hints:"), &r, nil, nil); }
+		else if (sys) return sys;
+	}
+	if (g && dk) {      /* one solid ink: a symbol keeps colour layers (an orange clock, a blue house: AppKit also paints a sidebar's own symbols in its sidebar colours) that a template image would drop */
+		size_t w = CGImageGetWidth(g), h = CGImageGetHeight(g); CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB(); CGContextRef c = CGBitmapContextCreate(NULL, w, h, 8, 0, cs, kCGImageAlphaPremultipliedLast); CGColorSpaceRelease(cs);
+		if (c) { CGContextDrawImage(c, CGRectMake(0, 0, w, h), g); CGContextSetBlendMode(c, kCGBlendModeSourceIn); CGContextSetRGBFillColor(c, grey / 255, grey / 255, grey / 255, 1); CGContextFillRect(c, CGRectMake(0, 0, w, h)); CGImageRef m = CGBitmapContextCreateImage(c); CGContextRelease(c);
+			if (m) { NSImage *im = [[NSImage alloc] initWithCGImage: m size: NSMakeSize(size, size)]; CGImageRelease(m); return im; } }
+	}
+	if (g) return [[NSImage alloc] initWithCGImage: g size: NSMakeSize(size, size)];
+	return sys;
 }
 
 static const CGFloat kPad = 10;

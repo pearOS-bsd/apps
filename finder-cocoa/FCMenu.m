@@ -13,7 +13,7 @@ static NSArray *S(NSString *t, NSArray *rows) { return @[ t, rows ]; }
 
 /* the glyphs in front of the items (macOS 26 menus have them, real-03-menu-*.png and real-04-desktop-contextmenu.png).  The names are SF Symbols read from the system's catalogs (FCSymbol); a name the
  * catalog does not have just gives no icon.  The pairing of titles and symbols was made by eye from those pictures (unverified: the exact symbol names). */
-NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey);
+NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey); extern void FCMarkTemplate(NSImage *im); extern BOOL FCDarkAppearance(void); extern NSImage *FCSymbolForAppearance(NSString *name, CGFloat size, CGFloat grey, BOOL dk);
 static NSImage *MenuIcon(NSString *title)
 {
 	static NSDictionary *names; static NSMutableDictionary *cache;
@@ -30,15 +30,13 @@ static NSImage *MenuIcon(NSString *title)
 		@"Recent Folders": @"clock", @"Go to Folder…": @"folder.badge.gearshape", @"Connect to Server…": @"display" }; }
 	NSString *key = title; if ([title hasPrefix: @"Copy “"] || [title isEqualToString: @"Copy"]) key = @"Copy"; if ([title hasPrefix: @"Compress"]) key = @"Compress"; if ([title hasPrefix: @"Quick Look"]) key = @"Quick Look"; if ([title hasPrefix: @"Paste"]) key = @"Paste";
 	NSString *n = names[key]; if (!n) return nil; id c = cache[n]; if (c) return c;
-	NSImage *im = FCSymbol(n, 16, 60); [im setTemplate: YES]; cache[n] = im ?: (id)NSNull.null; return im;
+	NSImage *im = FCSymbolForAppearance(n, 16, 60, NO); [im setTemplate: YES]; cache[n] = im ?: (id)NSNull.null; return im;
 }
 
-NSView *FCTagsRowView(void); extern BOOL FCDarkAppearance(void);
+NSView *FCTagsRowView(void);
 static NSMenu *Build(NSString *title, NSArray *rows, id target)
 {
 	NSMenu *m = [[NSMenu alloc] initWithTitle: title]; m.autoenablesItems = YES;
-	/* a menu is drawn by the system with ITS appearance, and on pearOS that is not the application's: when the application is Dark (the test aid "dark", or a real setting) the menu is told */
-	if (FCDarkAppearance()) @try { [m setValue: [NSApp valueForKey: @"appearance"] forKey: @"appearance"]; } @catch (id e) {}
 	for (NSArray *r in rows) {
 		if (!r.count) { [m addItem: [NSMenuItem separatorItem]]; continue; }
 		if (r.count == 2) { NSMenuItem *it = [m addItemWithTitle: r[0] action: NULL keyEquivalent: @""]; it.submenu = Build(r[0], r[1], target); NSImage *im = MenuIcon(r[0]); if ([im isKindOfClass: [NSImage class]]) it.image = im; continue; }

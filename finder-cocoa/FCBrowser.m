@@ -62,12 +62,12 @@ static void FCTestAid(void)
 				CFStringRef dom = [a[0] isEqualToString: @"-g"] ? kCFPreferencesAnyApplication : (__bridge CFStringRef)a[0]; id v = [a[2] isEqualToString: @"bool"] ? (id)([a[3] boolValue] ? kCFBooleanTrue : kCFBooleanFalse) : (id)a[3];
 				CFPreferencesSetValue((__bridge CFStringRef)a[1], (__bridge CFPropertyListRef)v, dom, kCFPreferencesCurrentUser, kCFPreferencesAnyHost); CFPreferencesSynchronize(dom, kCFPreferencesCurrentUser, kCFPreferencesAnyHost); }
 			continue; }
-		if ([cmd isEqualToString: @"closewin"]) { [b.window close]; continue; }      /* closes the front Finder window (the Get Info scene has no window of the folder) */
+		if ([cmd isEqualToString: @"closewin"]) { FCDebug(@"closewin: browser %@ window %@ key %@", b, b.window, NSApp.keyWindow); [b.window performSelector: @selector(orderOut:) withObject: nil]; [b.window close]; continue; }      /* closes the front Finder window (the Get Info scene has no window of the folder) */
 		if ([cmd isEqualToString: @"select"]) [b selectPaths: @[ [b.folder stringByAppendingPathComponent: arg] ]]; else if ([cmd isEqualToString: @"info"]) FCShowGetInfo([b.folder stringByAppendingPathComponent: arg]);
 		else if ([cmd isEqualToString: @"settings"]) FCShowSettings(); else if ([cmd isEqualToString: @"statusbar"]) [b toggleStatusBar]; else if ([cmd isEqualToString: @"pathbar"]) [b togglePathBar]; else if ([cmd isEqualToString: @"sidebar"]) [b toggleSidebar];
 		else if ([cmd isEqualToString: @"frame"]) { NSArray *a = [arg componentsSeparatedByString: @" "]; if (a.count == 4) { NSRect sf = NSScreen.mainScreen.frame; [b.window setFrame: NSMakeRect([a[0] doubleValue], sf.size.height - [a[1] doubleValue] - [a[3] doubleValue], [a[2] doubleValue], [a[3] doubleValue]) display: YES]; } }
-		else if ([cmd isEqualToString: @"dark"]) { id ap = [NSClassFromString(@"NSAppearance") performSelector: NSSelectorFromString(@"appearanceNamed:") withObject: @"NSAppearanceNameDarkAqua"]; [NSApp setValue: ap forKey: @"appearance"];
-			void (^tint)(NSMenu *) = nil; __block void (^rec)(NSMenu *) = ^(NSMenu *m) { @try { [m setValue: ap forKey: @"appearance"]; } @catch (id e) {} for (NSMenuItem *i in m.itemArray) if (i.submenu) rec(i.submenu); }; tint = rec; if (NSApp.mainMenu) tint(NSApp.mainMenu); }       /* the menus too: the system draws a menu with its own appearance, not the application's */
+		else if ([cmd isEqualToString: @"dark"]) { id ap = [NSClassFromString(@"NSAppearance") performSelector: NSSelectorFromString(@"appearanceNamed:") withObject: @"NSAppearanceNameDarkAqua"]; [NSApp setValue: ap forKey: @"appearance"]; FCDebug(@"dark aid: appearance %@ -> %@ (effective %@)", ap, [NSApp valueForKeyPath: @"appearance.name"], [NSApp valueForKeyPath: @"effectiveAppearance.name"]);
+			}       /* the menus too: the system draws a menu with its own appearance, not the application's */
 		else if ([cmd isEqualToString: @"mode"]) [b setViewMode: arg.integerValue]; else if ([cmd isEqualToString: @"size"]) [b setIconSize: arg.doubleValue];
 	}
 }
@@ -80,8 +80,8 @@ static void FCTestAid(void)
 + (BOOL)hasBrowsers { return gBrowsers.count > 0; }
 + (FCBrowser *)frontBrowser { for (FCBrowser *b in gBrowsers) if (b.window == NSApp.keyWindow) return b; return gBrowsers.lastObject; }
 
-extern NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey);
-- (NSImage *)symbol:(NSString *)n size:(CGFloat)s { NSImage *i = FCSymbol(n, s, 60); [i setTemplate: YES]; return i; }
+extern NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey); extern void FCMarkTemplate(NSImage *im);
+- (NSImage *)symbol:(NSString *)n size:(CGFloat)s { NSImage *i = FCSymbol(n, s, 60); FCMarkTemplate(i); return i; }
 - (void)buildWindow
 {
 	NSRect sf = NSScreen.mainScreen.frame; NSRect fr = NSMakeRect(round((sf.size.width - 920) / 2) + 20 * (gBrowsers.count - 1), round(sf.size.height - 96 - 436) - 20 * (gBrowsers.count - 1), 920, 436);

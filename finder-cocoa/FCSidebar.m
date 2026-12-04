@@ -7,7 +7,7 @@
 #include <unistd.h>
 
 NSString *const FCSidebarChanged = @"FCSidebarChanged";
-extern NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey);
+extern NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey); extern void FCMarkTemplate(NSImage *im);
 
 /* the Settings > Sidebar entries: key, title, default */
 NSArray<NSDictionary *> *FCSidebarSettingsSections(void)
@@ -39,12 +39,15 @@ void FCSidebarSetShows(NSString *key, BOOL on)
 @implementation FCSidebarNode @end
 
 /* the cell: the symbol at the left, the title after it (the real rows are 32 high, the symbol 16, the title 13 pt) */
-@interface FCSidebarCell : NSTableCellView @end
+/* the glyph is a plain subview, NOT the cell's imageView: AppKit tints the imageView of a source list row with its own sidebar icon colours (an orange clock, a blue house) */
+@interface FCSidebarCell : NSTableCellView
+@property (strong) NSImageView *iconView;
+@end
 @implementation FCSidebarCell
 - (void)layout
 {
-	[super layout]; NSRect b = self.bounds; BOOL hasImage = self.imageView != nil;       /* item rows keep the icon column even when a glyph is missing */ CGFloat x = 0;
-	if (hasImage) { self.imageView.frame = NSMakeRect(x, floor((NSHeight(b) - 18) / 2), 20, 18); x += 28; }
+	[super layout]; NSRect b = self.bounds; BOOL hasImage = self.iconView != nil;       /* item rows keep the icon column even when a glyph is missing */ CGFloat x = 0;
+	if (hasImage) { self.iconView.frame = NSMakeRect(x, floor((NSHeight(b) - 18) / 2), 20, 18); x += 28; }
 	self.textField.frame = NSMakeRect(x, floor((NSHeight(b) - 17) / 2), MAX(10, NSWidth(b) - x - 4), 17);
 }
 @end
@@ -125,7 +128,7 @@ static FCSidebarNode *Group(NSString *title) { FCSidebarNode *n = [FCSidebarNode
 	if (!cv) {
 		cv = [[FCSidebarCell alloc] initWithFrame: NSMakeRect(0, 0, 180, 32)]; cv.identifier = ident; NSTextField *tf = [[NSTextField alloc] initWithFrame: NSZeroRect]; tf.bordered = NO; tf.drawsBackground = NO; tf.editable = NO; tf.lineBreakMode = NSLineBreakByTruncatingMiddle;
 		[cv addSubview: tf]; cv.textField = tf;
-		if (!g) { NSImageView *iv = [[NSImageView alloc] initWithFrame: NSZeroRect]; iv.contentTintColor = NSColor.labelColor; [cv addSubview: iv]; cv.imageView = iv; }
+		if (!g) { NSImageView *iv = [[NSImageView alloc] initWithFrame: NSZeroRect]; iv.contentTintColor = NSColor.labelColor; [cv addSubview: iv]; cv.iconView = iv; }
 	}
 	if (g) { cv.textField.stringValue = n->title; cv.textField.font = [NSFont systemFontOfSize: 11 weight: NSFontWeightSemibold]; cv.textField.textColor = NSColor.secondaryLabelColor; }
 	else {
@@ -133,8 +136,8 @@ static FCSidebarNode *Group(NSString *title) { FCSidebarNode *n = [FCSidebarNode
 		NSImage *im = FCSymbol(n->symbol, 16, 0); if (!im) { NSString *alt = [n->symbol isEqualToString: @"appstore"] ? @"square.grid.2x2" : [n->symbol isEqualToString: @"airdrop"] ? @"dot.radiowaves.left.and.right" : nil; if (alt) im = FCSymbol(alt, 16, 0); }       /* the private glyphs (CoreGlyphsPrivate) are missing on some systems */
 		if (n->tint) {      /* a tag: a filled dot of the tag's colour, drawn here (the tint of a template image is not applied on pearOS) */
 			NSImage *dot = [[NSImage alloc] initWithSize: NSMakeSize(16, 16)]; [dot lockFocus]; [n->tint setFill]; [[NSBezierPath bezierPathWithOvalInRect: NSMakeRect(3, 3, 10, 10)] fill]; [dot unlockFocus]; im = dot;
-		} else [im setTemplate: YES];
-		cv.imageView.image = im; cv.imageView.contentTintColor = n->tint ? nil : NSColor.labelColor;
+		} else FCMarkTemplate(im);
+		cv.iconView.image = im; cv.iconView.contentTintColor = n->tint ? nil : NSColor.labelColor;
 	}
 	return cv;
 }

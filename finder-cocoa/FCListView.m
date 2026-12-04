@@ -13,12 +13,14 @@
 	if ((self = [super initWithFrame: f])) {
 		sortKey = @"name"; ascending = YES; byPath = [NSMutableDictionary dictionary]; expanded = [NSMutableSet set];
 		scroll = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, f.size.width, f.size.height)]; scroll.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; scroll.hasVerticalScroller = YES; scroll.drawsBackground = NO;
-		table = [[NSOutlineView alloc] initWithFrame: scroll.bounds]; table.dataSource = self; table.delegate = self; table.allowsMultipleSelection = YES; table.usesAlternatingRowBackgroundColors = YES; table.rowSizeStyle = NSTableViewRowSizeStyleCustom; table.rowHeight = 20; table.intercellSpacing = NSMakeSize(0, 0);
+		table = [[NSOutlineView alloc] initWithFrame: scroll.bounds]; table.style = NSTableViewStyleInset; table.dataSource = self; table.delegate = self; table.allowsMultipleSelection = YES; table.usesAlternatingRowBackgroundColors = YES; table.rowSizeStyle = NSTableViewRowSizeStyleCustom; table.rowHeight = 20; table.intercellSpacing = NSMakeSize(0, 0);
 		for (NSArray *c in @[ @[ @"name", @"Name", @310 ], @[ @"modified", @"Date Modified", @181 ], @[ @"size", @"Size", @97 ], @[ @"kind", @"Kind", @131 ] ]) { NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: c[0]]; col.title = c[1]; col.width = [c[2] doubleValue]; col.minWidth = 60; [table addTableColumn: col]; if (!table.outlineTableColumn || [c[0] isEqualToString: @"name"]) table.outlineTableColumn = col; }
 		table.target = self; table.doubleAction = @selector(doubleClicked:); table.menu = [NSMenu new]; table.menu.delegate = self; scroll.documentView = table; [self addSubview: scroll]; self.accessibilityLabel = @"list view";
 	}
 	return self;
 }
+/* the list has the key focus when it appears (as the icon view does): its selection is drawn in the accent colour, not the grey of an inactive table */
+- (void)viewDidMoveToWindow { [super viewDidMoveToWindow]; if (self.window) [self.window makeFirstResponder: table]; }
 - (void)sortArray:(NSMutableArray<FCEntry *> *)a
 {
 	NSString *k = sortKey; BOOL asc = ascending;
@@ -64,7 +66,8 @@
 - (void)selectPaths:(NSArray<NSString *> *)paths
 {
 	NSMutableIndexSet *s = [NSMutableIndexSet indexSet]; for (NSString *p in paths) { FCEntry *e = byPath[p]; NSInteger r = e ? [table rowForItem: e] : -1; if (r >= 0) [s addIndex: (NSUInteger)r]; }
-	[table selectRowIndexes: s byExtendingSelection: NO];
+	[table selectRowIndexes: s byExtendingSelection: NO]; if (s.count && table.window && table.window.firstResponder != table) [table.window makeFirstResponder: table];       /* a selection is drawn in the accent colour only while the table has the focus */
+	FCDebug(@"list: style %ld first responder %@ window key %d", (long)table.style, table.window.firstResponder, (int)table.window.isKeyWindow);
 }
 - (void)selectAll { [table selectAll: nil]; }
 - (void)deselectAll { [table deselectAll: nil]; }
