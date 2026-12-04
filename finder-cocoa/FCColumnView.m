@@ -61,7 +61,9 @@ static const CGFloat kColumnW = 232;       /* the real column pitch: 221 wide an
 - (NSRect)quickLookWindowRectForPath:(NSString *)p
 {
 	NSString *parent = p.stringByDeletingLastPathComponent; NSInteger col = (NSInteger)p.pathComponents.count - 2; NSUInteger row = [[self childrenOf: parent] indexOfObject: p]; if (col < 0 || row == NSNotFound || col > browser.lastColumn) return NSZeroRect;
-	NSRect rr = [browser frameOfRow: (NSInteger)row inColumn: col]; NSRect ir = NSMakeRect(NSMinX(rr) + 8, NSMidY(rr) - 8, 16, 16); return NSIntersectsRect(ir, browser.visibleRect) ? [browser convertRect: ir toView: nil] : NSZeroRect;
+	NSRect rr = [browser frameOfRow: (NSInteger)row inColumn: col]; NSRect ir = NSMakeRect(NSMinX(rr) + 8, NSMidY(rr) - 8, 16, 16); NSRect w = [browser convertRect: ir toView: nil];
+	FCDebug(@"column quick look: %@ col %ld row %lu row frame %@ bounds %@ window rect %@", p.lastPathComponent, (long)col, (unsigned long)row, NSStringFromRect(rr), NSStringFromRect(browser.bounds), NSStringFromRect(w));
+	return NSIntersectsRect(w, [self convertRect: self.bounds toView: nil]) ? w : NSZeroRect;
 }
 - (NSImage *)quickLookImageForPath:(NSString *)p { return icons[p]; }
 - (void)beginRename { }

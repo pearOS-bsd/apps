@@ -46,7 +46,7 @@ void FCShowQuickLook(NSString *path);       /* FCPanels.m: a plain window, for a
 @end
 
 @implementation FCQuickLook
-{ NSWindow *panel; id<FCContext> owner; NSArray<NSURL *> *items; NSString *lastSelection; BOOL controlling; }
+{ NSWindow *panel; id<FCContext> owner; NSArray<NSURL *> *items; NSSet<NSString *> *prevSel; NSString *focus; NSString *lastSelection; BOOL controlling; }
 + (FCQuickLook *)controller { static FCQuickLook *c; static dispatch_once_t once; dispatch_once(&once, ^{ c = [FCQuickLook new]; }); return c; }
 - (BOOL)panelIsShowing { NSWindow *p = FCQLPanel(NO); return p && p.isVisible; }
 /* the Finder window (or the desktop) the panel belongs to: the active view controller of TQLPreviewWindowController.  While the panel is the key window the application's active context is the desktop's (the panel's delegate is not a
@@ -56,10 +56,19 @@ void FCShowQuickLook(NSString *path);       /* FCPanels.m: a plain window, for a
 	NSWindow *k = NSApp.keyWindow; BOOL inPanel = k && (k == panel || [NSStringFromClass([k class]) hasPrefix: @"QL"]);
 	if (!inPanel) owner = [FCController shared].activeContext; else if (!owner) owner = FCTheDesktopView(); return owner;
 }
+/* with several items selected the panel opens on the one that was selected last (measured on the real Finder: click Beta then Cmd-click Alpha shows Alpha, Alpha then Beta shows Beta, AppleScript select {Alpha, Beta} shows Beta); the list is in the view's order */
+- (void)trackSelection
+{
+	NSArray<NSString *> *sel = [[self context] selectedPaths]; NSSet *now = [NSSet setWithArray: sel]; NSString *added = nil;
+	for (NSString *p in sel) if (![prevSel containsObject: p]) added = p;
+	if (added) focus = added; else if (![now containsObject: focus]) focus = sel.lastObject;
+	prevSel = now;
+}
 - (void)loadItems
 {
 	NSMutableArray *a = [NSMutableArray array]; for (NSString *p in [[self context] selectedPaths]) [a addObject: [NSURL fileURLWithPath: p]]; items = a;
 }
+- (NSInteger)focusIndex { for (NSUInteger i = 0; i < items.count; i++) if ([items[i].path isEqualToString: focus]) return (NSInteger)i; return 0; }
 /* what the Finder does on Space and Cmd-Y: close the panel when it is open, else open it on the selection (nothing selected: nothing) */
 - (void)toggleFullScreen:(BOOL)full
 {
@@ -73,8 +82,8 @@ void FCShowQuickLook(NSString *path);       /* FCPanels.m: a plain window, for a
 /* ---- the panel's controller (the object that has the responder chain's answer) ---- */
 - (void)beginPreviewPanelControl:(NSWindow *)p
 {
-	panel = p; controlling = YES; [self loadItems]; p.delegate = (id)self; [p setDataSource: self]; FCDebug(@"quicklook: beginPreviewPanelControl, %lu items", (unsigned long)items.count);
-	[self updatePreviewPanel];
+	panel = p; controlling = YES; [self trackSelection]; [self loadItems]; p.delegate = (id)self; [p setDataSource: self]; FCDebug(@"quicklook: beginPreviewPanelControl, %lu items, current %ld", (unsigned long)items.count, (long)[self focusIndex]);
+	[p reloadData]; if (items.count) [p setCurrentPreviewItemIndex: [self focusIndex]];
 }
 - (void)endPreviewPanelControl:(NSWindow *)p
 {
@@ -83,9 +92,10 @@ void FCShowQuickLook(NSString *path);       /* FCPanels.m: a plain window, for a
 /* the selection changed (or the key window): the panel shows the new selection, on the item that is the first of it */
 - (void)updatePreviewPanel
 {
-	if (!controlling || !panel || ![self panelIsShowing]) { if (controlling && panel && !panel.isVisible) [self loadItems]; return; }
+	[self trackSelection];
+	if (!controlling || !panel || ![self panelIsShowing]) return;
 	NSArray *old = items; [self loadItems]; if ([old isEqualToArray: items]) return;
-	[panel reloadData]; if (items.count) [panel setCurrentPreviewItemIndex: 0];
+	[panel reloadData]; if (items.count) [panel setCurrentPreviewItemIndex: [self focusIndex]];
 }
 
 /* ---- QLPreviewPanelDataSource ---- */
@@ -120,7 +130,7 @@ void FCShowQuickLook(NSString *path);       /* FCPanels.m: a plain window, for a
 /* ---- what the application calls ---- */
 BOOL FCQuickLookShowing(void) { return [[FCQuickLook controller] panelIsShowing]; }
 void FCQuickLookToggle(BOOL fullScreen) { [[FCQuickLook controller] toggleFullScreen: fullScreen]; }
-void FCQuickLookUpdate(void) { if (FCQLPanel(NO)) [[FCQuickLook controller] updatePreviewPanel]; }
+void FCQuickLookUpdate(void) { [[FCQuickLook controller] updatePreviewPanel]; }
 BOOL FCQuickLookAccepts(void) { return YES; }
 void FCQuickLookBegin(id panel) { [[FCQuickLook controller] beginPreviewPanelControl: panel]; }
 void FCQuickLookEnd(id panel) { [[FCQuickLook controller] endPreviewPanelControl: panel]; }
