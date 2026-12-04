@@ -47,7 +47,7 @@ void FCShowQuickLook(NSString *path);       /* FCPanels.m: a plain window, for a
 @end
 
 @implementation FCQuickLook
-{ NSWindow *panel; id<FCContext> owner; NSArray<NSURL *> *items; NSSet<NSString *> *prevSel; NSString *focus; NSString *lastSelection; BOOL controlling; }
+{ NSWindow *panel; __weak NSWindow *ownerWindow; id<FCContext> owner; NSArray<NSURL *> *items; NSSet<NSString *> *prevSel; NSString *focus; NSString *lastSelection; BOOL controlling; }
 + (FCQuickLook *)controller { static FCQuickLook *c; static dispatch_once_t once; dispatch_once(&once, ^{ c = [FCQuickLook new]; }); return c; }
 - (BOOL)panelHasControl { return controlling; }
 - (BOOL)panelIsShowing { NSWindow *p = FCQLPanel(NO); return p && p.isVisible; }
@@ -111,7 +111,7 @@ static void FCQLWatch(NSWindow *w)
 - (void)beginPreviewPanelControl:(NSWindow *)p
 {
 	FCQLWatch(p);
-	if ([[[self context] selectedPaths] count]) FCQLDiagnose([[self context] selectedPaths][0]); panel = p; controlling = YES; [self trackSelection]; [self loadItems]; p.delegate = (id)self; [p setDataSource: self]; FCDebug(@"quicklook: beginPreviewPanelControl, %lu items, current %ld", (unsigned long)items.count, (long)[self focusIndex]);
+	if ([[[self context] selectedPaths] count]) FCQLDiagnose([[self context] selectedPaths][0]); ownerWindow = [self contextWindow]; panel = p; controlling = YES; [self trackSelection]; [self loadItems]; p.delegate = (id)self; [p setDataSource: self]; FCDebug(@"quicklook: beginPreviewPanelControl, %lu items, current %ld", (unsigned long)items.count, (long)[self focusIndex]);
 	[p reloadData]; if (items.count) [p setCurrentPreviewItemIndex: [self focusIndex]];
 }
 - (void)endPreviewPanelControl:(NSWindow *)p
@@ -120,8 +120,11 @@ static void FCQLWatch(NSWindow *w)
 	/* the panel ends the control when it closes (QLPreviewPanel's closing block: willClose -> endPreviewPanelControl:, then -[NSWindow close] = orderOut:).  On pearOS the window server was seen to keep the
 	 * panel on the screen after AppKit had counted it as hidden (isVisible NO, the window server's SLSWindowIsOrderedIn still 1: AppKit sent no order-out for it, docs/development/QUICKLOOK.md): once the close
 	 * had its time the window server's answer is compared with AppKit's and a window that AppKit hides but the window server shows is ordered out through SkyLight (never needed on the Mac). */
-	__weak NSWindow *wp = p; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-		NSWindow *w = wp; if (!w || [[FCQuickLook controller] panelHasControl] || w.isVisible) return;
+	__weak NSWindow *wp = p; __weak NSWindow *ow = ownerWindow; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+		NSWindow *w = wp; if (!w || [[FCQuickLook controller] panelHasControl]) return;
+		/* the window that had the key before the panel goes back to being the key window (AppKit does it on the Mac when the panel closes); without it Cmd-Y of the menu bar has no target */
+		{ NSWindow *k = NSApp.keyWindow; FCDebug(@"quicklook: after the close the key window is %@, the window of the selection %@", k, ow); if ((!k || [NSStringFromClass([k class]) hasPrefix: @"QL"]) && ow) [ow makeKeyWindow]; }
+		if (w.isVisible) return;
 		int (*main_)(void) = dlsym(RTLD_DEFAULT, "SLSMainConnectionID"); int (*isin)(int, uint32_t, uint8_t *) = dlsym(RTLD_DEFAULT, "SLSWindowIsOrderedIn"); int (*order)(int, uint32_t, int, uint32_t) = dlsym(RTLD_DEFAULT, "SLSOrderWindow");
 		long wn = [[w valueForKey: @"windowNumber"] longValue]; uint8_t in = 0; if (!main_ || !isin || !order || wn <= 0 || isin(main_(), (uint32_t)wn, &in) != 0 || !in) return;
 		int rc = order(main_(), (uint32_t)wn, 0, 0); FCDebug(@"quicklook: window %ld is hidden for AppKit but ordered in at the window server: SLSOrderWindow out = %d", wn, rc);

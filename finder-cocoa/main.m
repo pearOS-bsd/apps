@@ -146,7 +146,7 @@ static BOOL FCHandOn(SEL text, id sender) { NSText *t = FCFieldEditor(); if (!t)
 	if (r == NSAlertFirstButtonReturn) FCEmptyTrash(); else if (r != NSAlertFirstButtonReturn + 1) FCConfirmPanel(msg, inf, @"Empty Trash", ^{ FCEmptyTrash(); });       /* no modal session: ask in a window of our own */
 }
 - (void)cmdGetInfo:(id)s { NSArray *sel = [self.activeContext selectedPaths]; if (!sel.count) sel = @[ [self.activeContext targetFolder] ]; for (NSString *p in sel) FCShowGetInfo(p); }
-- (void)cmdQuickLook:(id)s { FCQuickLookToggle(NO); }
+- (void)cmdQuickLook:(id)s { FCDebug(@"cmdQuickLook: key window %@, selection %lu", NSApp.keyWindow, (unsigned long)[self.activeContext selectedPaths].count); FCQuickLookToggle(NO); }
 - (void)cmdSlideshow:(id)s { FCQuickLookToggle(YES); }
 - (void)cmdSettings:(id)s { FCShowSettings(); }
 /* menus are filled in as they open (the delegate of every menu of the bar): File > Open With (the applications Launch Services knows for the first selected item), the titles that name the selection
