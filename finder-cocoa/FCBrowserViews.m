@@ -128,7 +128,13 @@ static const CGFloat kPad = 10;
 	[self setNeedsDisplay: YES]; [content.owner selectionChanged];
 }
 - (void)draggingSession:(id)s willBeginAtPoint:(NSPoint)p { FCHeapPhase("session begins"); FCDebug(@"drag: session begins"); }
-- (void)draggingSession:(id)s endedAtPoint:(NSPoint)p operation:(NSDragOperation)op { if (getenv("FC_KEEPSESSION")) (void)CFBridgingRetain(s); /* test: the session (and with it CoreDrag's drag info) is never released */ FCHeapPhase("session ended"); FCDebug(@"drag: session ended, operation %lu", (unsigned long)op); FCHeapWatchStopSoon(8); }
+- (void)draggingSession:(id)s endedAtPoint:(NSPoint)p operation:(NSDragOperation)op { if (getenv("FC_KEEPSESSION")) (void)CFBridgingRetain(s); /* test: the session (and with it CoreDrag's drag info) is never released */
+	/* The session is released by AppKit right after this call and CoreDrag (HIServices) frees its drag info with it, but its CFMessagePort handler still has two messages queued for that drag info
+	 * (LeaveApplication and Completed, sent by CoreDragEndDragging to its own port) and writes into it when they arrive.  On a Mac they come within microseconds, while the freed block is still
+	 * the allocator's last free; here the main thread is busy for 40-140 ms first, the block is on a free list by then and libmalloc aborts at the next allocation of that size ("Incorrect checksum
+	 * for freed object", DRAG-AND-DROP.md, round 3).  Keeping the session for a few seconds lets the two messages find a live drag info. */
+	{ id keep = s; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ (void)keep; }); }
+	FCHeapPhase("session ended"); FCDebug(@"drag: session ended, operation %lu", (unsigned long)op); FCHeapWatchStopSoon(8); }
 - (NSDragOperation)draggingSession:(id)s sourceOperationMaskForDraggingContext:(NSDraggingContext)c { return NSDragOperationCopy | NSDragOperationMove; }
 - (NSString *)dropTargetAt:(NSPoint)p { NSInteger i = [self indexAt: p]; if (i >= 0 && FCPathIsFolderLike(entries[i]->path)) return entries[i]->path; return folder; }
 - (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)info { FCDebug(@"drag: entered with %@", FCPathsOfDrag(info)); return FCDropOperation(info, [self dropTargetAt: [self convertPoint: info.draggingLocation fromView: nil]]); }

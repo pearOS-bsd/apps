@@ -15,6 +15,7 @@ extern mach_port_t mach_task_self_;
 #endif
 extern mach_port_t mach_thread_self(void);
 #include <time.h>
+#include <stdarg.h>
 extern int malloc_zone_check(void *zone);
 void FCHeapWatchLeakStart(void);
 
@@ -203,4 +204,130 @@ void FCHeapWatchLeakStart(void)
 	if (!getenv("FC_LEAKDRAG")) return;
 	gLeak = 1; FCPatchZones();
 	pthread_t t; pthread_create(&t, NULL, FCDragWatch, NULL);
+}
+
+/* FC_DRAGTRACE=1: which messages does CoreDrag (HIServices) send and receive, in which order, and from where?  HIServices's two CFMessagePort imports (CFMessagePortCreateLocal: the callback of the
+ * port is wrapped; CFMessagePortSendRequest: logged with the call stack of the sender) are replaced in its GOT.  The log is /tmp/dragtrace.log (time, thread, message id, port name, size, the first bytes). */
+extern unsigned _dyld_image_count(void); extern const char *_dyld_get_image_name(unsigned); extern const void *_dyld_get_image_header(unsigned); extern long _dyld_get_image_vmaddr_slide(unsigned);
+#include <mach-o/loader.h>
+#include <fcntl.h>
+#include <unistd.h>
+extern int pthread_main_np(void);
+extern CFMessagePortRef CFMessagePortCreatePerProcessLocal(CFAllocatorRef, CFStringRef, CFMessagePortCallBack, CFMessagePortContext *, Boolean *);
+typedef CFMessagePortContext fc_mpctx;
+typedef struct { CFMessagePortCallBack cb; void *info; } fc_mpwrap;
+static int gTraceFd = -1;
+
+static void FCTrace(const char *fmt, ...)
+{
+	char b[3000]; struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts);
+	int l = snprintf(b, sizeof b, "%ld.%06ld t%x%s ", (long)ts.tv_sec % 10000, ts.tv_nsec / 1000, pthread_mach_thread_np(pthread_self()), pthread_main_np() ? "M" : "");
+	va_list ap; va_start(ap, fmt); l += vsnprintf(b + l, sizeof b - l - 2, fmt, ap); va_end(ap);
+	b[l++] = '\n'; write(gTraceFd, b, l);
+}
+static const char *FCPortName(CFMessagePortRef port, char *buf, int n)
+{
+	buf[0] = 0; CFStringRef nm = port ? CFMessagePortGetName(port) : NULL; if (nm) CFStringGetCString(nm, buf, n, kCFStringEncodingUTF8); return buf;
+}
+static int FCHex(char *o, int n, CFDataRef d)
+{
+	long len = d ? CFDataGetLength(d) : 0; const unsigned char *p = d ? CFDataGetBytePtr(d) : NULL; int l = 0;
+	for (long i = 0; i < len && i < 48 && l < n - 3; i++) l += snprintf(o + l, n - l, "%02x", p[i]);
+	return len;
+}
+/* FC_DRAGTRACE: where does the main thread spend the time between the end of the DropEnded handler and the next drag message?  With FC_DRAGSAMPLE a thread samples the main thread's stack (top frames) every 4 ms until the next message arrives. */
+static volatile int gSample;
+static mach_port_t gMainThread;
+extern kern_return_t thread_suspend(mach_port_t);
+extern kern_return_t thread_resume(mach_port_t);
+static void *FCSampler(void *arg)
+{
+	while (gSample) {
+		usleep(4000);
+		if (!gSample) break;
+		unsigned long st[42]; mach_msg_type_number_t c = 42; char b[1500]; int l;
+		if (thread_suspend(gMainThread) != KERN_SUCCESS) continue;
+		if (thread_get_state(gMainThread, 4, (thread_state_t)st, &c) == KERN_SUCCESS) {
+			l = snprintf(b, sizeof b, "SAMPLE\n"); l += FCStack(b + l, 1100, (void **)st[6], (void *)st[16]);
+			thread_resume(gMainThread); FCTrace("%s", b);
+		} else thread_resume(gMainThread);
+	}
+	return NULL;
+}
+static CFDataRef FCWrapCB(CFMessagePortRef port, SInt32 msgid, CFDataRef data, void *info)
+{
+	if (msgid == 2) gSample = 0;
+	fc_mpwrap *w = info; char nm[160], hx[200]; long len = FCHex(hx, sizeof hx, data);
+	FCTrace("RECV msg %d port '%s' len %ld data %s", msgid, FCPortName(port, nm, sizeof nm), len, hx);
+	CFDataRef r = w->cb(port, msgid, data, w->info);
+	FCTrace("RECV msg %d done", msgid);
+	if (msgid == 11 && getenv("FC_DRAGSAMPLE")) { gSample = 1; pthread_t t; pthread_create(&t, NULL, FCSampler, NULL); pthread_detach(t); }
+	return r;
+}
+static CFMessagePortRef FCCreateAny(int perProcess, CFAllocatorRef alloc, CFStringRef name, CFMessagePortCallBack callout, CFMessagePortContext *ctx, Boolean *shouldFree)
+{
+	fc_mpctx *c = ctx; char nm[160]; nm[0] = 0; if (name) CFStringGetCString(name, nm, sizeof nm, kCFStringEncodingUTF8);
+	FCTrace("CREATE %s port '%s' callout %p info %p", perProcess ? "per-process" : "local", nm, callout, c ? c->info : NULL);
+	if (!callout) return perProcess ? CFMessagePortCreatePerProcessLocal(alloc, name, callout, ctx, shouldFree) : CFMessagePortCreateLocal(alloc, name, callout, ctx, shouldFree);
+	fc_mpwrap *w = malloc(sizeof *w); w->cb = callout; w->info = c ? c->info : NULL;
+	fc_mpctx n; memset(&n, 0, sizeof n); if (c) n = *c; n.info = w; n.retain = NULL; n.release = NULL; n.copyDescription = NULL;
+	return perProcess ? CFMessagePortCreatePerProcessLocal(alloc, name, FCWrapCB, &n, shouldFree) : CFMessagePortCreateLocal(alloc, name, FCWrapCB, &n, shouldFree);
+}
+static CFMessagePortRef FCCreateLocal(CFAllocatorRef a, CFStringRef nm, CFMessagePortCallBack cb, CFMessagePortContext *c, Boolean *f) { return FCCreateAny(0, a, nm, cb, c, f); }
+static CFMessagePortRef FCCreatePerProcessLocal(CFAllocatorRef a, CFStringRef nm, CFMessagePortCallBack cb, CFMessagePortContext *c, Boolean *f) { return FCCreateAny(1, a, nm, cb, c, f); }
+static SInt32 FCSendRequest(CFMessagePortRef remote, SInt32 msgid, CFDataRef data, CFTimeInterval sto, CFTimeInterval rto, CFStringRef replyMode, CFDataRef *ret)
+{
+	char nm[160], hx[200], st[1800]; long len = FCHex(hx, sizeof hx, data); st[0] = 0;
+	FCStack(st, sizeof st, __builtin_frame_address(0), __builtin_return_address(0));
+	FCTrace("SEND msg %d port '%s' %s len %ld sto %g rto %g reply %d data %s\n%s", msgid, FCPortName(remote, nm, sizeof nm), CFMessagePortIsRemote(remote) ? "remote" : "LOCAL", len, sto, rto, replyMode != NULL, hx, st);
+	SInt32 r = CFMessagePortSendRequest(remote, msgid, data, sto, rto, replyMode, ret);
+	FCTrace("SEND msg %d returned %d", msgid, r);
+	return r;
+}
+
+static void *gFrom3;
+static CFMessagePortRef FCCreatePerProcessLocal(CFAllocatorRef, CFStringRef, CFMessagePortCallBack, CFMessagePortContext *, Boolean *);
+static void FCPatchSlot(void **slot, void *from1, void *to1, void *from2, void *to2)
+{
+	if (*slot == gFrom3) { mprotect_x((void *)((unsigned long)slot & ~0xfffUL), 0x1000, 3); *slot = (void *)FCCreatePerProcessLocal; FCTrace("patched PerProcessLocal slot %p", (void *)slot); return; }
+	if (*slot == from1) { mprotect_x((void *)((unsigned long)slot & ~0xfffUL), 0x1000, 3); *slot = to1; FCTrace("patched CreateLocal slot %p", (void *)slot); }
+	else if (*slot == from2) { mprotect_x((void *)((unsigned long)slot & ~0xfffUL), 0x1000, 3); *slot = to2; FCTrace("patched SendRequest slot %p", (void *)slot); }
+}
+
+/* the dyld cache coalesces the GOTs of its images into a region of its own: the slot of an import is found from the stubs of the image (jmp *slot(%rip)) */
+static void FCPatchGot(const struct mach_header_64 *mh, long slide, void *from1, void *to1, void *from2, void *to2)
+{
+	const struct load_command *lc = (const void *)(mh + 1);
+	for (unsigned i = 0; i < mh->ncmds; i++, lc = (const void *)((const char *)lc + lc->cmdsize)) {
+		if (lc->cmd != LC_SEGMENT_64) continue;
+		const struct segment_command_64 *sg = (const void *)lc;
+		const struct section_64 *sc = (const void *)(sg + 1);
+		for (unsigned k = 0; k < sg->nsects; k++, sc++) {
+			if (strcmp(sc->sectname, "__stubs") == 0 && strcmp(sc->segname, "__TEXT") == 0) {
+				unsigned char *st = (unsigned char *)(sc->addr + slide); unsigned n = sc->size / 6;
+				FCTrace("stubs at %p, %u of them", (void *)st, n);
+				for (unsigned j = 0; j < n; j++, st += 6) {
+					if (st[0] != 0xff || st[1] != 0x25) continue;
+					void **slot = (void **)(st + 6 + *(int *)(st + 2));
+					FCPatchSlot(slot, from1, to1, from2, to2);
+				}
+			} else if (strcmp(sc->sectname, "__got") == 0 || strcmp(sc->sectname, "__auth_got") == 0 || strcmp(sc->sectname, "__la_symbol_ptr") == 0) {
+				void **s2 = (void **)(sc->addr + slide); for (unsigned long j = 0; j < sc->size / 8; j++) FCPatchSlot(&s2[j], from1, to1, from2, to2);
+			}
+		}
+	}
+}
+
+__attribute__((constructor)) static void FCDragTraceInit(void)
+{
+	if (!getenv("FC_DRAGTRACE")) return;
+	gTraceFd = open("/tmp/dragtrace.log", O_WRONLY | O_CREAT | O_APPEND, 0666); if (gTraceFd < 0) return;
+	void *f1 = dlsym(RTLD_DEFAULT, "CFMessagePortCreateLocal"), *f2 = dlsym(RTLD_DEFAULT, "CFMessagePortSendRequest");
+	gMainThread = mach_thread_self();
+	gFrom3 = dlsym(RTLD_DEFAULT, "CFMessagePortCreatePerProcessLocal");
+	FCTrace("dragtrace starts: CreateLocal %p SendRequest %p", f1, f2);
+	for (unsigned i = 0; i < _dyld_image_count(); i++) {
+		const char *nm = _dyld_get_image_name(i); if (!nm || !strstr(nm, "HIServices")) continue;
+		FCTrace("image %s", nm); FCPatchGot((const void *)_dyld_get_image_header(i), _dyld_get_image_vmaddr_slide(i), f1, (void *)FCCreateLocal, f2, (void *)FCSendRequest);
+	}
 }
