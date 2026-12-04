@@ -9,7 +9,7 @@ close_windows; open_win /Users/alex/Documents/e2e 0; for _w in $(seq 1 ${SLOWN:-
 [ -n "$DRAGXY" ] && { set -- $DRAGXY; RX=$1; RY=$2; }; [ -z "$DRAGXY" ] && [ "${RY:-0}" -gt 250 ] && { RX=205; RY=89; }   # winfind fails in the Dark appearance: give the red button by hand
 echo "window at $RX $RY"; shot sy-before
 
-V drag $((RX + 352)) $((RY + 71)) $((RX + 576)) $((RY + 71)); W ${SLOWD:-3}; shot sy-after
+if [ -n "$DRAGABS" ]; then V drag $DRAGABS; else V drag $((RX + 352)) $((RY + 71)) $((RX + 576)) $((RY + 71)); fi; W ${SLOWD:-3}; shot sy-after
 echo "Alpha in Folder1: $(g 'test -f /Users/alex/Documents/e2e/Folder1/Alpha.txt && echo yes || echo no')"
 for _t in $(seq 1 25); do g 'grep -q "Incorrect checksum" /tmp/Finder.log' && break; V settle 4; done
 ADDR=$(g 'grep -o "freed object 0x[0-9a-f]*" /tmp/Finder.log | head -1 | cut -c14-')
