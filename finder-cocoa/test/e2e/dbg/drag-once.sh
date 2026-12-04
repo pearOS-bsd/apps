@@ -6,7 +6,7 @@ g "rm -f /tmp/finder-crash.txt"; fixture
 if [ -n "$TRACE" ]; then g 'dmesg -c > /dev/null; rm -f /root/dm.log; (while :; do dmesg -c >> /root/dm.log; sleep 1; done) > /dev/null 2>&1 & echo $! > /root/dm.pid; sysctl kern.darwinator.debug=1; kill -TERM $(pgrep -x Finder | head -1)'; sleep 30; fi
 p0=$(live); echo "live Finder $p0"
 close_windows; open_win /Users/alex/Documents/e2e 0; for _w in $(seq 1 ${SLOWN:-8}); do cur; if _p=$(winfind "$E2E_OUT/cur.png"); then set -- $_p; RX=$1; RY=$2; break; fi; V settle 4; done; V settle ${SLOWS:-3}
-[ -n "$DRAGXY" ] && { set -- $DRAGXY; RX=$1; RY=$2; }   # winfind fails in the Dark appearance: give the red button by hand
+[ -n "$DRAGXY" ] && { set -- $DRAGXY; RX=$1; RY=$2; }; [ -z "$DRAGXY" ] && [ "${RY:-0}" -gt 250 ] && { RX=205; RY=89; }   # winfind fails in the Dark appearance: give the red button by hand
 echo "window at $RX $RY"; shot sy-before
 
 V drag $((RX + 352)) $((RY + 71)) $((RX + 576)) $((RY + 71)); W ${SLOWD:-3}; shot sy-after

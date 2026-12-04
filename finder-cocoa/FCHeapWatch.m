@@ -7,7 +7,10 @@
 #include <string.h>
 #include <stdio.h>
 #include <dlfcn.h>
+#include <mach/mach.h>
+#include <time.h>
 extern int malloc_zone_check(void *zone);
+void FCHeapWatchLeakStart(void);
 
 static const char *volatile gPhase = "idle";
 static volatile int gRun, gStopAt;
@@ -79,4 +82,119 @@ __attribute__((constructor)) static void FCHeapWatchInit(void)
 	int fds[2]; if (pipe(fds) != 0) return;
 	gRealErr = dup(2); gPipeR = fds[0]; dup2(fds[1], 2); close(fds[1]);
 	pthread_t t; pthread_create(&t, NULL, FCErrPump, NULL);
+	FCHeapWatchLeakStart();
+}
+
+/* The block that was written after its free is the CoreDrag drag info (the dump shows the pointer position at +0x28 and the FourCCs 'null' and 'unkn' at +0x74 and +0x84).  FC_LEAKDRAG=1: the zones' free
+ * functions are replaced by ones that recognise such a block, say who frees it (call stack) and leak it; a thread watches its first 16 bytes and, when they change, says when and what the other threads
+ * of the Finder are doing (their call stacks by thread_get_state and frame pointers, with dladdr names): the writer of a block that its owner has already freed. */
+typedef struct fc_zone {
+	void *reserved1, *reserved2;
+	size_t (*size)(struct fc_zone *, const void *);
+	void *(*malloc_)(struct fc_zone *, size_t);
+	void *(*calloc_)(struct fc_zone *, size_t, size_t);
+	void *(*valloc_)(struct fc_zone *, size_t);
+	void (*free_)(struct fc_zone *, void *);
+	void *(*realloc_)(struct fc_zone *, void *, size_t);
+	void (*destroy)(struct fc_zone *);
+	const char *zone_name;
+	void *batch_malloc, *batch_free, *introspect;
+	unsigned version;
+	void *memalign;
+	void (*free_definite_size)(struct fc_zone *, void *, size_t);
+	void *pressure_relief, *claimed_address;
+	void (*try_free_default)(struct fc_zone *, void *);
+} fc_zone;
+extern int malloc_get_all_zones(unsigned task, void *reader, uintptr_t **addresses, unsigned *count);
+extern int mprotect_x(void *, unsigned long, int) __asm("_mprotect");
+
+#define FC_NZ 16
+static struct { fc_zone *z; void (*free_)(fc_zone *, void *); void (*fds)(fc_zone *, void *, size_t); void (*tfd)(fc_zone *, void *); } gZ[FC_NZ];
+static int gNZ;
+static volatile unsigned long gDrag;
+static unsigned long gSnap[2];
+static int gLeak;
+
+static int FCStack(char *b, int n, void **fp0, void *pc0)
+{
+	int l = 0; void *pc = pc0; void **fp = fp0;
+	for (int i = 0; i < 24 && l < n - 200; i++) {
+		Dl_info d; memset(&d, 0, sizeof d); dladdr(pc, &d);
+		l += snprintf(b + l, n - l, "    %2d %p %s %s+%lx\n", i, pc, d.dli_fname ? strrchr(d.dli_fname, '/') ? strrchr(d.dli_fname, '/') + 1 : d.dli_fname : "?", d.dli_sname ? d.dli_sname : "?", d.dli_saddr ? (unsigned long)((char *)pc - (char *)d.dli_saddr) : 0UL);
+		if (!fp || (unsigned long)fp < 0x1000 || ((unsigned long)fp & 7)) break;
+		pc = fp[1]; fp = (void **)fp[0];
+	}
+	return l;
+}
+
+static int FCIsDrag(fc_zone *z, void *p)
+{
+	if (!p || (unsigned long)p & 0xf) return 0;
+	size_t sz = z->size(z, p); if (sz < 0x90 || sz > 4096) return 0;
+	unsigned *w = (unsigned *)p;
+	return w[0x74 / 4] == 0x6e756c6c && w[0x84 / 4] == 0x756e6b6e;
+}
+
+static int FCCatch(fc_zone *z, void *p)
+{
+	if (!FCIsDrag(z, p)) return 0;
+	char b[4000]; int l = snprintf(b, sizeof b, "heapwatch: the drag info %p is freed by:\n", p);
+	l += FCStack(b + l, sizeof b - l, __builtin_frame_address(0), __builtin_return_address(0)); write(gRealErr, b, l);
+	if (!gLeak) return 0;
+	gSnap[0] = ((unsigned long *)p)[0]; gSnap[1] = ((unsigned long *)p)[1]; gDrag = (unsigned long)p;
+	return 1;
+}
+static int FCSlot(fc_zone *z) { for (int i = 0; i < gNZ; i++) if (gZ[i].z == z) return i; return -1; }
+static void FCFree(fc_zone *z, void *p) { int i = FCSlot(z); if (i >= 0 && FCCatch(z, p)) return; if (i >= 0) gZ[i].free_(z, p); }
+static void FCFreeDef(fc_zone *z, void *p, size_t n) { int i = FCSlot(z); if (i >= 0 && FCCatch(z, p)) return; if (i >= 0) gZ[i].fds(z, p, n); }
+static void FCTryFree(fc_zone *z, void *p) { int i = FCSlot(z); if (i >= 0 && FCCatch(z, p)) return; if (i >= 0) gZ[i].tfd(z, p); }
+
+static void FCReportWriter(unsigned long now0, unsigned long now1)
+{
+	struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts);
+	char b[4000]; int l = snprintf(b, sizeof b, "heapwatch: the freed drag info %#lx changed at %ld.%09ld: %016lx %016lx -> %016lx %016lx; threads:\n", gDrag, (long)ts.tv_sec, ts.tv_nsec, gSnap[0], gSnap[1], now0, now1);
+	write(gRealErr, b, l);
+	thread_act_array_t th; mach_msg_type_number_t n = 0;
+	if (task_threads(mach_task_self(), &th, &n) != KERN_SUCCESS) return;
+	for (unsigned i = 0; i < n; i++) {
+		if (th[i] == mach_thread_self()) continue;
+		unsigned long st[42]; mach_msg_type_number_t c = 42;
+		if (thread_get_state(th[i], 4 /* x86_THREAD_STATE64 */, (thread_state_t)st, &c) != KERN_SUCCESS) { l = snprintf(b, sizeof b, "  thread %u: no state\n", i); write(gRealErr, b, l); continue; }
+		l = snprintf(b, sizeof b, "  thread %u (port %#x) rip %#lx rsp %#lx:\n", i, th[i], st[16], st[7]); l += FCStack(b + l, sizeof b - l, (void **)st[6], (void *)st[16]); write(gRealErr, b, l);
+	}
+}
+
+static void *FCDragWatch(void *arg)
+{
+	for (;;) {
+		usleep(100);
+		unsigned long d = gDrag; if (!d) continue;
+		unsigned long *w = (unsigned long *)d;
+		if (w[0] != gSnap[0] || w[1] != gSnap[1]) { FCReportWriter(w[0], w[1]); gSnap[0] = w[0]; gSnap[1] = w[1]; }
+	}
+	return NULL;
+}
+
+static void FCPatchZones(void)
+{
+	uintptr_t *zs = NULL; unsigned n = 0;
+	if (malloc_get_all_zones(0, NULL, &zs, &n) != 0) return;
+	for (unsigned i = 0; i < n && gNZ < FC_NZ; i++) {
+		fc_zone *z = (fc_zone *)zs[i]; if (!z) continue;
+		unsigned long pg = (unsigned long)z & ~0xfffUL;
+		mprotect_x((void *)pg, 0x2000, 3);
+		gZ[gNZ].z = z; gZ[gNZ].free_ = z->free_; gZ[gNZ].fds = z->version >= 6 ? z->free_definite_size : NULL; gZ[gNZ].tfd = z->version >= 13 ? z->try_free_default : NULL;
+		char b[200]; int l = snprintf(b, sizeof b, "heapwatch: zone %p %s version %u\n", z, z->zone_name ? z->zone_name : "?", z->version); write(gRealErr, b, l);
+		if (z->free_) z->free_ = FCFree;
+		if (gZ[gNZ].fds) z->free_definite_size = FCFreeDef;
+		if (gZ[gNZ].tfd) z->try_free_default = FCTryFree;
+		gNZ++;
+	}
+}
+
+void FCHeapWatchLeakStart(void)
+{
+	if (!getenv("FC_LEAKDRAG")) return;
+	gLeak = 1; FCPatchZones();
+	pthread_t t; pthread_create(&t, NULL, FCDragWatch, NULL);
 }
