@@ -81,10 +81,19 @@ void FCShowQuickLook(NSString *path);       /* FCPanels.m: a plain window, for a
 	if (full) [p enterFullScreenMode: nil withOptions: nil]; else [p makeKeyAndOrderFront: nil];
 }
 
+/* a diagnostic (/tmp/finder-debug): QuickLookSupport decides "Preview not permitted." from libsystem_sandbox's sandbox_query_approval_policy_for_path (NULL policy or an error = allowed; docs/development/QUICKLOOK.md) */
+static void FCQLDiagnose(NSString *path)
+{
+	if (access("/tmp/finder-debug", F_OK)) return; int (*q)(const char *, const char *, void **) = dlsym(RTLD_DEFAULT, "sandbox_query_approval_policy_for_path"); void *policy = (void *)0x1; int r = q ? q("file-read-data", path.fileSystemRepresentation, &policy) : -99;
+	int (*gp)(int, int) = dlsym(RTLD_DEFAULT, "getiopolicy_np"), (*sp)(int, int, int) = dlsym(RTLD_DEFAULT, "setiopolicy_np");
+	if (gp && sp) { int a = gp(3, 1), b = sp(3, 1, 1), c = gp(3, 1), d = sp(3, 1, 0), e = gp(3, 1); FCDebug(@"quicklook: iopolicy (materialize, thread): get %d, set 1 -> %d, get %d, set 0 -> %d, get %d", a, b, c, d, e); }
+	FCDebug(@"quicklook: sandbox_query_approval_policy_for_path(%@) = %d, policy %@; main bundle id %@", path, r, policy == (void *)0x1 ? @"(untouched)" : policy ? [NSString stringWithFormat: @"%p: \"%s\"", policy, (const char *)policy] : @"NULL", NSBundle.mainBundle.bundleIdentifier);
+}
+
 /* ---- the panel's controller (the object that has the responder chain's answer) ---- */
 - (void)beginPreviewPanelControl:(NSWindow *)p
 {
-	panel = p; controlling = YES; [self trackSelection]; [self loadItems]; p.delegate = (id)self; [p setDataSource: self]; FCDebug(@"quicklook: beginPreviewPanelControl, %lu items, current %ld", (unsigned long)items.count, (long)[self focusIndex]);
+	if ([[[self context] selectedPaths] count]) FCQLDiagnose([[self context] selectedPaths][0]); panel = p; controlling = YES; [self trackSelection]; [self loadItems]; p.delegate = (id)self; [p setDataSource: self]; FCDebug(@"quicklook: beginPreviewPanelControl, %lu items, current %ld", (unsigned long)items.count, (long)[self focusIndex]);
 	[p reloadData]; if (items.count) [p setCurrentPreviewItemIndex: [self focusIndex]];
 }
 - (void)endPreviewPanelControl:(NSWindow *)p
