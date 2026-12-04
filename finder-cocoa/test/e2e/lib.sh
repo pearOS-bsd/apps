@@ -71,13 +71,13 @@ PY
 winfind() { b=$(IT_IGNORE="${E2E_FOREIGN_WIN:-470 262 340 250}" IT bbox "$1" 255 95 87 20 120 40 1160 560); [ "$b" = none ] && return 1; set -- $b; echo $((($1 + $3) / 2)) $((($2 + $4) / 2)); }
 # window-relative offsets from the red button (measured on the pearOS ISO, 2026-12-02, window 920 x 436 with the full-height sidebar and the toolbar of FCBrowser.m):
 # the toolbar shows Back, Forward, the view popup ("as Icons / as List / as Columns / as Gallery": its menu items are 24 px apart, the first one under the popup), Group By, Share, Edit Tags, Action and the search
-# magnifier (a click on it opens the search field); the sidebar rows are 28 px apart; the title sits right of the sidebar
-W_BACK=529; W_FWD=571; W_VIEW=627; W_SEARCH=867; W_SIDE=57; W_SLIDER=833
-W_Y_RECENTS=41; W_Y_APPS=130; W_Y_DESK=157; W_Y_DOCS=185; W_Y_DOWN=213; W_Y_HOME=301; W_CONT_X=174; W_CONT_Y=26
+# magnifier (a click on it opens the search field); the sidebar rows are 32 px apart (changed 2026-12-04: Custom 32 pt rows, back and forward navigational at the leading edge, the title after them: its OCR box starts at RX + 255)
+W_BACK=206; W_FWD=247; W_VIEW=622; W_SEARCH=866; W_SIDE=57; W_SLIDER=833
+W_Y_RECENTS=42; W_Y_APPS=138; W_Y_DESK=170; W_Y_DOCS=202; W_Y_DOWN=234; W_Y_HOME=330; W_CONT_X=174; W_CONT_Y=26
 # click on a window-relative point (needs RX RY)
 wclick() { V click $((RX + $1)) $((RY + $2)); }
 # title of the active window (OCR of the title band)
-wtitle() { IT ocr "$1" $((RX + 185)) $((RY - 14)) 300 28; }
+wtitle() { IT ocr "$1" $((RX + 255)) $((RY - 14)) 300 28; }
 
 # wait N seconds (slow software compositor: 9 FPS)
 W() { V settle "${1:-2}"; }
