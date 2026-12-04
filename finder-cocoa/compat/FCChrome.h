@@ -97,3 +97,5 @@ enum { NSDataReadingMappedIfSafe = 1 };
 extern const CFStringRef kCFPreferencesAnyApplication;
 @interface NSBrowser (FCChromeBrowser) - (void)scrollColumnToVisible:(NSInteger)c; @property (readonly) NSInteger clickedColumn, clickedRow; - (id)itemAtRow:(NSInteger)r inColumn:(NSInteger)c; @end
 @interface NSIndexPath (FCChromeIndexPath) - (NSIndexPath *)indexPathByAddingIndex:(NSUInteger)i; @end
+/* a filled shape drawn into an image (the sidebar's tag dots) */
+@interface NSImage (FCChromeDraw) - (instancetype)initWithSize:(NSSize)s; - (void)lockFocus; - (void)unlockFocus; @end

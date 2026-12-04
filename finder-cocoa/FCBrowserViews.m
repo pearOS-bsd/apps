@@ -7,8 +7,15 @@
 #include <unistd.h>
 
 /* a symbol of the system's set: CoreGlyphs through CoreUI as the Control Center does (pearOS); on a Mac the system's own call when that gives nothing */
+/* the ink of a baked glyph: callers pass the grey of the light appearance (60 toolbar and menus, 90 preview rows); in Dark it is the real Finder's 233 (measured on real-02-window-icon.png, the Share glyph).  Grey 0 (sidebar, disclosure) is black in Light and the same 233 in Dark: a template image's tint (NSImageView contentTintColor, a toolbar button's) is not applied by AppKit on pearOS, the ink is baked */
+BOOL FCDarkAppearance(void)
+{
+	for (NSString *kp in @[ @"appearance.name", @"effectiveAppearance.name" ]) { NSString *n = nil; @try { n = [NSApp valueForKeyPath: kp]; } @catch (id e) {} if (n) return [n rangeOfString: @"Dark"].length > 0; }
+	return NO;
+}
 NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey)
 {
+	BOOL dk = FCDarkAppearance(); if (dk) grey = 233; static int logged; if (logged++ < 3) FCDebug(@"FCSymbol %@ dark %d grey %.0f", name, dk, grey);
 	CGImageRef g = CCSymbolImage(name, size, grey, 1); if (g) return [[NSImage alloc] initWithCGImage: g size: NSMakeSize(size, size)];
 	Class C = NSClassFromString(@"NSImage"); SEL s = NSSelectorFromString(@"imageWithSystemSymbolName:accessibilityDescription:");
 	if ([C respondsToSelector: s]) return ((id (*)(id, SEL, id, id))objc_msgSend)(C, s, name, nil);

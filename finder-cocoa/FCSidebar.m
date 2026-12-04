@@ -93,7 +93,7 @@ static FCSidebarNode *Group(NSString *title) { FCSidebarNode *n = [FCSidebarNode
 {
 	[self buildModel];
 	scroll = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 200, 436)]; scroll.hasVerticalScroller = YES; scroll.drawsBackground = NO; scroll.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-	outline = [[NSOutlineView alloc] initWithFrame: scroll.bounds]; outline.headerView = nil; outline.style = NSTableViewStyleSourceList; outline.rowSizeStyle = NSTableViewRowSizeStyleDefault;       /* the real window has 32 pt rows; Large (3) left the whole window unpainted on pearOS (2026-12-02), Default gives 28 pt */ outline.floatsGroupRows = NO; outline.backgroundColor = NSColor.clearColor;
+	outline = [[NSOutlineView alloc] initWithFrame: scroll.bounds]; outline.headerView = nil; outline.style = NSTableViewStyleSourceList; outline.rowSizeStyle = NSTableViewRowSizeStyleCustom; outline.rowHeight = 32;       /* the real window has 32 pt rows; Large (3) left the whole window unpainted on pearOS (2026-12-02), Default gives 28 pt */ outline.floatsGroupRows = NO; outline.backgroundColor = NSColor.clearColor;
 	outline.selectionHighlightStyle = NSTableViewSelectionHighlightStyleSourceList; outline.allowsEmptySelection = YES;
 	NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: @"sidebar"]; col.width = 180; [outline addTableColumn: col]; outline.outlineTableColumn = col;
 	outline.dataSource = self; outline.delegate = self; outline.accessibilityLabel = @"sidebar"; scroll.documentView = outline; self.view = scroll;
@@ -131,7 +131,10 @@ static FCSidebarNode *Group(NSString *title) { FCSidebarNode *n = [FCSidebarNode
 	else {
 		cv.textField.stringValue = n->title; cv.textField.font = [NSFont systemFontOfSize: 13]; cv.textField.textColor = NSColor.labelColor;
 		NSImage *im = FCSymbol(n->symbol, 16, 0); if (!im) { NSString *alt = [n->symbol isEqualToString: @"appstore"] ? @"square.grid.2x2" : [n->symbol isEqualToString: @"airdrop"] ? @"dot.radiowaves.left.and.right" : nil; if (alt) im = FCSymbol(alt, 16, 0); }       /* the private glyphs (CoreGlyphsPrivate) are missing on some systems */
-		[im setTemplate: YES]; cv.imageView.image = im; cv.imageView.contentTintColor = n->tint ?: NSColor.labelColor;
+		if (n->tint) {      /* a tag: a filled dot of the tag's colour, drawn here (the tint of a template image is not applied on pearOS) */
+			NSImage *dot = [[NSImage alloc] initWithSize: NSMakeSize(16, 16)]; [dot lockFocus]; [n->tint setFill]; [[NSBezierPath bezierPathWithOvalInRect: NSMakeRect(3, 3, 10, 10)] fill]; [dot unlockFocus]; im = dot;
+		} else [im setTemplate: YES];
+		cv.imageView.image = im; cv.imageView.contentTintColor = n->tint ? nil : NSColor.labelColor;
 	}
 	return cv;
 }
