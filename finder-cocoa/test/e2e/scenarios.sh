@@ -299,12 +299,15 @@ s17() { # click wallpaper to reveal desktop: a click on the empty desktop slides
 	wmpref 0
 }
 
-# s18: the widgets of the Notification Center on the desktop.  NotificationCenter runs on a preference domain of its own (NC_DOMAIN), so the real widgets are not touched: the default layout
-# (Calendar small at column 0 row 0, Weather small at column 1 row 0, Photos medium at row 1), edited through the Finder's desktop menu "Edit Widgets...".
-: "${NC_BIN:=/usr/libexec/pearos/NotificationCenter.app/Contents/MacOS/NotificationCenter}"       # NC_BIN: another copy (the image is read only)
-nc_start() { g "pkill -x NotificationCenter; sleep 2; rm -f /Users/alex/Library/Preferences/com.pearos.e2e.nc*.plist; daemon -u alex env HOME=/Users/alex USER=alex WS_SOCKET=/var/run/WindowServer.sock NC_DOMAIN=com.pearos.e2e.nc$$ NC_DEBUG=1 $NC_BIN > /tmp/nc.log 2>&1"; W 8; }
-nc_stop() { g "pkill -x NotificationCenter"; true; }
-nc_count() { g "grep -c 'NC: minus badge\\|NC: mouseDown' /tmp/nc.log"; }
+# s18: the widgets of the Notification Center on the desktop.  There is ONE Notification Center, the launchd job com.apple.notificationcenterui (KeepAlive: a killed one is started again within a second, so a
+# second copy started on a preference domain of its own (NC_DOMAIN) always ran beside the job's: 12 widget windows of glass instead of 6, the window server needed 550 ms a frame instead of 10 and the clicks
+# of the test came late).  So the test resets the job's layout (NotificationCenter --reset: the default layout, Calendar small at column 0 row 0, Weather small at column 1 row 0, Photos medium at row 1)
+# and kills it: launchd starts it again with that layout.  Edited through the Finder's desktop menu "Edit Widgets...".
+: "${NC_BIN:=/usr/libexec/pearos/NotificationCenter.app/Contents/MacOS/NotificationCenter}"       # NC_BIN: another copy for the reset only (a changed host has to be deployed over the job's binary)
+nc_widgets() { g 'WS_SOCKET=/var/run/WindowServer.sock wswins | grep -c -- "-2147483601"'; }
+# nc_start: default layout, the job's Notification Center restarted; waits until its 3 widgets (6 windows of the window server: the client's and the one that carries the picture) are on the screen
+nc_start() { g "su alex -c \"env HOME=/Users/alex USER=alex $NC_BIN --reset\"; sleep 1; pkill -x NotificationCenter"; local i; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do sleep 2; [ "$(nc_widgets 2>/dev/null)" = 6 ] && break; done; W 3; }
+nc_stop() { g "su alex -c \"env HOME=/Users/alex USER=alex $NC_BIN --reset\"; sleep 1; pkill -x NotificationCenter"; true; }
 s18() { # widgets: Edit Widgets from the desktop menu opens the gallery, add a widget, drag one to a new place, remove one with its minus badge, Done
 	reset; nc_start; shot s18-base
 	ckx "the default widgets are shown (Calendar month, Photos placeholder)" OCRHAS "Photos will" 16 230 350 160
@@ -312,7 +315,7 @@ s18() { # widgets: Edit Widgets from the desktop menu opens the gallery, add a w
 	V rclick 700 250; W 3; shot s18-menu; ckx "the desktop menu has 'Edit Widgets'" OCRHAS "Edit Widgets" 690 240 300 300
 	# the menu opens down from the click: New Folder, Get Info, Change Wallpaper, Edit Widgets (the fourth row, 99 px below the click)
 	V click 760 349; W 5; shot s18-gallery
-	ckx "Edit Widgets opens the gallery window" OCRHAS "Edit Widgets" 200 100 900 60
+	ckx "Edit Widgets opens the gallery window" OCRHAS "Edit Widgets" 400 114 480 24
 	ckx "the gallery offers the widgets (Calendar)" OCRHAS "Calendar" 200 100 900 400
 	ckx "the widgets show their minus badges in edit mode" test "$(IT diff "$E2E_OUT/s18-base.png" "$E2E_OUT/s18-gallery.png" 8 38 20 20 | tr -d .)" -gt 100
 	# add: a click on a size preview of the selected widget (the first preview, under the title)
