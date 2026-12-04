@@ -223,7 +223,9 @@ s12() { # drag and drop: onto a folder inside a window, from a window to the des
 s13() { # Cmd-W closes the window; the Dock's Finder tile opens a window when there is none
 	reset; ck "a Finder window opens" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
 	ckx "Cmd-W closes the front window" try 3 "V key cmd+w" "cur; ! winfind $E2E_OUT/cur.png"; shot s13-closed
-	ckx "clicking the Finder tile in the Dock opens a window when none is open" try 3 "V click 125 758" "cur; winfind $E2E_OUT/cur.png"; shot s13-dock
+	# the Dock gets the click through its event tap (copies from the window server): measured 4 to 60 s late, and now and then lost (apps FINDER-E2E.md "Dock tile click"), so each attempt waits 4 s before every look
+	DOCKWIN() { W 4; cur; winfind "$E2E_OUT/cur.png"; }
+	ckx "clicking the Finder tile in the Dock opens a window when none is open" try 3 "V click 125 758" DOCKWIN; shot s13-dock
 	ckx "Cmd-W closes it again" try 3 "V key cmd+w" "cur; ! winfind $E2E_OUT/cur.png"
 }
 

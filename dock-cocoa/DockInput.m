@@ -90,7 +90,8 @@ static CGEventRef onEvent(CGEventTapProxy proxy, CGEventType type, CGEventRef ev
 	case kCGEventRightMouseDown: { DockTile *t = [self tileAt: p]; if (!t) return NO; [self showMenuFor: t]; return YES; }
 	case kCGEventRightMouseUp: return [self inBar: p];
 	case kCGEventLeftMouseDown: {
-		DockTile *t = [self tileAt: p]; if (!t) return NO;
+		DockTile *t = [self tileAt: p];
+		NSLog(@"dock: mouse down at (%.0f,%.0f), tile %@, hit rect %@, %lu tiles", p.x, p.y, t.path ?: t.bundleIdentifier, NSStringFromRect(NSRectFromCGRect(m.hitRect)), (unsigned long)m.tiles.count); if (!t) return NO;
 		down = p; pressed = t;
 		if (t.kind == DOCK_SEPARATOR) { st = StResizing; resizeY0 = m.orientation == 0 ? p.y : p.x; int pref = [ctl.prefs.values[@"tilesize"] intValue]; baseSize = pref > 0 ? pref : m.tileSize; } else st = StPressed;       /* the preference, not the (shrunk) displayed size */
 		return YES; }
@@ -110,6 +111,7 @@ static CGEventRef onEvent(CGEventTapProxy proxy, CGEventType type, CGEventRef ev
 		return st != StIdle; }
 	case kCGEventLeftMouseUp: {
 		State was = st; st = StIdle; DockTile *t = pressed; pressed = nil;
+		NSLog(@"dock: mouse up (state %d, tile %@)", (int)was, t.path ?: t.bundleIdentifier);
 		if (was == StPressed) { if (t.kind != DOCK_SEPARATOR) DockOpenTile(t); return YES; }
 		if (was == StDragging) { [self dropTile: t at: p]; return YES; }
 		if (was == StResizing) return YES;

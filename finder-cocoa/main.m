@@ -36,7 +36,18 @@ static FCController *gShared;
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)a { return NO; }
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)a hasVisibleWindows:(BOOL)flag { if (![self hasBrowser]) [self cmdNewWindow: nil]; return YES; }
-- (void)dockReopen:(NSNotification *)n { NSString *tp = [n.userInfo[@"path"] description]; BOOL mine = [n.userInfo[@"pid"] intValue] == (int)getpid() || (tp.length && [tp.stringByStandardizingPath isEqualToString: NSBundle.mainBundle.bundlePath.stringByStandardizingPath]); FCDebug(@"dockReopen: pid %@ path %@ mine %d", n.userInfo[@"pid"], tp, mine); if (!mine) return;       /* the Dock names the tile's application by path and pid: the pid can be a stale one of an earlier instance in the running list */ [NSApp activateIgnoringOtherApps: YES]; if (![self hasBrowser]) [self cmdNewWindow: nil]; }
+- (void)dockReopen:(NSNotification *)n
+{
+	NSString *tp = [n.userInfo[@"path"] description]; NSBundle *mb = NSBundle.mainBundle;
+	/* the Dock names the tile's application by path and pid: the pid is 0 when its running list does not have the Finder or a stale one of an earlier instance; on pearOS the bundle path of the main bundle is not always the
+	 * path of the tile (the e2e log of the ISO 15 Dock click: "dockReopen: pid 0 path /System/Library/CoreServices/Finder.app mine 0" and no window), so the tile also counts when it is a Finder.app whose
+	 * Info.plist names the Finder's bundle identifier, or simply is named Finder.app (the Dock's Finder tile) */
+	NSString *tid = tp.length ? [NSBundle bundleWithPath: tp].bundleIdentifier : nil;
+	BOOL mine = [n.userInfo[@"pid"] intValue] == (int)getpid() || (tp.length && [tp.stringByStandardizingPath isEqualToString: mb.bundlePath.stringByStandardizingPath])
+		|| (tid.length && [tid isEqualToString: mb.bundleIdentifier ?: @"com.apple.finder"]) || [tp.lastPathComponent isEqualToString: @"Finder.app"];
+	FCDebug(@"dockReopen: pid %@ path %@ mine %d (bundlePath %@ id %@ tile id %@)", n.userInfo[@"pid"], tp, mine, mb.bundlePath, mb.bundleIdentifier, tid); if (!mine) return;
+	[NSApp activateIgnoringOtherApps: YES]; if (![self hasBrowser]) [self cmdNewWindow: nil];
+}
 - (void)finderOpen:(NSNotification *)n { NSString *p = n.userInfo[@"path"]; if (p.length) [self openFolder: p.stringByDeletingLastPathComponent.length && !FCPathIsFolderLike(p) ? p.stringByDeletingLastPathComponent : p]; }
 - (BOOL)hasBrowser { return [FCBrowser hasBrowsers]; }
 

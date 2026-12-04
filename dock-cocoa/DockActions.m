@@ -7,6 +7,7 @@
 void DockOpenTile(DockTile *t)
 {
 	NSString *path = t.kind == DOCK_TRASH ? [NSHomeDirectory() stringByAppendingPathComponent: @".Trash"] : t.path; if (!path.length) return;
+	NSLog(@"dock: open tile %@ kind %d", path, (int)t.kind);
 	DockBounceStart(t);
 	NSURL *u = [NSURL fileURLWithPath: path];
 #pragma clang diagnostic push
@@ -18,6 +19,7 @@ void DockOpenTile(DockTile *t)
 	 * docs/development/FINDER-E2E.md "Run 4"), so until it has, the Dock also posts the distributed notification that the GNUstep Dock posted and the Cocoa Finder listens to (main.m dockReopen:). */
 	/* by path, and with the pid when the running list has the application: the Finder takes either (its own bundle path or its pid; the running list can lag or hold an earlier instance, and then no notification went out at all) */
 	if (t.kind == DOCK_APP && t.path.length) {
+		NSLog(@"dock: LSOpen done, posting com.wsbsd.dock.reopen for %@", t.path);
 		int pid = 0; for (NSDictionary *a in DockRunningApplications()) if ([[a[@"path"] stringByStandardizingPath] isEqualToString: [t.path stringByStandardizingPath]]) { pid = [a[@"pid"] intValue]; break; }
 		[[NSDistributedNotificationCenter defaultCenter] postNotificationName: @"com.wsbsd.dock.reopen" object: nil userInfo: @{ @"path": t.path, @"pid": @(pid) } deliverImmediately: YES];
 	}
