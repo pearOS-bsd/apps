@@ -133,7 +133,8 @@ static const CGFloat kPad = 10;
 	 * (LeaveApplication and Completed, sent by CoreDragEndDragging to its own port) and writes into it when they arrive.  On a Mac they come within microseconds, while the freed block is still
 	 * the allocator's last free; here the main thread is busy for 40-140 ms first, the block is on a free list by then and libmalloc aborts at the next allocation of that size ("Incorrect checksum
 	 * for freed object", DRAG-AND-DROP.md, round 3).  Keeping the session for a few seconds lets the two messages find a live drag info. */
-	{ id keep = s; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ (void)keep; }); }
+	/* (the block must use `keep`, or the compiler drops the capture and nothing is held; FC_NOHOLD is a test switch: the session is released at once, as AppKit does) */
+	if (!getenv("FC_NOHOLD")) { id keep = s; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ FCDebug(@"drag: session %p released", keep); }); }
 	FCHeapPhase("session ended"); FCDebug(@"drag: session ended, operation %lu", (unsigned long)op); FCHeapWatchStopSoon(8); }
 - (NSDragOperation)draggingSession:(id)s sourceOperationMaskForDraggingContext:(NSDraggingContext)c { return NSDragOperationCopy | NSDragOperationMove; }
 - (NSString *)dropTargetAt:(NSPoint)p { NSInteger i = [self indexAt: p]; if (i >= 0 && FCPathIsFolderLike(entries[i]->path)) return entries[i]->path; return folder; }

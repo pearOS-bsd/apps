@@ -145,7 +145,7 @@ static int FCIsDrag(fc_zone *z, void *p)
 static int FCCatch(fc_zone *z, void *p)
 {
 	if (!FCIsDrag(z, p)) return 0;
-	char b[4000]; int l = snprintf(b, sizeof b, "heapwatch: the drag info %p is freed by:\n", p);
+	char b[4000]; int l = snprintf(b, sizeof b, "heapwatch: the drag info %p (refcon %p, completion %p) is freed by:\n", p, ((void **)p)[0x2a8 / 8], ((void **)p)[0x2a0 / 8]);
 	l += FCStack(b + l, sizeof b - l, __builtin_frame_address(0), __builtin_return_address(0)); write(gRealErr, b, l);
 	if (!gLeak) return 0;
 	gSnap[0] = ((unsigned long *)p)[0]; gSnap[1] = ((unsigned long *)p)[1]; gDrag = (unsigned long)p;
@@ -243,12 +243,12 @@ extern kern_return_t thread_resume(mach_port_t);
 static void *FCSampler(void *arg)
 {
 	while (gSample) {
-		usleep(4000);
+		usleep(15000);
 		if (!gSample) break;
-		unsigned long st[42]; mach_msg_type_number_t c = 42; char b[1500]; int l;
+		unsigned long st[42]; mach_msg_type_number_t c = 42; char b[1800]; int l;
 		if (thread_suspend(gMainThread) != KERN_SUCCESS) continue;
 		if (thread_get_state(gMainThread, 4, (thread_state_t)st, &c) == KERN_SUCCESS) {
-			l = snprintf(b, sizeof b, "SAMPLE\n"); l += FCStack(b + l, 1100, (void **)st[6], (void *)st[16]);
+			l = snprintf(b, sizeof b, "SAMPLE\n"); l += FCStack(b + l, 1400, (void **)st[6], (void *)st[16]);
 			thread_resume(gMainThread); FCTrace("%s", b);
 		} else thread_resume(gMainThread);
 	}
@@ -259,9 +259,9 @@ static CFDataRef FCWrapCB(CFMessagePortRef port, SInt32 msgid, CFDataRef data, v
 	if (msgid == 2) gSample = 0;
 	fc_mpwrap *w = info; char nm[160], hx[200]; long len = FCHex(hx, sizeof hx, data);
 	FCTrace("RECV msg %d port '%s' len %ld data %s", msgid, FCPortName(port, nm, sizeof nm), len, hx);
+	if (msgid == 11 && getenv("FC_DRAGSAMPLE")) { gSample = 1; pthread_t t; pthread_create(&t, NULL, FCSampler, NULL); pthread_detach(t); }
 	CFDataRef r = w->cb(port, msgid, data, w->info);
 	FCTrace("RECV msg %d done", msgid);
-	if (msgid == 11 && getenv("FC_DRAGSAMPLE")) { gSample = 1; pthread_t t; pthread_create(&t, NULL, FCSampler, NULL); pthread_detach(t); }
 	return r;
 }
 static CFMessagePortRef FCCreateAny(int perProcess, CFAllocatorRef alloc, CFStringRef name, CFMessagePortCallBack callout, CFMessagePortContext *ctx, Boolean *shouldFree)
