@@ -26,8 +26,8 @@ extern uint64_t CGEventGetFlags(CGEventRef event);	/* CGEventFlags */
 #define CLS(n) NSClassFromString(@n)
 #define SEL_(n) sel_registerName(n)
 
-enum { W = 640, CAP = 56, PANEL = 467, PITCH = 57, NROWS = 7, PAD = 11 };
-static id gWin, gGlass, gField, gList, gApp, gText;
+enum { W = 640, CAP = 56, PANEL = 467, PITCH = 57, NROWS = 7, PAD = 11, SM = 32 /* margin around the glass for its own shadow */ };
+static id gWin, gGlass, gField, gList, gApp, gText, gPanel;
 static CGFloat gScreenW = 1280, gScreenH = 800;
 static NSMutableArray<NSDictionary *> *gResults;	/* { name, path, kind (app/file), sub } */
 static NSInteger gSel;
@@ -36,7 +36,8 @@ static NSArray<NSDictionary *> *gApps;			/* every application: name, path */
 static CGRect frameFor(BOOL results)
 {
 	CGFloat h = results ? PANEL : CAP, top = floor(gScreenH * 0.14);
-	return CGRectMake(floor((gScreenW - W) / 2), gScreenH - top - h, W, h);	/* AppKit's coordinates: the origin at the bottom left */
+	/* the window is the glass plus a margin on each side: the glass draws its own shadow there, the window has none (a window shadow follows the window's rectangle, not the capsule: a square outline) */
+	return CGRectMake(floor((gScreenW - W) / 2) - SM, gScreenH - top - h - SM, W + 2 * SM, h + 2 * SM);	/* AppKit's coordinates: the origin at the bottom left */
 }
 
 /* the applications LaunchServices knows, in the places it looks (its seeding paths) */
@@ -136,12 +137,13 @@ static void layoutForResults(void)
 	BOOL any = gResults.count > 0;
 	CGRect f = frameFor(any);
 	MSG(void, id, SEL, CGRect, BOOL)(gWin, SEL_("setFrame:display:"), f, YES);
-	MSG(void, id, SEL, CGRect)(gGlass, SEL_("setFrame:"), CGRectMake(0, 0, W, f.size.height));
+	MSG(void, id, SEL, CGRect)(gPanel, SEL_("setFrame:"), CGRectMake(SM, SM, W, f.size.height - 2 * SM));
+	MSG(void, id, SEL, CGRect)(gGlass, SEL_("setFrame:"), CGRectMake(0, 0, W, f.size.height - 2 * SM));
 	MSG(void, id, SEL, CGFloat)(gGlass, SEL_("setCornerRadius:"), any ? 26 : CAP / 2.0);
 	MSG(void, id, SEL, CGRect)(gField, SEL_("setFrame:"), CGRectMake(60, 14, W - 80, 28));	/* the root is flipped: from the top */
 	MSG(void, id, SEL, CGRect)(gText, SEL_("setFrame:"), CGRectMake(58, 12, W - 76, 32));
 	MSG(void, id, SEL, BOOL)(gText, SEL_("setNeedsDisplay:"), YES);
-	MSG(void, id, SEL, CGRect)(gList, SEL_("setFrame:"), CGRectMake(0, CAP, W, f.size.height - CAP));
+	MSG(void, id, SEL, CGRect)(gList, SEL_("setFrame:"), CGRectMake(0, CAP, W, f.size.height - 2 * SM - CAP));
 	MSG(void, id, SEL, BOOL)(gList, SEL_("setHidden:"), !any);
 	MSG(void, id, SEL, BOOL)(gList, SEL_("setNeedsDisplay:"), YES);
 }
@@ -273,13 +275,16 @@ int main(void)
 		gWin = MSG(id, id, SEL, CGRect, unsigned long, unsigned long, BOOL)([KW alloc], SEL_("initWithContentRect:styleMask:backing:defer:"), f, 0, 2, NO);
 		MSG(void, id, SEL, BOOL)(gWin, SEL_("setReleasedWhenClosed:"), NO);
 		MSG(void, id, SEL, BOOL)(gWin, SEL_("setOpaque:"), NO);
-		MSG(void, id, SEL, BOOL)(gWin, SEL_("setHasShadow:"), YES);
+		MSG(void, id, SEL, BOOL)(gWin, SEL_("setHasShadow:"), NO);
 		MSG(void, id, SEL, long)(gWin, SEL_("setLevel:"), 8 /* kCGModalPanelWindowLevel */);
 		MSG(void, id, SEL, unsigned long)(gWin, SEL_("setCollectionBehavior:"), (1 << 0) | (1 << 8));
 		MSG(void, id, SEL, id)(gWin, SEL_("setBackgroundColor:"), MSG(id, Class, SEL)(CLS("NSColor"), SEL_("clearColor")));
-		id root = MSG(id, id, SEL, CGRect)([RV alloc], SEL_("initWithFrame:"), CGRectMake(0, 0, W, CAP));
+		id outer = MSG(id, id, SEL, CGRect)([RV alloc], SEL_("initWithFrame:"), CGRectMake(0, 0, W + 2 * SM, CAP + 2 * SM));
+		MSG(void, id, SEL, BOOL)(outer, SEL_("setWantsLayer:"), YES);
+		MSG(void, id, SEL, id)(gWin, SEL_("setContentView:"), outer);
+		id root = gPanel = MSG(id, id, SEL, CGRect)([RV alloc], SEL_("initWithFrame:"), CGRectMake(SM, SM, W, CAP));
 		MSG(void, id, SEL, BOOL)(root, SEL_("setWantsLayer:"), YES);
-		MSG(void, id, SEL, id)(gWin, SEL_("setContentView:"), root);
+		MSG(void, id, SEL, id)(outer, SEL_("addSubview:"), root);
 		gGlass = MSG(id, id, SEL, CGRect)([CLS("NSGlassEffectView") alloc], SEL_("initWithFrame:"), CGRectMake(0, 0, W, CAP));
 		MSG(void, id, SEL, CGFloat)(gGlass, SEL_("setCornerRadius:"), CAP / 2.0);
 		MSG(void, id, SEL, id)(root, SEL_("addSubview:"), gGlass);
