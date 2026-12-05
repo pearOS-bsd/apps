@@ -339,6 +339,53 @@ s18() { # widgets: Edit Widgets from the desktop menu opens the gallery, add a w
 	nc_stop
 }
 
+# s19: Dark and Light appearance through the REAL Control Center (docs/development/MENUBAR.md, FINDER-PIXEL-DIFF.md 'Menu bar').  The test toggles Dark Mode with the clicks of a user (the menu bar's Control Center item,
+# the Display tile, the Dark Mode switch) and checks that everything follows WITHOUT a restart: the Finder window (same process, same window), a menu, and that the menu bar text is ONE colour on both sides
+# (the application's menus on the left, Wi-Fi / Control Center / clock on the right) chosen by the picture under the bar and not by the appearance (the real Mac: white up to an average luma of 193 under the bar, black from
+# 195, in Light and in Dark: measured on the Mac VM).  Pictures: the default wallpaper (clouds, luma about 108: white text) and a uniform grey of 220 (black text), set through the Finder's test aid "wallpaper".
+S19_LEFT="40 0 380 30"; S19_RIGHT="1060 0 210 30"
+bar_ink() { local _l _r; cur; _l=$(IT ink "$E2E_OUT/cur.png" $S19_LEFT); _r=$(IT ink "$E2E_OUT/cur.png" $S19_RIGHT); echo "bar ink left $_l right $_r ($1)" >> "$E2E_OUT/notes.txt"; BAR_LEFT=$_l; BAR_RIGHT=$_r; }
+aid() { g "printf '$1\\n' > /tmp/finder-do.tmp; chown alex /tmp/finder-do.tmp; mv /tmp/finder-do.tmp /tmp/finder-do"; }      # a line for the Finder's test aid (FCBrowser.m FCTestAid)
+wall() { g "printf 'wallpaper $1\\n' > /tmp/finder-do.tmp; chown alex /tmp/finder-do.tmp; mv /tmp/finder-do.tmp /tmp/finder-do"; W 7; }
+# cc_dark_toggle: the clicks of a user on the Control Center: menu bar item, Display tile (its page has the Dark Mode switch), the switch; Escape closes the panel
+cc_dark_toggle() {
+	V click 1115 15; W 4; V click 1013 364; W 4; cur; has "Dark Mode" "$(IT ocr "$E2E_OUT/cur.png" 960 80 300 40)" || { V click 1013 364; W 4; }
+	shot s19-cc-page; V click 1228 97; W 5; V key Escape; W 2; V click 640 650; W 3
+}
+s19() { # Dark / Light through the Control Center: window, menu, menu bar text colour left = right, picture-driven ink, no restart
+	reset; local pid0; pid0=$(finder_pid)
+	IT grey "$E2E_OUT/s19-grey.png" 220; scp -q $SSHK -P "$E2E_SSHPORT" "$E2E_OUT/s19-grey.png" root@localhost:/tmp/s19-grey.png; g 'chmod 644 /tmp/s19-grey.png'
+	aid "theme light"; W 3; wall ""
+	g "printf '180 64 920 520' > /tmp/finder-frame; chmod 666 /tmp/finder-frame"; open_win /Users/alex/Documents/e2e 1; W 4; V click 640 90; W 2
+	# Light, clouds
+	shot s19-light; bar_ink "light, clouds"
+	ck "Light, clouds: the menu bar text is white on the left" "[ $BAR_LEFT = light ]"; ck "Light, clouds: the menu bar text is white on the right too (same colour as the left)" "[ $BAR_RIGHT = light ]"
+	local cl sl tl; cl=$(IT lum "$E2E_OUT/s19-light.png" 520 330 400 200); sl=$(IT lum "$E2E_OUT/s19-light.png" 195 150 170 150); tl=$(IT lum "$E2E_OUT/s19-light.png" 400 72 400 30)
+	echo "light window: content $cl sidebar $sl toolbar $tl" >> "$E2E_OUT/notes.txt"; ck "Light: the window content is light (luma $cl)" "[ ${cl%.*} -gt 190 ]"
+	V click 126 15; W 3; shot s19-light-menu; local ml; ml=$(IT lum "$E2E_OUT/s19-light-menu.png" 112 40 200 150); echo "light File menu luma $ml" >> "$E2E_OUT/notes.txt"; ck "Light: the File menu is a light menu (luma $ml)" "[ ${ml%.*} -gt 150 ]"; V key Escape; W 2
+	local dl0; dl0=$(IT lum "$E2E_OUT/s19-light.png" 96 735 60 50)
+	# toggle to Dark by the Control Center UI
+	cc_dark_toggle; shot s19-dark; bar_ink "dark, clouds"
+	ck "Dark, clouds: the menu bar text is white on the left" "[ $BAR_LEFT = light ]"; ck "Dark, clouds: the menu bar text is white on the right" "[ $BAR_RIGHT = light ]"
+	local cd sd td; cd=$(IT lum "$E2E_OUT/s19-dark.png" 520 330 400 200); sd=$(IT lum "$E2E_OUT/s19-dark.png" 195 150 170 150); td=$(IT lum "$E2E_OUT/s19-dark.png" 400 72 400 30)
+	echo "dark window: content $cd sidebar $sd toolbar $td" >> "$E2E_OUT/notes.txt"
+	ck "Dark: the window content became dark without a restart (luma $cl -> $cd)" "[ ${cd%.*} -lt 100 ]"
+	ck "Dark: the sidebar changed (luma $sl -> $sd)" "[ $(( ${sl%.*} - ${sd%.*} )) -gt 25 ]"; ck "Dark: the toolbar changed (luma $tl -> $td)" "[ $(( ${tl%.*} - ${td%.*} )) -gt 15 ]"
+	ck "the Finder is the same process (no restart for the appearance)" "[ $(finder_pid) = $pid0 ]"
+	V click 126 15; W 3; shot s19-dark-menu; ml=$(IT lum "$E2E_OUT/s19-dark-menu.png" 112 40 200 150); echo "dark File menu luma $ml" >> "$E2E_OUT/notes.txt"; ck "Dark: the File menu is a dark menu (luma $ml)" "[ ${ml%.*} -lt 110 ]"; V key Escape; W 2
+	local dd; dd=$(IT lum "$E2E_OUT/s19-dark.png" 96 735 60 50); echo "dock tile region luma light $dl0 dark $dd" >> "$E2E_OUT/notes.txt"; ck "the Dock is still drawn after the switch (its tiles keep their luma: $dl0 / $dd)" "[ $(( ${dl0%.*} - ${dd%.*} )) -lt 25 ] && [ $(( ${dd%.*} - ${dl0%.*} )) -lt 25 ]"
+	# a bright picture in Dark: black text on both sides (the picture decides, not the appearance)
+	wall /tmp/s19-grey.png; shot s19-dark-grey220; bar_ink "dark, grey 220"
+	ck "Dark, bright picture: the menu bar text is black on the left" "[ $BAR_LEFT = dark ]"; ck "Dark, bright picture: the menu bar text is black on the right" "[ $BAR_RIGHT = dark ]"
+	# and back to Light by the Control Center: still black on the bright picture (same as the Mac in Light), white again over the clouds
+	cc_dark_toggle; shot s19-light-grey220; bar_ink "light, grey 220"
+	ck "Light, bright picture: the menu bar text is black on the left" "[ $BAR_LEFT = dark ]"; ck "Light, bright picture: the menu bar text is black on the right" "[ $BAR_RIGHT = dark ]"
+	local c3; c3=$(IT lum "$E2E_OUT/s19-light-grey220.png" 520 330 400 200); ck "Light again: the window content is light (luma $c3)" "[ ${c3%.*} -gt 190 ]"
+	wall ""; shot s19-light-clouds; bar_ink "light, clouds again"
+	ck "Light, clouds again: white text on both sides" "[ $BAR_LEFT = light ] && [ $BAR_RIGHT = light ]"
+	close_all; aid "theme light"; W 2
+}
+
 # s20: Quick Look (docs/development/QUICKLOOK.md).  Space opens Apple's QLPreviewPanel on the selected item of the desktop or of a window, Space (or Esc) closes it; the panel's title names the item and its body
 # shows the text of a file (OCR) or, for what the system cannot preview yet (a folder, a picture: they need QuickLookUIService, see the document), the name, kind and size; the arrow keys change the item (the
 # Finder moves its selection); Cmd-Y does what Space does.  The panel is not centred (a small one opens low on the left, a text one high), so the OCR box is the whole area left of the desktop's icons.

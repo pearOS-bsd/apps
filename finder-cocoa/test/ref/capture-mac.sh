@@ -56,6 +56,8 @@ end tell" >/dev/null; sleep 4
 
 main() {
 	OUT=${1:-$HOME/.pear/finder-reference}; TAG=${2:-real}; mkdir -p "$OUT"
+	# APPEARANCE=light|dark (default dark): the system appearance of the scene (System Events; the Mac's own live switch)
+	osa "tell application \"System Events\" to tell appearance preferences to set dark mode to $([ "${APPEARANCE:-dark}" = dark ] && echo true || echo false)" >/dev/null; sleep 3
 	setup
 	shot 01 desktop
 	for v in icon list column flow; do
@@ -66,6 +68,11 @@ main() {
 	# menus: click the title in the menu bar (x of the titles: File 126, Edit 170, View 217, Go 260 at 1280x800), screenshot, Escape
 	n=03; for t in "File 126" "Edit 170" "View 217" "Go 260"; do set -- $t
 		cg click $2 14; sleep 2; shot $n menu-$(echo $1 | tr A-Z a-z); cg key esc; sleep 1; done
+	# the Apple menu, the Control Center panel and Spotlight
+	if [ "$TAG" = real ]; then osa 'tell application "Finder" to close every window' >/dev/null; else cg key cmd+alt+w; fi; sleep 1
+	cg click 20 14; sleep 2; shot 07 menu-apple; cg key esc; sleep 1
+	cg click 1115 14; sleep 4; shot 08 controlcenter; cg key esc; sleep 2; cg click 640 600; sleep 1
+	cg key cmd+space; sleep 4; shot 09 spotlight; cg key esc; sleep 2
 	# context menu on the desktop (empty spot), no window
 	if [ "$TAG" = real ]; then osa 'tell application "Finder" to close every window' >/dev/null; else cg key cmd+alt+w; fi; sleep 1
 	cg rclick 640 300; sleep 2; shot 04 desktop-contextmenu; cg key esc; sleep 1

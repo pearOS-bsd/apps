@@ -7,6 +7,9 @@
   count IMG R G B TOL [X Y W H]  number of pixels within TOL of the colour
   bbox IMG R G B TOL [X Y W H]   bounding box "x0 y0 x1 y1" of those pixels, or "none"
   mean IMG X Y W H             mean "R G B" of the region
+  ink IMG X Y W H              "light" or "dark": the colour of the text in the region (menu bar: white or black text over the picture), by whichever extreme lies farther from the median
+  lum IMG X Y W H              mean luma (0..255) of the region
+  grey OUT V [W H]             writes a uniform grey picture (the menu bar scenes set it as the desktop picture)
 """
 import subprocess, sys, tempfile, os
 import numpy as np
@@ -56,6 +59,13 @@ def main(v):
             print("none" if not len(xs) else "%d %d %d %d" % (xs.min() + ox, ys.min() + oy, xs.max() + ox, ys.max() + oy))
     elif c == "mean":
         a, _ = region(load(v[1]), ints(v[2:6])); print(*[int(t) for t in a.reshape(-1, 3).mean(axis=0)])
+    elif c == "ink":
+        a, _ = region(load(v[1]), ints(v[2:6])); l = a.mean(axis=2).ravel(); med = np.median(l)
+        print("light" if np.percentile(l, 99.5) - med > med - np.percentile(l, 0.5) else "dark")
+    elif c == "lum":
+        a, _ = region(load(v[1]), ints(v[2:6])); print("%.1f" % a.mean(axis=2).mean())
+    elif c == "grey":
+        w, h = (int(v[3]), int(v[4])) if len(v) > 4 else (1280, 800); Image.new("RGB", (w, h), (int(v[2]),) * 3).save(v[1])
     else: raise SystemExit("unknown " + c)
 
 if __name__ == "__main__": main(sys.argv[1:])

@@ -51,7 +51,8 @@ fi
 open_win /Users/alex 0; W 3
 g "printf 'pref com.apple.WindowManager StandardHideWidgets bool 1\npref com.apple.WindowManager StageManagerHideWidgets bool 1\npref com.apple.finder ShowStatusBar bool 0\npref com.apple.finder ShowPathbar bool 0\npref -g AppleICUForce24HourTime bool 1\npref -g com.apple.SwiftUI.IgnoreSolariumLinkedOnCheck bool 0\n' > /tmp/finder-do.tmp; chown alex /tmp/finder-do.tmp; mv /tmp/finder-do.tmp /tmp/finder-do"; W 5
 g 'strings /Users/alex/Library/Preferences/.GlobalPreferences.plist; mount | grep nullfs | tail -2; md5 -q /usr/libexec/pearos/NotificationCenter.app/Contents/MacOS/NotificationCenter' > "$OUT/.pear-work/prefs.txt" 2>&1
-open_win /Users/alex 0; W 4; aid "theme dark"; W 3; aid dark; W 5; V key cmd+alt+w; W 2
+AP=${APPEARANCE:-dark}      # APPEARANCE=light|dark: the system appearance of the scene (the Mac side: capture-mac.sh APPEARANCE=...)
+open_win /Users/alex 0; W 4; aid "theme $AP"; W 3; [ "$AP" = dark ] && aid dark; W 5; V key cmd+alt+w; W 2
 g 'touch /tmp/finder-debug; chmod 666 /tmp/finder-debug'
 fixture
 # the guest's report copier (rc.d/macdesktop, every 5 s for 10 minutes after a start of that script, also one started by other work) puts "GPU report.txt" ... on the Desktop: clear them until none comes back
@@ -74,6 +75,10 @@ for v in "icon 0 670 165" "list 1 600 228" "column 2 500 228" "flow 3 633 573"; 
 n=03; for t in "file 126" "edit 170" "view 217" "go 260"; do set -- $t; want $n-menu-$1 || continue
 	V click "$2" 14; W 2; cap $n menu-$1; V key Escape; W 1; done
 V key cmd+alt+w; W 1
+# the Apple menu, the Control Center panel and Spotlight (same clicks as capture-mac.sh)
+if want 07-menu-apple; then V click 20 14; W 2; cap 07 menu-apple; V key Escape; W 1; fi
+if want 08-controlcenter; then V click 1115 14; W 4; cap 08 controlcenter; V key Escape; W 2; V click 640 600; W 1; fi
+if want 09-spotlight; then V key cmd+space; W 4; cap 09 spotlight; V key Escape; W 2; fi
 if want 04-desktop-contextmenu; then V rclick 640 300; W 2; cap 04 desktop-contextmenu; V key Escape; W 1; fi
 if want 05-getinfo; then open_view 0; aid "info Beta document.txt"; W 6; aid closewin; W 4; cap 05 getinfo; V key cmd+alt+w; fi
 scp -q $SSHK -P "$E2E_SSHPORT" root@localhost:/tmp/Finder.log "$OUT/.pear-work/Finder.log" 2>/dev/null
