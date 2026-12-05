@@ -400,6 +400,28 @@ s19() { # Dark / Light through the Control Center: window, menu, menu bar text c
 	close_all; W 2
 }
 
+# s21: popup menus keep opening (docs/development/MENUS.md 14).  Root cause of "the File menu and the desktop context menu stop opening: the title highlights, no menu window": CoreUI raised
+# "Incompatible glyph printer ... Point counts: Ultralight=133, Regular=120, Black=120" (our own CoreGlyphs.car had other point counts in the weights of a symbol) inside AppKit's menu tracking,
+# which gives the menu up.  The scenario opens File, closes it, opens it again, opens the desktop context menu, five rounds in a row, then switches Light -> Dark through the Control Center and does it
+# again, and back.  A menu counts as open when its first row is read by OCR.
+s21_round() { # LABEL ROUNDS: File menu, Escape, File menu, Escape, desktop context menu, Escape
+	local _l=$1 _i
+	for _i in $(seq 1 $2); do
+		V click $M_FILE 15; W 3; ckx "$_l round $_i: the File menu opens" try 3 "W 3" "OCRHAS 'New Finder' 100 36 240 36"; V key Escape; W 2
+		V click $M_FILE 15; W 3; ckx "$_l round $_i: the File menu opens a second time" try 3 "W 3" "OCRHAS 'New Finder' 100 36 240 36"; shot s21-$_l-file-$_i; V key Escape; W 2
+		V rclick 600 450; W 3; ckx "$_l round $_i: the desktop context menu opens" try 3 "W 3" "OCRHAS 'Get Info' 560 430 400 360"; shot s21-$_l-ctx-$_i; V key Escape; W 2
+	done
+}
+s21() {
+	reset
+	g "grep -c 'Exception raised in menu tracking' /tmp/Finder.log" > "$E2E_OUT/s21-exc0.txt" 2>/dev/null
+	wall ""
+	s21_round light 5
+	cc_dark_toggle; shot s21-dark; s21_round dark 3
+	cc_dark_toggle; shot s21-light-again; s21_round light-again 2
+	close_all; W 2
+}
+
 # s20: Quick Look (docs/development/QUICKLOOK.md).  Space opens Apple's QLPreviewPanel on the selected item of the desktop or of a window, Space (or Esc) closes it; the panel's title names the item and its body
 # shows the text of a file (OCR) or, for what the system cannot preview yet (a folder, a picture: they need QuickLookUIService, see the document), the name, kind and size; the arrow keys change the item (the
 # Finder moves its selection); Cmd-Y does what Space does.  The panel is not centred (a small one opens low on the left, a text one high), so the OCR box is the whole area left of the desktop's icons.
