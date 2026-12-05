@@ -52,7 +52,9 @@ def main(v):
         m = mask_color(a, ints(v[2:5]), int(v[5]))
         ig = os.environ.get("IT_IGNORE")      # "X Y W H": pixels of that screen rectangle do not count (the window of another application: Preview's red close button is not a Finder window's)
         if ig:
-            x, y, w, h = [int(t) for t in ig.split()]; yy, xx = np.mgrid[0:m.shape[0], 0:m.shape[1]]; m = m & ~((xx + ox >= x) & (xx + ox < x + w) & (yy + oy >= y) & (yy + oy < y + h))
+            yy, xx = np.mgrid[0:m.shape[0], 0:m.shape[1]]
+            for rect in ig.split(";"):        # several rectangles: "X Y W H;X Y W H"
+                x, y, w, h = [int(t) for t in rect.split()]; m = m & ~((xx + ox >= x) & (xx + ox < x + w) & (yy + oy >= y) & (yy + oy < y + h))
         if c == "count": print(int(m.sum()))
         else:
             ys, xs = np.nonzero(m)
