@@ -2,9 +2,19 @@
 #import <ImageIO/ImageIO.h>
 #include <pwd.h>
 #include <unistd.h>
-/* A coarse grid of the picture's colours, 64 cells wide, for the programs that colour themselves by what is behind them (the Control Center colours the text of the menu bar by the rows under the bar: rule
- * of AppKit/back-wsd WsdBarWantsLightText).  ~/Library/Caches/com.wsbsd.wallpaper/grid.plist: w, h, rgb (3 bytes a cell), a binary plist; written where the program's home is and where the account's is
- * (the Mach launchd gives its jobs HOME=/).  The GNUstep Finder wrote it before the Dock drew the wallpaper. */
+/* A coarse grid of the picture's colours, 64 cells wide, for the programs that colour themselves by what is behind them (the Control Center colours the text of the menu bar by the picture
+ * under the bar: the rule of the real menu bar, SkyLight/server/sls_menubar.c wants_light_ink: average luma of the 30 rows under the bar < 194 = light text; measured on the Mac VM, the
+ * same in the Light and the Dark appearance, docs/development/MENUBAR.md).  ~/Library/Caches/com.wsbsd.wallpaper/grid.plist: w, h, rgb (3 bytes a cell), barluma (that average, taken the
+ * way the window server takes it), a binary plist.  Where the account's home is NOT known by the program: the Mach launchd gives its jobs HOME=/ and libinfo says /var/empty (lsd-stub od_home),
+ * so the file is written to every candidate (HOME, the passwd entry, /Users/<user name>) and apps/controlcenter-cocoa/CCStatusBar.m reads them in the same order (2026-12-05: before, the
+ * only candidates were / and /var/empty, both unwritable for the account: no grid.plist ever existed and the status items fell back to the appearance). */
+static NSArray<NSString *> *WallpaperGridHomes(void)
+{
+	NSMutableArray *homes = [NSMutableArray array]; struct passwd *pw = getpwuid(getuid());
+	NSString *user = NSUserName(); if (pw && pw->pw_name && !user.length) user = @(pw->pw_name);
+	for (NSString *h in @[ NSHomeDirectory() ?: @"", (pw && pw->pw_dir) ? @(pw->pw_dir) : @"", user.length ? [@"/Users" stringByAppendingPathComponent: user] : @"" ]) if (h.length > 1 && ![h isEqualToString: @"/var/empty"] && ![homes containsObject: h]) [homes addObject: h];
+	return homes;
+}
 static void WriteWallpaperGrid(CGContextRef cg, size_t w, size_t h)
 {
 	const uint8_t *px = CGBitmapContextGetData(cg); size_t bpr = CGBitmapContextGetBytesPerRow(cg); if (!px || w < 2 || h < 2) return;
@@ -14,9 +24,13 @@ static void WriteWallpaperGrid(CGContextRef cg, size_t w, size_t h)
 		for (int sy = 0; sy < 4; sy++) for (int sx = 0; sx < 4; sx++) { size_t x = (size_t)((gx + (sx + 0.5) / 4) / gw * w), y = (size_t)((gy + (sy + 0.5) / 4) / gh * h); if (x >= w) x = w - 1; if (y >= h) y = h - 1; const uint8_t *p = px + y * bpr + x * 4; sum[0] += p[2]; sum[1] += p[1]; sum[2] += p[0]; n++; }
 		for (int k = 0; k < 3; k++) o[(gy * gw + gx) * 3 + k] = (uint8_t)(sum[k] / n + 0.5);
 	}
-	NSData *data = [NSPropertyListSerialization dataWithPropertyList: @{ @"w": @(gw), @"h": @(gh), @"rgb": rgb } format: NSPropertyListBinaryFormat_v1_0 options: 0 error: NULL]; if (!data) return;
-	struct passwd *pw = getpwuid(getuid()); NSMutableSet *homes = [NSMutableSet setWithObject: NSHomeDirectory()]; if (pw && pw->pw_dir) [homes addObject: @(pw->pw_dir)];
-	for (NSString *home in homes) { NSString *dir = [home stringByAppendingPathComponent: @"Library/Caches/com.wsbsd.wallpaper"]; [[NSFileManager defaultManager] createDirectoryAtPath: dir withIntermediateDirectories: YES attributes: nil error: NULL]; [data writeToFile: [dir stringByAppendingPathComponent: @"grid.plist"] atomically: YES]; }
+	/* the average the window server takes for the ink of the menu bar (sls_menubar.c wants_light_ink: rows 0..29 every 2nd, columns every 4th, luma 0.2126 R + 0.7152 G + 0.0722 B) */
+	double lsum = 0; long lcnt = 0; for (size_t y = 0; y < 30 && y < h; y += 2) for (size_t x = 0; x < w; x += 4) { const uint8_t *p = px + y * bpr + x * 4; lsum += 0.0722 * p[0] + 0.7152 * p[1] + 0.2126 * p[2]; lcnt++; }
+	/* CFPropertyListCreateData, not NSPropertyListSerialization with NSPropertyListBinaryFormat_v1_0: the open Foundation headers this program is built against number that enum differently (1,
+	 * Apple's value is 200), so the call answered nil with no error and no grid.plist was ever written (measured 2026-12-05 on the GPU VM: {a:1} in binary and XML both nil, the same
+	 * dictionary through CFPropertyListCreateData 7747 bytes; CCBento.m and NCModel.m work around the same thing) */
+	NSData *data = CFBridgingRelease(CFPropertyListCreateData(NULL, (__bridge CFTypeRef)@{ @"w": @(gw), @"h": @(gh), @"rgb": rgb, @"barluma": @(lcnt ? lsum / lcnt : -1) }, kCFPropertyListBinaryFormat_v1_0, 0, NULL)); if (!data) return;
+	for (NSString *home in WallpaperGridHomes()) { NSString *dir = [home stringByAppendingPathComponent: @"Library/Caches/com.wsbsd.wallpaper"]; [[NSFileManager defaultManager] createDirectoryAtPath: dir withIntermediateDirectories: YES attributes: nil error: NULL]; [data writeToFile: [dir stringByAppendingPathComponent: @"grid.plist"] atomically: YES]; }
 }
 /* the picture to show: the one chosen in the Finder (Change Desktop Background…: the preference DesktopPicture of com.apple.finder, a path), the store of the Mac's wallpaper agent, else the defaults of pearOS */
 static CGImageRef PictureToShow(void)
