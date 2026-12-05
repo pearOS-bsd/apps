@@ -349,19 +349,26 @@ aid() { g "printf '$1\\n' > /tmp/finder-do.tmp; chown alex /tmp/finder-do.tmp; m
 wall() { g "printf 'wallpaper $1\\n' > /tmp/finder-do.tmp; chown alex /tmp/finder-do.tmp; mv /tmp/finder-do.tmp /tmp/finder-do"; W 7; }
 # cc_dark_toggle: the clicks of a user on the Control Center: menu bar item, Display tile (its page has the Dark Mode switch), the switch; Escape closes the panel
 cc_dark_toggle() {
-	local _t
+	local _t _k _l0 _l1; cur; _l0=$(IT lum "$E2E_OUT/cur.png" 520 330 400 200 | cut -d. -f1)
 	for _t in 1 2 3; do
 		V click 1115 15; W 5; V click 1013 364; W 5; cur
 		has "Dark Mode" "$(IT ocr "$E2E_OUT/cur.png" 960 80 300 40)" && break
 		V key Escape; W 3; V click 640 650; W 3       # the panel (or its Display page) did not come: close it and try again
 	done
-	shot s19-cc-page; V click 1228 97; W 6; V key Escape; W 2; V click 640 650; W 3
+	shot s19-cc-page
+	for _k in 1 2 3; do       # the switch is clicked until the window under the panel changes colour (a click on a page that is still sliding in is lost)
+		V click 1228 97; W 6; cur; _l1=$(IT lum "$E2E_OUT/cur.png" 520 330 400 200 | cut -d. -f1)
+		[ $(( _l1 > _l0 ? _l1 - _l0 : _l0 - _l1 )) -gt 40 ] && break
+	done
+	V key Escape; W 2; V click 640 650; W 3
 }
 s19() { # Dark / Light through the Control Center: window, menu, menu bar text colour left = right, picture-driven ink, no restart
 	reset; local pid0; pid0=$(finder_pid)
 	IT grey "$E2E_OUT/s19-grey.png" 220; scp -q $SSHK -P "$E2E_SSHPORT" "$E2E_OUT/s19-grey.png" root@localhost:/tmp/s19-grey.png; g 'chmod 644 /tmp/s19-grey.png'
-	aid "theme light"; W 3; wall ""
+	wall ""
 	g "printf '180 64 920 520' > /tmp/finder-frame; chmod 666 /tmp/finder-frame"; open_win /Users/alex/Documents/e2e 1; W 4; V click 640 90; W 2
+	# the start must be Light: whatever an earlier run left (the Finder aid "theme" only moves the window server's theme, not the preference AppKit follows), a dark window is switched by the Control Center itself
+	cur; [ "$(IT lum "$E2E_OUT/cur.png" 520 330 400 200 | cut -d. -f1)" -lt 100 ] && { cc_dark_toggle; V click 640 90; W 2; }
 	# Light, clouds
 	shot s19-light; bar_ink "light, clouds"
 	ck "Light, clouds: the menu bar text is white on the left" "[ $BAR_LEFT = light ]"; ck "Light, clouds: the menu bar text is white on the right too (same colour as the left)" "[ $BAR_RIGHT = light ]"
@@ -390,7 +397,7 @@ s19() { # Dark / Light through the Control Center: window, menu, menu bar text c
 	local c3; c3=$(IT lum "$E2E_OUT/s19-light-grey220.png" 520 330 400 200); ck "Light again: the window content is light (luma $c3)" "[ ${c3%.*} -gt 190 ]"
 	wall ""; shot s19-light-clouds; bar_ink "light, clouds again"
 	ck "Light, clouds again: white text on both sides" "[ $BAR_LEFT = light ] && [ $BAR_RIGHT = light ]"
-	close_all; aid "theme light"; W 2
+	close_all; W 2
 }
 
 # s20: Quick Look (docs/development/QUICKLOOK.md).  Space opens Apple's QLPreviewPanel on the selected item of the desktop or of a window, Space (or Esc) closes it; the panel's title names the item and its body
