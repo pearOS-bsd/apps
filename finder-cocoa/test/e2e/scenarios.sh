@@ -349,15 +349,18 @@ aid() { g "printf '$1\\n' > /tmp/finder-do.tmp; chown alex /tmp/finder-do.tmp; m
 wall() { g "printf 'wallpaper $1\\n' > /tmp/finder-do.tmp; chown alex /tmp/finder-do.tmp; mv /tmp/finder-do.tmp /tmp/finder-do"; W 7; }
 # cc_dark_toggle: the clicks of a user on the Control Center: menu bar item, Display tile (its page has the Dark Mode switch), the switch; Escape closes the panel
 cc_dark_toggle() {
-	local _t _k _l0 _l1; cur; _l0=$(IT lum "$E2E_OUT/cur.png" 520 330 400 200 | cut -d. -f1)
-	for _t in 1 2 3; do
+	# The page is there when OCR reads "Dark Mode" or when the panel area of the screen differs from the picture taken before (share of changed pixels > 0.1): OCR alone failed over a bright picture
+	# (white text on the light glass of a Dark panel over grey 220: 2026-12-05, s19 "Light again": the three attempts all looked failed, the panel was closed again and the switch clicked into the air).
+	local _t _k _l0 _l1 _d; cur; cp "$E2E_OUT/cur.png" "$E2E_OUT/cc-before.png"; _l0=$(IT lum "$E2E_OUT/cur.png" 520 330 400 200 | cut -d. -f1)
+	for _t in 1 2 3 4; do
 		V click 1115 15; W 5; V click 1013 364; W 5; cur
-		has "Dark Mode" "$(IT ocr "$E2E_OUT/cur.png" 960 80 300 40)" && break
+		_d=$(IT diff "$E2E_OUT/cc-before.png" "$E2E_OUT/cur.png" 960 40 320 480); echo "cc_dark_toggle: attempt $_t: panel area changed share $_d" >> "$E2E_OUT/notes.txt"
+		if has "Dark Mode" "$(IT ocr "$E2E_OUT/cur.png" 960 80 300 40)" || [ "$(python3 -c "print(1 if float('$_d') > 0.1 else 0)")" = 1 ]; then cp "$E2E_OUT/cur.png" "$E2E_OUT/s19-cc-page.png"; break; fi
 		V key Escape; W 3; V click 640 650; W 3       # the panel (or its Display page) did not come: close it and try again
 	done
-	shot s19-cc-page
 	for _k in 1 2 3; do       # the switch is clicked until the window under the panel changes colour (a click on a page that is still sliding in is lost)
 		V click 1228 97; W 6; cur; _l1=$(IT lum "$E2E_OUT/cur.png" 520 330 400 200 | cut -d. -f1)
+		echo "cc_dark_toggle: switch click $_k: window luma $_l0 -> $_l1" >> "$E2E_OUT/notes.txt"
 		[ $(( _l1 > _l0 ? _l1 - _l0 : _l0 - _l1 )) -gt 40 ] && break
 	done
 	V key Escape; W 2; V click 640 650; W 3
