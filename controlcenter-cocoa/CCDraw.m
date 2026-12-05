@@ -22,7 +22,17 @@ static BOOL darkThemeNow(void)
 }
 void CCSetDarkTheme(BOOL dark)
 {
-	static void (*set)(int); if (!set && skylight()) set = dlsym(skylight(), "SLSSetAppearanceThemeLegacy"); if (set) { set(dark ? 1 : 0); return; }
+	static void (*set)(int); if (!set && skylight()) set = dlsym(skylight(), "SLSSetAppearanceThemeLegacy");
+	if (set) {
+		set(dark ? 1 : 0);
+		/* What the Mac does on top (the window server keeps the global preference in step: observed on the Mac VM: theme 1 -> "Dark", 0 -> the key removed; sls_session.c SetAppearanceTheme): the preference AppleInterfaceStyle
+		 * and the distributed notification AppleInterfaceThemeChangedNotification, which AppKit of every application listens to to change its effective appearance.  Without them only the window server's theme changed (menus, bar,
+		 * widgets) and the windows of the applications stayed light (measured 2026-12-05, e2e s19: Finder window luma 249.8 before and after the switch). */
+		CFPreferencesSetValue(CFSTR("AppleInterfaceStyle"), dark ? CFSTR("Dark") : NULL, kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost);
+		CFPreferencesSynchronize(kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost);
+		[[NSDistributedNotificationCenter defaultCenter] postNotificationName: @"AppleInterfaceThemeChangedNotification" object: nil userInfo: nil deliverImmediately: YES];
+		return;
+	}
 	NSMutableDictionary *p = [[NSDictionary dictionaryWithContentsOfFile: globalPrefs()] mutableCopy] ?: [NSMutableDictionary dictionary]; p[@"AppleInterfaceStyle"] = dark ? @"Dark" : @"Light";
 	[[NSFileManager defaultManager] createDirectoryAtPath: [globalPrefs() stringByDeletingLastPathComponent] withIntermediateDirectories: YES attributes: nil error: NULL]; [p writeToFile: globalPrefs() atomically: YES];
 }

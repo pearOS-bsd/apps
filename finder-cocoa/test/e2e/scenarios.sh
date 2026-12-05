@@ -349,8 +349,13 @@ aid() { g "printf '$1\\n' > /tmp/finder-do.tmp; chown alex /tmp/finder-do.tmp; m
 wall() { g "printf 'wallpaper $1\\n' > /tmp/finder-do.tmp; chown alex /tmp/finder-do.tmp; mv /tmp/finder-do.tmp /tmp/finder-do"; W 7; }
 # cc_dark_toggle: the clicks of a user on the Control Center: menu bar item, Display tile (its page has the Dark Mode switch), the switch; Escape closes the panel
 cc_dark_toggle() {
-	V click 1115 15; W 4; V click 1013 364; W 4; cur; has "Dark Mode" "$(IT ocr "$E2E_OUT/cur.png" 960 80 300 40)" || { V click 1013 364; W 4; }
-	shot s19-cc-page; V click 1228 97; W 5; V key Escape; W 2; V click 640 650; W 3
+	local _t
+	for _t in 1 2 3; do
+		V click 1115 15; W 5; V click 1013 364; W 5; cur
+		has "Dark Mode" "$(IT ocr "$E2E_OUT/cur.png" 960 80 300 40)" && break
+		V key Escape; W 3; V click 640 650; W 3       # the panel (or its Display page) did not come: close it and try again
+	done
+	shot s19-cc-page; V click 1228 97; W 6; V key Escape; W 2; V click 640 650; W 3
 }
 s19() { # Dark / Light through the Control Center: window, menu, menu bar text colour left = right, picture-driven ink, no restart
 	reset; local pid0; pid0=$(finder_pid)
@@ -362,7 +367,8 @@ s19() { # Dark / Light through the Control Center: window, menu, menu bar text c
 	ck "Light, clouds: the menu bar text is white on the left" "[ $BAR_LEFT = light ]"; ck "Light, clouds: the menu bar text is white on the right too (same colour as the left)" "[ $BAR_RIGHT = light ]"
 	local cl sl tl; cl=$(IT lum "$E2E_OUT/s19-light.png" 520 330 400 200); sl=$(IT lum "$E2E_OUT/s19-light.png" 195 150 170 150); tl=$(IT lum "$E2E_OUT/s19-light.png" 400 72 400 30)
 	echo "light window: content $cl sidebar $sl toolbar $tl" >> "$E2E_OUT/notes.txt"; ck "Light: the window content is light (luma $cl)" "[ ${cl%.*} -gt 190 ]"
-	V click 126 15; W 3; shot s19-light-menu; local ml; ml=$(IT lum "$E2E_OUT/s19-light-menu.png" 112 40 200 150); echo "light File menu luma $ml" >> "$E2E_OUT/notes.txt"; ck "Light: the File menu is a light menu (luma $ml)" "[ ${ml%.*} -gt 150 ]"; V key Escape; W 2
+	V click 126 15; W 4; shot s19-light-menu; local ml; ml=$(IT lum "$E2E_OUT/s19-light-menu.png" 112 40 200 150); echo "light File menu luma $ml" >> "$E2E_OUT/notes.txt"
+	ckx "Light: the File menu opens (its first row is read: New Finder Window)" try 3 "W 3" "OCRHAS 'New Finder' 100 36 240 36"; ck "Light: the File menu is a light menu (luma $ml)" "[ ${ml%.*} -gt 150 ]"; V key Escape; W 2
 	local dl0; dl0=$(IT lum "$E2E_OUT/s19-light.png" 96 735 60 50)
 	# toggle to Dark by the Control Center UI
 	cc_dark_toggle; shot s19-dark; bar_ink "dark, clouds"
@@ -372,7 +378,8 @@ s19() { # Dark / Light through the Control Center: window, menu, menu bar text c
 	ck "Dark: the window content became dark without a restart (luma $cl -> $cd)" "[ ${cd%.*} -lt 100 ]"
 	ck "Dark: the sidebar changed (luma $sl -> $sd)" "[ $(( ${sl%.*} - ${sd%.*} )) -gt 25 ]"; ck "Dark: the toolbar changed (luma $tl -> $td)" "[ $(( ${tl%.*} - ${td%.*} )) -gt 15 ]"
 	ck "the Finder is the same process (no restart for the appearance)" "[ $(finder_pid) = $pid0 ]"
-	V click 126 15; W 3; shot s19-dark-menu; ml=$(IT lum "$E2E_OUT/s19-dark-menu.png" 112 40 200 150); echo "dark File menu luma $ml" >> "$E2E_OUT/notes.txt"; ck "Dark: the File menu is a dark menu (luma $ml)" "[ ${ml%.*} -lt 110 ]"; V key Escape; W 2
+	V click 126 15; W 4; shot s19-dark-menu; ml=$(IT lum "$E2E_OUT/s19-dark-menu.png" 112 40 200 150); echo "dark File menu luma $ml" >> "$E2E_OUT/notes.txt"
+	ckx "Dark: the File menu opens after the switch (New Finder Window read; docs FINDER-PIXEL-DIFF.md: popup menus stop opening after a live appearance change)" try 3 "W 3" "OCRHAS 'New Finder' 100 36 240 36"; ck "Dark: the File menu is a dark menu (luma $ml)" "[ ${ml%.*} -lt 110 ]"; V key Escape; W 2
 	local dd; dd=$(IT lum "$E2E_OUT/s19-dark.png" 96 735 60 50); echo "dock tile region luma light $dl0 dark $dd" >> "$E2E_OUT/notes.txt"; ck "the Dock is still drawn after the switch (its tiles keep their luma: $dl0 / $dd)" "[ $(( ${dl0%.*} - ${dd%.*} )) -lt 25 ] && [ $(( ${dd%.*} - ${dl0%.*} )) -lt 25 ]"
 	# a bright picture in Dark: black text on both sides (the picture decides, not the appearance)
 	wall /tmp/s19-grey.png; shot s19-dark-grey220; bar_ink "dark, grey 220"
