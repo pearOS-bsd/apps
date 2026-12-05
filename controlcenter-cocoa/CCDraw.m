@@ -31,6 +31,8 @@ void CCSetDarkTheme(BOOL dark)
 		CFPreferencesSetValue(CFSTR("AppleInterfaceStyle"), dark ? CFSTR("Dark") : NULL, kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost);
 		CFPreferencesSynchronize(kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost);
 		[[NSDistributedNotificationCenter defaultCenter] postNotificationName: @"AppleInterfaceThemeChangedNotification" object: nil userInfo: nil deliverImmediately: YES];
+		/* once more after a moment: the preference travels through cfprefsd, an application that reads it at the first notification can still see the old value (the Finder window stayed light in one of three e2e runs) */
+		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [[NSDistributedNotificationCenter defaultCenter] postNotificationName: @"AppleInterfaceThemeChangedNotification" object: nil userInfo: nil deliverImmediately: YES]; });
 		return;
 	}
 	NSMutableDictionary *p = [[NSDictionary dictionaryWithContentsOfFile: globalPrefs()] mutableCopy] ?: [NSMutableDictionary dictionary]; p[@"AppleInterfaceStyle"] = dark ? @"Dark" : @"Light";
