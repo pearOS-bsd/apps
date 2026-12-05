@@ -13,6 +13,7 @@
 #import "CCControls.h"
 #import "CCPlatform.h"
 #include <unistd.h>
+#include <pwd.h>
 
 /* The menu-bar items of the real ControlCenter (macOS 26.7.2, Mac VM 1280 x 800, read with layer-dump + sbdump in the real process and fitted pixel by pixel against
  * its screenshot, Solarium docs/TOPBAR.md): three NSStatusItems, right to left Clock, BentoBox-0 (the Control Center icon) and WiFi, each an NSStatusBarWindow of
@@ -26,25 +27,34 @@ static const uint32_t kKeys[3] = { 1000, 0x7fffffe1, 0x7ffffff5 };
 static NSString *const kTitles[3] = { @"WiFi", @"BentoBox-0", @"Clock" };
 
 static BOOL themeIsDark(void) { return CCDarkTheme(); }       /* cached: every query is a round trip to the window server */
-/* The colour of the menu bar's text follows the picture under the bar, not the appearance (a light appearance over a dark wallpaper has white text on the Mac).
- * pearOS: the Finder keeps a coarse grid of the wallpaper's colours (~/Library/Caches/com.wsbsd.wallpaper/grid.plist: w, h, rgb); the rule is the one of
- * AppKit/back-wsd WsdBarWantsLightText, which SystemUIServer uses (a native library this Mach-O program cannot call): mean luminance of the rows under the bar
- * below 140 = light text.  Without the grid, and on a Mac, the appearance decides. */
+/* The colour of the menu bar's text follows the picture under the bar, NOT the appearance (measured on the Mac VM, macOS 26.7.2, real ControlCenter and real menus, uniform grey desktop
+ * pictures of luma 40..250, Light and Dark appearance: the same in both; white text up to an average luma of 193 under the bar, black from 195: docs/development/MENUBAR.md).  The left side
+ * (the application's menus) and this right side use ONE rule: SkyLight/server/sls_menubar.c wants_light_ink on pearOS (the window server), which this Mach-O program cannot call.
+ * pearOS: the Dock, which draws the wallpaper, writes ~/Library/Caches/com.wsbsd.wallpaper/grid.plist with "barluma", the average the window server takes (apps/dock-cocoa/DockWallpaper.m,
+ * which also says why the file goes to several homes: the same candidates, in the same order, are read here).  On a Mac, and while there is no grid, the appearance decides. */
+static NSDictionary *wallpaperGrid(void)
+{
+	NSString *user = NSUserName(); NSMutableArray *homes = [NSMutableArray arrayWithObject: NSHomeDirectory() ?: @""];
+	struct passwd *pw = getpwuid(getuid()); if (pw && pw->pw_dir) [homes addObject: @(pw->pw_dir)]; if (user.length) [homes addObject: [@"/Users" stringByAppendingPathComponent: user]];
+	for (NSString *h in homes) { if (h.length < 2) continue; NSDictionary *g = [NSDictionary dictionaryWithContentsOfFile: [h stringByAppendingPathComponent: @"Library/Caches/com.wsbsd.wallpaper/grid.plist"]]; if (g) return g; }
+	return nil;
+}
 static BOOL barWantsLightText(void)
 {
 	static BOOL last; static time_t at; time_t now = time(NULL);
 	if (now == at) return last;
 	at = now; last = themeIsDark();
 	if (!ccp_is_freebsd()) return last;
-	NSDictionary *g = [NSDictionary dictionaryWithContentsOfFile: [NSHomeDirectory() stringByAppendingPathComponent: @"Library/Caches/com.wsbsd.wallpaper/grid.plist"]];
-	int w = [g[@"w"] intValue], h = [g[@"h"] intValue]; NSData *rgb = g[@"rgb"];
+	NSDictionary *g = wallpaperGrid(); if (!g) return last;
+	NSNumber *bl = g[@"barluma"]; if ([bl isKindOfClass: [NSNumber class]] && bl.doubleValue >= 0) return last = bl.doubleValue < 194;
+	int w = [g[@"w"] intValue], h = [g[@"h"] intValue]; NSData *rgb = g[@"rgb"];       /* a grid of the GNUstep Finder / an older Dock: the rows under the bar, same rule */
 	if (w <= 0 || h <= 0 || ![rgb isKindOfClass: [NSData class]] || rgb.length < (NSUInteger)w * h * 3) return last;
 	static CGRect (*bounds)(uint32_t); static uint32_t (*mainDisplay)(void);
 	if (!bounds) { bounds = dlsym(RTLD_DEFAULT, "CGDisplayBounds"); mainDisplay = dlsym(RTLD_DEFAULT, "CGMainDisplayID"); }
 	double screen = bounds && mainDisplay ? bounds(mainDisplay()).size.height : 800; if (screen <= 0) screen = 800;
 	int rows = MIN(h, MAX(1, (int)ceil(30.0 / screen * h))); const uint8_t *p = rgb.bytes; double sum = 0;
 	for (int i = 0; i < rows * w; i++) sum += 0.2126 * p[3 * i] + 0.7152 * p[3 * i + 1] + 0.0722 * p[3 * i + 2];
-	return last = sum / (rows * w) < 140;
+	return last = sum / (rows * w) < 194;
 }
 /* The clock follows the settings of the Mac (Control Center > Clock in System Settings; Date & Time > 24-hour time).  Read on the Mac VM from the real ControlCenter with a date
  * format logger injected (research/cc-trace/fmtlog.m, clockmatrix.sh): it reads the domain com.apple.menuextra.clock (ShowSeconds, ShowAMPM, ShowDayOfWeek, ShowDate 0 when space
