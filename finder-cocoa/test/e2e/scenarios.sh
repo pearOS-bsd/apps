@@ -354,6 +354,43 @@ ql_isopen() { [ $(( $(ql_cnt beginPreviewPanelControl) - $(ql_cnt endPreviewPane
 ql_text_shown() { local n; for n in 1 2 3; do try 3 "W 4" "OCRHAS '$1' $QL_BOX" && return 0; echo "blank panel for '$1', opening again ($n)" >> "$E2E_OUT/notes.txt"; shot "s20-blank-$n"; ql_press closed space; ql_press open space; done; return 1; }
 ql_press() { local want=$1 k; shift; for k in 1 2 3; do ql_isopen && [ $want = open ] && return 0; ql_isopen || { [ $want = closed ] && return 0; }; V key "$@"; local j; for j in $(seq 1 15); do sleep 2; if ql_isopen; then [ $want = open ] && { W 6; return 0; }; else [ $want = closed ] && { W 6; return 0; }; fi; done; done; return 1; }
 ql_gone() { cur; ! has "$1" "$(IT ocr "$E2E_OUT/cur.png" $QL_BOX)"; }
+# s20_remote (E2E_QL_REMOTE=1): what the remote view service QuickLookUIService draws (docs/development/QUICKLOOK.md, "The view service"): the picture itself, the first page of a PDF, a folder's big icon
+# with its information, and the "Open with <app>" button, as a Mac shows them.  Off by default: on an image without the service the panel can only draw its generic page (name, kind, size, date).
+# QL_PIXELS FILE: the number of strongly coloured pixels in the panel's body (the fixture photo is a gradient; a generic page has one small icon)
+QL_PIXELS() { python3 -I - "$1" <<'PY'
+import sys; sys.path.insert(0, "/")
+import numpy as np
+from PIL import Image
+a = np.asarray(Image.open(sys.argv[1]).convert("RGB")).astype(int)[120:600, 250:1030]
+print(int(((a.max(axis=2) - a.min(axis=2)) > 90).sum()))
+PY
+}
+s20_remote() {
+	g 'printf "%%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 400 300]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj 4 0 obj<</Length 60>>stream\nBT /F1 28 Tf 40 150 Td (Quick Look PDF page) Tj ET\nendstream endobj 5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R/Size 6>>\n%%%%EOF\n" > /Users/alex/Desktop/Report-ql.pdf; chown alex /Users/alex/Desktop/Report-ql.pdf'
+	V click 600 450; W 1
+	# the picture (Delta.png, slot 2): its pixels, and the button that opens it
+	ckx "Delta.png is selected (remote view)" try 3 "V click $(slot_x) $(slot_y 2)" "PILLS 001000"
+	ckx "Space opens the panel on the picture" ql_press open space; W 8; shot s20r-png
+	ck "the panel draws the picture itself (many coloured pixels)" "[ $(QL_PIXELS "$E2E_OUT/s20r-png.png") -gt 20000 ]"
+	ckx "the panel has the 'Open with' button" try 3 "W 4" "OCRHAS 'Open with' $QL_BOX"
+	ql_press closed Escape; W 3
+	# a folder: its icon and information (Alpha Folder, slot 0)
+	ckx "the Alpha Folder icon is selected (remote view)" try 3 "V click $(slot_x) $(slot_y 0)" "PILLS 100000"
+	ckx "Space opens the panel on the folder" ql_press open space; W 8; shot s20r-folder
+	ckx "the folder's panel says Folder and its contents" try 3 "W 4" "OCRHAS 'Folder' $QL_BOX"
+	ql_press closed Escape; W 3
+	# the PDF: its first page's text (read from the screenshot)
+	cur; g 'ls /Users/alex/Desktop/Report-ql.pdf' >/dev/null
+	W 3; cur; pdfslot=$(for n in 0 1 2 3 4 5 6; do has "Report-ql" "$(IT ocr "$E2E_OUT/cur.png" 1100 $(($(slot_y $n) - 12)) 180 100)" && { echo $n; break; }; done)
+	if [ -n "$pdfslot" ]; then
+		V click $(slot_x) $(slot_y $pdfslot); W 2; ql_press open space; W 10; shot s20r-pdf
+		ckx "the panel shows the PDF's first page text (OCR)" try 3 "W 4" "OCRHAS 'Quick Look PDF' $QL_BOX"
+		ql_press closed Escape; W 3
+	else
+		echo "s20_remote: Report-ql.pdf is not on the desktop grid" >> "$E2E_OUT/notes.txt"; CHECKS_TOTAL=$((CHECKS_TOTAL + 1)); CHECKS_FAILED=$((CHECKS_FAILED + 1)); echo "    FAIL the PDF is on the desktop grid" >> "$E2E_OUT/checks.txt"
+	fi
+	g 'rm -f /Users/alex/Desktop/Report-ql.pdf'
+}
 s20() { # Quick Look: Space on a text file, a folder and a picture; arrows; Esc; Cmd-Y; in a window (list view)
 	reset; QL_BASE=$(( $(ql_cnt beginPreviewPanelControl) - $(ql_cnt endPreviewPanelControl) )); g 'printf "Quick Look preview text\n" > /Users/alex/Desktop/Beta.txt; printf "Epsilon second text\n" > /Users/alex/Desktop/Epsilon.txt; chown alex /Users/alex/Desktop/Beta.txt /Users/alex/Desktop/Epsilon.txt'; W 3
 	V click $(slot_x) $(slot_y 1); W 2; ckx "Beta.txt is selected" try 3 "V click $(slot_x) $(slot_y 1)" "PILLS 010000"
@@ -383,4 +420,5 @@ s20() { # Quick Look: Space on a text file, a folder and a picture; arrows; Esc;
 	ckx "Space in a window opens the panel" ql_isopen
 	V key Down; W 6; cur; t2=$(IT ocr "$E2E_OUT/cur.png" $QL_BOX); echo "window panel after Down: $t2" >> "$E2E_OUT/notes.txt"; ck "Down in the panel changes the previewed item" "[ '$t1' != '$t2' ]"
 	ql_press closed Escape; close_all; g 'printf "b\n" > /Users/alex/Desktop/Beta.txt; printf "e\n" > /Users/alex/Desktop/Epsilon.txt; chown alex /Users/alex/Desktop/Beta.txt /Users/alex/Desktop/Epsilon.txt'
+	[ -n "$E2E_QL_REMOTE" ] && { reset; s20_remote; }
 }

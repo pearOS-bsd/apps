@@ -86,6 +86,7 @@ static BOOL FCHandOn(SEL text, id sender) { NSText *t = FCFieldEditor(); if (!t)
 - (BOOL)validateMenuItem:(NSMenuItem *)item
 {
 	SEL a = item.action; id<FCContext> c = self.activeContext; NSUInteger n = [c selectedPaths].count;
+	if (a == @selector(cmdQuickLook:)) FCDebug(@"validate Quick Look: context %@ selection %lu key window %@ app active %d", c, (unsigned long)n, NSApp.keyWindow, (int)NSApp.isActive);
 	if (FCFieldEditor() && (a == @selector(cmdSelectAll:) || a == @selector(cmdCopy:) || a == @selector(cmdCut:) || a == @selector(cmdPaste:))) return YES;
 	if (a == @selector(cmdOpen:) || a == @selector(cmdRename:) || a == @selector(cmdGetInfo:) || a == @selector(cmdDuplicate:) || a == @selector(cmdMakeAlias:) || a == @selector(cmdTrash:) || a == @selector(cmdCopy:) || a == @selector(cmdCopyPathname:) || a == @selector(cmdQuickLook:) || a == @selector(cmdSlideshow:) || a == @selector(cmdDeleteImmediately:) || a == @selector(cmdCut:)) return a == @selector(cmdGetInfo:) ? YES : n > 0;
 	if (a == @selector(cmdRename:)) return n == 1;
