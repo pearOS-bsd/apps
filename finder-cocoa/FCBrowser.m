@@ -72,6 +72,7 @@ static void FCTestAid(void)
 		else if ([cmd isEqualToString: @"solprobe"]) FCSolProbe(b.window);
 		else if ([cmd isEqualToString: @"layerdump"]) FCLayerDump();      /* the view and layer tree of every window to /tmp/layerdump-PID.txt (FCLayerDump.m) */
 		else if ([cmd isEqualToString: @"theme"]) { void *sl = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY); void (*set)(int) = sl ? dlsym(sl, "SLSSetAppearanceThemeLegacy") : NULL; if (set) set([arg isEqualToString: @"dark"] ? 1 : 0); FCDebug(@"theme aid: system appearance %@ (SLSSetAppearanceThemeLegacy %p)", arg, set); }      /* the SYSTEM appearance (what Control Center's Dark Mode toggle does): menus and the bar follow it, the "dark" aid above is only this application's */
+		else if ([cmd isEqualToString: @"wallpaper"]) { CFPreferencesSetAppValue(CFSTR("DesktopPicture"), (__bridge CFStringRef)arg, CFSTR("com.apple.finder")); CFPreferencesAppSynchronize(CFSTR("com.apple.finder")); [[NSDistributedNotificationCenter defaultCenter] postNotificationName: @"com.wsbsd.wallpaper.changed" object: nil userInfo: nil deliverImmediately: YES]; FCDebug(@"wallpaper aid: %@", arg); }      /* "wallpaper PATH": what Change Desktop Background... does after the panel (cmdChangeBackground), without the panel: the menu bar scenes use grey pictures */
 		else if ([cmd isEqualToString: @"mode"]) [b setViewMode: arg.integerValue]; else if ([cmd isEqualToString: @"size"]) [b setIconSize: arg.doubleValue];
 	}
 }
