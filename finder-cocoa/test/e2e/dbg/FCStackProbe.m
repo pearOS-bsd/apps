@@ -1,5 +1,5 @@
 /* FCStackProbe.m: debugging aids for the Cocoa Finder on pearOS (docs/development/MENUS.md 14; build: FC_EXTRA_SRC=this file sh ../../../build-bsd.sh OUT).  All off unless a trigger file exists:
-   /tmp/finder-oslog (at start)  os_log of Apple's frameworks goes nowhere on pearOS (no logd): two inline patches (os_log_type_enabled returns 1, _os_log_impl logs) write every format string, and the
+   /tmp/finder-oslog (any time)  os_log of Apple's frameworks goes nowhere on pearOS (no logd): two inline patches (os_log_type_enabled returns 1, _os_log_impl logs) write every format string, and the
                                  objects of %@ arguments, to the Finder log as "oslog[type]: ...".  This found the root cause of the menus that did not open (CoreUI exception in menu tracking).
    /tmp/finder-sample            a thread interrupts the main thread (SIGUSR2) every few ms and keeps its stack; when the file is removed the most frequent stacks are logged as image+offset frames
                                  (sym.py in this directory maps them to symbols with ipsw and the cache map).
@@ -35,6 +35,10 @@ static void FCNXProbe(void)
 	if (cp && key) { void *t2 = cp(-1, a, *key); NSLog(@"nxprobe: type with session -1: %@; with fffffffe: %@", t2, cp(0xfffffffe, a, *key)); }
 	dispatch_async(dispatch_get_main_queue(), ^{
 		NSLog(@"nxprobe: NSApp active %d mainMenu %@", (int)NSApp.isActive, NSApp.mainMenu.title);
+		{ void *sl = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY); int (*get)(void) = sl ? dlsym(sl, "SLSGetAppearanceThemeLegacy") : NULL;
+		  id pref = CFBridgingRelease(CFPreferencesCopyValue(CFSTR("AppleInterfaceStyle"), kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)); id ud = [[NSUserDefaults standardUserDefaults] objectForKey: @"AppleInterfaceStyle"];
+		  NSLog(@"nxprobe: appearance: SLS theme %d, CFPreferences AppleInterfaceStyle %@, NSUserDefaults %@, NSApp effectiveAppearance %@", get ? get() : -1, pref, ud, [[NSApp valueForKey: @"effectiveAppearance"] valueForKey: @"name"]);
+		  for (NSWindow *w in NSApp.windows) NSLog(@"nxprobe:   window %@ visible %d effectiveAppearance %@ appearance %@", NSStringFromClass([w class]), (int)w.isVisible, [[w valueForKey: @"effectiveAppearance"] valueForKey: @"name"], [[w valueForKey: @"appearance"] valueForKey: @"name"]); }
 		Class pi = NSClassFromString(@"NSMenuBarPresentationInstance"); SEL fe = NSSelectorFromString(@"forEachPresentationInstance:");
 		if (pi && [pi respondsToSelector: fe]) [pi performSelector: fe withObject: ^(id inst) {
 			SEL im = NSSelectorFromString(@"isMouseInMenuBar"), ow = NSSelectorFromString(@"_isMenuBarOwner"), ow2 = NSSelectorFromString(@"isMenuBarOwner");
@@ -53,11 +57,14 @@ static void FCNXProbe(void)
 		for (int meta = 0; meta < 2; meta++) { unsigned n = 0; Method *ms = class_copyMethodList(meta ? object_getClass(pi) : pi, &n); NSMutableString *l = [NSMutableString string]; for (unsigned i = 0; i < n; i++) [l appendFormat: @"%s ", sel_getName(method_getName(ms[i]))]; free(ms); if (0) NSLog(@"nxprobe: %@ methods: %@", meta ? @"class" : @"instance", l); }
 	});
 }
+static void FCPatch(const char *sym, const void *to, int retval);
+static void FCOsLogImpl(void *dso, void *log, int type, const char *fmt, uint8_t *buf, uint32_t size);
 static void *FCSampler(void *arg)
 {
 	signal(SIGUSR2, FCSampleSig); sigset_t ss; sigemptyset(&ss); sigaddset(&ss, SIGUSR2); pthread_sigmask(SIG_BLOCK, &ss, NULL);
 	for (;;) {
 		usleep(500000);
+		{ static int patched; if (!patched && access("/tmp/finder-oslog", F_OK) == 0) { patched = 1; FCPatch("os_log_type_enabled", NULL, 1); FCPatch("_os_log_impl", (const void *)FCOsLogImpl, 0); } }
 		if (access("/tmp/finder-nx", F_OK) == 0) { static time_t last; if (time(NULL) - last > 3) { last = time(NULL); FCNXProbe(); } } if (access("/tmp/finder-sample", F_OK) != 0) continue;
 		NSMutableDictionary *h = [NSMutableDictionary dictionary]; int total = 0;
 		while (access("/tmp/finder-sample", F_OK) == 0 && total < 4000) {
@@ -75,6 +82,7 @@ static void *FCSampler(void *arg)
    which path AppKit took (e.g. "Menubar mouse down ...", "Tracking in main menu, but mouse is not in menubar").  Two inline patches: os_log_type_enabled returns 1, _os_log_impl calls this. */
 static void FCOsLogImpl(void *dso, void *log, int type, const char *fmt, uint8_t *buf, uint32_t size)
 {
+	if (access("/tmp/finder-oslog", F_OK) != 0) return;
 	NSMutableString *objs = [NSMutableString string];
 	if (fmt && buf && size >= 2 && strchr(fmt, '@')) {      /* buffer: flags, count, then per argument: descriptor, size, data; a %@ argument is the object pointer */
 		int n = buf[1], pos = 2, idx = 0, conv = 0; const char *c = fmt; uint8_t isobj[16] = { 0 };
@@ -95,6 +103,6 @@ static void FCPatch(const char *sym, const void *to, int retval)
 }
 __attribute__((constructor)) static void FCStackProbeInit(void)
 {
-	if (access("/tmp/finder-oslog", F_OK) == 0) { FCPatch("os_log_type_enabled", NULL, 1); FCPatch("_os_log_impl", (const void *)FCOsLogImpl, 0); }
+	/* the patch is made when the trigger file appears (the sampler thread looks for it), so a Finder that starts without it stays fast */
 	gMain = pthread_self(); pthread_t t; pthread_create(&t, NULL, FCSampler, NULL); pthread_detach(t);
 }
