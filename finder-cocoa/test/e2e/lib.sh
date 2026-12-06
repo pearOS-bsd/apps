@@ -67,8 +67,8 @@ print(o)
 PY
 }
 # E2E_FOREIGN_WIN: the rectangle where Preview's window opens (its close button must not be taken for a Finder window's: Preview's window takes no input on the VM and stays until Preview is killed)
-# winfind SHOT: position of the active Finder window as "RX RY" (centre of its red close button), empty if none (x < 120 is skipped, and the calendar widget's rectangle 10 40 180 175: its red "today" dot (76,107 one day, 135,107 on a Saturday) is not a window button; 2026-12-05 it made recover_ui reboot the VM in a loop)
-winfind() { b=$(IT_IGNORE="${E2E_FOREIGN_WIN:-470 262 340 250};10 40 180 175" IT bbox "$1" 255 95 87 20 120 40 1160 560); [ "$b" = none ] && return 1; set -- $b; echo $((($1 + $3) / 2)) $((($2 + $4) / 2)); }
+# winfind SHOT: position of the active Finder window as "RX RY" (centre of its red close button), empty if none (x < 120 is skipped, and the calendar widget's rectangle 10 40 180 175: its red "today" dot (76,107 one day, 135,107 on a Saturday) is not a window button; the Photos widget card 10 220 360 175 has a red petal in its coloured icon since 2026-12-06; 2026-12-05 it made recover_ui reboot the VM in a loop)
+winfind() { b=$(IT_IGNORE="${E2E_FOREIGN_WIN:-470 262 340 250};10 40 180 175;10 220 360 175" IT bbox "$1" 255 95 87 20 120 40 1160 560); [ "$b" = none ] && return 1; set -- $b; echo $((($1 + $3) / 2)) $((($2 + $4) / 2)); }
 # window-relative offsets from the red button (measured on the pearOS ISO, 2026-12-02, window 920 x 436 with the full-height sidebar and the toolbar of FCBrowser.m):
 # the toolbar shows Back, Forward, the view popup ("as Icons / as List / as Columns / as Gallery": its menu items are 24 px apart, the first one under the popup), Group By, Share, Edit Tags, Action and the search
 # magnifier (a click on it opens the search field); the sidebar rows are 32 px apart (changed 2026-12-04: Custom 32 pt rows, back and forward navigational at the leading edge, the title after them: its OCR box starts at RX + 255)

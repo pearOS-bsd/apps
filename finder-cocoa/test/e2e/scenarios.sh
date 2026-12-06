@@ -242,7 +242,7 @@ s15() { # the menus of the menu bar (popup menus: see s11)
 	# the row looked for is an enabled one: with only the desktop the real menus dim Undo, as Icons, Minimize ... (real-06-menus.txt) and OCR does not read dimmed text
 	for m in "Edit:$M_EDIT:Select All" "View:$M_VIEW:Sort By" "Go:$M_GO:Documents" "Window:$M_WINDOW:Cycle Through" "Help:$M_HELP:Guide" "File:$M_FILE:Finder Window"; do
 		name=${m%%:*}; r=${m#*:}; x=${r%%:*}; want=${r#*:}; V click $x 15; W 3; shot s15-$name
-		crop="0 28 520 760"; [ $name = Help ] && crop="300 28 260 120"; [ $name = Go ] && crop="235 28 245 480"     # the two-row Help menu: a crop of the menu itself (the big crop makes tesseract return nothing, as in s16); Go: the menu only (the Notification Center's widgets under the translucent menu are read as text and the row was lost once)
+		crop="0 28 520 760"; [ $name = Help ] && crop="300 28 260 120"; [ $name = Edit ] && crop="140 28 200 290"; [ $name = Go ] && crop="235 28 245 480"     # the two-row Help menu: a crop of the menu itself (the big crop makes tesseract return nothing, as in s16); Go: the menu only (the Notification Center's widgets under the translucent menu are read as text and the row was lost once)
 		t=$(IT ocr "$E2E_OUT/s15-$name.png" $crop); echo "$name menu: $t" >> "$E2E_OUT/notes.txt"
 		ckx "the $name menu shows '$want'" has "$want" "$t"
 		V key Escape; W 2; V click 640 600; W 2
