@@ -41,7 +41,7 @@ NSImage *FCSymbolForAppearance(NSString *name, CGFloat size, CGFloat grey, BOOL 
 static const CGFloat kPad = 10;
 
 @interface FCIconGrid : NSView <NSTextFieldDelegate, NSDraggingSource, NSDraggingDestination>
-{ @public NSMutableArray<FCEntry *> *entries, *all; NSString *folder, *filter, *sortKey; CGFloat isize, gridExtra, tsize; BOOL labelRight, showInfo; NSColor *bgColor; NSMutableDictionary *infoCache; NSMutableString *typed; NSTimeInterval typedAt; NSString *springPath; __weak FCIconContent *content; NSTextField *editor; FCEntry *editing; BOOL startingEdit; NSPoint dragStart; NSRect rubber; BOOL rubbering; NSInteger dragCandidate; }
+{ @public NSMutableArray<FCEntry *> *entries, *all; NSString *folder, *filter, *sortKey; CGFloat isize, gridExtra, tsize; BOOL labelRight, showInfo; NSColor *bgColor; NSMutableDictionary *infoCache; NSMutableString *typed; NSTimeInterval typedAt; NSString *springPath, *groupKey; NSMutableArray *cellRects, *headers; __weak FCIconContent *content; NSTextField *editor; FCEntry *editing; BOOL startingEdit; NSPoint dragStart; NSRect rubber; BOOL rubbering; NSInteger dragCandidate; }
 - (void)reload;
 @end
 
@@ -56,7 +56,7 @@ static const CGFloat kPad = 10;
 - (CGFloat)cellH { return (labelRight ? MAX(isize + 16, 52) : isize + 48 + (showInfo ? [self lineH] : 0)) + gridExtra; }
 - (CGFloat)labelW { return labelRight ? 100 : isize + 36; }
 - (NSInteger)columns { return MAX(1, (NSInteger)floor((NSWidth(self.superview.bounds) - 2 * kPad) / [self cellW])); }
-- (NSRect)cellRect:(NSUInteger)i { NSInteger c = [self columns]; return NSMakeRect(kPad + (i % c) * [self cellW], kPad + (i / c) * [self cellH], [self cellW], [self cellH]); }
+- (NSRect)cellRect:(NSUInteger)i { if (cellRects.count == entries.count && i < cellRects.count) return [cellRects[i] rectValue]; NSInteger c = [self columns]; return NSMakeRect(kPad + (i % c) * [self cellW], kPad + (i / c) * [self cellH], [self cellW], [self cellH]); }
 - (NSRect)iconRect:(NSUInteger)i { NSRect r = [self cellRect: i]; if (labelRight) return NSMakeRect(NSMinX(r) + 8, NSMinY(r) + floor((NSHeight(r) - gridExtra - isize) / 2), isize, isize); return NSMakeRect(NSMinX(r) + floor((NSWidth(r) - gridExtra - isize) / 2), NSMinY(r) + 4, isize, isize); }
 - (void)reload
 {
@@ -69,11 +69,20 @@ static const CGFloat kPad = 10;
 {
 	NSMutableArray *a = [NSMutableArray array]; for (FCEntry *e in all) if (!filter.length || [e->name rangeOfString: filter options: NSCaseInsensitiveSearch].location != NSNotFound) [a addObject: e];
 	[FCEntry sortEntries: a byKey: sortKey];
-	entries = a;
+	entries = a; cellRects = nil; headers = nil;
+	if (groupKey.length && ![groupKey isEqualToString: @"none"]) {      /* Group By: the items of a section stay together, in the sort order; the sections' titles are drawn by layoutSize / drawRect: */
+		NSArray *gs = FCGroupEntries(a, groupKey); if (gs.count) { NSMutableArray *flat = [NSMutableArray array], *hs = [NSMutableArray array]; for (NSDictionary *d in gs) { [hs addObject: @{ @"title": d[@"title"], @"first": @(flat.count), @"count": @([d[@"entries"] count]) }]; [flat addObjectsFromArray: d[@"entries"]]; } entries = flat; headers = hs; }
+	}
 }
 - (void)layoutSize
 {
 	if (NSWidth(self.superview.bounds) < 1) return; NSInteger c = [self columns]; NSUInteger rows = entries.count ? (entries.count + c - 1) / c : 0; CGFloat h = MAX(NSHeight(self.superview.bounds), kPad * 2 + rows * [self cellH]);
+	if (headers.count) {
+		cellRects = [NSMutableArray array]; CGFloat y = kPad; NSMutableArray *hs = [NSMutableArray array];
+		for (NSDictionary *g in headers) { NSUInteger n = [g[@"count"] unsignedIntegerValue], r = (n + c - 1) / c; NSMutableDictionary *m = [g mutableCopy]; m[@"y"] = @(y); [hs addObject: m]; y += 26;
+			for (NSUInteger k = 0; k < n; k++) [cellRects addObject: [NSValue valueWithRect: NSMakeRect(kPad + (k % c) * [self cellW], y + (k / c) * [self cellH], [self cellW], [self cellH])]]; y += r * [self cellH] + 6; }
+		headers = hs; h = MAX(NSHeight(self.superview.bounds), y + kPad);
+	}
 	if (access("/tmp/finder-debug", F_OK) == 0) NSLog(@"icon grid: %lu entries, %ld columns, %lu rows, clip %@, frame %@ -> height %.0f", (unsigned long)entries.count, (long)c, (unsigned long)rows, NSStringFromRect(self.superview.bounds), NSStringFromRect(self.frame), h);
 	[self setFrameSize: NSMakeSize(NSWidth(self.superview.bounds), h)];
 }
@@ -105,6 +114,8 @@ static const CGFloat kPad = 10;
 - (void)drawRect:(NSRect)dirty
 {
 	BOOL key = self.window.isKeyWindow; if (bgColor) { [bgColor setFill]; NSRectFill(dirty); }
+	for (NSDictionary *g in headers) { CGFloat y = [g[@"y"] doubleValue]; if (y + 26 < NSMinY(dirty) || y > NSMaxY(dirty)) continue; [g[@"title"] drawAtPoint: NSMakePoint(kPad + 4, y + 3) withAttributes: @{ NSFontAttributeName: [NSFont systemFontOfSize: 13 weight: NSFontWeightSemibold], NSForegroundColorAttributeName: NSColor.labelColor }];
+		NSString *n = [NSString stringWithFormat: @"%@", g[@"count"]]; NSSize z = [n sizeWithAttributes: @{ NSFontAttributeName: [NSFont systemFontOfSize: 11] }]; [n drawAtPoint: NSMakePoint(NSWidth(self.bounds) - kPad - z.width - 4, y + 5) withAttributes: @{ NSFontAttributeName: [NSFont systemFontOfSize: 11], NSForegroundColorAttributeName: NSColor.secondaryLabelColor }]; [[NSColor.separatorColor colorWithAlphaComponent: 0.6] setFill]; NSRectFill(NSMakeRect(kPad, y + 23, NSWidth(self.bounds) - 2 * kPad, 1)); }
 	for (NSUInteger i = 0; i < entries.count; i++) {
 		FCEntry *e = entries[i]; NSRect cr = [self cellRect: i]; if (!NSIntersectsRect(cr, dirty)) continue; NSRect ir = [self iconRect: i];
 		if (e->selected) { NSBezierPath *box = [NSBezierPath bezierPathWithRoundedRect: NSInsetRect(ir, -4, -4) xRadius: 8 yRadius: 8]; [(key ? [NSColor colorWithWhite: 0.5 alpha: 0.25] : [NSColor colorWithWhite: 0.5 alpha: 0.18]) setFill]; [box fill]; }
@@ -148,7 +159,7 @@ static const CGFloat kPad = 10;
 	/* (the block must use `keep`, or the compiler drops the capture and nothing is held; FC_NOHOLD is a test switch: the session is released at once, as AppKit does) */
 	if (!getenv("FC_NOHOLD")) { id keep = s; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ FCDebug(@"drag: session %p released", keep); }); }
 	FCHeapPhase("session ended"); FCDebug(@"drag: session ended, operation %lu", (unsigned long)op); FCHeapWatchStopSoon(8); }
-- (NSDragOperation)draggingSession:(id)s sourceOperationMaskForDraggingContext:(NSDraggingContext)c { return NSDragOperationCopy | NSDragOperationMove; }
+- (NSDragOperation)draggingSession:(id)s sourceOperationMaskForDraggingContext:(NSDraggingContext)c { return NSDragOperationCopy | NSDragOperationMove | (NSDragOperation)2; }
 - (NSString *)dropTargetAt:(NSPoint)p { NSInteger i = [self indexAt: p]; if (i >= 0 && FCPathIsFolderLike(entries[i]->path)) return entries[i]->path; return folder; }
 - (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)info { FCDebug(@"drag: entered with %@", FCPathsOfDrag(info)); return FCDropOperation(info, [self dropTargetAt: [self convertPoint: info.draggingLocation fromView: nil]]); }
 - (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)info
@@ -227,7 +238,7 @@ static const CGFloat kPad = 10;
 {
 	grid->isize = MAX(16, MIN(128, [s[@"iconSize"] doubleValue] ?: 64)); grid->gridExtra = [s[@"gridSpacing"] doubleValue] - 54; grid->tsize = [s[@"textSize"] doubleValue] ?: 12; grid->labelRight = s[@"labelOnBottom"] && ![s[@"labelOnBottom"] boolValue]; grid->showInfo = [s[@"showItemInfo"] boolValue];
 	grid->bgColor = [s[@"backgroundType"] intValue] == 1 ? [NSColor colorWithSRGBRed: [s[@"backgroundColorRed"] doubleValue] green: [s[@"backgroundColorGreen"] doubleValue] blue: [s[@"backgroundColorBlue"] doubleValue] alpha: 1] : nil;
-	grid->sortKey = FCSortKeyName(s[@"arrangeBy"]); grid->infoCache = nil; [grid applyFilter]; [grid layoutSize]; [grid setNeedsDisplay: YES];
+	grid->sortKey = FCSortKeyName(s[@"arrangeBy"]); grid->groupKey = s[@"groupBy"]; grid->infoCache = nil; [grid applyFilter]; [grid layoutSize]; [grid setNeedsDisplay: YES];
 }
 - (void)reload { [grid reload]; }
 - (void)resizeSubviewsWithOldSize:(NSSize)o { [super resizeSubviewsWithOldSize: o]; [grid layoutSize]; [grid setNeedsDisplay: YES]; }

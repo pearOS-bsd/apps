@@ -111,6 +111,7 @@ NSDragOperation FCDropOperation(id<NSDraggingInfo> info, NSString *dest)
 	for (NSString *p in paths) if ([dest isEqualToString: p] || [dest hasPrefix: [p stringByAppendingString: @"/"]]) return NSDragOperationNone;       /* not into itself */
 	/* the Finder's modifiers (macOS Help, "Move or copy items"): Option copies, Command moves (also to another volume), nothing moves on the same volume and copies to another one */
 	NSEventModifierFlags mods = [NSEvent modifierFlags];
+	if ((mods & NSEventModifierFlagOption) && (mods & NSEventModifierFlagCommand)) return (NSDragOperation)2;       /* Option-Command: an alias is made in the folder (NSDragOperationLink) */
 	if (mods & NSEventModifierFlagOption) return NSDragOperationCopy;
 	if (mods & NSEventModifierFlagCommand) return NSDragOperationMove;
 	return SameVolume(paths[0], dest) ? NSDragOperationMove : NSDragOperationCopy;
@@ -118,6 +119,7 @@ NSDragOperation FCDropOperation(id<NSDraggingInfo> info, NSString *dest)
 BOOL FCPerformDrop(id<NSDraggingInfo> info, NSString *dest)
 {
 	NSDragOperation op = FCDropOperation(info, dest); if (op == NSDragOperationNone) return NO; NSArray *paths = FCPathsOfDrag(info);
+	if (op == (NSDragOperation)2) { NSMutableArray *al = [NSMutableArray array]; for (NSString *p in paths) { NSString *a = FCMakeAliasOf(p); if (a) [al addObject: a]; } if ([dest isEqualToString: [paths[0] stringByDeletingLastPathComponent]]) return al.count > 0; return FCCopyPaths(al, dest, YES).count > 0; }
 	NSArray *done = FCCopyPaths(paths, dest, op == NSDragOperationMove); return done.count > 0;
 }
 void FCStartDrag(NSView *view, NSArray<NSString *> *paths, NSArray<NSImage *> *images, NSArray *frames, NSEvent *event, id<NSDraggingSource> source)

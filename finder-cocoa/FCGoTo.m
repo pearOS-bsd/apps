@@ -44,7 +44,7 @@ void FCFillRecentFoldersMenu(NSMenu *m, id target, SEL action)
 		self.error = [NSTextField labelWithString: @""]; self.error.font = [NSFont systemFontOfSize: 11]; self.error.textColor = NSColor.systemRedColor; self.error.frame = NSMakeRect(20, 92, 420, 16); [v addSubview: self.error];
 		self.rows = [NSMutableArray array]; for (int i = 0; i < 4; i++) { NSButton *b = [NSButton buttonWithTitle: @"" target: self action: @selector(pick:)]; b.bordered = NO; b.font = [NSFont systemFontOfSize: 12]; b.frame = NSMakeRect(18, 66 - i * 20, 424, 18); b.hidden = YES; [v addSubview: b]; [self.rows addObject: b]; }
 		NSButton *cancel = [NSButton buttonWithTitle: @"Cancel" target: self action: @selector(cancel:)]; cancel.frame = NSMakeRect(268, 8, 82, 24); [v addSubview: cancel];
-		NSButton *go = [NSButton buttonWithTitle: @"Go" target: self action: @selector(go:)]; go.frame = NSMakeRect(358, 8, 84, 24); [go setValue: @"\r" forKey: @"keyEquivalent"]; [v addSubview: go];
+		NSButton *go = [NSButton buttonWithTitle: @"Go" target: self action: @selector(go:)]; go.frame = NSMakeRect(358, 8, 84, 24); [v addSubview: go];
 	}
 	NSWindow *w = [FCBrowser frontBrowser].window; NSRect f = w ? w.frame : NSScreen.mainScreen.frame; [self.panel setFrameTopLeftPoint: NSMakePoint(NSMidX(f) - 230, NSMaxY(f) - 100)];
 	self.field.stringValue = @""; self.error.stringValue = @""; [self refreshRows]; [NSApp activateIgnoringOtherApps: YES]; [self.panel makeKeyAndOrderFront: nil]; [self.panel makeFirstResponder: self.field];
@@ -80,6 +80,7 @@ void FCShowGoToFolder(void) { static FCGoToController *c; if (!c) c = [FCGoToCon
 @property (strong) NSWindow *window; @property (strong) NSTextField *address, *status; @property (strong) NSButton *connect;
 @end
 @implementation FCConnectController
+- (BOOL)control:(NSControl *)c textView:(NSTextView *)tv doCommandBySelector:(SEL)sel { if (sel == @selector(insertNewline:)) { [self connect: nil]; return YES; } if (sel == @selector(cancelOperation:)) { [self.window orderOut: nil]; return YES; } return NO; }
 - (void)show
 {
 	if (!self.window) {
@@ -90,7 +91,7 @@ void FCShowGoToFolder(void) { static FCGoToController *c; if (!c) c = [FCGoToCon
 		NSBox *box = [[NSBox alloc] initWithFrame: NSMakeRect(20, 52, 446, 90)]; box.boxType = NSBoxSeparator; box.frame = NSMakeRect(20, 51, 446, 1); [v addSubview: box];
 		self.status = [NSTextField labelWithString: @""]; self.status.font = [NSFont systemFontOfSize: 11]; self.status.textColor = NSColor.systemRedColor; self.status.frame = NSMakeRect(20, 100, 446, 40); [self.status setValue: @YES forKey: @"usesSingleLineMode"]; [v addSubview: self.status];
 		NSButton *browse = [NSButton buttonWithTitle: @"Browse" target: self action: @selector(browse:)]; browse.frame = NSMakeRect(302, 12, 82, 28); [v addSubview: browse];
-		self.connect = [NSButton buttonWithTitle: @"Connect" target: self action: @selector(connect:)]; self.connect.frame = NSMakeRect(388, 12, 82, 28); [self.connect setValue: @"\r" forKey: @"keyEquivalent"]; [v addSubview: self.connect];
+		self.connect = [NSButton buttonWithTitle: @"Connect" target: self action: @selector(connect:)]; self.connect.frame = NSMakeRect(388, 12, 82, 28); [v addSubview: self.connect];
 	}
 	id last = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("FXConnectToLastURL"), CFSTR("com.apple.finder"))); self.address.stringValue = [last isKindOfClass: [NSString class]] ? last : @""; self.status.stringValue = @"";
 	[self.window center]; [NSApp activateIgnoringOtherApps: YES]; [self.window makeKeyAndOrderFront: nil]; [self.window makeFirstResponder: self.address];
