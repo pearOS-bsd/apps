@@ -174,9 +174,9 @@ s08() { # path bar, status bar, icon size slider (the bars' state is kept in the
 s09() { # search field filters the items (the toolbar shows the search magnifier; a click opens the field)
 	reset; ck "a Finder window opens" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
 	V click $((RX + 600)) $((RY + 300)); W 1; try 3 "set_status on" status_on
-	V click $((RX + W_SEARCH)) $RY; W 2; V type Gamma; W 4; shot s09-search; b=$(IT ocr "$E2E_OUT/s09-search.png" $((RX + 174)) $((RY + 20)) 720 300)
-	ckx "typing 'Gamma' keeps Gamma.csv" has Gamma "$b"
-	ck "typing 'Gamma' hides Alpha.txt" "! has Alpha '$b'"
+	V click $((RX + W_SEARCH)) $RY; W 2; V type wraps; W 4; shot s09-search; b=$(IT ocr "$E2E_OUT/s09-search.png" $((RX + 174)) $((RY + 20)) 720 300)
+	ckx "typing 'wraps' keeps the long name" has wraps "$b"
+	ck "typing 'wraps' hides Alpha.txt" "! has Alpha '$b'"
 	ckx "the status bar counts 1 item" has "1 item" "$(IT ocr "$E2E_OUT/s09-search.png" $((RX + 174)) $((RY + 365)) 720 60)"
 	V key cmd+a; V key BackSpace; W 4; shot s09-cleared; ckx "clearing the search shows all items again" has Alpha "$(IT ocr "$E2E_OUT/s09-cleared.png" $((RX + 174)) $((RY + 20)) 720 300)"
 }

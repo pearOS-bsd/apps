@@ -3,6 +3,7 @@
  * appstore (CoreGlyphsPrivate), menubar.dock.rectangle, doc, arrow.down.circle, icloud, house, internaldrive, airdrop (private), trash, circle.fill.
  * The rows are an NSOutlineView in the source list style; the section titles are group rows. */
 #import "FCSidebar.h"
+#import "FCVirtual.h"
 #import "FCBrowser.h"
 #include <unistd.h>
 
@@ -64,8 +65,8 @@ static FCSidebarNode *Group(NSString *title) { FCSidebarNode *n = [FCSidebarNode
 - (void)buildModel
 {
 	NSString *home = NSHomeDirectory(); NSFileManager *fm = [NSFileManager defaultManager]; roots = [NSMutableArray array];
-	if (FCSidebarShows(@"Recents")) [roots addObject: Item(@"Recents", @"clock", nil)];
-	if (FCSidebarShows(@"Shared")) [roots addObject: Item(@"Shared", @"folder.badge.person.crop", nil)];
+	if (FCSidebarShows(@"Recents")) [roots addObject: Item(@"Recents", @"clock", FCPathRecents)];
+	if (FCSidebarShows(@"Shared")) [roots addObject: Item(@"Shared", @"folder.badge.person.crop", FCPathShared)];
 	FCSidebarNode *fav = Group(@"Favorites");
 	for (NSArray *r in @[ @[ @"Applications", @"Applications", @"appstore", @"/Applications" ], @[ @"Desktop", @"Desktop", @"menubar.dock.rectangle", [home stringByAppendingPathComponent: @"Desktop"] ], @[ @"Documents", @"Documents", @"doc", [home stringByAppendingPathComponent: @"Documents"] ],
 		@[ @"Downloads", @"Downloads", @"arrow.down.circle", [home stringByAppendingPathComponent: @"Downloads"] ], @[ @"Movies", @"Movies", @"film", [home stringByAppendingPathComponent: @"Movies"] ], @[ @"Music", @"Music", @"music.note", [home stringByAppendingPathComponent: @"Music"] ],
@@ -81,13 +82,13 @@ static FCSidebarNode *Group(NSString *title) { FCSidebarNode *n = [FCSidebarNode
 		if ([n hasPrefix: @"."]) continue; NSString *p = [@"/Volumes" stringByAppendingPathComponent: n]; char link[1024]; ssize_t k = readlink(p.fileSystemRepresentation, link, sizeof link - 1); if (k > 0) continue;       /* the startup disk's symlink */
 		[loc->children addObject: Item(n, @"externaldrive", p)];
 	}
-	if (FCSidebarShows(@"AirDrop")) [loc->children addObject: Item(@"AirDrop", @"airdrop", nil)];
+	if (FCSidebarShows(@"AirDrop")) [loc->children addObject: Item(@"AirDrop", @"airdrop", FCPathAirDrop)];
 	if (FCSidebarShows(@"Trash")) [loc->children addObject: Item(@"Trash", @"trash", [home stringByAppendingPathComponent: @".Trash"])];
 	if (loc->children.count) [roots addObject: loc];
 	if (FCSidebarShows(@"RecentTags")) {
 		FCSidebarNode *tags = Group(@"Tags");
 		for (NSArray *t in @[ @[ @"Red", [NSColor systemRedColor] ], @[ @"Orange", [NSColor systemOrangeColor] ], @[ @"Yellow", [NSColor systemYellowColor] ], @[ @"Green", [NSColor systemGreenColor] ], @[ @"Blue", [NSColor systemBlueColor] ],
-			@[ @"Purple", [NSColor systemPurpleColor] ], @[ @"Gray", [NSColor systemGrayColor] ] ]) { FCSidebarNode *n = Item(t[0], @"circle.fill", nil); n->tint = t[1]; [tags->children addObject: n]; }
+			@[ @"Purple", [NSColor systemPurpleColor] ], @[ @"Gray", [NSColor systemGrayColor] ] ]) { FCSidebarNode *n = Item(t[0], @"circle.fill", FCTagPath(t[0])); n->tint = t[1]; [tags->children addObject: n]; }
 		[roots addObject: tags];
 	}
 }

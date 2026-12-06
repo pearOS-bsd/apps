@@ -17,6 +17,7 @@
 - (void)setFilter:(NSString *)text;
 - (void)setIconSize:(CGFloat)size;
 - (void)setSortKey:(NSString *)key;       /* name, kind, modified, created, size, none */
+- (void)applyViewSettings:(NSDictionary *)settings;       /* FCViewOptions.m: the view's settings (icvp / lsvp / clvp / glvp keys) changed */
 - (NSRect)quickLookWindowRectForPath:(NSString *)path;      /* Quick Look (FCQuickLook.m): the item's icon in window coordinates, NSZeroRect when it is not visible */
 - (NSImage *)quickLookImageForPath:(NSString *)path;
 @end
@@ -48,6 +49,7 @@
 @property (readonly, copy) NSString *folder;
 + (FCBrowser *)browserForFolder:(NSString *)path;
 + (BOOL)hasBrowsers;
++ (FCBrowser *)openTabForFolder:(NSString *)path inWindowOf:(FCBrowser *)b;
 + (FCBrowser *)frontBrowser;
 - (void)navigateTo:(NSString *)path history:(BOOL)push;
 - (void)restoreFolderBounds;
@@ -56,6 +58,14 @@
 - (void)goEnclosing;
 - (void)openItem:(NSString *)path;
 - (void)selectionChanged;
+- (NSMutableDictionary *)viewSettings;                                  /* the current view's settings for the window's folder */
+- (void)reloadViewSettings;
+- (void)applyViewSettings;
+- (void)changeViewSetting:(id)value forKey:(NSString *)key;           /* kept, applied and written to the folder's .DS_Store */
+- (void)changeViewSettings:(NSDictionary *)changes;
+- (void)saveViewStyle;
+- (void)storeViewSettings;
+- (void)resetViewSettingsToDefaults;
 @end
 
 @interface FCPathBar : NSView

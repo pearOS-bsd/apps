@@ -2,6 +2,8 @@
  * docs/development/FINDER-REPLACEMENT.md.  This file: the application, its delegate and the menu commands.  The desktop is FCDesktop.m, the menus FCMenu.m, file operations FCFileOps.m. */
 #import "FCCommon.h"
 #import "FCBrowser.h"
+#import "FCViewOptions.h"
+#import "FCVirtual.h"
 #import <objc/message.h>
 #include <dlfcn.h>
 #include <sys/ucontext.h>
@@ -61,6 +63,7 @@ static FCController *gShared;
 - (void)openPath:(NSString *)path
 {
 	if (FCPathIsFolderLike(path)) { [self openFolder: path]; return; }
+	if ([path.pathExtension.lowercaseString isEqualToString: @"zip"] && FCExpandArchive(path)) return;       /* Archive Utility's job: a zip opened in the Finder is expanded next to itself */
 	BOOL ok = [[NSWorkspace sharedWorkspace] openURL: [NSURL fileURLWithPath: path]]; FCDebug(@"openPath %@: openURL %d", path, ok); if (ok) return;
 	/* pearOS: Launch Services cannot open a document under /Users yet (-43: the Mac's coreservicesd is not in the image, STATE.md "apps open from Launch Services"), so openURL: says NO and nothing starts, although launching
 	 * an application works.  The application that is the document's default (by its type) is launched through the API with the file as its argument (NSWorkspaceOpenConfiguration.arguments; AppKit hands the files of the
@@ -99,7 +102,9 @@ static BOOL FCHandOn(SEL text, id sender) { NSText *t = FCFieldEditor(); if (!t)
 	if (a == @selector(cmdViewIcons:) || a == @selector(cmdViewList:) || a == @selector(cmdViewColumns:) || a == @selector(cmdViewGallery:) || a == @selector(cmdBack:) || a == @selector(cmdForward:)) return [FCBrowser frontBrowser] != nil;
 	if (a == @selector(cmdEnclosing:) || a == @selector(cmdEnclosingInNewWindow:)) return YES;
 	if (a == @selector(cmdEmptyTrash:) || a == @selector(cmdEmptyTrashNow:)) return [[[NSFileManager defaultManager] contentsOfDirectoryAtPath: [NSHomeDirectory() stringByAppendingPathComponent: @".Trash"] error: NULL] count] > 0;       /* disabled while the Trash is empty, as the real one */
+	if (a == @selector(cmdPutBack:) || a == @selector(cmdTags:) || a == @selector(cmdShare:)) return n > 0;
 	if (a == @selector(cmdFind:)) return [FCBrowser frontBrowser] != nil;
+	if (a == @selector(cmdViewOptions:)) { item.title = FCViewOptionsShowing() ? @"Hide View Options" : @"Show View Options"; return [FCBrowser frontBrowser] != nil; }
 	if (a == @selector(cmdEject:)) { for (NSString *p in [c selectedPaths]) if ([p hasPrefix: @"/Volumes/"]) return YES; return NO; }
 	if (a == @selector(cmdShowOriginal:)) { for (NSString *p in [c selectedPaths]) { NSNumber *al = nil, *sl = nil; NSURL *u = [NSURL fileURLWithPath: p]; [u getResourceValue: &al forKey: (__bridge NSString *)kCFURLIsAliasFileKey error: NULL]; [u getResourceValue: &sl forKey: (__bridge NSString *)kCFURLIsSymbolicLinkKey error: NULL]; if (al.boolValue || sl.boolValue) return YES; } return NO; }       /* only for an alias (real-03-menu-file.png: dim for a plain file) */
 	if (a == @selector(cmdInert:)) return [item.title isEqualToString: @"New Smart Folder"] || n > 0;
@@ -108,18 +113,32 @@ static BOOL FCHandOn(SEL text, id sender) { NSText *t = FCFieldEditor(); if (!t)
 	return YES;
 }
 
+- (void)cmdViewOptions:(id)s { if ([FCBrowser frontBrowser]) FCToggleViewOptions(); }
 - (void)cmdToggleToolbar:(id)s { [[FCBrowser frontBrowser].window toggleToolbarShown: s]; }
 
 /* ---- File ---- */
-- (void)cmdNewWindow:(id)s { [self openFolder: NSHomeDirectory()]; }
+/* "New Finder windows show" (Finder Settings > General): com.apple.finder NewWindowTarget PfHm / PfDe / PfDo / PfCm / PfVo / PfLo (+ NewWindowTargetPath, a file URL) / PfAF (Recents); absent = Recents (the default of macOS 26) */
+static NSString *NewWindowTarget(void)
+{
+	NSString *t = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("NewWindowTarget"), CFSTR("com.apple.finder"))); NSString *h = NSHomeDirectory();
+	if ([t isEqualToString: @"PfID"]) { NSString *ic = [h stringByAppendingPathComponent: @"Library/Mobile Documents/com~apple~CloudDocs"]; return [[NSFileManager defaultManager] fileExistsAtPath: ic] ? ic : FCPathRecents; }
+	if ([t isEqualToString: @"PfHm"]) return h; if ([t isEqualToString: @"PfDe"]) return [h stringByAppendingPathComponent: @"Desktop"]; if ([t isEqualToString: @"PfDo"]) return [h stringByAppendingPathComponent: @"Documents"]; if ([t isEqualToString: @"PfCm"] || [t isEqualToString: @"PfVo"]) return @"/";
+	if ([t isEqualToString: @"PfLo"]) { NSString *u = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("NewWindowTargetPath"), CFSTR("com.apple.finder"))); NSURL *url = u.length ? [NSURL URLWithString: u] : nil; if (url.path.length) return url.path; }
+	return FCPathRecents;
+}
+- (void)cmdNewWindow:(id)s { [self openFolder: NewWindowTarget()]; }
+/* Cmd-double-click on a folder: a tab, or a window, as "Open folders in tabs instead of new windows" (FinderSpawnTab, on unless set to NO) says */
+- (void)openFolderCommandDouble:(NSString *)p { id v = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("FinderSpawnTab"), CFSTR("com.apple.finder"))); if (!v || [v boolValue]) [self openFolderInNewTab: p]; else [self openFolder: p]; }
 - (void)cmdNewFolder:(id)s { id<FCContext> c = self.activeContext; NSString *p = FCNewFolderIn([c targetFolder]); if (!p) return; [c reloadContents]; [c selectPaths: @[ p ]]; [c beginRename]; }
 - (void)cmdNewFolderWithSelection:(id)s
 {
 	id<FCContext> c = self.activeContext; NSArray *sel = [c selectedPaths]; if (!sel.count) return; NSString *dir = [c targetFolder], *f = FCNewFolderIn(dir); if (!f) return;
 	FCCopyPaths(sel, f, YES); [c reloadContents]; [c selectPaths: @[ f ]]; [c beginRename];
 }
-- (void)cmdNewTab:(id)s { [self openFolder: NSHomeDirectory()]; }       /* no tabs yet: a new window */
-- (void)cmdOpenInNewTab:(id)s { for (NSString *p in [self.activeContext selectedPaths]) if (FCPathIsFolderLike(p)) [self openFolder: p]; else [self openPath: p]; }
+- (void)cmdNewTab:(id)s { [self openFolderInNewTab: NewWindowTarget()]; }
+- (void)cmdOpenInNewWindow:(id)s { for (NSString *p in [self.activeContext selectedPaths]) if (FCPathIsFolderLike(p)) [self openFolder: p]; }
+- (void)openFolderInNewTab:(NSString *)p { [NSApp activateIgnoringOtherApps: YES]; [FCBrowser openTabForFolder: p inWindowOf: [FCBrowser frontBrowser]]; }
+- (void)cmdOpenInNewTab:(id)s { for (NSString *p in [self.activeContext selectedPaths]) if (FCPathIsFolderLike(p)) [self openFolderInNewTab: p]; else [self openPath: p]; }
 - (void)cmdOpenAndClose:(id)s { NSWindow *w = NSApp.keyWindow; [self cmdOpen: s]; if ([w.delegate isKindOfClass: [FCBrowser class]]) [w performSelector: @selector(close) withObject: nil afterDelay: 0.1]; }
 - (void)cmdFind:(id)s { [[FCBrowser frontBrowser] focusSearch]; }
 - (void)cmdEmptyTrashNow:(id)s { FCEmptyTrash(); }
@@ -131,6 +150,15 @@ static BOOL FCHandOn(SEL text, id sender) { NSText *t = FCFieldEditor(); if (!t)
 - (void)cmdRename:(id)s { [self.activeContext beginRename]; }
 - (void)cmdDuplicate:(id)s { id<FCContext> c = self.activeContext; NSArray *n = FCDuplicatePaths([c selectedPaths]); [c reloadContents]; [c selectPaths: n]; }
 - (void)cmdMakeAlias:(id)s { id<FCContext> c = self.activeContext; NSMutableArray *n = [NSMutableArray array]; for (NSString *p in [c selectedPaths]) { NSString *a = FCMakeAliasOf(p); if (a) [n addObject: a]; } [c reloadContents]; [c selectPaths: n]; }
+- (void)cmdPutBack:(id)s { id<FCContext> c = self.activeContext; NSArray *n = FCPutBackPaths([c selectedPaths]); [c reloadContents]; if (n.count) { NSString *d = [n[0] stringByDeletingLastPathComponent]; [self goTo: d]; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.4 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [[FCBrowser frontBrowser] selectPaths: n]; }); } }
+- (void)cmdTags:(id)s { FCShowTags([self.activeContext selectedPaths]); }
+/* Share…: Apple's own sharing menu (NSSharingServicePicker) for the selected files, under the toolbar's Share button */
+- (void)cmdShare:(id)s
+{
+	static id picker; NSArray *sel = [self.activeContext selectedPaths]; if (!sel.count) return; NSMutableArray *urls = [NSMutableArray array]; for (NSString *p in sel) [urls addObject: [NSURL fileURLWithPath: p]];
+	Class C = NSClassFromString(@"NSSharingServicePicker"); if (!C) return; picker = [[C alloc] performSelector: NSSelectorFromString(@"initWithItems:") withObject: urls]; NSView *v = NSApp.keyWindow.contentView; if (!v) return;
+	((void (*)(id, SEL, NSRect, id, NSInteger))objc_msgSend)(picker, NSSelectorFromString(@"showRelativeToRect:ofView:preferredEdge:"), NSMakeRect(NSMaxX(v.bounds) - 230, NSMaxY(v.bounds) - 30, 24, 24), v, 1);
+}
 - (void)cmdTrash:(id)s { id<FCContext> c = self.activeContext; FCTrashPaths([c selectedPaths]); [c reloadContents]; }
 - (void)cmdDeleteImmediately:(id)s
 {
@@ -169,6 +197,8 @@ extern void FCRefreshMenuIcons(NSMenu *m);
 		NSMenuItem *nf = [menu itemWithTitle: @"New Folder with Selection"] ?: [menu itemWithTitle: @"New Folder with Selection"]; for (NSMenuItem *i in menu.itemArray) if (i.action == @selector(cmdNewFolderWithSelection:)) nf = i;
 		nf.title = sel.count ? [@"New Folder with " stringByAppendingString: FCSelName(sel)] : @"New Folder with Selection";
 		/* measured on the real Finder (QUICKLOOK.md): "Quick Look" / "Close Quick Look" while the panel shows, and "Slideshow “name”" (plain "Slideshow" while the panel shows) */
+		BOOL inTrash = sel.count > 0; for (NSString *q in sel) if (!FCPathInTrash(q)) inTrash = NO;
+		for (NSMenuItem *i in menu.itemArray) if (i.action == @selector(cmdTrash:) || i.action == @selector(cmdPutBack:)) { i.title = inTrash ? @"Put Back" : @"Move to Trash"; i.action = inTrash ? @selector(cmdPutBack:) : @selector(cmdTrash:); i.keyEquivalentModifierMask = NSEventModifierFlagCommand; }
 		BOOL ql = FCQuickLookShowing();
 		for (NSMenuItem *i in menu.itemArray) { if (i.action == @selector(cmdQuickLook:)) i.title = ql ? @"Close Quick Look" : @"Quick Look"; else if (i.action == @selector(cmdSlideshow:)) i.title = !ql && sel.count ? [@"Slideshow " stringByAppendingString: FCSelName(sel)] : @"Slideshow"; }
 		/* the tag colours row sits where the placeholder item with the empty title is */
@@ -184,7 +214,7 @@ extern void FCRefreshMenuIcons(NSMenu *m);
 		}
 	} else if ([menu.title isEqualToString: @"Go"]) {
 		BOOL opt = (NSEvent.modifierFlags & NSEventModifierFlagOption) != 0;       /* Library is shown while Option is held (the dump of the real menu lists it without a key equivalent) */
-		for (NSMenuItem *i in menu.itemArray) if (i.action == @selector(cmdGoLibrary:)) { i.alternate = NO; i.hidden = !opt; }
+		for (NSMenuItem *i in menu.itemArray) if (i.action == @selector(cmdGoLibrary:)) { i.alternate = NO; i.hidden = !opt; } else if ([i.title isEqualToString: @"Recent Folders"]) FCFillRecentFoldersMenu(i.submenu, self, @selector(cmdGoRecentFolder:));
 	} else if ([menu.title isEqualToString: @"View"]) {
 		for (NSMenuItem *i in menu.itemArray) if (i.action == NULL && [i.title hasPrefix: @"Use "]) i.title = desk ? @"Use Stacks" : @"Use Groups";
 	}
@@ -202,6 +232,17 @@ extern void FCRefreshMenuIcons(NSMenu *m);
 - (void)cmdOpenWith:(NSMenuItem *)it { for (NSString *p in [self.activeContext selectedPaths]) [[NSWorkspace sharedWorkspace] openFile: p withApplication: it.representedObject]; }
 - (void)cmdEject:(id)s { for (NSString *p in [self.activeContext selectedPaths]) if ([p hasPrefix: @"/Volumes/"]) [[NSWorkspace sharedWorkspace] unmountAndEjectDeviceAtPath: p]; [self.activeContext reloadContents]; }
 - (void)cmdShowOriginal:(id)s { for (NSString *p in [self.activeContext selectedPaths]) { NSURL *u = [NSURL URLByResolvingAliasFileAtURL: [NSURL fileURLWithPath: p] options: NSURLBookmarkResolutionWithoutUI error: NULL]; if (u) [self openFolder: u.path.stringByDeletingLastPathComponent]; } }
+/* Expand an archive as Archive Utility does: one top-level item lands next to the archive, several items go into a folder named like the archive */
+static BOOL FCExpandArchive(NSString *zip)
+{
+	NSString *dir = zip.stringByDeletingLastPathComponent, *tmp = [dir stringByAppendingPathComponent: [NSString stringWithFormat: @".expand-%d", getpid()]]; NSFileManager *fm = [NSFileManager defaultManager]; [fm createDirectoryAtPath: tmp withIntermediateDirectories: NO attributes: nil error: NULL];
+	NSTask *t = [NSTask new]; t.launchPath = @"/usr/bin/tar"; t.arguments = @[ @"-xf", zip, @"-C", tmp ]; @try { [t launch]; [t waitUntilExit]; } @catch (id e) { [fm removeItemAtPath: tmp error: NULL]; return NO; }
+	if (t.terminationStatus != 0) { [fm removeItemAtPath: tmp error: NULL]; return NO; }
+	NSArray *items = [fm contentsOfDirectoryAtPath: tmp error: NULL]; NSString *final = nil;
+	if (items.count == 1) { final = [dir stringByAppendingPathComponent: FCUniqueName(dir, items[0], nil)]; [fm moveItemAtPath: [tmp stringByAppendingPathComponent: items[0]] toPath: final error: NULL]; [fm removeItemAtPath: tmp error: NULL]; }
+	else { final = [dir stringByAppendingPathComponent: FCUniqueName(dir, zip.lastPathComponent.stringByDeletingPathExtension, nil)]; [fm moveItemAtPath: tmp toPath: final error: NULL]; }
+	id<FCContext> c = [FCController shared].activeContext; [c reloadContents]; if (final) [c selectPaths: @[ final ]]; return YES;
+}
 - (void)cmdCompress:(id)s
 {
 	id<FCContext> c = self.activeContext; NSArray *sel = [c selectedPaths]; if (!sel.count) return; NSString *dir = [sel[0] stringByDeletingLastPathComponent], *zip = FCUniqueName(dir, sel.count == 1 ? [[sel[0] lastPathComponent] stringByAppendingString: @".zip"] : @"Archive.zip", nil);
@@ -268,11 +309,16 @@ extern void FCRefreshMenuIcons(NSMenu *m);
 	NSMutableArray *ws = [NSMutableArray array]; for (NSWindow *w in NSApp.windows) if (w.isVisible && w.level == 0 && w.title.length) [ws addObject: w];
 	if (ws.count < 2) return; NSUInteger i = [ws indexOfObject: NSApp.keyWindow]; [ws[(i == NSNotFound ? 0 : i + 1) % ws.count] makeKeyAndOrderFront: nil];
 }
-- (void)cmdGoToFolder:(id)s
-{
-	NSAlert *al = [NSAlert new]; al.messageText = @"Go to the folder:"; NSTextField *f = [[NSTextField alloc] initWithFrame: NSMakeRect(0, 0, 300, 22)]; f.stringValue = @"~/"; al.accessoryView = f; [al addButtonWithTitle: @"Go"]; [al addButtonWithTitle: @"Cancel"];
-	if ([al runModal] != NSAlertFirstButtonReturn) return; NSString *p = f.stringValue.stringByExpandingTildeInPath; BOOL dir = NO; if ([[NSFileManager defaultManager] fileExistsAtPath: p isDirectory: &dir] && dir) [self goTo: p];
-}
+- (void)cmdGoToFolder:(id)s { FCShowGoToFolder(); }
+- (void)cmdConnectToServer:(id)s { FCShowConnectToServer(); }
+- (void)goToPath:(NSString *)p selecting:(NSString *)sel { [self goTo: p]; if (sel) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.4 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [[FCBrowser frontBrowser] selectPaths: @[ sel ]]; }); }
+- (void)cmdGoRecents:(id)s { [self goTo: FCPathRecents]; }
+- (void)cmdGoAirDrop:(id)s { [self goTo: FCPathAirDrop]; }
+- (void)cmdGoNetwork:(id)s { [self goTo: FCPathNetwork]; }
+- (void)cmdGoShared:(id)s { [self goTo: FCPathShared]; }
+- (void)cmdGoICloud:(id)s { NSString *p = [NSHomeDirectory() stringByAppendingPathComponent: @"Library/Mobile Documents/com~apple~CloudDocs"]; if ([[NSFileManager defaultManager] fileExistsAtPath: p]) [self goTo: p]; }
+- (void)cmdGoRecentFolder:(NSMenuItem *)i { if ([i.representedObject length]) [self goTo: i.representedObject]; }
+- (void)cmdClearRecentFolders:(id)s { CFPreferencesSetAppValue(CFSTR("FXRecentFolders"), (__bridge CFPropertyListRef)@[], CFSTR("com.apple.finder")); CFPreferencesAppSynchronize(CFSTR("com.apple.finder")); }
 - (void)cmdGoHome:(id)s { [self goTo: NSHomeDirectory()]; }
 - (void)cmdGoDesktop:(id)s { [self goTo: [NSHomeDirectory() stringByAppendingPathComponent: @"Desktop"]]; }
 - (void)cmdGoDocuments:(id)s { [self goTo: [NSHomeDirectory() stringByAppendingPathComponent: @"Documents"]]; }

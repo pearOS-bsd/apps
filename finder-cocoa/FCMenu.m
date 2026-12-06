@@ -78,12 +78,13 @@ NSMenu *FCBuildContextMenu(int kind, NSArray *sel, id target)
 	else if (kind == 1) {
 		BOOL folder = sel.count == 1 && FCPathIsFolderLike(sel[0]);
 		NSMutableArray *r = [NSMutableArray arrayWithObject: I(@"Open", @"cmdOpen:", nil, N8)];
-		if (folder) { [r addObject: I(@"Open in New Tab", @"cmdOpenInNewTab:", nil, N8)]; [r addObject: I(@"Open in New Window", @"cmdOpenInNewTab:", nil, N8)]; }
+		if (folder) { [r addObject: I(@"Open in New Tab", @"cmdOpenInNewTab:", nil, N8)]; [r addObject: I(@"Open in New Window", @"cmdOpenInNewWindow:", nil, N8)]; }
 		else [r addObject: S(@"Open With", @[])];
-		[r addObjectsFromArray: @[ SEP, I(@"Move to Trash", @"cmdTrash:", nil, N8), SEP, I(@"Get Info", @"cmdGetInfo:", nil, N8), I(@"Rename", @"cmdRename:", nil, N8) ]];
+		BOOL trashed = sel.count > 0; for (NSString *q in sel) if (!FCPathInTrash(q)) trashed = NO;
+		[r addObjectsFromArray: @[ SEP, trashed ? I(@"Put Back", @"cmdPutBack:", nil, N8) : I(@"Move to Trash", @"cmdTrash:", nil, N8), SEP, I(@"Get Info", @"cmdGetInfo:", nil, N8), I(@"Rename", @"cmdRename:", nil, N8) ]];
 		if (folder) [r addObject: I([@"New Folder with " stringByAppendingString: name], @"cmdNewFolderWithSelection:", nil, N8)];
 		[r addObjectsFromArray: @[ I([@"Compress " stringByAppendingString: name], @"cmdCompress:", nil, N8), I(@"Duplicate", @"cmdDuplicate:", nil, N8), I(@"Make Alias", @"cmdMakeAlias:", nil, N8), I([@"Quick Look " stringByAppendingString: name], @"cmdQuickLook:", nil, N8), SEP,
-			I([@"Copy " stringByAppendingString: name], @"cmdCopy:", nil, N8), I(@"Share…", nil, nil, N8), SEP, I(@"", nil, nil, N8), I(@"Tags…", nil, nil, N8) ]]; rows = r;
+			I([@"Copy " stringByAppendingString: name], @"cmdCopy:", nil, N8), I(@"Share…", @"cmdShare:", nil, N8), SEP, I(@"", nil, nil, N8), I(@"Tags…", @"cmdTags:", nil, N8) ]]; rows = r;
 	} else rows = @[ I(@"New Folder", @"cmdNewFolder:", nil, N8), SEP, I(@"Paste", @"cmdPaste:", nil, N8), I(@"Get Info", @"cmdGetInfo:", nil, N8), SEP,
 		I(@"Use Groups", nil, nil, N8), sortBy, I(@"Clean Up", @"cmdCleanUp:", nil, N8), cleanBy, I(@"Show View Options", @"cmdViewOptions:", nil, N8) ];
 	NSMenu *m = Build(@"", rows, target);
@@ -124,10 +125,10 @@ NSMenu *FCBuildMainMenu(id target)
 		I(@"Compress", @"cmdCompress:", nil, N8), I(@"Compress", @"cmdCompress:", nil, O2 | ALT),
 		I(@"Duplicate", @"cmdDuplicate:", @"d", 0), I(@"Duplicate Exactly", @"cmdDuplicate:", @"d", S1 | O2 | ALT), I(@"Make Alias", @"cmdMakeAlias:", @"a", K4),
 		I(@"Quick Look", @"cmdQuickLook:", @"y", 0), I(@"Slideshow", @"cmdSlideshow:", @"y", O2 | ALT), I(@"Print", @"cmdInert:", @"p", 0), SEP,
-		I(@"Share…", @"cmdInert:", nil, N8), I(@"Manage Shared File…", nil, nil, N8), SEP,
+		I(@"Share…", @"cmdShare:", nil, N8), I(@"Manage Shared File…", nil, nil, N8), SEP,
 		I(@"Show Original", @"cmdShowOriginal:", @"r", 0), I(@"Add to Sidebar", @"cmdInert:", @"t", K4), I(@"Add to Dock", nil, @"t", S1 | K4 | ALT), SEP,
 		I(@"Move to Trash", @"cmdTrash:", del, 0), I(@"Delete Immediately…", @"cmdDeleteImmediately:", del, O2 | ALT), I(@"Eject", @"cmdEject:", @"e", 0), I(@"Eject", @"cmdEject:", @"e", K4 | ALT), I(@"Eject", @"cmdEject:", @"e", O2 | ALT), SEP,
-		I(@"", nil, nil, N8) /* the row of tag colours: replaced by FCTagsRowItem */, I(@"Tags…", @"cmdInert:", nil, N8), SEP,
+		I(@"", nil, nil, N8) /* the row of tag colours: replaced by FCTagsRowItem */, I(@"Tags…", @"cmdTags:", nil, N8), SEP,
 		I(@"Find", @"cmdFind:", @"f", 0), I(@"Find by Name…", @"cmdFind:", @"f", S1 | K4 | ALT) ], target);
 	Add(bar, @"Edit", @[
 		I(@"Undo", @"undo:", @"z", 0), I(@"Redo", @"redo:", @"z", S1), SEP,
@@ -151,10 +152,10 @@ NSMenu *FCBuildMainMenu(id target)
 	Add(bar, @"Go", @[
 		I(@"Back", @"cmdBack:", @"[", 0), I(@"Forward", @"cmdForward:", @"]", 0), I(@"Enclosing Folder", @"cmdEnclosing:", up, 0), I(@"Enclosing Folder", @"cmdEnclosing:", up, O2 | ALT),
 		I(@"Enclosing Folder in New Window", @"cmdEnclosingInNewWindow:", up, K4 | ALT), I(@"Select Startup Disk", @"cmdGoComputer:", up, S1 | ALT), SEP,
-		I(@"Recents", nil, @"f", S1), I(@"Documents", @"cmdGoDocuments:", @"o", S1), I(@"Desktop", @"cmdGoDesktop:", @"d", S1), I(@"Downloads", @"cmdGoDownloads:", @"l", O2), I(@"Home", @"cmdGoHome:", @"h", S1),
-		I(@"Library", @"cmdGoLibrary:", nil, O2), I(@"Computer", @"cmdGoComputer:", @"c", S1), I(@"AirDrop", nil, @"r", S1), I(@"Network", nil, @"k", S1), I(@"iCloud Drive", nil, @"i", S1),
-		I(@"Shared", nil, @"s", S1), I(@"Applications", @"cmdGoApplications:", @"a", S1), I(@"Utilities", @"cmdGoUtilities:", @"u", S1), SEP,
-		S(@"Recent Folders", @[]), SEP, I(@"Go to Folder…", @"cmdGoToFolder:", @"g", S1), I(@"Connect to Server…", nil, @"k", 0) ], target);
+		I(@"Recents", @"cmdGoRecents:", @"f", S1), I(@"Documents", @"cmdGoDocuments:", @"o", S1), I(@"Desktop", @"cmdGoDesktop:", @"d", S1), I(@"Downloads", @"cmdGoDownloads:", @"l", O2), I(@"Home", @"cmdGoHome:", @"h", S1),
+		I(@"Library", @"cmdGoLibrary:", nil, O2), I(@"Computer", @"cmdGoComputer:", @"c", S1), I(@"AirDrop", @"cmdGoAirDrop:", @"r", S1), I(@"Network", @"cmdGoNetwork:", @"k", S1), I(@"iCloud Drive", @"cmdGoICloud:", @"i", S1),
+		I(@"Shared", @"cmdGoShared:", @"s", S1), I(@"Applications", @"cmdGoApplications:", @"a", S1), I(@"Utilities", @"cmdGoUtilities:", @"u", S1), SEP,
+		S(@"Recent Folders", @[]), SEP, I(@"Go to Folder…", @"cmdGoToFolder:", @"g", S1), I(@"Connect to Server…", @"cmdConnectToServer:", @"k", 0) ], target);
 	NSMenu *window = Add(bar, @"Window", @[
 		I(@"Minimize", @"performMiniaturize:", @"m", 0), I(@"Minimize All", @"cmdMinimizeAll:", @"m", O2 | ALT), I(@"Zoom", @"performZoom:", nil, N8), I(@"Zoom All", nil, nil, O2 | ALT),
 		SEP,       /* Fill, Center, Move & Resize, Full Screen Tile and Remove Window from Set are added by AppKit (windowsMenu) */
