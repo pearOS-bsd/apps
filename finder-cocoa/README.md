@@ -14,6 +14,10 @@ The Finder for Cocoa: one Objective-C source on the real AppKit, a Mach-O on pea
 | `FCGetInfo.m` | Get Info: the inspector with the disclosure sections General, More Info, Name & Extension, Comments, Open with, Preview, Sharing & Permissions (open state in `FXInfoPanesExpanded`) |
 | `FCQuickLook.m` | Quick Look: Apple's QLPreviewPanel (QuickLookUI, loaded by name) with the Finder as data source and delegate; Space, Cmd-Y, Opt-Cmd-Y (`docs/development/QUICKLOOK.md`) |
 | `FCPanels.m` | the plain Quick Look window (fallback without QuickLookUI), Settings (toolbar of four panes: General, Tags, Sidebar, Advanced) |
+| `FCViewOptions.m/.h` | View > Show View Options (Cmd-J): the per-view settings (`icvp`, `lsvp` + `lsvP`, `clvp`, `glvp` records of the folder's `.DS_Store`, `StandardViewSettings` for "Use as Defaults") and the floating panel that edits them; every view has `applyViewSettings:` (icon size, grid spacing, text size, label position, item info, list columns, groups, preview column, thumbnail size ...) |
+| `FCVirtual.m/.h` | locations that are not folders, shown by the same views: Recents, tag lists, search results (`fc:Recents`, `fc:Tag:Red`, `fc:Search:...`), AirDrop / Network / Shared (empty) |
+| `FCGoTo.m` | Go to Folder and Connect to Server panels (own windows: NSAlert.runModal gives no answer on pearOS), Recent Folders (`FXRecentFolders`) |
+| `FCTags.m` | the Tags panel (File > Tags…, toolbar Edit Tags) |
 | `FCEntry.m` | a file's model and its icon: IconServices as the Dock asks for it (`../dock-cocoa/DockIcons.m`), a picture's thumbnail from ImageIO |
 | `FCFileOps.m` | names that do not collide, new folder, duplicate, alias (bookmark file), trash, rename, copy and move, kind and size strings, drop operations |
 | `FCDSStore.m` | the `.DS_Store` reader and writer (kept from the GNUstep Finder: a real Finder opened what it wrote) |
