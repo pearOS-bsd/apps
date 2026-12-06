@@ -511,7 +511,8 @@ s20() { # Quick Look: Space on a text file, a folder and a picture; arrows; Esc;
 # s22: window tiling (docs/development/WINDOW-SNAPPING.md).  The tiling agent apps/windowmanager-cocoa (the BSXPC server of com.apple.windowmanager.server and the watch of the drag) must be running.
 # The frames are read from the Finder itself (test aid "winframe": /tmp/finder-winframe, "X Y W H", top left origin) and are the numbers measured on the Mac VM (WMTiling.c): menu tiles Left 0,30,641,699 ...,
 # a drag to the screen edge -1,30,641,699 ...  The preview is looked for in a screenshot taken with the button still down (vncctl dragshot): a bright rounded outline along the tile's edge.
-winframe() { g 'rm -f /tmp/finder-winframe'; aid winframe; local i; for i in 1 2 3 4 5 6; do V settle 1; g 'test -s /tmp/finder-winframe' && break; done; g 'cat /tmp/finder-winframe' 2>/dev/null; }
+# winframe: the frame "X Y W H" (top left origin) of the front Finder window, from the window server (wswins in the guest: the bounds of the first level 0 window of an application that is not the window server and is not small)
+winframe() { g 'WS_SOCKET=/var/run/WindowServer.sock wswins 2>/dev/null' | awk '$1 == "window" && $6 == 0 && $4 != 0 { split($10, p, ","); split($11, d, "x"); if (d[1] >= 300 && d[2] >= 250) { print p[1], p[2], d[1], d[2]; exit } }'; }
 # frame_is "X Y W H" "x y w h" TOL: every number within TOL
 frame_is() { python3 -I -c "
 import sys

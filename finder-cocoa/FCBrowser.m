@@ -11,7 +11,6 @@
 #include <dlfcn.h>
 #include <unistd.h>
 #include <fcntl.h>
-#include <sys/stat.h>
 
 static NSMutableArray *gBrowsers;
 static NSString *const kBack = @"back", *const kViews = @"views", *const kGroup = @"group", *const kShare = @"share", *const kTags = @"tags", *const kAction = @"action", *const kSearch = @"search";
@@ -70,7 +69,6 @@ static void FCTestAid(void)
 		else if ([cmd isEqualToString: @"frame"]) { NSArray *a = [arg componentsSeparatedByString: @" "]; if (a.count == 4) { NSRect sf = NSScreen.mainScreen.frame; [b.window setFrame: NSMakeRect([a[0] doubleValue], sf.size.height - [a[1] doubleValue] - [a[3] doubleValue], [a[2] doubleValue], [a[3] doubleValue]) display: YES]; } }
 		else if ([cmd isEqualToString: @"dark"]) { id ap = [NSClassFromString(@"NSAppearance") performSelector: NSSelectorFromString(@"appearanceNamed:") withObject: @"NSAppearanceNameDarkAqua"]; [NSApp setValue: ap forKey: @"appearance"]; FCDebug(@"dark aid: appearance %@ -> %@ (effective %@)", ap, [NSApp valueForKeyPath: @"appearance.name"], [NSApp valueForKeyPath: @"effectiveAppearance.name"]);
 			}       /* the menus too: the system draws a menu with its own appearance, not the application's */
-		else if ([cmd isEqualToString: @"winframe"]) { NSRect f = b.window.frame, sf = NSScreen.mainScreen.frame; [[NSString stringWithFormat: @"%g %g %g %g\n", f.origin.x, sf.size.height - NSMaxY(f), f.size.width, f.size.height] writeToFile: @"/tmp/finder-winframe" atomically: YES encoding: NSUTF8StringEncoding error: NULL]; chmod("/tmp/finder-winframe", 0666); }      /* the front window's frame "X Y W H" (top left origin), for the tiling scenario (s22) */
 		else if ([cmd isEqualToString: @"solprobe"]) FCSolProbe(b.window);
 		else if ([cmd isEqualToString: @"layerdump"]) FCLayerDump();      /* the view and layer tree of every window to /tmp/layerdump-PID.txt (FCLayerDump.m) */
 		else if ([cmd isEqualToString: @"theme"]) { void *sl = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY); void (*set)(int) = sl ? dlsym(sl, "SLSSetAppearanceThemeLegacy") : NULL; if (set) set([arg isEqualToString: @"dark"] ? 1 : 0); FCDebug(@"theme aid: system appearance %@ (SLSSetAppearanceThemeLegacy %p)", arg, set); }      /* the SYSTEM appearance (what Control Center's Dark Mode toggle does): menus and the bar follow it, the "dark" aid above is only this application's */

@@ -2,7 +2,7 @@
  * Needs the Accessibility (and PostEvent) TCC row of /usr/libexec/sshd-keygen-wrapper.  Build on the Mac:
  *   clang -fobjc-arc -o cgev cgev.m -framework Cocoa -framework CoreGraphics
  * Usage (coordinates are points of the main display, origin top left):
- *   cgev move X Y | click X Y | dclick X Y | rclick X Y | cmdclick X Y | drag X1 Y1 X2 Y2
+ *   cgev move X Y | click X Y | dclick X Y | rclick X Y | cmdclick X Y | altclick X Y | drag X1 Y1 X2 Y2
  *   cgev dragshot X1 Y1 X2 Y2 OUT.png HOLD [alt]   (drag, screenshot with the button still down, release)
  *   cgev key [cmd+][shift+][alt+][ctrl+]NAME      NAME: a letter or digit, return tab space esc delete up down left right slash ...
  *   cgev type TEXT                                types TEXT as unicode key events
@@ -36,6 +36,7 @@ int main(int argc, char **argv)
 		if ([cmd isEqualToString: @"move"]) { Move(p); return 0; }
 		if ([cmd isEqualToString: @"click"]) { Move(p); Button(p, 0, 0, 1); return 0; }
 		if ([cmd isEqualToString: @"dclick"]) { Move(p); Button(p, 0, 0, 2); return 0; }
+		if ([cmd isEqualToString: @"altclick"]) { Move(p); Button(p, 0, kCGEventFlagMaskAlternate, 1); return 0; }
 		if ([cmd isEqualToString: @"cmdclick"]) { Move(p); Button(p, 0, kCGEventFlagMaskCommand, 1); return 0; }
 		if ([cmd isEqualToString: @"rclick"]) { Move(p); Button(p, 1, 0, 1); return 0; }
 		if ([cmd isEqualToString: @"drag"]) {
