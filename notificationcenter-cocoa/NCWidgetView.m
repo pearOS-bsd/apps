@@ -13,6 +13,7 @@
 {
 	NSRect card = NSInsetRect(self.bounds, NCCardInset, NCCardInset);
 	if (host.ownMaterial) { [[NSColor colorWithWhite: 0.08 alpha: 0.55] setFill]; [[NSBezierPath bezierPathWithRoundedRect: card xRadius: NCCardRadius yRadius: NCCardRadius] fill]; }
+	if (host.colorStyle) NCFillCard(widget.info, card, NCCardRadius);
 	NCDrawWidget(widget.info, widget.extension, widget.size, card, host.colorStyle, [NSDate date]);
 	if (host.editing) {       /* edit mode: the minus badge at the card's top left corner, as on the Mac */
 		NSRect b = [self badgeRect]; [[NSColor colorWithWhite: 0.38 alpha: 0.96] setFill]; [[NSBezierPath bezierPathWithOvalInRect: b] fill];

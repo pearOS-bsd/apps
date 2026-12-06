@@ -97,14 +97,35 @@ static void DrawPhotosGlyph(NSRect tile)
 	NSPoint c = NSMakePoint(NSMidX(tile), NSMidY(tile)); CGFloat pr = NSWidth(tile) * 0.17, pd = NSWidth(tile) * 0.19;
 	for (int i = 0; i < 8; i++) { double a = i * M_PI / 4; [White(0.26) setFill]; [[NSBezierPath bezierPathWithOvalInRect: NSMakeRect(c.x + pd * sin(a) - pr, c.y - pd * cos(a) - pr, 2 * pr, 2 * pr)] fill]; }
 }
-static void DrawPlaceholder(NSRect card, NSString *drawer, NSString *extension)
+static void DrawPlaceholder(NSRect card, NSString *drawer, NSString *extension, BOOL color)
 {
-	if ([drawer isEqual: @"weather"]) { Lines(@[ @"Location", @"Access", @"Needed" ], card, 15, NSFontWeightSemibold, White(0.45)); return; }
+	if ([drawer isEqual: @"weather"]) { Lines(@[ @"Location", @"Access", @"Needed" ], card, 15, NSFontWeightSemibold, color ? [NSColor colorWithWhite: 1 alpha: 0.72] : White(0.45)); return; }	/* measured on the Mac: the text is light on the blue card in both appearances */
 	if ([drawer isEqual: @"photos"]) {
-		CGFloat cx = NSMidX(card), top = NSMinY(card); DrawPhotosGlyph(NSMakeRect(cx - 32, top + 34 * NSHeight(card) / 164.0, 64, 64));
+		CGFloat cx = NSMidX(card), top = NSMinY(card); NSRect tile = NSMakeRect(cx - 32, top + 34 * NSHeight(card) / 164.0, 64, 64);
+		NSImage *ic = color ? [[NSWorkspace sharedWorkspace] iconForFile: @"/System/Applications/Photos.app"] : nil;	/* colour style: the application's own icon, as the Mac's widget shows it */
+		if (ic) { [ic drawInRect: tile fromRect: NSZeroRect operation: NSCompositingOperationSourceOver fraction: 1 respectFlipped: YES hints: nil]; } else DrawPhotosGlyph(tile);
 		Text(@"Photos will appear here when they are", cx, top + 109 * NSHeight(card) / 164.0, 1, 11, NSFontWeightSemibold, White(0.5)); Text(@"finished processing", cx, top + 122 * NSHeight(card) / 164.0, 1, 11, NSFontWeightSemibold, White(0.5)); return;
 	}
 	NSString *name = [[extension componentsSeparatedByString: @"."] objectAtIndex: MIN(2, [extension componentsSeparatedByString: @"."].count - 1)]; Lines(@[ name.length ? name : @"Widget" ], card, 15, NSFontWeightSemibold, White(0.45));
+}
+
+/* The card of a widget in the colour style (the Mac's "Full colour": the widget's own container background, an opaque fill; measured on the Mac VM 26.7.2, 1280x800, Calendar and Photos white in Light, 46 grey and black in Dark, Weather the same blue gradient in both).  The monochrome style is the glass under the card. */
+void NCFillCard(NCKind *info, NSRect card, CGFloat radius)
+{
+	NSString *d = info.drawer; NSBezierPath *p = [NSBezierPath bezierPathWithRoundedRect: card xRadius: radius yRadius: radius];
+	if ([d isEqual: @"weather"]) {
+		static const double st[6][4] = { { 0, 51, 138, 178 }, { 0.2, 53, 137, 176 }, { 0.39, 56, 135, 175 }, { 0.57, 62, 136, 175 }, { 0.76, 74, 143, 179 }, { 1, 90, 152, 184 } };	/* the Mac's gradient, top to bottom */
+		[NSGraphicsContext saveGraphicsState]; [p addClip];
+		for (CGFloat y = NSMinY(card); y < NSMaxY(card); y++) {
+			double t = (y + 0.5 - NSMinY(card)) / NSHeight(card); int k = 0; while (k < 4 && t > st[k + 1][0]) k++;
+			double u = (t - st[k][0]) / (st[k + 1][0] - st[k][0]); if (u < 0) u = 0; if (u > 1) u = 1;
+			[[NSColor colorWithSRGBRed: (st[k][1] + u * (st[k + 1][1] - st[k][1])) / 255 green: (st[k][2] + u * (st[k + 1][2] - st[k][2])) / 255 blue: (st[k][3] + u * (st[k + 1][3] - st[k][3])) / 255 alpha: 1] setFill]; NSRectFill(NSMakeRect(NSMinX(card), y, NSWidth(card), 1));
+		}
+		[NSGraphicsContext restoreGraphicsState];
+	} else {
+		BOOL photos = [d isEqual: @"photos"]; [(gDark ? [NSColor colorWithSRGBRed: photos ? 0 : 46/255.0 green: photos ? 0 : 46/255.0 blue: photos ? 0 : 46/255.0 alpha: 1] : [NSColor whiteColor]) setFill]; [p fill];
+	}
+	[[NSColor colorWithWhite: 1 alpha: gDark ? 0.14 : 0.35] setStroke]; NSBezierPath *r = [NSBezierPath bezierPathWithRoundedRect: NSInsetRect(card, 0.5, 0.5) xRadius: radius - 0.5 yRadius: radius - 0.5]; r.lineWidth = 1; [r stroke];
 }
 
 void NCDrawWidget(NCKind *info, NSString *extension, NCSize size, NSRect card, BOOL color, NSDate *now)
@@ -119,6 +140,6 @@ void NCDrawWidget(NCKind *info, NSString *extension, NCSize size, NSRect card, B
 		else DrawDateBlock(card, NSWidth(card) / 164.0, now, color);
 	}
 	else if ([d isEqual: @"clock"]) DrawWorldClock(card, size, now, color);
-	else DrawPlaceholder(card, d, extension);
+	else DrawPlaceholder(card, d, extension, color);
 }
 BOOL NCIsDark(void) { return gDark; }

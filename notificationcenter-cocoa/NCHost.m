@@ -33,7 +33,7 @@ static const NSWindowLevel kWidgetLevel = -2147483601;       /* two above the de
 	long minute = (long)([[NSDate date] timeIntervalSince1970] / 60); if (minute == _minute) return;
 	if (_minute) { if (getenv("NC_DEBUG")) NSLog(@"NC: minute tick"); [self redrawAll]; } _minute = minute;
 }
-- (void)redrawAll { for (NSWindow *w in _windows.allValues) [w.contentView setNeedsDisplay: YES]; for (NSWindow *w in _windows.allValues) for (NSView *v in [w.contentView subviews]) [v setNeedsDisplay: YES]; }
+- (void)redrawAll { for (NSWindow *w in _windows.allValues) { NSView *g = [w.contentView subviews].firstObject; if (g && ![g isKindOfClass: [NCWidgetView class]]) g.hidden = _color; } for (NSWindow *w in _windows.allValues) [w.contentView setNeedsDisplay: YES]; for (NSWindow *w in _windows.allValues) for (NSView *v in [w.contentView subviews]) [v setNeedsDisplay: YES]; }
 
 /* "Automatic" widget style of the Mac: colour while the desktop is in front (the Finder is the active application), monochrome while another application is */
 - (void)updateStyle
@@ -41,7 +41,7 @@ static const NSWindowLevel kWidgetLevel = -2147483601;       /* two above the de
 	BOOL dark = YES; NSString *an = nil; @try { an = [NSApp valueForKeyPath: @"effectiveAppearance.name"]; dark = !an || [an rangeOfString: @"Dark"].length > 0; } @catch (id e) {} if (getenv("NC_DEBUG")) NSLog(@"NC: appearance %@ date %@ front %@", an, [NSDate date], [[NSWorkspace sharedWorkspace] valueForKeyPath: @"frontmostApplication.bundleIdentifier"]);
 	NCSetDarkAppearance(dark); if (dark != _dark) { _dark = dark; [self redrawAll]; }
 	NSString *front = nil; @try { front = [[NSWorkspace sharedWorkspace] valueForKeyPath: @"frontmostApplication.bundleIdentifier"]; } @catch (id e) {}
-	BOOL color = _forced ? _forced == 1 : (front == nil || [front isEqual: @"com.apple.finder"]); if (color != _color) { _color = color; [self redrawAll]; }
+	BOOL color = _forced ? _forced == 1 : (front == nil || [front isEqual: @"com.apple.finder"] || [front isEqual: NSBundle.mainBundle.bundleIdentifier]); if (color != _color) { _color = color; [self redrawAll]; }
 }
 
 /* ---- windows */
@@ -74,7 +74,7 @@ static const NSWindowLevel kWidgetLevel = -2147483601;       /* two above the de
 	win.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorStationary | NSWindowCollectionBehaviorIgnoresCycle;
 	/* the content is a plain view holding the glass and the drawing: a visual effect view as the content view of this window leaves it unplaced (level 0, centred) on pearOS */
 	NSView *box = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, fr.size.width, fr.size.height)];
-	id glass = [self newGlassWithFrame: NSInsetRect(box.bounds, NCCardInset, NCCardInset)]; if (glass) [box addSubview: glass];
+	id glass = [self newGlassWithFrame: NSInsetRect(box.bounds, NCCardInset, NCCardInset)]; if (glass) { [box addSubview: glass]; ((NSView *)glass).hidden = _color; }
 	NCWidgetView *v = [[NCWidgetView alloc] initWithFrame: box.bounds]; v->widget = w; v->host = self; v.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [box addSubview: v];
 	win.contentView = box; [win orderFront: nil]; return win;
 }
