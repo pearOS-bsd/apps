@@ -15,6 +15,9 @@
 @property BOOL haveFrame;
 @property int tile;              /* the WM_TILE_ position the window was tiled to, 0: not tiled */
 @property NSRect untiled;        /* the frame it had before the first tile (the size it gets back when it is dragged away) */
+@property WMRect tileFrame;      /* the frame the tile gave it, top left origin (a divider that the user moves is found by comparing with it) */
+@property BOOL pending;          /* a resize request of ours is on its way to the client: the frames it announces meanwhile are the animation, not the user */
+@property (strong) NSString *reqID;
 @end
 @implementation WMWindow @end
 
@@ -39,12 +42,13 @@ static WMRect FromAppKit(NSRect r) { NSRect f = [[NSScreen mainScreen] frame]; r
 /* asks the client of a window to give it that frame (AppKit coordinates): _WMClientResizeWindowRequest of WindowManagement.framework, carried out by AppKit with the spring animation */
 static void SendResize(WMWindow *w, NSRect frame, BOOL sizeOnly)
 {
+	NSString *rid = [[NSUUID UUID] UUIDString]; w.pending = YES; w.reqID = rid; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ if ([w.reqID isEqual: rid]) w.pending = NO; });
 	id client = w.conn.client; if (!client) { WMLog(@"resize: window %@ has no client", w.uuid); return; }
 	Class gc = NSClassFromString(@"_WMResizeTargetGeometry"), rq = NSClassFromString(@"_WMClientResizeWindowRequest"), sp = NSClassFromString(@"_WMSpringAnimationSettings");
 	id geo = sizeOnly ? WM_MSG(id, NSSize)(gc, NSSelectorFromString(@"targetGeometryWithSize:"), frame.size)
 	                  : WM_MSG(id, NSRect, long)(gc, NSSelectorFromString(@"targetGeometryWithFrame:contentsGravity:"), frame, 0);
 	id spring = WM_MSG(id, double, double, double, double)([sp alloc], NSSelectorFromString(@"initWithMass:stiffness:damping:epsilon:"), 1.0, 300.0, 30.0, 0.01);
-	id req = WM_MSG(id, id, id, id, id, BOOL)([rq alloc], NSSelectorFromString(@"initWithRequestID:windowID:targetGeometry:springSettings:requiresResponse:"), [[NSUUID UUID] UUIDString], w.uuid, geo, spring, YES);
+	id req = WM_MSG(id, id, id, id, id, BOOL)([rq alloc], NSSelectorFromString(@"initWithRequestID:windowID:targetGeometry:springSettings:requiresResponse:"), rid, w.uuid, geo, spring, YES);
 	WMLog(@"resize %@ to %@ (%@)", w.uuid, NSStringFromRect(frame), sizeOnly ? @"size only" : @"frame");
 	@try { WM_MSG(void, id)(client, NSSelectorFromString(@"performResizeWindowRequest:"), req); } @catch (id e) { WMLog(@"resize: exception %@", e); }
 }
@@ -60,7 +64,7 @@ void WMTileWindow(WMWindow *w, int pos, BOOL fromDrag)
 	if (!w.haveFrame) { WMLog(@"tile: no frame known for %@", w.uuid); return; }
 	if (!wm_tile_frame(pos, v, FromAppKit(w.frame), fromDrag, &out)) { WMLog(@"tile: position %d has no single frame", pos); return; }
 	if (!w.tile) w.untiled = w.frame;        /* "Return to Previous Size" / a drag away give this size back */
-	w.tile = pos == WM_TILE_CENTER ? 0 : pos;
+	w.tile = pos == WM_TILE_CENTER ? 0 : pos; w.tileFrame = out;
 	SendResize(w, ToAppKit(out), NO);
 }
 
@@ -79,6 +83,21 @@ void WMWindowResizeToUntiledSize(WMWindow *w, NSPoint grabInWindowTop, double sh
 }
 NSRect WMWindowFrame(WMWindow *w) { return w.frame; }
 
+/* the user resized a tiled window (a divider moved): the tiles that share the divider follow (Apple: tiled windows that touch resize together) */
+static void FollowDivider(WMWindow *a, NSRect newFrame)
+{
+	double xd, yd; WMRect now = FromAppKit(newFrame);
+	if (!wm_divider_change(a.tile, a.tileFrame, now, &xd, &yd)) return;
+	WMLog(@"divider moved by %@: x %g y %g", a.uuid, xd, yd);
+	a.tileFrame = now;
+	for (WMWindow *o in gWindows.allValues) {
+		if (o == a || !o.tile || o.pending) continue;
+		WMRect nf; wm_follow_frame(o.tile, o.tileFrame, xd, yd, &nf);
+		if (nf.x == o.tileFrame.x && nf.y == o.tileFrame.y && nf.w == o.tileFrame.w && nf.h == o.tileFrame.h) continue;
+		o.tileFrame = nf; SendResize(o, ToAppKit(nf), NO);
+	}
+}
+
 @interface WMTarget : NSObject
 @property (weak) WMConn *conn;
 @end
@@ -94,7 +113,7 @@ NSRect WMWindowFrame(WMWindow *w) { return w.frame; }
 				WMWindow *w = gWindows[u]; if (!w) { w = [WMWindow new]; w.uuid = u; gWindows[u] = w; }
 				w.conn = self.conn; if (cg.unsignedIntValue) w.cgid = cg.unsignedIntValue;
 				NSValue *fv = [props valueForKey: @"frame"]; NSRect f = NSZeroRect; if (fv) [fv getValue: &f];
-				if (fv && f.size.width >= 1 && f.size.height >= 1) { w.frame = f; w.haveFrame = YES; }
+				if (fv && f.size.width >= 1 && f.size.height >= 1) { BOOL moved = w.haveFrame && !NSEqualRects(w.frame, f); w.frame = f; w.haveFrame = YES; if (moved && w.tile && !w.pending) FollowDivider(w, f); }
 				WMLog(@"window %@ cg %u frame %@ tile %d", u, w.cgid, NSStringFromRect(w.frame), w.tile);
 			}
 		}
@@ -105,7 +124,7 @@ NSRect WMWindowFrame(WMWindow *w) { return w.frame; }
 			WMWindow *w = gWindows[u]; if (w) WMTileWindow(w, pos, NO); else WMLog(@"tiling request for an unknown window");
 		}
 		id cr = [a performSelector: NSSelectorFromString(@"clientResizeWindowResponseActionInfo")];
-		if (cr) WMLog(@"client resize response %@", cr);
+		if (cr) { NSString *rid = [cr valueForKey: @"requestID"]; for (WMWindow *o in gWindows.allValues) if ([o.reqID isEqual: rid]) o.pending = NO; WMLog(@"client resize response %@", rid); }
 		for (id f in [a performSelector: NSSelectorFromString(@"fences")])        /* the fence of the client's commit: nothing here waits for it */
 			if ([f respondsToSelector: NSSelectorFromString(@"invalidate")]) [f performSelector: NSSelectorFromString(@"invalidate")];
 	}

@@ -43,3 +43,32 @@ int wm_hotzone(double px, double py, WMRect s, int edge_drag, int top_drag)
 	if (t && top_drag) return WM_TILE_FILL;
 	return WM_TILE_NONE;
 }
+
+static int left_col(int p) { return p == WM_TILE_LEFT || p == WM_TILE_TOPLEFT || p == WM_TILE_BOTTOMLEFT; }
+static int right_col(int p) { return p == WM_TILE_RIGHT || p == WM_TILE_TOPRIGHT || p == WM_TILE_BOTTOMRIGHT; }
+static int top_row(int p) { return p == WM_TILE_TOP || p == WM_TILE_TOPLEFT || p == WM_TILE_TOPRIGHT; }
+static int bottom_row(int p) { return p == WM_TILE_BOTTOM || p == WM_TILE_BOTTOMLEFT || p == WM_TILE_BOTTOMRIGHT; }
+static double nan_(void) { volatile double z = 0; return z / z; }
+static int isnan_(double v) { return v != v; }
+
+int wm_divider_change(int pos, WMRect t, WMRect n, double *xdiv, double *ydiv)
+{
+	/* a divider moves when the edge toward it moves and the outer edge stays: a window that moves as a whole (a drag) keeps its size and is not a divider change */
+	double dl = n.x - t.x, dr = (n.x + n.w) - (t.x + t.w), dt = n.y - t.y, db = (n.y + n.h) - (t.y + t.h);
+	#define MOVED(v) ((v) > 0.5 || (v) < -0.5)
+	*xdiv = *ydiv = nan_();
+	if (left_col(pos) && !MOVED(dl) && MOVED(dr)) *xdiv = n.x + n.w;
+	if (right_col(pos) && !MOVED(dr) && MOVED(dl)) *xdiv = n.x;
+	if (top_row(pos) && !MOVED(dt) && MOVED(db)) *ydiv = n.y + n.h;
+	if (bottom_row(pos) && !MOVED(db) && MOVED(dt)) *ydiv = n.y;
+	#undef MOVED
+	return !isnan_(*xdiv) || !isnan_(*ydiv);
+}
+
+int wm_follow_frame(int pos, WMRect t, double xdiv, double ydiv, WMRect *o)
+{
+	*o = t;
+	if (!isnan_(xdiv)) { if (left_col(pos)) o->w = xdiv - t.x; else if (right_col(pos)) { o->x = xdiv; o->w = t.x + t.w - xdiv; } }
+	if (!isnan_(ydiv)) { if (top_row(pos)) o->h = ydiv - t.y; else if (bottom_row(pos)) { o->y = ydiv; o->h = t.y + t.h - ydiv; } }
+	return 1;
+}

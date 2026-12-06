@@ -28,4 +28,11 @@ int wm_tile_frame(int pos, WMRect visible, WMRect current, int from_drag, WMRect
  * Preferences (com.apple.WindowManager): EnableTilingByEdgeDrag (sides and corners), EnableTopTilingByEdgeDrag (top edge).  Returns WM_TILE_NONE or a WM_TILE_ value. */
 int wm_hotzone(double px, double py, WMRect screen, int edge_drag, int top_drag);
 
+/* Tiled windows that touch resize together: a divider (the edge two tiles share) moved because the user resized one of them; every tile of the same column / row follows.  left column = Left, Top Left,
+ * Bottom Left; right column = Right, Top Right, Bottom Right; top row = Top, Top Left, Top Right; bottom row = Bottom, Bottom Left, Bottom Right.
+ * wm_divider_change: tile is the frame the window was given, now the frame it has; *xdiv / *ydiv get the new position of the vertical / horizontal divider (a NaN when that edge did not move); returns 1 when one moved.
+ * wm_follow_frame: the frame a tiled window (at its tile frame) takes when the dividers moved (a NaN divider is ignored).  Top left origin. */
+int wm_divider_change(int pos, WMRect tile, WMRect now, double *xdiv, double *ydiv);
+int wm_follow_frame(int pos, WMRect tile, double xdiv, double ydiv, WMRect *out);
+
 #endif

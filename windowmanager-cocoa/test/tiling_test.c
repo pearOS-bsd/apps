@@ -23,5 +23,16 @@ int main(void)
 	hz("top", wm_hotzone(640, 0, s, 1, 1), WM_TILE_FILL); hz("top 100", wm_hotzone(100, 0, s, 1, 1), WM_TILE_FILL); hz("topleft 45", wm_hotzone(0, 45, s, 1, 1), WM_TILE_TOPLEFT); hz("left 50", wm_hotzone(0, 50, s, 1, 1), WM_TILE_LEFT);
 	hz("botleft 780", wm_hotzone(0, 780, s, 1, 1), WM_TILE_BOTTOMLEFT); hz("left 775", wm_hotzone(0, 775, s, 1, 1), WM_TILE_LEFT); hz("bottom", wm_hotzone(640, 799, s, 1, 1), WM_TILE_NONE);
 	hz("edge off", wm_hotzone(0, 400, s, 0, 1), WM_TILE_NONE); hz("top off", wm_hotzone(640, 0, s, 1, 0), WM_TILE_NONE);
+	{	/* two halves: the user drags the right edge of the left window 100 points to the right: the right window follows */
+		WMRect l, r, ln, rn; double xd, yd; wm_tile_frame(WM_TILE_LEFT, v, c, 1, &l); wm_tile_frame(WM_TILE_RIGHT, v, c, 1, &r); ln = l; ln.w += 100;
+		if (!wm_divider_change(WM_TILE_LEFT, l, ln, &xd, &yd) || xd != 740 || yd == yd) { fails++; printf("FAIL divider: %g %g\n", xd, yd); }
+		wm_follow_frame(WM_TILE_RIGHT, r, xd, yd, &rn); ck("follow right", rn, 740, 30, 541, 699); wm_follow_frame(WM_TILE_LEFT, l, xd, yd, &rn); ck("left itself", rn, -1, 30, 741, 699);
+		/* four quarters: the user drags the bottom edge of the top left window 50 points up: the whole bottom row follows */
+		WMRect tl, bl, bln; wm_tile_frame(WM_TILE_TOPLEFT, v, c, 1, &tl); wm_tile_frame(WM_TILE_BOTTOMLEFT, v, c, 1, &bl); ln = tl; ln.h -= 50;
+		if (!wm_divider_change(WM_TILE_TOPLEFT, tl, ln, &xd, &yd) || xd == xd || yd != 330) { fails++; printf("FAIL row divider: %g %g\n", xd, yd); }
+		wm_follow_frame(WM_TILE_BOTTOMLEFT, bl, xd, yd, &bln); ck("follow bottom", bln, -1, 330, 641, 400);
+		{ WMRect mv = l; mv.x += 40; mv.y += 20; if (wm_divider_change(WM_TILE_LEFT, l, mv, &xd, &yd)) { fails++; printf("FAIL a move is not a divider change\n"); } }
+		if (wm_divider_change(WM_TILE_LEFT, l, l, &xd, &yd)) { fails++; printf("FAIL no change reported a divider\n"); }
+	}
 	printf(fails ? "%d failed\n" : "all ok\n", fails); return fails != 0;
 }
