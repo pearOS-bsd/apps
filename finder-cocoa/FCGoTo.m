@@ -42,7 +42,7 @@ void FCFillRecentFoldersMenu(NSMenu *m, id target, SEL action)
 		NSTextField *l = [NSTextField labelWithString: @"Go to the folder:"]; l.font = [NSFont systemFontOfSize: 13]; l.frame = NSMakeRect(18, 146, 300, 18); [v addSubview: l];
 		self.field = [[NSTextField alloc] initWithFrame: NSMakeRect(18, 112, 424, 26)]; self.field.delegate = self; self.field.font = [NSFont systemFontOfSize: 14]; [self.field setValue: @"Go to Folder" forKey: @"placeholderString"]; [v addSubview: self.field];
 		self.error = [NSTextField labelWithString: @""]; self.error.font = [NSFont systemFontOfSize: 11]; self.error.textColor = NSColor.systemRedColor; self.error.frame = NSMakeRect(20, 92, 420, 16); [v addSubview: self.error];
-		self.rows = [NSMutableArray array]; for (int i = 0; i < 4; i++) { NSButton *b = [NSButton buttonWithTitle: @"" target: self action: @selector(pick:)]; b.bordered = NO; b.font = [NSFont systemFontOfSize: 12]; b.frame = NSMakeRect(18, 66 - i * 20, 424, 18); b.hidden = YES; [v addSubview: b]; [self.rows addObject: b]; }
+		self.rows = [NSMutableArray array];
 		NSButton *cancel = [NSButton buttonWithTitle: @"Cancel" target: self action: @selector(cancel:)]; cancel.frame = NSMakeRect(268, 8, 82, 24); [v addSubview: cancel];
 		NSButton *go = [NSButton buttonWithTitle: @"Go" target: self action: @selector(go:)]; go.frame = NSMakeRect(358, 8, 84, 24); [v addSubview: go];
 	}
@@ -58,7 +58,12 @@ void FCFillRecentFoldersMenu(NSMenu *m, id target, SEL action)
 	}
 	return a;
 }
-- (void)refreshRows { NSArray *c = [self completions]; for (NSUInteger i = 0; i < self.rows.count; i++) { NSButton *b = self.rows[i]; b.hidden = i >= c.count; if (i < c.count) { b.title = Abbrev(c[i]); b.identifier = c[i]; } } }
+/* the rows are made new each time and added to the panel: on pearOS a view that was hidden at its first commit stays blank when it is shown later (FCBrowser.m toggleStatusBar) */
+- (void)refreshRows
+{
+	for (NSButton *b in self.rows) [b removeFromSuperview]; [self.rows removeAllObjects]; NSArray *c = [self completions];
+	for (NSUInteger i = 0; i < c.count && i < 4; i++) { NSButton *b = [NSButton buttonWithTitle: Abbrev(c[i]) target: self action: @selector(pick:)]; b.bordered = NO; b.font = [NSFont systemFontOfSize: 12]; b.frame = NSMakeRect(18, 66 - i * 20, 424, 18); b.identifier = c[i]; [self.panel.contentView addSubview: b]; [self.rows addObject: b]; }
+}
 - (void)controlTextDidChange:(NSNotification *)n { self.error.stringValue = @""; [self refreshRows]; }
 - (void)pick:(NSButton *)b { self.field.stringValue = [Abbrev(b.identifier) stringByAppendingString: @"/"]; [self refreshRows]; [self.panel makeFirstResponder: self.field]; }
 - (BOOL)control:(NSControl *)c textView:(NSTextView *)tv doCommandBySelector:(SEL)sel

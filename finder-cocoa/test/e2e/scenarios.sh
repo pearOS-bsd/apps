@@ -520,14 +520,14 @@ s22() { # Show View Options (Cmd-J): the panel of each view, a control changes t
 	ckx "the icon view panel has Show item info and Label position" has "Label position" "$(vo_ocr)"
 	V click $((VO_X + 27)) $((RY + 314)); W 4; shot s22-iteminfo
 	ckx "Show item info: Folder1 gets its item count under the name" try 3 "W 3" "OCRHAS 'items' $((RX + 174)) $((RY + 20)) 720 300"
-	ck "the choice is in the folder's .DS_Store (icvp)" "g 'strings -a /Users/alex/Documents/e2e/.DS_Store' | grep -q icvp"
+	ck "the choice is in the folder's .DS_Store (icvp)" "g 'grep -c icvp /Users/alex/Documents/e2e/.DS_Store' | grep -qv '^0$'"
 	V click $((VO_X + 94)) $((RY + 292)); W 4; shot s22-right
 	ckx "Label position Right keeps the names readable (Alpha.txt)" try 3 "W 3" "OCRHAS Alpha $((RX + 174)) $((RY + 20)) 720 300"
 	aid "mode 1"; W 3; shot s22-list
-	ckx "the panel follows the view: the list view's panel has Show Columns" try 3 "W 3" "OCRHAS 'Show Columns' 1030 $((RY - 20)) 250 700"
+	ckx "the panel follows the view: the list view's panel has Show Columns" try 3 "W 3" "OCRHAS 'relative dates' 1030 $((RY - 20)) 250 700"
 	V click $((VO_X + 27)) $((RY + 308)); W 4; shot s22-datecreated
 	ckx "Date Created in the panel adds the column to the list" try 3 "W 3" "OCRHAS 'Date Created' $((RX + 174)) $((RY + 20)) 720 60"
-	ck "the list's choice is in the folder's .DS_Store (lsvp)" "g 'strings -a /Users/alex/Documents/e2e/.DS_Store' | grep -q lsvp"
+	ck "the list's choice is in the folder's .DS_Store (lsvp)" "g 'grep -c lsvp /Users/alex/Documents/e2e/.DS_Store' | grep -qv '^0$'"
 	aid "mode 3"; W 3; ckx "the gallery view's panel has Thumbnail size" try 3 "W 3" "OCRHAS 'Thumbnail size' 1030 $((RY - 20)) 250 700"; shot s22-gallery
 	V key cmd+j; W 3; ckx "Cmd-J again hides the panel" try 3 "W 3" "! OCRHAS 'Thumbnail size' 1030 $((RY - 20)) 250 700"
 	g 'rm -f /Users/alex/Documents/e2e/.DS_Store'

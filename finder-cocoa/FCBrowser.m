@@ -79,6 +79,7 @@ static void FCTestAid(void)
 			NSArray *a = [arg componentsSeparatedByString: @" "]; if (a.count >= 3) [b changeViewSetting: [a[1] isEqualToString: @"str"] ? (id)a[2] : [a[1] isEqualToString: @"bool"] ? (id)@([a[2] boolValue]) : (id)@([a[2] integerValue]) forKey: a[0]]; }
 		else if ([cmd isEqualToString: @"goto"]) [b navigateTo: arg history: YES];
 		else if ([cmd isEqualToString: @"viewoptions"]) FCToggleViewOptions();
+		else if ([cmd isEqualToString: @"tags"]) FCShowTags([b selectedPaths]);
 		else if ([cmd isEqualToString: @"newtab"]) [[FCController shared] openFolderInNewTab: arg.length ? arg : NSHomeDirectory()];
 		else if ([cmd isEqualToString: @"mode"]) [b setViewMode: arg.integerValue]; else if ([cmd isEqualToString: @"size"]) [b setIconSize: arg.doubleValue];
 	}
