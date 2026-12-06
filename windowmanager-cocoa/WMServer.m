@@ -109,6 +109,7 @@ static void FollowDivider(WMWindow *a, NSRect newFrame)
 	for (id a in [t performSelector: NSSelectorFromString(@"actions")]) {
 		long type = (long)WM_MSG(NSInteger)(a, NSSelectorFromString(@"actionType"));
 		id props = [a performSelector: NSSelectorFromString(@"properties")];
+		WMLog(@"action type %ld windows %@", type, [a performSelector: NSSelectorFromString(@"windowIDs")]);
 		if (type == 1 || type == 2) {       /* 1: the window is made (carries its frame), 2: properties changed */
 			NSString *u = [props valueForKey: @"windowIdentifier"]; NSNumber *cg = [props valueForKey: @"cgWindowID"];
 			if (u) {
@@ -131,7 +132,9 @@ static void FollowDivider(WMWindow *a, NSRect newFrame)
 		for (id f in [a performSelector: NSSelectorFromString(@"fences")])        /* the fence of the client's commit: nothing here waits for it */
 			if ([f respondsToSelector: NSSelectorFromString(@"invalidate")]) [f performSelector: NSSelectorFromString(@"invalidate")];
 	}
-	if (h) { if (getenv("WM_ASYNC_REPLY")) dispatch_async(dispatch_get_main_queue(), h); else h(); }
+	/* h, the completion handler, is NOT called: BoardServices encodes a block argument through the NSXPC listener 'ClientCallsAuxiliary' ("an error occurred while attempting to obtain endpoint for listener 'ClientCallsAuxiliary': Connection invalid"),
+	 * and invoking the block traps (signal 5 in BSXPC, found on the GPU VM).  AppKit does not wait for it: the transactions go on.  WM_CALL_REPLY=1 calls it (to look at the trap again). */
+	if (h && getenv("WM_CALL_REPLY")) h();
 }
 - (void)retrieveStagesWithReply:(void (^)(id, id))h { WMLog(@"retrieveStagesWithReply (no reply: BoardServices traps on an encoded reply block)"); }
 - (void)performAsynchronousBridgedWindowManagementOperation:(id)op { WMLog(@"async bridged op %@", op); }
