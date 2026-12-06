@@ -66,7 +66,7 @@ static const CGFloat kColumnW = 232;       /* the real column pitch: 221 wide an
 	return NSIntersectsRect(w, [self convertRect: self.bounds toView: nil]) ? w : NSZeroRect;
 }
 - (NSImage *)quickLookImageForPath:(NSString *)p { return icons[p]; }
-- (void)beginRename { }
+- (void)beginRename { NSArray *sel = [self selectedPaths]; if (sel.count != 1) return; __weak FCColumnContent *w = self; FCShowRenamePanel(sel[0], ^(NSString *to) { FCColumnContent *x = w; if (!x || !to) return; [x reload]; [x selectPaths: @[ to ]]; [x->owner selectionChanged]; }); }
 - (void)selectAll { if (!chain) return; NSMutableArray *ips = [NSMutableArray array]; NSUInteger n = [self childrenOf: folder].count; for (NSUInteger i = 0; i < n; i++) [ips addObject: [chain indexPathByAddingIndex: i]]; browser.selectionIndexPaths = ips; [self fitBrowser]; }
 - (void)deselectAll { browser.selectionIndexPaths = chain ? @[ chain ] : @[]; [self fitBrowser]; }
 /* the context menu (FCMenu.m): the item under the pointer, or the window background */

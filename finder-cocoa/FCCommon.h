@@ -99,3 +99,4 @@ void FCShowConnectToServer(void);
 void FCRememberRecentFolder(NSString *path);
 void FCFillRecentFoldersMenu(NSMenu *m, id target, SEL action);
 void FCShowTags(NSArray<NSString *> *paths);                  /* Tags… panel (FCTags.m) */
+void FCShowRenamePanel(NSString *path, void (^done)(NSString *newPath));      /* FCRename.m: the column and gallery views rename through a small panel */

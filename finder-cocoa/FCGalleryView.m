@@ -67,7 +67,7 @@
 	NSRect area = NSInsetRect(box, 12, 12); NSSize s = e->icon.size; CGFloat k = MIN(MIN(NSWidth(area) / s.width, NSHeight(area) / s.height), e->thumb ? 4 : 2.5); return [self convertRect: NSMakeRect(NSMidX(area) - s.width * k / 2, NSMidY(area) - s.height * k / 2, s.width * k, s.height * k) toView: nil];
 }
 - (NSImage *)quickLookImageForPath:(NSString *)p { for (FCEntry *e in entries) if ([e->path isEqualToString: p]) return e->icon; return nil; }
-- (void)beginRename { }
+- (void)beginRename { NSArray *sel = [self selectedPaths]; if (sel.count != 1) return; __weak FCGalleryContent *w = self; FCShowRenamePanel(sel[0], ^(NSString *to) { FCGalleryContent *x = w; if (!x || !to) return; [x reload]; [x selectPaths: @[ to ]]; }); }
 - (void)selectAll { }
 - (void)deselectAll { }
 @end
