@@ -525,21 +525,21 @@ s22() {
 	g 'printf "180 64 920 520" > /tmp/finder-frame; chmod 666 /tmp/finder-frame'; open_win /Users/alex/Documents/e2e 1; W 4
 	f0=$(winframe); echo "start frame: $f0" >> "$E2E_OUT/notes.txt"; ck "the window starts at 180 64 920 520" "frame_is '$f0' '180 64 920 520' 3"
 	# 1. a drag to the left edge: the preview while the button is down, the tile after it
-	V dragshot 620 122 0 400 "$E2E_OUT/s22-dragL.png"; W 4; shot s22-left; f=$(winframe); echo "left edge: $f" >> "$E2E_OUT/notes.txt"
+	V dragshot 600 94 0 400 "$E2E_OUT/s22-dragL.png"; W 4; shot s22-left; f=$(winframe); echo "left edge: $f" >> "$E2E_OUT/notes.txt"
 	ck "a drag to the left edge tiles the window to the left half (-1 30 641 699)" "frame_is '$f' '-1 30 641 699' 4"
 	ck "the preview was drawn: a bright outline on the right edge of the tile while the button was down" "[ $(outline "$E2E_OUT/s22-dragL.png" 630 120 14 300) -gt 300 ]"
 	# 2. dragged away: the old size comes back
-	V drag 300 122 700 300; W 4; f=$(winframe); echo "dragged away: $f" >> "$E2E_OUT/notes.txt"; ck "a tiled window dragged away gets its old size back (920 520)" "frame_is \"\$(echo $f | cut -d' ' -f3-4)\" '920 520' 4"
+	V drag 300 94 700 300; W 4; f=$(winframe); echo "dragged away: $f" >> "$E2E_OUT/notes.txt"; ck "a tiled window dragged away gets its old size back (920 520)" "frame_is \"\$(echo $f | cut -d' ' -f3-4)\" '920 520' 4"
 	# 3. a pointer 1 point from the edge does nothing
-	s22_place; V drag 620 122 1 400; W 3; f=$(winframe); echo "1 px from the edge: $f" >> "$E2E_OUT/notes.txt"
+	s22_place; V drag 600 94 1 400; W 3; f=$(winframe); echo "1 px from the edge: $f" >> "$E2E_OUT/notes.txt"
 	ck "a pointer one point from the edge does not tile (the size stays 920 520)" "frame_is \"\$(echo $f | cut -d' ' -f3-4)\" '920 520' 4"
 	# 4. the top edge fills, the top left corner is a quarter
-	s22_place; V dragshot 620 122 640 0 "$E2E_OUT/s22-dragT.png"; W 4; f=$(winframe); echo "top edge: $f" >> "$E2E_OUT/notes.txt"; ck "a drag to the top edge fills the area under the menu bar (0 30 1280 699)" "frame_is '$f' '0 30 1280 699' 4"
-	s22_place; V dragshot 620 122 0 5 "$E2E_OUT/s22-dragTL.png"; W 4; f=$(winframe); echo "top left corner: $f" >> "$E2E_OUT/notes.txt"; ck "a drag to the top left corner gives the top left quarter (-1 30 641 350)" "frame_is '$f' '-1 30 641 350' 4"
+	s22_place; V dragshot 600 94 640 0 "$E2E_OUT/s22-dragT.png"; W 4; f=$(winframe); echo "top edge: $f" >> "$E2E_OUT/notes.txt"; ck "a drag to the top edge fills the area under the menu bar (0 30 1280 699)" "frame_is '$f' '0 30 1280 699' 4"
+	s22_place; V dragshot 600 94 0 5 "$E2E_OUT/s22-dragTL.png"; W 4; f=$(winframe); echo "top left corner: $f" >> "$E2E_OUT/notes.txt"; ck "a drag to the top left corner gives the top left quarter (-1 30 641 350)" "frame_is '$f' '-1 30 641 350' 4"
 	# 5. Option held during the drag gives the same tile
-	s22_place; V adragshot 620 122 1279 400 "$E2E_OUT/s22-dragR-opt.png"; W 4; f=$(winframe); echo "right edge with Option: $f" >> "$E2E_OUT/notes.txt"; ck "an Option-drag to the right edge tiles to the right half (640 30 641 699)" "frame_is '$f' '640 30 641 699' 4"
+	s22_place; V adragshot 600 94 1279 400 "$E2E_OUT/s22-dragR-opt.png"; W 4; f=$(winframe); echo "right edge with Option: $f" >> "$E2E_OUT/notes.txt"; ck "an Option-drag to the right edge tiles to the right half (640 30 641 699)" "frame_is '$f' '640 30 641 699' 4"
 	# 6. the preference off: nothing
-	aid 'pref com.apple.WindowManager EnableTilingByEdgeDrag bool 0'; W 3; s22_place; V drag 620 122 0 400; W 3; f=$(winframe); echo "edge drag off: $f" >> "$E2E_OUT/notes.txt"
+	aid 'pref com.apple.WindowManager EnableTilingByEdgeDrag bool 0'; W 3; s22_place; V drag 600 94 0 400; W 3; f=$(winframe); echo "edge drag off: $f" >> "$E2E_OUT/notes.txt"
 	ck "with EnableTilingByEdgeDrag off a drag to the edge does not tile" "frame_is \"\$(echo $f | cut -d' ' -f3-4)\" '920 520' 4"
 	aid 'pref com.apple.WindowManager EnableTilingByEdgeDrag bool 1'; W 3
 	# 7. Window > Move & Resize > Left (the request goes to the server, which answers with a resize request for the window)

@@ -71,12 +71,17 @@ static void ShowPreview(int pos, WMRect frame, uint32_t below)
 	if (!down) return;
 	if (!dragging) {
 		double dx = p.x - p0.x, dy = p.y - p0.y; if (fabs(dx) < 4 && fabs(dy) < 4) return;
-		for (int i = 0; i < ncand && !dragging; i++) {       /* the window that moved with the pointer is the one that is dragged */
+		for (int i = 0; i < ncand; i++) {       /* the window that moved with the pointer is the one that is dragged (an AppKit window is two windows of the window server: the one the server knows is preferred) */
 			WMRect r; if (!WMSkyBounds(cand[i], &r)) continue;
 			if (fabs((r.x - candBox[i].x) - dx) <= 6 && fabs((r.y - candBox[i].y) - dy) <= 6 && (fabs(r.x - candBox[i].x) + fabs(r.y - candBox[i].y)) > 2 && p0.y >= candBox[i].y - 2 && p0.y <= candBox[i].y + 60) {
-				wid = cand[i]; box0 = candBox[i]; win = WMWindowForCGID(wid); dragging = YES; WMLog(@"drag of window %u (%@)", wid, win ? @"known to the server" : @"not known to the server");
-				if (win && WMWindowTile(win)) { WMWindowUntiled(win); NSRect o = WMWindowUntiledFrame(win); WMWindowResizeToUntiledSize(win, p0, (p0.x - box0.x) / MAX(1, box0.w)); (void)o; }
+				WMWindow *k = WMWindowForCGID(cand[i]);
+				if (dragging && (win || !k)) continue;
+				wid = cand[i]; box0 = candBox[i]; win = k; dragging = YES;
 			}
+		}
+		if (dragging) {
+			WMLog(@"drag of window %u (%@)", wid, win ? @"known to the server" : @"not known to the server");
+			if (win && WMWindowTile(win)) { WMWindowUntiled(win); WMWindowResizeToUntiledSize(win, p0, (p0.x - box0.x) / MAX(1, box0.w)); }
 		}
 		if (!dragging) return;
 	}
