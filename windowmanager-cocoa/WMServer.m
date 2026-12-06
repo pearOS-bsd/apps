@@ -16,6 +16,7 @@
 @property int tile;              /* the WM_TILE_ position the window was tiled to, 0: not tiled */
 @property NSRect untiled;        /* the frame it had before the first tile (the size it gets back when it is dragged away) */
 @property WMRect tileFrame;      /* the frame the tile gave it, top left origin (a divider that the user moves is found by comparing with it) */
+@property BOOL tagged;
 @property BOOL pending;          /* a resize request of ours is on its way to the client: the frames it announces meanwhile are the animation, not the user */
 @property (strong) NSString *reqID;
 @end
@@ -43,7 +44,8 @@ static WMRect FromAppKit(NSRect r) { NSRect f = [[NSScreen mainScreen] frame]; r
 static void SendResize(WMWindow *w, NSRect frame, BOOL sizeOnly)
 {
 	NSString *rid = [[NSUUID UUID] UUIDString]; w.pending = YES; w.reqID = rid; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ if ([w.reqID isEqual: rid]) w.pending = NO; });
-	id client = w.conn.client; if (!client) { WMLog(@"resize: window %@ has no client", w.uuid); return; }
+	id client = w.conn.client; if (!client) { @try { client = w.conn.client = [w.conn.connection performSelector: NSSelectorFromString(@"remoteTarget")]; } @catch (id e) { WMLog(@"remoteTarget: %@", e); } }
+	if (!client) { WMLog(@"resize: window %@ has no client", w.uuid); return; }
 	Class gc = NSClassFromString(@"_WMResizeTargetGeometry"), rq = NSClassFromString(@"_WMClientResizeWindowRequest"), sp = NSClassFromString(@"_WMSpringAnimationSettings");
 	id geo = sizeOnly ? WM_MSG(id, NSSize)(gc, NSSelectorFromString(@"targetGeometryWithSize:"), frame.size)
 	                  : WM_MSG(id, NSRect, long)(gc, NSSelectorFromString(@"targetGeometryWithFrame:contentsGravity:"), frame, 0);
@@ -114,6 +116,7 @@ static void FollowDivider(WMWindow *a, NSRect newFrame)
 				w.conn = self.conn; if (cg.unsignedIntValue) w.cgid = cg.unsignedIntValue;
 				NSValue *fv = [props valueForKey: @"frame"]; NSRect f = NSZeroRect; if (fv) [fv getValue: &f];
 				if (fv && f.size.width >= 1 && f.size.height >= 1) { BOOL moved = w.haveFrame && !NSEqualRects(w.frame, f); w.frame = f; w.haveFrame = YES; if (moved && w.tile && !w.pending) FollowDivider(w, f); }
+				NSNumber *sm = [props valueForKey: @"styleMask"]; if (w.cgid && sm && (sm.unsignedLongLongValue & 8) && !(sm.unsignedLongLongValue & (1 << 14)) && !w.tagged) { w.tagged = YES; WMSkySetTilingTag(w.cgid); }        /* a resizable window supports tiling: the server says so by a tag of the window (AppKit's -_cgsWindowSaysSupportsTiling reads bit 57), it enables Fill, Center, Top, Bottom ... in Window > Move & Resize */
 				WMLog(@"window %@ cg %u frame %@ tile %d", u, w.cgid, NSStringFromRect(w.frame), w.tile);
 			}
 		}
@@ -128,7 +131,7 @@ static void FollowDivider(WMWindow *a, NSRect newFrame)
 		for (id f in [a performSelector: NSSelectorFromString(@"fences")])        /* the fence of the client's commit: nothing here waits for it */
 			if ([f respondsToSelector: NSSelectorFromString(@"invalidate")]) [f performSelector: NSSelectorFromString(@"invalidate")];
 	}
-	if (h) h();
+	if (h) { if (getenv("WM_ASYNC_REPLY")) dispatch_async(dispatch_get_main_queue(), h); else h(); }
 }
 - (void)retrieveStagesWithReply:(void (^)(id, id))h { WMLog(@"retrieveStagesWithReply (no reply: BoardServices traps on an encoded reply block)"); }
 - (void)performAsynchronousBridgedWindowManagementOperation:(id)op { WMLog(@"async bridged op %@", op); }
@@ -159,10 +162,12 @@ void WMServerStart(void)
 		};
 		[c performSelector: NSSelectorFromString(@"configureConnection:") withObject: cfg];
 		[c performSelector: NSSelectorFromString(@"activate")];
-		@try { wc.client = [c performSelector: NSSelectorFromString(@"remoteTarget")]; } @catch (id e) { WMLog(@"remoteTarget: %@", e); }
-		WMLog(@"connection %@ client %@", c, wc.client);
+		WMLog(@"connection %@", c);
 	};
 	listener = WM_MSG(id, id, id)(lis, NSSelectorFromString(@"listenerWithConfiguration:handler:"), conf, hand);
 	[listener performSelector: NSSelectorFromString(@"activate")];
 	WMLog(@"listening %@ (domain %@ service %@)", listener, dom, svc);
+	/* the clients that started before the server connect again when the launch notification comes (WMClientWindowManager _registerForLaunchNotification) */
+	NSString *nn = [wmi performSelector: NSSelectorFromString(@"machServiceLaunchNotificationName")]; int (*post)(const char *) = dlsym(RTLD_DEFAULT, "notify_post");
+	if (nn && post) { dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 1 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ post(nn.UTF8String); WMLog(@"posted %@", nn); }); }
 }

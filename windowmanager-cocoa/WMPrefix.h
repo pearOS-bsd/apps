@@ -21,3 +21,4 @@ int WMSkyWindows(uint32_t *ids, int max);
 int WMSkyBounds(uint32_t wid, WMRect *r);        /* top left origin */
 int WMSkyLevel(uint32_t wid);
 int WMSkyOwner(uint32_t wid);
+void WMSkySetTilingTag(uint32_t wid);        /* tag bit 57: the window server says the window supports tiling */
