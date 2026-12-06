@@ -92,7 +92,7 @@ static BOOL gDark = YES;	/* the system appearance, read at every show: the effec
 static void readAppearance(void) { id ap = MSG(id, id, SEL)(gApp, SEL_("effectiveAppearance")); id nm = ap ? MSG(id, id, SEL)(ap, SEL_("name")) : nil; gDark = nm && [nm rangeOfString: @"Dark"].length > 0; }
 static id white(CGFloat w, CGFloat a);
 static id ink(CGFloat a) { return white(gDark ? 1 : 0, a); }	/* the label ink of the appearance: white on the dark glass, black on the light one */
-static id gIV, gRim; static CGFloat gPanelH = 56;	/* the magnifier's image view */
+static id gIV, gRim, gShadow; static CGFloat gPanelH = 56;	/* the magnifier's image view */
 static id white(CGFloat w, CGFloat a) { return MSG(id, Class, SEL, CGFloat, CGFloat)(CLS("NSColor"), SEL_("colorWithWhite:alpha:"), w, a); }
 
 /* the rows: drawn by a view of a class made here (drawRect: of NSView), flipped: y goes down */
@@ -133,14 +133,48 @@ static void textDraw(id self, SEL _cmd, CGRect dirty)
 	/* the caret is the field's own (its insertion point colour is set in show) */
 }
 
-/* the two rings of the Mac's capsule (measured on the Mac VM: a dark ring outside, a light one inside it): a view one point larger than the panel on every side, drawn above the glass; it takes no mouse */
+/* the rings of the Mac's capsule, measured at x 700 on the Mac VM 26.7.2 (Light and Dark, the same picture without Spotlight subtracted; research/spotlight/README.md): a black ring of one pixel
+ * just outside the glass (alpha 0.87 Dark, 0.30 Light), then a white one on the glass' first pixel (0.39 Dark, 0.78 Light) and a faint second one (0.05 / 0.17): a view one point larger than the panel on
+ * every side, drawn above the glass; it takes no mouse */
 static void rimDraw(id self, SEL _cmd, CGRect dirty)
 {
 	(void)self; (void)_cmd; (void)dirty; CGRect b = CGRectMake(0, 0, W, gPanelH); CGFloat any = gPanelH > CAP + 1 ? 26 : CAP / 2.0;
-	CGRect o = CGRectMake(0.5, 0.5, b.size.width + 1, b.size.height + 1), i = CGRectMake(1.5, 1.5, b.size.width - 1, b.size.height - 1);
-	id po = MSG(id, Class, SEL, CGRect, CGFloat, CGFloat)(CLS("NSBezierPath"), SEL_("bezierPathWithRoundedRect:xRadius:yRadius:"), o, any + 0.5, any + 0.5), pi = MSG(id, Class, SEL, CGRect, CGFloat, CGFloat)(CLS("NSBezierPath"), SEL_("bezierPathWithRoundedRect:xRadius:yRadius:"), i, any - 0.5, any - 0.5);
-	MSG(void, id, SEL)(white(0, gDark ? 0.7 : 0.25), SEL_("setStroke")); MSG(void, id, SEL, CGFloat)(po, SEL_("setLineWidth:"), 1); MSG(void, id, SEL)(po, SEL_("stroke"));
-	MSG(void, id, SEL)(white(1, gDark ? 0.34 : 0.75), SEL_("setStroke")); MSG(void, id, SEL, CGFloat)(pi, SEL_("setLineWidth:"), 1); MSG(void, id, SEL)(pi, SEL_("stroke"));
+	CGRect o = CGRectMake(0.5, 0.5, b.size.width + 1, b.size.height + 1), i = CGRectMake(1.5, 1.5, b.size.width - 1, b.size.height - 1), i2 = CGRectMake(2.5, 2.5, b.size.width - 3, b.size.height - 3);
+	id po = MSG(id, Class, SEL, CGRect, CGFloat, CGFloat)(CLS("NSBezierPath"), SEL_("bezierPathWithRoundedRect:xRadius:yRadius:"), o, any + 0.5, any + 0.5), pi = MSG(id, Class, SEL, CGRect, CGFloat, CGFloat)(CLS("NSBezierPath"), SEL_("bezierPathWithRoundedRect:xRadius:yRadius:"), i, any - 0.5, any - 0.5), p2 = MSG(id, Class, SEL, CGRect, CGFloat, CGFloat)(CLS("NSBezierPath"), SEL_("bezierPathWithRoundedRect:xRadius:yRadius:"), i2, any - 1.5, any - 1.5);
+	MSG(void, id, SEL)(white(0, gDark ? 0.87 : 0.30), SEL_("setStroke")); MSG(void, id, SEL, CGFloat)(po, SEL_("setLineWidth:"), 1); MSG(void, id, SEL)(po, SEL_("stroke"));
+	MSG(void, id, SEL)(white(1, gDark ? 0.55 : 0.95), SEL_("setStroke")); MSG(void, id, SEL, CGFloat)(pi, SEL_("setLineWidth:"), 1); MSG(void, id, SEL)(pi, SEL_("stroke"));
+	MSG(void, id, SEL)(white(1, gDark ? 0.12 : 0.70), SEL_("setStroke")); MSG(void, id, SEL, CGFloat)(p2, SEL_("setLineWidth:"), 1); MSG(void, id, SEL)(p2, SEL_("stroke"));
+}
+
+/* The soft shadow under the capsule, in a view of its own BELOW the glass (a layer shadow on the panel's layer moved the capsule: an extension block layer in ca_scene.c).  Measured on the Mac (same
+ * profile as the rings): the darkening below the capsule's edge is 0.15 of the picture at 1 pixel, 0.083 at 7, 0.035 at 12, 0.01 at 17, none at 22; above the top edge 0.06 at 1 pixel, 0.03 at 4: a
+ * Gaussian of sigma 8 pixels, the capsule moved 4 pixels down, peak 0.25 in Light and 0.30 in Dark.  It is a bitmap made here (one per height and appearance) with the shape of the capsule cut out,
+ * so the glass does not blur the shadow into its own colour. */
+static CGImageRef gShadowImg[4]; static int gShadowW[4], gShadowH[4]; static BOOL gShadowDark[4];
+static CGImageRef shadowImage(int w, int h, BOOL dark)
+{
+	for (int k = 0; k < 4; k++) if (gShadowImg[k] && gShadowW[k] == w && gShadowH[k] == h && gShadowDark[k] == dark) return gShadowImg[k];
+	int ph = h - 2 * SM; double r = ph > CAP + 1 ? 26 : CAP / 2.0, A = dark ? 0.13 : 0.09, sig = 7, oy = 6, hw = W / 2.0, hh = ph / 2.0, cx = SM + hw, cy = SM + hh;
+	uint8_t *px = calloc((size_t)w * h, 4); if (!px) return NULL;
+	for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+		double dx = fabs(x + 0.5 - cx) - (hw - r), dy = fabs(y + 0.5 - cy) - (hh - r), ex = fabs(x + 0.5 - cx) - (hw - r), ey = fabs(y + 0.5 - cy - oy) - (hh - r);
+		double sd = (dx > 0 && dy > 0 ? hypot(dx, dy) : MAX(dx, dy)) - r;		/* signed distance to the capsule (negative inside) */
+		double sd2 = (ex > 0 && ey > 0 ? hypot(ex, ey) : MAX(ex, ey)) - r;		/* ... to the capsule moved down */
+		double a = A * 0.5 * erfc(sd2 / (sig * M_SQRT2)); a *= fmin(1, fmax(0, sd + 0.5));
+		uint8_t *p = px + ((size_t)y * w + x) * 4; p[3] = (uint8_t)lround(a * 255);		/* premultiplied black */
+	}
+	CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB(); CGContextRef c = CGBitmapContextCreate(px, w, h, 8, (size_t)w * 4, cs, kCGImageAlphaPremultipliedLast); CGImageRef im = c ? CGBitmapContextCreateImage(c) : NULL;
+	CGContextRelease(c); CGColorSpaceRelease(cs); free(px);
+	int slot = 0; for (int k = 0; k < 4; k++) if (!gShadowImg[k]) { slot = k; break; }
+	if (gShadowImg[slot]) CGImageRelease(gShadowImg[slot]); gShadowImg[slot] = im; gShadowW[slot] = w; gShadowH[slot] = h; gShadowDark[slot] = dark; return im;
+}
+static void shadowDraw(id self, SEL _cmd, CGRect dirty)
+{
+	(void)self; (void)_cmd; (void)dirty; int w = W + 2 * SM, h = (int)gPanelH + 2 * SM;
+	CGImageRef im = shadowImage(w, h, gDark); id gc = MSG(id, Class, SEL)(CLS("NSGraphicsContext"), SEL_("currentContext")); if (!im || !gc) return;
+	CGContextRef c = (CGContextRef)MSG(void *, id, SEL)(gc, SEL_("CGContext"));
+	CGContextSaveGState(c); CGContextTranslateCTM(c, 0, h); CGContextScaleCTM(c, 1, -1);		/* the view is flipped: the image is upright in an unflipped space */
+	CGContextDrawImage(c, CGRectMake(0, 0, w, h), im); CGContextRestoreGState(c);
 }
 static id hitNo(id self, SEL _cmd, CGPoint p) { (void)self; (void)_cmd; (void)p; return nil; }
 static BOOL yes(id self, SEL _cmd) { (void)self; (void)_cmd; return YES; }
@@ -155,6 +189,7 @@ static void layoutForResults(void)
 	MSG(void, id, SEL, CGRect)(gGlass, SEL_("setFrame:"), CGRectMake(0, 0, W, f.size.height - 2 * SM));
 	gPanelH = f.size.height - 2 * SM;
 	if (gRim) MSG(void, id, SEL, CGRect)(gRim, SEL_("setFrame:"), CGRectMake(SM - 1, SM - 1, W + 2, f.size.height - 2 * SM + 2));
+	if (gShadow) { MSG(void, id, SEL, CGRect)(gShadow, SEL_("setFrame:"), CGRectMake(0, 0, f.size.width, f.size.height)); MSG(void, id, SEL, BOOL)(gShadow, SEL_("setNeedsDisplay:"), YES); }
 	MSG(void, id, SEL, CGFloat)(gGlass, SEL_("setCornerRadius:"), any ? 26 : CAP / 2.0);
 	MSG(void, id, SEL, CGRect)(gField, SEL_("setFrame:"), CGRectMake(60, 14, W - 80, 28));	/* the root is flipped: from the top */
 	MSG(void, id, SEL, CGRect)(gText, SEL_("setFrame:"), CGRectMake(58, 12, W - 76, 32));
@@ -225,6 +260,7 @@ static void applyInk(void)
 		MSG(void, id, SEL, id)(gIV, SEL_("setContentTintColor:"), ink(0.8));
 	}
 	if (gRim) MSG(void, id, SEL, BOOL)(gRim, SEL_("setNeedsDisplay:"), YES);
+	if (gShadow) MSG(void, id, SEL, BOOL)(gShadow, SEL_("setNeedsDisplay:"), YES);
 }
 static void show(BOOL on)
 {
@@ -293,6 +329,9 @@ int main(void)
 		Class RM = objc_allocateClassPair(CLS("NSView"), "SPRim", 0);
 		class_addMethod(RM, SEL_("drawRect:"), (IMP)rimDraw, "v@:{CGRect={CGPoint=dd}{CGSize=dd}}"); class_addMethod(RM, SEL_("hitTest:"), (IMP)hitNo, "@@:{CGPoint=dd}"); class_addMethod(RM, SEL_("isFlipped"), (IMP)yes, "c@:");
 		objc_registerClassPair(RM);
+		Class SH = objc_allocateClassPair(CLS("NSView"), "SPShadow", 0);
+		class_addMethod(SH, SEL_("drawRect:"), (IMP)shadowDraw, "v@:{CGRect={CGPoint=dd}{CGSize=dd}}"); class_addMethod(SH, SEL_("hitTest:"), (IMP)hitNo, "@@:{CGPoint=dd}"); class_addMethod(SH, SEL_("isFlipped"), (IMP)yes, "c@:");
+		objc_registerClassPair(SH);
 		Class TV = objc_allocateClassPair(CLS("NSView"), "SPText", 0);
 		class_addMethod(TV, SEL_("drawRect:"), (IMP)textDraw, "v@:{CGRect={CGPoint=dd}{CGSize=dd}}"); class_addMethod(TV, SEL_("isFlipped"), (IMP)yes, "c@:");
 		objc_registerClassPair(TV);
@@ -315,6 +354,8 @@ int main(void)
 		id outer = MSG(id, id, SEL, CGRect)([RV alloc], SEL_("initWithFrame:"), CGRectMake(0, 0, W + 2 * SM, CAP + 2 * SM));
 		MSG(void, id, SEL, BOOL)(outer, SEL_("setWantsLayer:"), YES);
 		MSG(void, id, SEL, id)(gWin, SEL_("setContentView:"), outer);
+		gShadow = MSG(id, id, SEL, CGRect)([SH alloc], SEL_("initWithFrame:"), CGRectMake(0, 0, W + 2 * SM, CAP + 2 * SM));
+		MSG(void, id, SEL, id)(outer, SEL_("addSubview:"), gShadow);
 		id root = gPanel = MSG(id, id, SEL, CGRect)([RV alloc], SEL_("initWithFrame:"), CGRectMake(SM, SM, W, CAP));
 		MSG(void, id, SEL, BOOL)(root, SEL_("setWantsLayer:"), YES);
 		MSG(void, id, SEL, id)(outer, SEL_("addSubview:"), root);
