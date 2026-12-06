@@ -74,6 +74,14 @@ winfind() { b=$(IT_IGNORE="${E2E_FOREIGN_WIN:-470 262 340 250};10 40 180 175;10 
 # magnifier (a click on it opens the search field); the sidebar rows are 32 px apart (changed 2026-12-04: Custom 32 pt rows, back and forward navigational at the leading edge, the title after them: its OCR box starts at RX + 255)
 W_BACK=206; W_FWD=247; W_VIEWSEG=542; W_SEARCH=866; W_SIDE=57; W_SLIDER=833
 W_Y_RECENTS=42; W_Y_APPS=138; W_Y_DESK=170; W_Y_DOCS=202; W_Y_DOWN=234; W_Y_HOME=330; W_CONT_X=174; W_CONT_Y=26
+# E2E_LAYOUT=glass (DEFAULT, the Tahoe / Liquid Glass Finder: SDK 26 link + the dyld with the extended version map) | classic (FC_SDK=14.0 Finder).  Window 920 x 520 on the Mac, radius 26, the sidebar FLOATS (8,8 200 x 504 inside the
+# window, glass, radius 26) and the content runs under it to the window's left edge; red close button at window (26,26) in both layouts (Mac capture ~/.pear/cmp3/mac-finder-light.png: window x 180..1100, red centre 206,90), so
+# RX / RY keep their meaning and the sidebar rows (Recents +42 ... alex +330) are the same as the classic ones (measured on the Mac: Recents y 132, Applications 228, Desktop 260, Documents 292, Downloads 324, alex 420 for RY 90).
+# What moves: the toolbar (Back +200 / Forward +236 on the Mac; the view mode is ONE popup there, so view_mode uses Cmd-1..4 in this layout), the search magnifier (+867) and where the content starts (RX + 188: the
+# floating sidebar's right edge is at window x 208 = RX + 182, W_CONT_X keeps OCR boxes out of it; the width reaches the window's right edge RX + 894).
+: "${E2E_LAYOUT:=glass}"
+W_CONT_W=720
+if [ "$E2E_LAYOUT" = glass ]; then W_BACK=200; W_FWD=236; W_SEARCH=867; W_CONT_X=188; W_CONT_W=$((894 - W_CONT_X)); fi
 # click on a window-relative point (needs RX RY)
 wclick() { V click $((RX + $1)) $((RY + $2)); }
 # title of the active window (OCR of the title band)
