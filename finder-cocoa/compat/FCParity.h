@@ -21,7 +21,6 @@ enum { NSCalendarUnitYear = 4, NSCalendarUnitMonth = 8, NSCalendarUnitDay = 16 }
 @interface NSURL (FCParityBookmark) + (NSURL *)URLByResolvingBookmarkData:(NSData *)d options:(NSUInteger)o relativeToURL:(NSURL *)r bookmarkDataIsStale:(BOOL *)st error:(NSError **)e; @end
 @interface NSWindow (FCParityCenter) - (void)center; @end
 @interface NSTextView : NSView @end
-@protocol FCParityTextDelegate <NSObject> @optional - (BOOL)control:(NSControl *)c textView:(NSTextView *)tv doCommandBySelector:(SEL)sel; - (void)controlTextDidChange:(NSNotification *)n; @end
 typedef NS_ENUM(NSInteger, NSWindowTabbingMode) { NSWindowTabbingModeAutomatic = 0, NSWindowTabbingModePreferred = 1, NSWindowTabbingModeDisallowed = 2 };
 typedef NS_ENUM(NSInteger, NSWindowOrderingMode) { NSWindowAbove = 1, NSWindowBelow = -1, NSWindowOut = 0 };
 @interface NSWindow (FCParityTabs) @property NSWindowTabbingMode tabbingMode; @property (copy) NSString *tabbingIdentifier; - (void)addTabbedWindow:(NSWindow *)w ordered:(NSWindowOrderingMode)o; @property (readonly, copy) NSArray<NSWindow *> *tabbedWindows; @end

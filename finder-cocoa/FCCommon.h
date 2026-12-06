@@ -7,6 +7,8 @@
 #import <Cocoa/Cocoa.h>
 #endif
 #import "FCDSStore.h"
+/* the text field delegate calls that the panels use (the compat headers of the FreeBSD build declare no such protocol) */
+@protocol FCParityTextDelegate <NSObject> @optional - (BOOL)control:(NSControl *)c textView:(NSTextView *)tv doCommandBySelector:(SEL)sel; - (void)controlTextDidChange:(NSNotification *)n; @end
 #import <objc/runtime.h>
 #include <unistd.h>
 /* a log line only while /tmp/finder-debug exists (a test aid, see the README) */

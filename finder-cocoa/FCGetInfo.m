@@ -63,7 +63,7 @@ static NSString *WhereString(NSString *dir)
 - (NSDictionary *)panes { NSDictionary *d = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("FXInfoPanesExpanded"), CFSTR("com.apple.finder"))); NSMutableDictionary *m = [d mutableCopy] ?: [NSMutableDictionary dictionary]; m[key] = @(open); return m; }
 @end
 
-@interface FCInfoController : NSObject <NSWindowDelegate>
+@interface FCInfoController : NSObject <NSWindowDelegate, NSTextFieldDelegate>
 { @public NSString *path; NSWindow *window; NSScrollView *scroll; NSView *doc; NSView *header; NSMutableArray *sections; FCEntry *entry; NSImageView *icon; FCInfoPreviewBox *previewBox; }
 - (void)relayout;
 @end
