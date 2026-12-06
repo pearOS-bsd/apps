@@ -1,0 +1,25 @@
+name: windowmanager
+# the tiling agent: the geometry test (the numbers measured on a Mac, linux runner) and the build against the real AppKit on a Mac
+on:
+  push:
+    paths: ['windowmanager-cocoa/**', '.github/workflows/windowmanager.yml']
+  pull_request:
+    paths: ['windowmanager-cocoa/**', '.github/workflows/windowmanager.yml']
+jobs:
+  geometry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: tile frames and hot zones against the Mac's numbers
+        run: |
+          cd windowmanager-cocoa
+          cc -Wall -o /tmp/tiling_test test/tiling_test.c WMTiling.c -lm
+          /tmp/tiling_test
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: build
+        run: |
+          cd windowmanager-cocoa
+          clang -fobjc-arc -Wall -Wno-deprecated-declarations -Wno-arc-performSelector-leaks -Wno-unused-function -o /tmp/WindowManager main.m WMServer.m WMEdgeDrag.m WMSky.c WMTiling.c -framework Cocoa -framework ApplicationServices -sectcreate __TEXT __info_plist Info.plist
