@@ -41,7 +41,7 @@ static const NSWindowLevel kWidgetLevel = -2147483601;       /* two above the de
 	BOOL dark = YES; NSString *an = nil; @try { an = [NSApp valueForKeyPath: @"effectiveAppearance.name"]; dark = !an || [an rangeOfString: @"Dark"].length > 0; } @catch (id e) {} if (getenv("NC_DEBUG")) NSLog(@"NC: appearance %@ date %@ front %@", an, [NSDate date], [[NSWorkspace sharedWorkspace] valueForKeyPath: @"frontmostApplication.bundleIdentifier"]);
 	NCSetDarkAppearance(dark); if (dark != _dark) { _dark = dark; [self redrawAll]; }
 	NSString *front = nil; @try { front = [[NSWorkspace sharedWorkspace] valueForKeyPath: @"frontmostApplication.bundleIdentifier"]; } @catch (id e) {}
-	BOOL color = _forced ? _forced == 1 : (front == nil || [front isEqual: @"com.apple.finder"] || [front isEqual: NSBundle.mainBundle.bundleIdentifier]); if (color != _color) { _color = color; [self redrawAll]; }
+	BOOL color = _forced ? _forced == 1 : (front == nil || [front isEqual: @"com.apple.finder"] || [front isEqual: NSBundle.mainBundle.bundleIdentifier] || [front hasPrefix: @"com.apple.Spotlight"] || [front hasPrefix: @"com.pearos.spotlight"]); if (color != _color) { _color = color; [self redrawAll]; }
 }
 
 /* ---- windows */

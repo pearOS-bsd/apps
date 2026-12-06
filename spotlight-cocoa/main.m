@@ -88,6 +88,11 @@ static void search(NSString *q)
 }
 
 static id font(CGFloat size, BOOL bold) { return MSG(id, Class, SEL, CGFloat)(CLS("NSFont"), bold ? SEL_("boldSystemFontOfSize:") : SEL_("systemFontOfSize:"), size); }
+static BOOL gDark = YES;	/* the system appearance, read at every show: the effective appearance of the application (AppKit follows the window server's theme) */
+static void readAppearance(void) { id ap = MSG(id, id, SEL)(gApp, SEL_("effectiveAppearance")); id nm = ap ? MSG(id, id, SEL)(ap, SEL_("name")) : nil; gDark = nm && [nm rangeOfString: @"Dark"].length > 0; }
+static id white(CGFloat w, CGFloat a);
+static id ink(CGFloat a) { return white(gDark ? 1 : 0, a); }	/* the label ink of the appearance: white on the dark glass, black on the light one */
+static id gIV, gRim; static CGFloat gPanelH = 56;	/* the magnifier's image view */
 static id white(CGFloat w, CGFloat a) { return MSG(id, Class, SEL, CGFloat, CGFloat)(CLS("NSColor"), SEL_("colorWithWhite:alpha:"), w, a); }
 
 /* the rows: drawn by a view of a class made here (drawRect: of NSView), flipped: y goes down */
@@ -100,19 +105,19 @@ static void listDraw(id self, SEL _cmd, CGRect dirty)
 		CGFloat y = 12 + i * PITCH;
 		if ((NSInteger)i == gSel) {
 			id path = MSG(id, Class, SEL, CGRect, CGFloat, CGFloat)(CLS("NSBezierPath"), SEL_("bezierPathWithRoundedRect:xRadius:yRadius:"), CGRectMake(PAD - 3, y - 1, W - 2 * PAD + 6 - 14, PITCH - 2), 12, 12);
-			MSG(void, id, SEL)(white(1, 0.14), SEL_("setFill"));
+			MSG(void, id, SEL)(gDark ? white(1, 0.14) : white(0, 0.08), SEL_("setFill"));
 			MSG(void, id, SEL)(path, SEL_("fill"));
 		}
 		NSDictionary *r = gResults[i];
 		id icon = MSG(id, id, SEL, id)(ws, SEL_("iconForFile:"), r[@"path"]);
 		MSG(void, id, SEL, CGRect, CGRect, unsigned long, CGFloat, BOOL, id)(icon, SEL_("drawInRect:fromRect:operation:fraction:respectFlipped:hints:"), CGRectMake(20, y + (PITCH - 32) / 2 - 1, 32, 32), CGRectZero, 2 /* source over */, 1.0, YES, nil);
 		BOOL sub = [r[@"sub"] length] > 0;
-		NSDictionary *ta = @{ @"NSFont": font(15, NO), @"NSColor": white(1, 0.92) };
+		NSDictionary *ta = @{ @"NSFont": font(15, NO), @"NSColor": ink(0.92) };
 		MSG(void, id, SEL, CGPoint, id)(r[@"name"], SEL_("drawAtPoint:withAttributes:"), CGPointMake(71, y + (sub ? 9 : 18)), ta);	/* NSString (NSStringDrawing) of AppKit */
-		if (sub) MSG(void, id, SEL, CGPoint, id)(r[@"sub"], SEL_("drawAtPoint:withAttributes:"), CGPointMake(71, y + 29), @{ @"NSFont": font(12, NO), @"NSColor": white(1, 0.45) });
+		if (sub) MSG(void, id, SEL, CGPoint, id)(r[@"sub"], SEL_("drawAtPoint:withAttributes:"), CGPointMake(71, y + 29), @{ @"NSFont": font(12, NO), @"NSColor": ink(0.55) });
 	}
 	/* the line under the search row */
-	MSG(void, id, SEL)(white(1, 0.12), SEL_("setFill"));
+	MSG(void, id, SEL)(ink(0.12), SEL_("setFill"));
 	MSG(void, Class, SEL, CGRect)(CLS("NSBezierPath"), SEL_("fillRect:"), CGRectMake(PAD + 5, 0, W - 2 * (PAD + 5), 1));
 }
 /* the text of the search field, drawn here in colour: the field itself draws with a clear colour (on pearOS the window server does not apply AppKit's
@@ -121,14 +126,23 @@ static void textDraw(id self, SEL _cmd, CGRect dirty)
 {
 	(void)self; (void)_cmd; (void)dirty;
 	NSString *t = MSG(id, id, SEL)(gField, SEL_("stringValue"));
-	id f = font(22, NO);
-	if (!t.length) MSG(void, id, SEL, CGPoint, id)(@"Spotlight Search", SEL_("drawAtPoint:withAttributes:"), CGPointMake(2, 1), @{ @"NSFont": f, @"NSColor": white(1, 0.45) });
-	else MSG(void, id, SEL, CGPoint, id)(t, SEL_("drawAtPoint:withAttributes:"), CGPointMake(2, 1), @{ @"NSFont": f, @"NSColor": white(1, 0.95) });
+	id f = font(26, NO);
+	if (!t.length) MSG(void, id, SEL, CGPoint, id)(@"Spotlight Search", SEL_("drawAtPoint:withAttributes:"), CGPointMake(2, 1), @{ @"NSFont": f, @"NSColor": ink(gDark ? 0.78 : 0.55) });
+	else MSG(void, id, SEL, CGPoint, id)(t, SEL_("drawAtPoint:withAttributes:"), CGPointMake(2, 1), @{ @"NSFont": f, @"NSColor": ink(0.95) });
 	CGSize sz = t.length ? MSG(CGSize, id, SEL, id)(t, SEL_("sizeWithAttributes:"), @{ @"NSFont": f }) : CGSizeZero;
-	MSG(void, id, SEL)(white(1, 0.9), SEL_("setFill"));		/* the caret */
-	MSG(void, Class, SEL, CGRect)(CLS("NSBezierPath"), SEL_("fillRect:"), CGRectMake(2 + sz.width + 1, 3, 2, 26));
+	/* the caret is the field's own (its insertion point colour is set in show) */
 }
 
+/* the two rings of the Mac's capsule (measured on the Mac VM: a dark ring outside, a light one inside it): a view one point larger than the panel on every side, drawn above the glass; it takes no mouse */
+static void rimDraw(id self, SEL _cmd, CGRect dirty)
+{
+	(void)self; (void)_cmd; (void)dirty; CGRect b = CGRectMake(0, 0, W, gPanelH); CGFloat any = gPanelH > CAP + 1 ? 26 : CAP / 2.0;
+	CGRect o = CGRectMake(0.5, 0.5, b.size.width + 1, b.size.height + 1), i = CGRectMake(1.5, 1.5, b.size.width - 1, b.size.height - 1);
+	id po = MSG(id, Class, SEL, CGRect, CGFloat, CGFloat)(CLS("NSBezierPath"), SEL_("bezierPathWithRoundedRect:xRadius:yRadius:"), o, any + 0.5, any + 0.5), pi = MSG(id, Class, SEL, CGRect, CGFloat, CGFloat)(CLS("NSBezierPath"), SEL_("bezierPathWithRoundedRect:xRadius:yRadius:"), i, any - 0.5, any - 0.5);
+	MSG(void, id, SEL)(white(0, gDark ? 0.7 : 0.25), SEL_("setStroke")); MSG(void, id, SEL, CGFloat)(po, SEL_("setLineWidth:"), 1); MSG(void, id, SEL)(po, SEL_("stroke"));
+	MSG(void, id, SEL)(white(1, gDark ? 0.34 : 0.75), SEL_("setStroke")); MSG(void, id, SEL, CGFloat)(pi, SEL_("setLineWidth:"), 1); MSG(void, id, SEL)(pi, SEL_("stroke"));
+}
+static id hitNo(id self, SEL _cmd, CGPoint p) { (void)self; (void)_cmd; (void)p; return nil; }
 static BOOL yes(id self, SEL _cmd) { (void)self; (void)_cmd; return YES; }
 
 static void show(BOOL on);
@@ -139,6 +153,8 @@ static void layoutForResults(void)
 	MSG(void, id, SEL, CGRect, BOOL)(gWin, SEL_("setFrame:display:"), f, YES);
 	MSG(void, id, SEL, CGRect)(gPanel, SEL_("setFrame:"), CGRectMake(SM, SM, W, f.size.height - 2 * SM));
 	MSG(void, id, SEL, CGRect)(gGlass, SEL_("setFrame:"), CGRectMake(0, 0, W, f.size.height - 2 * SM));
+	gPanelH = f.size.height - 2 * SM;
+	if (gRim) MSG(void, id, SEL, CGRect)(gRim, SEL_("setFrame:"), CGRectMake(SM - 1, SM - 1, W + 2, f.size.height - 2 * SM + 2));
 	MSG(void, id, SEL, CGFloat)(gGlass, SEL_("setCornerRadius:"), any ? 26 : CAP / 2.0);
 	MSG(void, id, SEL, CGRect)(gField, SEL_("setFrame:"), CGRectMake(60, 14, W - 80, 28));	/* the root is flipped: from the top */
 	MSG(void, id, SEL, CGRect)(gText, SEL_("setFrame:"), CGRectMake(58, 12, W - 76, 32));
@@ -198,8 +214,21 @@ static void resigned(id self, SEL _cmd, id note)
 	});
 }
 
+static void applyInk(void)
+{
+	id mag = MSG(id, Class, SEL, id, id)(CLS("NSImage"), SEL_("imageWithSystemSymbolName:accessibilityDescription:"), @"magnifyingglass", nil);
+	if (mag && gIV) {
+		id cfg = MSG(id, Class, SEL, CGFloat, CGFloat)(CLS("NSImageSymbolConfiguration"), SEL_("configurationWithPointSize:weight:"), 24, 0.23);
+		id pal = MSG(id, Class, SEL, id)(CLS("NSImageSymbolConfiguration"), SEL_("configurationWithHierarchicalColor:"), ink(0.8));
+		if (pal) cfg = MSG(id, id, SEL, id)(cfg, SEL_("configurationByApplyingConfiguration:"), pal);
+		id img = MSG(id, id, SEL, id)(mag, SEL_("imageWithSymbolConfiguration:"), cfg); MSG(void, id, SEL, id)(gIV, SEL_("setImage:"), img ?: mag);
+		MSG(void, id, SEL, id)(gIV, SEL_("setContentTintColor:"), ink(0.8));
+	}
+	if (gRim) MSG(void, id, SEL, BOOL)(gRim, SEL_("setNeedsDisplay:"), YES);
+}
 static void show(BOOL on)
 {
+	if (on) { readAppearance(); applyInk(); }
 	if (getenv("SPOTLIGHT_TRACE")) fprintf(stderr, "Spotlight: show %d\n", (int)on);
 	if (on) {
 		MSG(void, id, SEL, id)(gField, SEL_("setStringValue:"), @"");
@@ -209,6 +238,7 @@ static void show(BOOL on)
 		MSG(void, id, SEL, id)(gWin, SEL_("makeKeyAndOrderFront:"), nil);
 		if (getenv("SPOTLIGHT_TRACE")) fprintf(stderr, "Spotlight:   ordered front\n");
 		MSG(BOOL, id, SEL, id)(gWin, SEL_("makeFirstResponder:"), gField);
+		{ id ed = MSG(id, id, SEL)(gField, SEL_("currentEditor")); if (ed) MSG(void, id, SEL, id)(ed, SEL_("setInsertionPointColor:"), gDark ? MSG(id, Class, SEL, CGFloat, CGFloat, CGFloat, CGFloat)(CLS("NSColor"), SEL_("colorWithSRGBRed:green:blue:alpha:"), 0.83, 0.91, 1.0, 1.0) : white(0, 0.85)); }
 	} else
 		MSG(void, id, SEL, id)(gWin, SEL_("orderOut:"), nil);
 }
@@ -260,6 +290,9 @@ int main(void)
 		Class RV = objc_allocateClassPair(CLS("NSView"), "SPRoot", 0);
 		class_addMethod(RV, SEL_("isFlipped"), (IMP)yes, "c@:");
 		objc_registerClassPair(RV);
+		Class RM = objc_allocateClassPair(CLS("NSView"), "SPRim", 0);
+		class_addMethod(RM, SEL_("drawRect:"), (IMP)rimDraw, "v@:{CGRect={CGPoint=dd}{CGSize=dd}}"); class_addMethod(RM, SEL_("hitTest:"), (IMP)hitNo, "@@:{CGPoint=dd}"); class_addMethod(RM, SEL_("isFlipped"), (IMP)yes, "c@:");
+		objc_registerClassPair(RM);
 		Class TV = objc_allocateClassPair(CLS("NSView"), "SPText", 0);
 		class_addMethod(TV, SEL_("drawRect:"), (IMP)textDraw, "v@:{CGRect={CGPoint=dd}{CGSize=dd}}"); class_addMethod(TV, SEL_("isFlipped"), (IMP)yes, "c@:");
 		objc_registerClassPair(TV);
@@ -292,13 +325,13 @@ int main(void)
 		id mag = MSG(id, Class, SEL, id, id)(CLS("NSImage"), SEL_("imageWithSystemSymbolName:accessibilityDescription:"), @"magnifyingglass", nil);
 		id iv = MSG(id, id, SEL, CGRect)([CLS("NSImageView") alloc], SEL_("initWithFrame:"), CGRectMake(20, 15, 26, 26));
 		if (mag) { MSG(void, id, SEL, id)(iv, SEL_("setImage:"), mag); MSG(void, id, SEL, id)(iv, SEL_("setSymbolConfiguration:"), MSG(id, Class, SEL, CGFloat, CGFloat)(CLS("NSImageSymbolConfiguration"), SEL_("configurationWithPointSize:weight:"), 19, 0)); }
-		MSG(void, id, SEL, id)(iv, SEL_("setContentTintColor:"), white(1, 0.6));
+		gIV = iv; MSG(void, id, SEL, id)(iv, SEL_("setContentTintColor:"), ink(0.65));
 		MSG(void, id, SEL, id)(root, SEL_("addSubview:"), iv);
 		gField = MSG(id, id, SEL, CGRect)([CLS("NSTextField") alloc], SEL_("initWithFrame:"), CGRectMake(60, 14, W - 80, 28));
 		MSG(void, id, SEL, BOOL)(gField, SEL_("setBordered:"), NO);
 		MSG(void, id, SEL, BOOL)(gField, SEL_("setDrawsBackground:"), NO);
 		MSG(void, id, SEL, long)(gField, SEL_("setFocusRingType:"), 1 /* none */);
-		MSG(void, id, SEL, id)(gField, SEL_("setFont:"), font(22, NO));
+		MSG(void, id, SEL, id)(gField, SEL_("setFont:"), font(26, NO));
 		MSG(void, id, SEL, id)(gField, SEL_("setTextColor:"), MSG(id, Class, SEL)(CLS("NSColor"), SEL_("clearColor")));	/* drawn by SPText */
 		MSG(void, id, SEL, id)(gField, SEL_("setDelegate:"), del);
 		MSG(void, id, SEL, id)(root, SEL_("addSubview:"), gField);
@@ -306,6 +339,8 @@ int main(void)
 		MSG(void, id, SEL, id)(root, SEL_("addSubview:"), gText);
 		gList = MSG(id, id, SEL, CGRect)([LV alloc], SEL_("initWithFrame:"), CGRectZero);
 		MSG(void, id, SEL, id)(root, SEL_("addSubview:"), gList);
+		gRim = MSG(id, id, SEL, CGRect)([RM alloc], SEL_("initWithFrame:"), CGRectMake(SM - 1, SM - 1, W + 2, CAP + 2));
+		MSG(void, id, SEL, id)(outer, SEL_("addSubview:"), gRim);
 		[[NSNotificationCenter defaultCenter] addObserver: del selector: SEL_("resigned:") name: @"NSWindowDidResignKeyNotification" object: gWin];
 
 		/* the magnifier of the menu bar is Spotlight's own status item on macOS 26 (Spotlight.app: an NSStatusItem, hosted by ControlCenter like every application's): a click shows or hides the window */
