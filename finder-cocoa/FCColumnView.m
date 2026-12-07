@@ -1,5 +1,6 @@
 /* The column view: AppKit's NSBrowser (item based: the items are paths), a column per folder and a preview of the file at the end. */
 #import "FCBrowser.h"
+#import <objc/message.h>
 #import "FCEntry.h"
 
 @interface FCColumnContent () <NSBrowserDelegate, NSMenuDelegate>
@@ -35,7 +36,31 @@ static const CGFloat kColumnW = 232;       /* the real column pitch: 221 wide an
 	}
 	chain = ip;
 }
-- (void)setFolder:(NSString *)path { folder = [path copy]; [kids removeAllObjects]; [browser loadColumnZero]; [self buildChain]; if (chain) browser.selectionIndexPaths = @[ chain ]; [self fitBrowser]; [browser scrollColumnToVisible: browser.lastColumn]; }
+/* the browser shows the last column.  NSBrowser's scrollColumnToVisible: moves nothing under the glass AppKit (SDK 26: the clip bounds of the browser's own scroll view stay at 0, measured with the
+ * logs below: not at once, not 1.5 s later), so when the column is still not in view the browser's scroll view is moved by hand: the clip view scrolled to the right edge of the last column (the
+ * same bounds origin that the classic scrollColumnToVisible: leaves). */
+- (id)browserScrollView { id sv = nil; for (id v in [(id)browser valueForKey: @"subviews"]) if ([v isKindOfClass: NSClassFromString(@"NSScrollView")]) sv = v; return sv; }
+- (void)logScroll:(NSString *)why
+{
+	id sv = [self browserScrollView], clip = [sv valueForKey: @"contentView"], doc = [sv valueForKey: @"documentView"];
+	FCDebug(@"column view (%@): lastColumn %ld, browser frame %@, scroll view %@ clip bounds %@ document frame %@ visible %@", why, (long)browser.lastColumn, NSStringFromRect(browser.frame), [sv class], NSStringFromRect([[clip valueForKey: @"bounds"] rectValue]), NSStringFromRect([[doc valueForKey: @"frame"] rectValue]), NSStringFromRect([[sv valueForKey: @"documentVisibleRect"] rectValue]));
+}
+- (void)showLastColumn:(NSString *)why
+{
+	[browser scrollColumnToVisible: browser.lastColumn];
+	id sv = [self browserScrollView], clip = [sv valueForKey: @"contentView"], doc = [sv valueForKey: @"documentView"];
+	if (sv && clip && doc && browser.lastColumn >= 0) {
+		NSRect cb = [[clip valueForKey: @"bounds"] rectValue], df = [[doc valueForKey: @"frame"] rectValue];
+		CGFloat x = MAX(0, NSWidth(df) - NSWidth(cb));				/* the browser's document ends with the last column */
+		if (NSMinX(cb) < x - 0.5) {						/* the last column is not (fully) in view */
+			((void (*)(id, SEL, NSPoint))objc_msgSend)(clip, NSSelectorFromString(@"scrollToPoint:"), NSMakePoint(x, NSMinY(cb)));
+			((void (*)(id, SEL, id))objc_msgSend)(sv, NSSelectorFromString(@"reflectScrolledClipView:"), clip);
+		}
+	}
+	if (access("/tmp/finder-debug", F_OK) == 0) { [self logScroll: why]; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self logScroll: [why stringByAppendingString: @" +1s"]]; }); }
+}
+- (void)setFolder:(NSString *)path { folder = [path copy]; [kids removeAllObjects]; [browser loadColumnZero]; [self buildChain]; if (chain) browser.selectionIndexPaths = @[ chain ]; [self fitBrowser]; [self showLastColumn: @"setFolder"]; dispatch_async(dispatch_get_main_queue(), ^{ [self showLastColumn: @"next runloop"]; }); }
+- (void)viewDidMoveToWindow { [super viewDidMoveToWindow]; if (self.window) [self showLastColumn: @"in window"]; }
 - (void)reload { NSArray *sel = [self selectedPaths]; [kids removeAllObjects]; [browser reloadColumn: 0]; if (chain) browser.selectionIndexPaths = @[ chain ]; if (sel.count) [self selectPaths: sel]; }
 - (NSUInteger)itemCount { return [self childrenOf: folder].count; }
 - (NSArray *)childrenOf:(NSString *)dir
@@ -78,5 +103,5 @@ static const CGFloat kColumnW = 232;       /* the real column pitch: 221 wide an
 - (id)browser:(NSBrowser *)b child:(NSInteger)index ofItem:(id)item { return [self childrenOf: item][index]; }
 - (BOOL)browser:(NSBrowser *)b isLeafItem:(id)item { return !FCPathIsFolderLike(item); }
 - (id)browser:(NSBrowser *)b objectValueForItem:(id)item { return [item lastPathComponent]; }
-- (void)browserSelectionDidChange:(NSBrowser *)b { [self fitBrowser]; [browser scrollColumnToVisible: browser.lastColumn]; [owner selectionChanged]; }
+- (void)browserSelectionDidChange:(NSBrowser *)b { [self fitBrowser]; [self showLastColumn: @"selection"]; [owner selectionChanged]; }
 @end

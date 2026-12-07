@@ -9,6 +9,8 @@ the result is read from screenshots (OCR, pixel counts) and from the guest file 
     ./run-all.sh -k 04        # keep the fixture (do not put the original Desktop files back)
     ./one.sh s06              # one scenario without the bookkeeping (debug)
 
+    flock /tmp/glvm.lock ./open-close-cycles.sh 30   # 30 window opens and closes: the Finder keeps its pid (regression test of FINDER-CRASH.md)
+
 `run-all.sh` takes `flock /tmp/glvm.lock` (the VM is shared with other work), stops the Notification Center widgets
 (they sit over the icon column), puts a fixture on `~/Desktop` and `~/Documents/e2e`, and restores the Desktop at the end.
 
