@@ -14,8 +14,8 @@ static const NSWindowLevel kWidgetLevel = -2147483601;       /* two above the de
 @end
 
 @implementation NCHost
-{ NCStore *_store; NSMutableDictionary<NSString *, NSWindow *> *_windows; NCGallery *_gallery; BOOL _color, _own, _dark, _editing; int _forced; long _minute; }
-@synthesize store = _store, colorStyle = _color, ownMaterial = _own, editing = _editing;
+{ NCStore *_store; NSMutableDictionary<NSString *, NSWindow *> *_windows; NCGallery *_gallery; BOOL _color, _own, _dark, _editing; int _forced; long _minute; NSMutableArray *_tints; BOOL _useDrawnTint; }
+@synthesize store = _store, colorStyle = _color, ownMaterial = _own, editing = _editing, drawnTint = _useDrawnTint;
 
 - (void)applicationDidFinishLaunching:(NSNotification *)n
 {
@@ -34,7 +34,17 @@ static const NSWindowLevel kWidgetLevel = -2147483601;       /* two above the de
 	long minute = (long)([[NSDate date] timeIntervalSince1970] / 60); if (minute == _minute) return;
 	if (_minute) { if (getenv("NC_DEBUG")) NSLog(@"NC: minute tick"); [self redrawAll]; } _minute = minute;
 }
-- (void)redrawAll { for (NSWindow *w in _windows.allValues) { NSView *g = [w.contentView subviews].firstObject; if (g && ![g isKindOfClass: [NCWidgetView class]]) g.hidden = _color; } for (NSWindow *w in _windows.allValues) [w.contentView setNeedsDisplay: YES]; for (NSWindow *w in _windows.allValues) for (NSView *v in [w.contentView subviews]) [v setNeedsDisplay: YES]; }
+- (void)redrawAll
+{
+	for (NSWindow *w in _windows.allValues) for (NSView *g in [w.contentView subviews]) if (![g isKindOfClass: [NCWidgetView class]]) g.hidden = _color;       /* the glass and the tint under the drawing: only in the monochrome style */
+	for (NSView *t in _tints) [self paintTint: t];
+	for (NSWindow *w in _windows.allValues) [w.contentView setNeedsDisplay: YES]; for (NSWindow *w in _windows.allValues) for (NSView *v in [w.contentView subviews]) [v setNeedsDisplay: YES];
+}
+/* the tint of the monochrome glass as a layer with a background colour (a layer without contents) */
+- (void)paintTint:(NSView *)t
+{
+	CGColorRef c = NCGlassTintColor(); id layer = NC_MSG(id)(t, sel_registerName("layer")); if (layer) NC_MSG(void, CGColorRef)(layer, sel_registerName("setBackgroundColor:"), c); CGColorRelease(c);
+}
 
 /* is a normal window (level 0) on screen: the window server's on-screen list through SkyLight (CGWindowListCopyWindowInfo gives nothing on pearOS yet).  The owner of a window of another process cannot be told
  * (SLSConnectionGetPID answers -1 for it), so any application window counts: with the Finder in front that is the Finder's. */
@@ -93,6 +103,12 @@ static BOOL NCNormalWindowOnScreen(void)
 	/* the content is a plain view holding the glass and the drawing: a visual effect view as the content view of this window leaves it unplaced (level 0, centred) on pearOS */
 	NSView *box = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, fr.size.width, fr.size.height)];
 	id glass = [self newGlassWithFrame: NSInsetRect(box.bounds, NCCardInset, NCCardInset)]; if (glass) { [box addSubview: glass]; ((NSView *)glass).hidden = _color; }
+	{ const char *om = getenv("NC_OVERLAY") ?: "below"; char fb[16] = { 0 }; FILE *of = fopen("/tmp/nc-ovmode", "r"); if (of) { if (fgets(fb, sizeof fb, of)) om = fb; fclose(of); }        /* test aid (the file or NC_OVERLAY): below the glass (default: the glass passes the tint on with its blur), layer (above the glass: not painted), draw (in the widget's view: the glass under it turned bright in Dark) */
+	  if (glass && !(om && strncmp(om, "draw", 4) == 0)) {
+		NSView *t = [[NSView alloc] initWithFrame: NSInsetRect(box.bounds, NCCardInset, NCCardInset)]; NC_MSG(void, BOOL)(t, sel_registerName("setWantsLayer:"), YES);
+		id layer = NC_MSG(id)(t, sel_registerName("layer")); if (layer) NC_MSG(void, CGFloat)(layer, sel_registerName("setCornerRadius:"), NCCardRadius);
+		if (om && strncmp(om, "below", 5) == 0) NC_MSG(void, id, long, id)(box, sel_registerName("addSubview:positioned:relativeTo:"), t, -1, glass); else [box addSubview: t];
+		if (!_tints) _tints = [NSMutableArray array]; [_tints addObject: t]; t.hidden = _color; [self paintTint: t]; _useDrawnTint = NO; } else _useDrawnTint = YES; }
 	NCWidgetView *v = [[NCWidgetView alloc] initWithFrame: box.bounds]; v->widget = w; v->host = self; v.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [box addSubview: v];
 	win.contentView = box; [win orderFront: nil]; return win;
 }

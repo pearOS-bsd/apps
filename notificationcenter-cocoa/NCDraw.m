@@ -154,16 +154,29 @@ void NCFillCard(NCKind *info, NSRect card, CGFloat radius)
 	[[NSColor colorWithWhite: 1 alpha: gDark ? 0.14 : 0.35] setStroke]; NSBezierPath *r = [NSBezierPath bezierPathWithRoundedRect: NSInsetRect(card, 0.5, 0.5) xRadius: radius - 0.5 yRadius: radius - 0.5]; r.lineWidth = 1; [r stroke];
 }
 
-/* The tint and the rim of a widget in the monochrome style, over the glass (measured on the Mac VM 26.7.2 over the wallpaper without the widgets: Light adds about 12 levels to every channel, Dark turns (46, 92, 141) into (16, 44, 78); a one pixel rim lighter than the fill: Light (98, 149, 198), Dark (82, 114, 150)).  The glass of the window server under it is the "clear" variant with the blur. */
-void NCFillGlassTint(NSRect card, CGFloat radius)
+/* The tint and the rim of a widget in the monochrome style, over the glass (measured on the Mac VM 26.7.2 over the wallpaper without the widgets: Light adds about 12 levels to every channel, Dark turns (46, 92, 141) into (16, 44, 78); a one pixel rim lighter than the fill: Light (98, 149, 198), Dark (82, 114, 150)).  The glass of the window server under it is the "clear" variant with the blur.
+ * The tint is a layer with a background colour in the window (NCHost.m, paintTint); drawn into the widget's view (NC_OVERLAY=draw) the glass under it turned bright in Dark. */
+static void TintRGBA(double *r, double *g, double *b, double *a)
 {
-	if (access("/tmp/nc-notint", F_OK) == 0) return;       /* test aid: the bare glass of the window server */
-	NSBezierPath *p = [NSBezierPath bezierPathWithRoundedRect: card xRadius: radius yRadius: radius];
-	NSColor *fill = gDark ? [NSColor colorWithSRGBRed: 3 / 255.0 green: 23 / 255.0 blue: 51 / 255.0 alpha: 0.7] : [NSColor colorWithSRGBRed: 190 / 255.0 green: 230 / 255.0 blue: 1 alpha: 0.1];
-	{ FILE *f = fopen("/tmp/nc-ov", "r"); if (f) { double r, g, b, a; if (fscanf(f, "%lf %lf %lf %lf", &r, &g, &b, &a) == 4) fill = [NSColor colorWithSRGBRed: r / 255 green: g / 255 blue: b / 255 alpha: a]; fclose(f); } }       /* test aid: /tmp/nc-ov "r g b a" (0..255, alpha 0..1) replaces the fill */
-	[fill setFill]; [p fill];
+	*r = gDark ? 0 : 70; *g = gDark ? 0 : 132; *b = gDark ? 25 : 255; *a = gDark ? 0.85 : 0.81;
+	FILE *f = fopen("/tmp/nc-ov", "r"); if (f) { double q[4]; if (fscanf(f, "%lf %lf %lf %lf", &q[0], &q[1], &q[2], &q[3]) == 4) { *r = q[0]; *g = q[1]; *b = q[2]; *a = q[3]; } fclose(f); }       /* test aid: /tmp/nc-ov "r g b a" (0..255, alpha 0..1) replaces the fill */
+}
+CGColorRef NCGlassTintColor(void)
+{
+	double r, g, b, a; TintRGBA(&r, &g, &b, &a);
+	CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB); CGFloat v[4] = { r / 255, g / 255, b / 255, a }; CGColorRef c = CGColorCreate(cs, v); CGColorSpaceRelease(cs); return c;
+}
+void NCStrokeGlassRim(NSRect card, CGFloat radius)
+{
+	if (access("/tmp/nc-norim", F_OK) == 0) return;       /* test aid */
 	[(gDark ? [NSColor colorWithSRGBRed: 130 / 255.0 green: 160 / 255.0 blue: 200 / 255.0 alpha: 0.58] : [NSColor colorWithSRGBRed: 170 / 255.0 green: 215 / 255.0 blue: 1 alpha: 0.4]) setStroke];
 	NSBezierPath *r = [NSBezierPath bezierPathWithRoundedRect: NSInsetRect(card, 0.5, 0.5) xRadius: radius - 0.5 yRadius: radius - 0.5]; r.lineWidth = 1; [r stroke];
+}
+void NCFillGlassTint(NSRect card, CGFloat radius)       /* the drawn variant: fill and rim in the widget's own view */
+{
+	if (access("/tmp/nc-notint", F_OK) == 0) return;
+	double r, g, b, a; TintRGBA(&r, &g, &b, &a); [[NSColor colorWithSRGBRed: r / 255 green: g / 255 blue: b / 255 alpha: a] setFill]; [[NSBezierPath bezierPathWithRoundedRect: card xRadius: radius yRadius: radius] fill];
+	NCStrokeGlassRim(card, radius);
 }
 
 void NCDrawWidget(NCKind *info, NSString *extension, NCSize size, NSRect card, BOOL color, NSDate *now)

@@ -8,3 +8,5 @@ void NCSetDarkAppearance(BOOL dark);        /* the appearance the glass is in: l
 BOOL NCIsDark(void);
 void NCFillCard(NCKind *info, NSRect card, CGFloat radius);        /* the opaque card of the colour style */
 void NCFillGlassTint(NSRect card, CGFloat radius);        /* the tint and rim over the window server's glass in the monochrome style */
+CGColorRef NCGlassTintColor(void);                       /* the tint colour of the monochrome glass for the appearance (the caller releases it) */
+void NCStrokeGlassRim(NSRect card, CGFloat radius);
