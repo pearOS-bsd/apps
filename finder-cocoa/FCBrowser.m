@@ -129,6 +129,12 @@ static void FCTestAid(void)
 		else if ([cmd isEqualToString: @"popexp"]) FCPopExp();      /* pop-up size with the indicator replaced (FCToolbarProbe.m) */
 		else if ([cmd isEqualToString: @"symexp"]) FCSymExp();      /* the chevron symbol of a pop-up by hand (FCToolbarProbe.m) */
 		else if ([cmd isEqualToString: @"tbprobe"]) FCToolbarProbe();      /* the toolbar of every window (items, views, cells, symbols) to /tmp/tbprobe-PID.txt (FCToolbarProbe.m) */
+		else if ([cmd isEqualToString: @"scroll"]) {      /* test aid "scroll Y": the content scroll view of the front window is scrolled to Y points below the top of its content (the toolbar inset is not counted), as a wheel would; the scroll pocket scenario (s35) sets exact offsets with it */
+			NSScrollView *best = nil; NSMutableArray *q = [NSMutableArray arrayWithObject: b.window.contentView];
+			while (q.count) { NSView *v = q.firstObject; [q removeObjectAtIndex: 0]; if ([v isKindOfClass: [NSScrollView class]] && (!best || v.frame.size.width > best.frame.size.width)) best = (NSScrollView *)v; [q addObjectsFromArray: v.subviews]; }
+			if (best && best.documentView) { NSView *cv = [best valueForKey: @"contentView"], *dv = best.documentView; struct { CGFloat t, l, b, r; } ei = { 0, 0, 0, 0 }; NSValue *ev = [best valueForKey: @"contentInsets"]; if (ev) [ev getValue: &ei];
+				CGFloat top = ei.t, off = [arg doubleValue], y = dv.isFlipped ? off - top : dv.frame.size.height - cv.bounds.size.height - off + top;
+				((void (*)(id, SEL, NSPoint))objc_msgSend)(cv, NSSelectorFromString(@"scrollToPoint:"), NSMakePoint(cv.bounds.origin.x, y)); [best performSelector: NSSelectorFromString(@"reflectScrolledClipView:") withObject: cv]; FCDebug(@"scroll aid: offset %g inset %g -> clip origin y %g (doc %@ %g high, clip %g high)", off, top, cv.bounds.origin.y, dv.isFlipped ? @"flipped" : @"not flipped", dv.frame.size.height, cv.bounds.size.height); } }
 		else if ([cmd isEqualToString: @"layerdump"]) FCLayerDump();      /* the view and layer tree of every window to /tmp/layerdump-PID.txt (FCLayerDump.m) */
 		else if ([cmd isEqualToString: @"viewshot"]) FCViewShot(b.window, arg);      /* a view of the front window drawn to /tmp/viewshot-CLASS.png (FCLayerDump.m) */
 		else if ([cmd isEqualToString: @"theme"]) { void *sl = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY); void (*set)(int) = sl ? dlsym(sl, "SLSSetAppearanceThemeLegacy") : NULL; if (set) set([arg isEqualToString: @"dark"] ? 1 : 0); FCDebug(@"theme aid: system appearance %@ (SLSSetAppearanceThemeLegacy %p)", arg, set); }      /* the SYSTEM appearance (what Control Center's Dark Mode toggle does): menus and the bar follow it, the "dark" aid above is only this application's */
@@ -353,6 +359,8 @@ static NSArray *ViewCodes(void) { return @[ @"icnv", @"Nlsv", @"clmv", @"glyv" ]
 {
 	if (!container.window) return; NSRect b = container.bounds; CGFloat top = 0, cw = NSHeight(window.contentView.bounds);
 	if (cw > 0) { top = cw - NSMaxY(window.contentLayoutRect); if (top < 0 || top > 120) top = 0; }       /* the toolbar and title bar: the content starts under them */
+	CGFloat inset = 0; if (viewMode == 0 && [content respondsToSelector: NSSelectorFromString(@"setTopInset:")]) { inset = top; top = 0; }       /* the icon view's scroll view runs under the toolbar and takes its height as the top content inset: what scrolls under the toolbar fades and blurs in AppKit's NSScrollPocket (as the Mac's Finder 26) */
+	if ([content respondsToSelector: NSSelectorFromString(@"setTopInset:")]) ((void (*)(id, SEL, CGFloat))objc_msgSend)(content, NSSelectorFromString(@"setTopInset:"), inset);
 	CGFloat W = NSWidth(b), H = NSHeight(b) - top, bottom = 0, pw = [self paneWidth];
 	if (pathShown) { pathBar.frame = NSMakeRect(0, 0, W, 24); bottom += 24; } if (statusShown) { status.frame = NSMakeRect(0, bottom, pw ? W - pw : W, 28); sizeSlider.frame = NSMakeRect(W - pw - 98, bottom + 6, 82, 16); sizeSlider.hidden = viewMode != 0;       /* the zoom slider is the icon view's only */ bottom += 28; }
 	CGFloat sb = scopeBar ? 30 : 0; if (scopeBar) scopeBar.frame = NSMakeRect(0, bottom + H - bottom - 30, W - pw, 30);
