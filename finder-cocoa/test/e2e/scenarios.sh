@@ -693,3 +693,17 @@ s34() { # the selected row of the sidebar in Light and Dark: the screenshot and 
 	aid "theme dark"; W 4; aid dark; W 4; shot s34-dark; ldump s34-dark
 	aid "theme light"; W 3
 }
+
+s35() { # scroll pocket (docs/development/FINDER-PIXEL-DIFF.md "Scroll pocket"): content scrolled under the toolbar fades out and blurs as on the Mac.  36 items, icon view, window 920 x 520;
+	# the fade is the largest deviation of the luma from the row's median in the strip x 400..600 of the window over a sweep of scroll offsets (the test aid "scroll Y"), against pocket-mac.txt (Mac, Dark)
+	reset; g 'sh -s' < "$E2E_DIR/fixture-scroll.sh" >/dev/null; ck "a Finder window opens on the 36 item folder" win_open /Users/alex/Documents/scrolltest 0; [ -z "$RX" ] && return
+	local wx=$((RX - 26)) wy=$((RY - 26)) off pics=""
+	aid "dark"; aid "theme dark"; W 3
+	for off in $(seq 60 6 200); do aid "scroll $off"; W 1; shot s35-$off; pics="$pics $E2E_OUT/s35-$off.png"; done
+	aid "scroll 0"; aid "theme light"
+	local curve; curve=$(IT pocket $wx $wy $pics); echo "s35: pocket curve $curve" >> "$E2E_OUT/notes.txt"
+	ckx "the fade under the toolbar follows the Mac's curve (at most 3 of 25 rows more than 0.25 away)" test "$(IT pocketcmp "$E2E_DIR/pocket-mac.txt" "$curve" 0.25)" -le 3
+	ckx "content at the top of the pocket is mostly faded (rows 4..12 below 0.55, the Mac's 0.33)" test "$(IT pocketmax "$curve" 4 12 | cut -d. -f2 | cut -c1-2)" -lt 55
+	ckx "content below the pocket is untouched (rows 80..96 above 0.95)" test "$(IT pocketmin "$curve" 80 96 | cut -d. -f2 | cut -c1-2)" -gt 95
+}
+

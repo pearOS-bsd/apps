@@ -118,6 +118,12 @@ static void FCTestAid(void)
 			}       /* the menus too: the system draws a menu with its own appearance, not the application's */
 		else if ([cmd isEqualToString: @"solprobe"]) FCSolProbe(b.window);
 		else if ([cmd isEqualToString: @"agstate"]) FCAGState();
+		else if ([cmd isEqualToString: @"scroll"]) {      /* test aid "scroll Y": the content scroll view of the front window is scrolled to Y points below the top of its content (the toolbar inset is not counted), as a wheel would; the scroll pocket scenario (s35) sets exact offsets with it */
+			NSScrollView *best = nil; NSMutableArray *q = [NSMutableArray arrayWithObject: b.window.contentView];
+			while (q.count) { NSView *v = q.firstObject; [q removeObjectAtIndex: 0]; if ([v isKindOfClass: [NSScrollView class]] && (!best || v.frame.size.width > best.frame.size.width)) best = (NSScrollView *)v; [q addObjectsFromArray: v.subviews]; }
+			if (best && best.documentView) { NSView *cv = [best valueForKey: @"contentView"], *dv = best.documentView; struct { CGFloat t, l, b, r; } ei = { 0, 0, 0, 0 }; NSValue *ev = [best valueForKey: @"contentInsets"]; if (ev) [ev getValue: &ei];
+				CGFloat top = ei.t, off = [arg doubleValue], y = dv.isFlipped ? off - top : dv.frame.size.height - cv.bounds.size.height - off + top;
+				((void (*)(id, SEL, NSPoint))objc_msgSend)(cv, NSSelectorFromString(@"scrollToPoint:"), NSMakePoint(cv.bounds.origin.x, y)); [best performSelector: NSSelectorFromString(@"reflectScrolledClipView:") withObject: cv]; FCDebug(@"scroll aid: offset %g inset %g -> clip origin y %g (doc %@ %g high, clip %g high)", off, top, cv.bounds.origin.y, dv.isFlipped ? @"flipped" : @"not flipped", dv.frame.size.height, cv.bounds.size.height); } }
 		else if ([cmd isEqualToString: @"layerdump"]) FCLayerDump();      /* the view and layer tree of every window to /tmp/layerdump-PID.txt (FCLayerDump.m) */
 		else if ([cmd isEqualToString: @"viewshot"]) FCViewShot(b.window, arg);      /* a view of the front window drawn to /tmp/viewshot-CLASS.png (FCLayerDump.m) */
 		else if ([cmd isEqualToString: @"theme"]) { void *sl = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY); void (*set)(int) = sl ? dlsym(sl, "SLSSetAppearanceThemeLegacy") : NULL; if (set) set([arg isEqualToString: @"dark"] ? 1 : 0); FCDebug(@"theme aid: system appearance %@ (SLSSetAppearanceThemeLegacy %p)", arg, set); }      /* the SYSTEM appearance (what Control Center's Dark Mode toggle does): menus and the bar follow it, the "dark" aid above is only this application's */
