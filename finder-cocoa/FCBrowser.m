@@ -70,6 +70,8 @@ static void SetPref(NSString *k, BOOL on) { CFPreferencesSetAppValue((__bridge C
 
 /* the status bar's text: a view that draws its string itself, centred in its bounds.  An NSTextField there came out drawn about its left edge (half a width too far left, under the sidebar,
  * cut) on the first window after a boot of pearOS: the text field's own layers are placed by commits that can be lost, a view with its own drawRect has one layer and one content */
+/* the status bar's free space the way the real Finder writes it: "233.91 GB available" (two decimals from GB up, one for MB) */
+static NSString *FCFreeString(unsigned long long b) { if (b < 1000) return [NSString stringWithFormat: @"%llu bytes", b]; double v = b; const char *u[] = { "KB", "MB", "GB", "TB" }; int i = -1; while (v >= 1000 && i < 3) { v /= 1000; i++; } return [NSString stringWithFormat: i >= 2 ? @"%.2f %s" : i == 1 ? @"%.1f %s" : @"%.0f %s", v, u[i]]; }
 @interface FCStatusLabel : NSView
 @property (copy, nonatomic) NSString *stringValue;
 @end
@@ -78,6 +80,7 @@ static void SetPref(NSString *k, BOOL on) { CFPreferencesSetAppValue((__bridge C
 - (BOOL)isFlipped { return YES; }
 - (void)drawRect:(NSRect)dirty
 {
+	{ extern BOOL FCDarkAppearance(void); [[NSColor colorWithWhite: 0 alpha: FCDarkAppearance() ? 1.0 : 0.15] setFill]; NSRectFill(NSMakeRect(0, 0, NSWidth(self.bounds), 1)); }       /* the rule above the status bar: (217,217,217) in Light, black in Dark, at 28 pt from the window's bottom edge (measured on the Mac) */
 	if (!_stringValue.length) return;
 	NSMutableParagraphStyle *ps = [NSMutableParagraphStyle new]; ps.alignment = NSTextAlignmentCenter;
 	NSDictionary *a = @{ NSFontAttributeName: [NSFont systemFontOfSize: 11 weight: NSFontWeightRegular], NSForegroundColorAttributeName: [NSColor secondaryLabelColor], NSParagraphStyleAttributeName: ps };
@@ -108,6 +111,7 @@ static void FCTestAid(void)
 			continue; }
 		if ([cmd isEqualToString: @"closewin"]) { FCDebug(@"closewin: browser %@ window %@ key %@", b, b.window, NSApp.keyWindow); [b.window performSelector: @selector(orderOut:) withObject: nil]; [b.window close]; continue; }      /* closes the front Finder window (the Get Info scene has no window of the folder) */
 		if ([cmd isEqualToString: @"select"]) [b selectPaths: @[ [b.folder stringByAppendingPathComponent: arg] ]]; else if ([cmd isEqualToString: @"info"]) FCShowGetInfo([b.folder stringByAppendingPathComponent: arg]);
+		else if ([cmd isEqualToString: @"nav"]) [b dumpNav];       /* test aid: /tmp/finder-nav.txt = the back/forward history and the enabled state of the two items */
 		else if ([cmd isEqualToString: @"settings"]) FCShowSettings(); else if ([cmd isEqualToString: @"statusbar"]) [b toggleStatusBar]; else if ([cmd isEqualToString: @"pathbar"]) [b togglePathBar]; else if ([cmd isEqualToString: @"sidebar"]) [b toggleSidebar];
 		else if ([cmd isEqualToString: @"frame"]) { NSArray *a = [arg componentsSeparatedByString: @" "]; if (a.count == 4) { NSRect sf = NSScreen.mainScreen.frame; [b.window setFrame: NSMakeRect([a[0] doubleValue], sf.size.height - [a[1] doubleValue] - [a[3] doubleValue], [a[2] doubleValue], [a[3] doubleValue]) display: YES]; } }
 		else if ([cmd isEqualToString: @"dark"]) { id ap = [NSClassFromString(@"NSAppearance") performSelector: NSSelectorFromString(@"appearanceNamed:") withObject: @"NSAppearanceNameDarkAqua"]; [NSApp setValue: ap forKey: @"appearance"]; FCDebug(@"dark aid: appearance %@ -> %@ (effective %@)", ap, [NSApp valueForKeyPath: @"appearance.name"], [NSApp valueForKeyPath: @"effectiveAppearance.name"]);
@@ -218,7 +222,7 @@ static NSArray *ViewCodes(void) { return @[ @"icnv", @"Nlsv", @"clmv", @"glyv" ]
 - (void)setViewMode:(NSInteger)m
 {
 	if (m == viewMode && content) return; BOOL fresh = folder != nil; viewMode = m; vset = nil;       /* the settings of the old view must not be taken for the new one's (a column resize of the new list view stored the icon view's dictionary under lsvp) */ if (viewGroup) [self updateViewSwitcher]; NSArray *sel = [content selectedPaths]; NSRect fr = content.frame; NSUInteger mask = content.autoresizingMask; [content removeFromSuperview];
-	if (pane) { [pane removeFromSuperview]; pane = nil; } content = [self makeContent: m]; content.frame = fr; content.autoresizingMask = mask; [container addSubview: content]; [self reloadViewSettings]; [content setFolder: folder]; [self applyViewSettings]; [content selectPaths: sel]; [self updateStatus]; [self relayout]; [window makeFirstResponder: content]; if (fresh) [self saveFolderState];
+	if (pane) { [pane removeFromSuperview]; pane = nil; } content = [self makeContent: m]; content.frame = fr; content.autoresizingMask = mask; [container addSubview: content]; [self reloadViewSettings]; [content setFolder: folder]; [self applyViewSettings]; [content selectPaths: sel]; [self updateStatus]; [self relayout]; [window makeFirstResponder: content]; if ([content respondsToSelector: NSSelectorFromString(@"focusInner")]) [content performSelector: NSSelectorFromString(@"focusInner")]; if (fresh) [self saveFolderState];
 }
 - (void)sliderMoved:(NSSlider *)s { [self setIconSize: s.doubleValue]; }
 - (void)setIconSize:(CGFloat)s { if (viewMode == FCModeIcon) [self changeViewSetting: @((int)round(MAX(16, MIN(128, s)))) forKey: @"iconSize"]; else if ([content respondsToSelector: @selector(setIconSize:)]) [content setIconSize: s]; }
@@ -318,7 +322,7 @@ static NSArray *ViewCodes(void) { return @[ @"icnv", @"Nlsv", @"clmv", @"glyv" ]
 - (void)makeStatusViews
 {
 	double v = sizeSlider ? sizeSlider.doubleValue : 64; NSString *t = status.stringValue;
-	status = [[FCStatusLabel alloc] initWithFrame: NSMakeRect(0, 5, 720, 18)]; status.autoresizingMask = NSViewWidthSizable;
+	status = [[FCStatusLabel alloc] initWithFrame: NSMakeRect(0, 0, 720, 28)]; status.autoresizingMask = NSViewWidthSizable;
 	sizeSlider = [[NSSlider alloc] initWithFrame: NSMakeRect(720 - 98, 6, 82, 16)]; sizeSlider.minValue = 16; sizeSlider.maxValue = 128; sizeSlider.doubleValue = 64; sizeSlider.target = self; sizeSlider.action = @selector(sliderMoved:); sizeSlider.accessibilityLabel = @"resize icon"; sizeSlider.autoresizingMask = NSViewMinXMargin;
 	sizeSlider.doubleValue = v; if (t.length) status.stringValue = t;
 }
@@ -339,13 +343,16 @@ static NSArray *ViewCodes(void) { return @[ @"icnv", @"Nlsv", @"clmv", @"glyv" ]
 	if (!container.window) return; NSRect b = container.bounds; CGFloat top = 0, cw = NSHeight(window.contentView.bounds);
 	if (cw > 0) { top = cw - NSMaxY(window.contentLayoutRect); if (top < 0 || top > 120) top = 0; }       /* the toolbar and title bar: the content starts under them */
 	CGFloat W = NSWidth(b), H = NSHeight(b) - top, bottom = 0, pw = [self paneWidth];
-	if (pathShown) { pathBar.frame = NSMakeRect(0, 0, W, 24); bottom += 24; } if (statusShown) { status.frame = NSMakeRect(0, bottom + 5, pw ? W - pw : W, 18); sizeSlider.frame = NSMakeRect(W - pw - 98, bottom + 6, 82, 16); bottom += 28; }
+	if (pathShown) { pathBar.frame = NSMakeRect(0, 0, W, 24); bottom += 24; } if (statusShown) { status.frame = NSMakeRect(0, bottom, pw ? W - pw : W, 28); sizeSlider.frame = NSMakeRect(W - pw - 98, bottom + 6, 82, 16); sizeSlider.hidden = viewMode != 0;       /* the zoom slider is the icon view's only */ bottom += 28; }
 	CGFloat sb = scopeBar ? 30 : 0; if (scopeBar) scopeBar.frame = NSMakeRect(0, bottom + H - bottom - 30, W - pw, 30);
 	content.frame = NSMakeRect(0, bottom, W - pw, H - bottom - sb);
-	if (pw) { if (!pane) { pane = [[FCPreviewPane alloc] initWithFrame: NSZeroRect gallery: viewMode == 3]; [container addSubview: pane]; [pane setPaths: [content selectedPaths]]; } pane.frame = NSMakeRect(W - pw, bottom, pw, H - bottom); pane.hidden = NO; }
+	if (pw) { if (!pane) { pane = [[FCPreviewPane alloc] initWithFrame: NSZeroRect gallery: viewMode == 3]; [container addSubview: pane]; [pane setPaths: [content selectedPaths]]; } CGFloat pb = viewMode == 3 ? (pathShown ? 24 : 0) : bottom; pane.frame = NSMakeRect(W - pw, pb, pw, H - pb); pane.hidden = NO; }       /* the gallery's inspector runs down to the window's bottom edge, past the status bar */
 	else if (pane) { [pane removeFromSuperview]; pane = nil; }       /* removed, not hidden: see toggleStatusBar */
 }
-- (void)updateNav { if (navGroup.subitems.count == 2) { navGroup.subitems[0].enabled = back.count > 0; navGroup.subitems[1].enabled = forward.count > 0; } }
+- (void)dumpNav { NSString *t = [NSString stringWithFormat: @"back %@ forward %@ subitems %lu enabled %d %d group %@\n", back, forward, (unsigned long)navGroup.subitems.count, navGroup.subitems.count > 1 ? (int)navGroup.subitems[0].enabled : -1, navGroup.subitems.count > 1 ? (int)navGroup.subitems[1].enabled : -1, navGroup]; [t writeToFile: @"/tmp/finder-nav.txt" atomically: YES encoding: NSUTF8StringEncoding error: NULL]; }
+- (void)updateNav { if (navGroup.subitems.count == 2) { for (NSToolbarItem *it in navGroup.subitems) it.autovalidates = NO; navGroup.subitems[0].enabled = back.count > 0; navGroup.subitems[1].enabled = forward.count > 0; } }
+/* Back and Forward are dimmed with no history (a new window on the Mac has both disabled): the toolbar validates its items, so the answer is given here too */
+- (BOOL)validateToolbarItem:(NSToolbarItem *)item { NSUInteger i = [navGroup.subitems indexOfObject: item]; if (i == 0) return back.count > 0; if (i == 1) return forward.count > 0; if (item == navGroup) return back.count > 0 || forward.count > 0; return YES; }
 - (void)goBack { if (!back.count) return; NSString *p = back.lastObject; [back removeLastObject]; [forward addObject: folder]; [self navigateTo: p history: NO]; }
 - (void)goForward { if (!forward.count) return; NSString *p = forward.lastObject; [forward removeLastObject]; [back addObject: folder]; [self navigateTo: p history: NO]; }
 - (void)goEnclosing { if (FCIsVirtualPath(folder)) return; NSString *up = folder.stringByDeletingLastPathComponent; if (up.length && ![up isEqualToString: folder]) [self navigateTo: up history: YES]; }
@@ -353,7 +360,7 @@ static NSArray *ViewCodes(void) { return @[ @"icnv", @"Nlsv", @"clmv", @"glyv" ]
 - (void)updateStatus
 {
 	NSUInteger n = content.itemCount, sel = [content selectedPaths].count; NSDictionary *fs = [[NSFileManager defaultManager] attributesOfFileSystemForPath: folder error: NULL]; unsigned long long free = [fs[NSFileSystemFreeSize] unsignedLongLongValue];
-	status.stringValue = sel ? [NSString stringWithFormat: @"%lu of %lu selected", (unsigned long)sel, (unsigned long)n] : FCIsVirtualPath(folder) ? [NSString stringWithFormat: @"%lu item%@", (unsigned long)n, n == 1 ? @"" : @"s"] : [NSString stringWithFormat: @"%lu item%@, %@ available", (unsigned long)n, n == 1 ? @"" : @"s", FCSizeString(free)];
+	status.stringValue = sel ? (FCIsVirtualPath(folder) ? [NSString stringWithFormat: @"%lu of %lu selected", (unsigned long)sel, (unsigned long)n] : [NSString stringWithFormat: @"%lu of %lu selected, %@ available", (unsigned long)sel, (unsigned long)n, FCFreeString(free)]) :       /* the real Finder: "1 of 7 selected, 233.91 GB available" */ FCIsVirtualPath(folder) ? [NSString stringWithFormat: @"%lu item%@", (unsigned long)n, n == 1 ? @"" : @"s"] : [NSString stringWithFormat: @"%lu item%@, %@ available", (unsigned long)n, n == 1 ? @"" : @"s", FCFreeString(free)];
 	FCDebug(@"updateStatus: '%@' status frame %@ superview %@ container %@ slider %@", status.stringValue, NSStringFromRect(status.frame), status.superview, NSStringFromRect(container.frame), NSStringFromRect(sizeSlider.frame));
 }
 - (void)selectionChanged { [self updateStatus]; { BOOL on = [content selectedPaths].count > 0; shareItem.enabled = on; tagsItem.enabled = on; }       /* Share and Edit Tags are dimmed with nothing selected (the real Finder) */  [[FCController shared] contextChanged]; if (viewMode >= 2) { [self relayout]; [pane setPaths: [content selectedPaths]]; } }

@@ -39,6 +39,8 @@ NSImage *FCSymbolForAppearance(NSString *name, CGFloat size, CGFloat grey, BOOL 
 }
 
 static const CGFloat kPad = 10;
+/* the icon view's grid as the Mac draws it (measured on 26.7.2, 64 pt icons, 720 wide): a cell is 118 x 116 (gridSpacing 54 + the icon), the first cell starts 5 pt in and 20 pt down, the icon is 24 pt below the top, the label 7 pt below the icon */
+static const CGFloat kGridX = 6, kGridY = 20;
 
 @interface FCIconGrid : NSView <NSTextFieldDelegate, NSDraggingSource, NSDraggingDestination>
 { @public NSMutableArray<FCEntry *> *entries, *all; NSString *folder, *filter, *sortKey; CGFloat isize, gridExtra, tsize; BOOL labelRight, showInfo; NSColor *bgColor; NSMutableDictionary *infoCache; NSMutableString *typed; NSTimeInterval typedAt; NSString *springPath, *groupKey; NSMutableArray *cellRects, *headers; __weak FCIconContent *content; NSTextField *editor; FCEntry *editing; BOOL startingEdit; NSPoint dragStart; NSRect rubber; BOOL rubbering; NSInteger dragCandidate; }
@@ -52,11 +54,11 @@ static const CGFloat kPad = 10;
 - (void)viewDidMoveToWindow { [self registerForDraggedTypes: @[ NSPasteboardTypeFileURL ]]; }
 /* View Options: grid spacing (the default 54 is the real Finder's 112 pt cell for a 64 pt icon), the label under (default) or right of the icon, the text size, the info line */
 - (CGFloat)lineH { return ceil((tsize ?: 12) * 1.2); }
-- (CGFloat)cellW { return (labelRight ? isize + 124 : isize + 48) + gridExtra; }
-- (CGFloat)cellH { return (labelRight ? MAX(isize + 16, 52) : isize + 48 + (showInfo ? [self lineH] : 0)) + gridExtra; }
+- (CGFloat)cellW { return (labelRight ? isize + 124 : isize + 54) + gridExtra; }
+- (CGFloat)cellH { return (labelRight ? MAX(isize + 16, 52) : isize + 52 + (showInfo ? [self lineH] : 0)) + gridExtra; }
 - (CGFloat)labelW { return labelRight ? 100 : isize + 36; }
-- (NSInteger)columns { return MAX(1, (NSInteger)floor((NSWidth(self.superview.bounds) - 2 * kPad) / [self cellW])); }
-- (NSRect)cellRect:(NSUInteger)i { if (cellRects.count == entries.count && i < cellRects.count) return [cellRects[i] rectValue]; NSInteger c = [self columns]; return NSMakeRect(kPad + (i % c) * [self cellW], kPad + (i / c) * [self cellH], [self cellW], [self cellH]); }
+- (NSInteger)columns { return MAX(1, (NSInteger)floor((NSWidth(self.superview.bounds) - 2 * kGridX) / [self cellW])); }
+- (NSRect)cellRect:(NSUInteger)i { if (cellRects.count == entries.count && i < cellRects.count) return [cellRects[i] rectValue]; NSInteger c = [self columns]; return NSMakeRect(kGridX + (i % c) * [self cellW], kGridY + (i / c) * [self cellH], [self cellW], [self cellH]); }
 - (NSRect)iconRect:(NSUInteger)i { NSRect r = [self cellRect: i]; if (labelRight) return NSMakeRect(NSMinX(r) + 8, NSMinY(r) + floor((NSHeight(r) - gridExtra - isize) / 2), isize, isize); return NSMakeRect(NSMinX(r) + floor((NSWidth(r) - gridExtra - isize) / 2), NSMinY(r) + 4, isize, isize); }
 - (void)reload
 {
@@ -76,7 +78,7 @@ static const CGFloat kPad = 10;
 }
 - (void)layoutSize
 {
-	if (NSWidth(self.superview.bounds) < 1) return; NSInteger c = [self columns]; NSUInteger rows = entries.count ? (entries.count + c - 1) / c : 0; CGFloat h = MAX(NSHeight(self.superview.bounds), kPad * 2 + rows * [self cellH]);
+	if (NSWidth(self.superview.bounds) < 1) return; NSInteger c = [self columns]; NSUInteger rows = entries.count ? (entries.count + c - 1) / c : 0; CGFloat h = MAX(NSHeight(self.superview.bounds), kGridY + kPad + rows * [self cellH]);
 	if (headers.count) {
 		cellRects = [NSMutableArray array]; CGFloat y = kPad; NSMutableArray *hs = [NSMutableArray array];
 		for (NSDictionary *g in headers) { NSUInteger n = [g[@"count"] unsignedIntegerValue], r = (n + c - 1) / c; NSMutableDictionary *m = [g mutableCopy]; m[@"y"] = @(y); [hs addObject: m]; y += 26;
@@ -93,7 +95,7 @@ static const CGFloat kPad = 10;
 	return @{ NSFontAttributeName: [NSFont systemFontOfSize: tsize ?: 12], NSForegroundColorAttributeName: sel ? NSColor.alternateSelectedControlTextColor : NSColor.labelColor, NSParagraphStyleAttributeName: ps };
 }
 - (CGFloat)labelH { return ceil([self lineH] * 2 + 2); }
-- (NSRect)labelRect:(NSUInteger)i { NSRect ir = [self iconRect: i]; if (labelRight) return NSMakeRect(NSMaxX(ir) + 8, NSMidY(ir) - [self labelH] / 2 - (showInfo ? [self lineH] / 2 : 0), [self labelW], [self labelH]); return NSMakeRect(NSMidX(ir) - [self labelW] / 2, NSMaxY(ir) + 6, [self labelW], [self labelH]); }
+- (NSRect)labelRect:(NSUInteger)i { NSRect ir = [self iconRect: i]; if (labelRight) return NSMakeRect(NSMaxX(ir) + 8, NSMidY(ir) - [self labelH] / 2 - (showInfo ? [self lineH] / 2 : 0), [self labelW], [self labelH]); return NSMakeRect(NSMidX(ir) - [self labelW] / 2, NSMaxY(ir) + 7, [self labelW], [self labelH]); }
 /* "Show item info": folders show their item count, pictures their size in pixels (the real Finder shows the same under the name) */
 - (NSString *)infoLine:(FCEntry *)e
 {
@@ -111,6 +113,21 @@ static const CGFloat kPad = 10;
 		if (ceil([t boundingRectWithSize: NSMakeSize([self labelW], 100) options: o attributes: at].size.height) <= one * 2 + 1) return t; }
 	return n;
 }
+/* the label's lines as the Finder breaks them: words wrapped to the label width, at most two lines; a name that needs more keeps the first line and the last line is cut in the MIDDLE with an ellipsis ("A rather long file" / "name th…raps.txt": the tail gets the odd character) */
+- (NSArray<NSString *> *)labelLines:(NSString *)n attributes:(NSDictionary *)at
+{
+	CGFloat W = [self labelW]; CGFloat (^wd)(NSString *) = ^CGFloat(NSString *t) { return [t sizeWithAttributes: at].width; };
+	if (wd(n) <= W) return @[ n ];
+	NSArray *words = [n componentsSeparatedByString: @" "]; NSMutableString *l1 = [NSMutableString string]; NSUInteger i = 0;
+	for (; i < words.count; i++) { NSString *t = l1.length ? [l1 stringByAppendingFormat: @" %@", words[i]] : words[i]; if (wd(t) <= W) [l1 setString: t]; else break; }
+	NSString *rest;
+	if (!l1.length) { NSUInteger k = n.length; while (k > 1 && wd([n substringToIndex: k]) > W) k--; [l1 setString: [n substringToIndex: k]]; rest = [n substringFromIndex: k]; }
+	else rest = [[words subarrayWithRange: NSMakeRange(i, words.count - i)] componentsJoinedByString: @" "];
+	if (!rest.length) return @[ l1 ];
+	if (wd(rest) <= W) return @[ l1, rest ];
+	NSUInteger len = rest.length; for (NSUInteger removed = 1; removed < len; removed++) { NSUInteger keep = len - removed, left = keep / 2, right = keep - left; NSString *t = [[rest substringToIndex: left] stringByAppendingFormat: @"…%@", [rest substringFromIndex: len - right]]; if (wd(t) <= W) return @[ l1, t ]; }
+	return @[ l1, @"…" ];
+}
 - (void)drawRect:(NSRect)dirty
 {
 	BOOL key = self.window.isKeyWindow; if (bgColor) { [bgColor setFill]; NSRectFill(dirty); }
@@ -118,13 +135,17 @@ static const CGFloat kPad = 10;
 		NSString *n = [NSString stringWithFormat: @"%@", g[@"count"]]; NSSize z = [n sizeWithAttributes: @{ NSFontAttributeName: [NSFont systemFontOfSize: 11] }]; [n drawAtPoint: NSMakePoint(NSWidth(self.bounds) - kPad - z.width - 4, y + 5) withAttributes: @{ NSFontAttributeName: [NSFont systemFontOfSize: 11], NSForegroundColorAttributeName: NSColor.secondaryLabelColor }]; [[NSColor.separatorColor colorWithAlphaComponent: 0.6] setFill]; NSRectFill(NSMakeRect(kPad, y + 23, NSWidth(self.bounds) - 2 * kPad, 1)); }
 	for (NSUInteger i = 0; i < entries.count; i++) {
 		FCEntry *e = entries[i]; NSRect cr = [self cellRect: i]; if (!NSIntersectsRect(cr, dirty)) continue; NSRect ir = [self iconRect: i];
-		if (e->selected) { NSBezierPath *box = [NSBezierPath bezierPathWithRoundedRect: NSInsetRect(ir, -4, -4) xRadius: 8 yRadius: 8]; [(key ? [NSColor colorWithWhite: 0.5 alpha: 0.25] : [NSColor colorWithWhite: 0.5 alpha: 0.18]) setFill]; [box fill]; }
-		if (e->icon) { NSSize s = e->icon.size; NSRect dr = e->thumb ? NSMakeRect(NSMidX(ir) - s.width / 2, NSMidY(ir) - s.height / 2, s.width, s.height) : ir; [e->icon drawInRect: dr fromRect: NSZeroRect operation: NSCompositingOperationSourceOver fraction: 1 respectFlipped: YES hints: nil]; }
+		if (e->selected) { NSBezierPath *box = [NSBezierPath bezierPathWithRoundedRect: NSInsetRect(ir, -4, -4) xRadius: 8 yRadius: 8]; [[NSColor colorWithWhite: FCDarkAppearance() ? 1 : 0 alpha: 0.1] setFill]; [box fill]; }       /* the selected icon's tile: (230,230,230) over white, (63,62,63) over the Dark window on the Mac = the label colour at 10 % */
+		if (e->icon) { NSSize s = e->icon.size; if (e->thumb && MAX(s.width, s.height) > 0) { CGFloat f = isize * 0.875 / MAX(s.width, s.height); s = NSMakeSize(s.width * f, s.height * f); }       /* a picture's thumbnail: its long side is 7/8 of the icon (56 of 64 on the Mac) */
+		NSRect dr = e->thumb ? NSMakeRect(NSMidX(ir) - s.width / 2, NSMidY(ir) - s.height / 2, s.width, s.height) : ir; NSGraphicsContext *gcx = NSGraphicsContext.currentContext; if (e->thumb) { [gcx saveGraphicsState]; NSShadow *shd = [NSShadow new]; shd.shadowOffset = NSMakeSize(0, -1); shd.shadowBlurRadius = 3; shd.shadowColor = [NSColor colorWithWhite: 0 alpha: 0.3]; [shd set]; }       /* a picture's thumbnail carries a soft shadow */
+		[e->icon drawInRect: dr fromRect: NSZeroRect operation: NSCompositingOperationSourceOver fraction: 1 respectFlipped: YES hints: nil]; if (e->thumb) [gcx restoreGraphicsState]; }
 		if (e == editing) continue;
-		NSDictionary *at = [self labelAttributes: e->selected && key]; NSRect lr = [self labelRect: i]; NSString *shown = [self shownName: e->name attributes: at]; NSRect tb = [shown boundingRectWithSize: NSMakeSize([self labelW], [self labelH]) options: NSStringDrawingUsesLineFragmentOrigin attributes: at];
-		CGFloat w = MIN([self labelW], ceil(NSWidth(tb))), h = MIN([self labelH], ceil(NSHeight(tb)));
-		if (e->selected) { NSRect pill = labelRight ? NSMakeRect(NSMinX(lr) - 4, NSMinY(lr) - 1, w + 8, h + 2) : NSMakeRect(NSMidX(lr) - w / 2 - 4, NSMinY(lr) - 1, w + 8, h + 2); [(key ? NSColor.selectedContentBackgroundColor : [NSColor colorWithWhite: 0.5 alpha: 0.3]) setFill]; [[NSBezierPath bezierPathWithRoundedRect: pill xRadius: 5 yRadius: 5] fill]; }
-		[shown drawWithRect: lr options: NSStringDrawingUsesLineFragmentOrigin attributes: at];
+		NSDictionary *at = [self labelAttributes: e->selected && key]; NSRect lr = [self labelRect: i]; NSArray<NSString *> *lines = [self labelLines: e->name attributes: at];
+		CGFloat lh = ceil([@"A\nA" boundingRectWithSize: NSMakeSize(100, 100) options: NSStringDrawingUsesLineFragmentOrigin attributes: at].size.height - [@"A" boundingRectWithSize: NSMakeSize(100, 100) options: NSStringDrawingUsesLineFragmentOrigin attributes: at].size.height); if (lh < 1) lh = 16;
+		CGFloat h = lh * lines.count;
+		if (e->selected) { [(key ? NSColor.selectedContentBackgroundColor : [NSColor colorWithWhite: 0.5 alpha: 0.3]) setFill];       /* one pill per line, each as wide as its text + 5 pt either side (the stepped selection of the real Finder) */
+			for (NSUInteger k = 0; k < lines.count; k++) { CGFloat lw = ceil([lines[k] sizeWithAttributes: at].width); NSRect pill = labelRight ? NSMakeRect(NSMinX(lr) - 5, NSMinY(lr) - 1 + k * lh, lw + 10, lh + (k + 1 == lines.count ? 1 : 0)) : NSMakeRect(NSMidX(lr) - lw / 2 - 5, NSMinY(lr) - 1 + k * lh, lw + 10, lh + (k + 1 == lines.count ? 1 : 0)); [[NSBezierPath bezierPathWithRoundedRect: pill xRadius: 5 yRadius: 5] fill]; } }
+		for (NSUInteger k = 0; k < lines.count; k++) [lines[k] drawWithRect: NSMakeRect(NSMinX(lr), NSMinY(lr) + k * lh, NSWidth(lr), lh) options: NSStringDrawingUsesLineFragmentOrigin attributes: at];
 		if (showInfo) { NSString *info = [self infoLine: e]; if (info) { NSMutableDictionary *ia = [at mutableCopy]; ia[NSFontAttributeName] = [NSFont systemFontOfSize: (tsize ?: 12) - 1]; ia[NSForegroundColorAttributeName] = e->selected && key ? NSColor.alternateSelectedControlTextColor : NSColor.secondaryLabelColor; [info drawWithRect: NSMakeRect(NSMinX(lr), NSMinY(lr) + h + 2, NSWidth(lr), [self lineH]) options: NSStringDrawingUsesLineFragmentOrigin attributes: ia]; } }
 	}
 	if (rubbering) { [[NSColor colorWithWhite: 0.5 alpha: 0.15] setFill]; NSRectFillUsingOperation(rubber, NSCompositingOperationSourceOver); [[NSColor colorWithWhite: 0.5 alpha: 0.6] setStroke]; NSFrameRect(rubber); }
@@ -229,7 +250,7 @@ static const CGFloat kPad = 10;
 	if ((self = [super initWithFrame: f])) {
 		grid = [[FCIconGrid alloc] initWithFrame: NSMakeRect(0, 0, f.size.width, f.size.height)]; grid->content = self; grid->isize = 64; grid->tsize = 12; self.accessibilityLabel = @"icon view";
 		if (access("/tmp/finder-noscroll", F_OK) == 0) { grid.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [self addSubview: grid]; }
-		else { scroll = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, f.size.width, f.size.height)]; scroll.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; scroll.hasVerticalScroller = YES; scroll.drawsBackground = NO; scroll.documentView = grid; [self addSubview: scroll]; }
+		else { scroll = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, f.size.width, f.size.height)]; scroll.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; scroll.hasVerticalScroller = YES; scroll.scrollerStyle = NSScrollerStyleOverlay; scroll.drawsBackground = NO; scroll.documentView = grid; [self addSubview: scroll]; }
 	}
 	return self;
 }
