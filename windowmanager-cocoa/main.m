@@ -19,6 +19,7 @@ void WMLog(NSString *fmt, ...)
 - (void)applicationDidFinishLaunching:(NSNotification *)n
 {
 	WMLog(@"launched");
+	WMDebugStart();
 	WMServerStart();
 	WMEdgeDragStart();
 }

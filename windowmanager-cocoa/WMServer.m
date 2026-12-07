@@ -121,6 +121,13 @@ static void FollowDivider(WMWindow *a, NSRect newFrame)
 				WMLog(@"window %@ cg %u frame %@ tile %d", u, w.cgid, NSStringFromRect(w.frame), w.tile);
 			}
 		}
+		if (type == 5 || type == 6) {        /* miniaturize / deminiaturize: AppKit waits for the WindowManager's answer (windowMiniaturizationResponse: / windowDeminiaturizationResponse:, a dictionary window identifier -> success) and then does the minimize itself (the Dock's tile, the genie) */
+			NSMutableDictionary *resp = [NSMutableDictionary dictionary]; NSArray *ids = [a performSelector: NSSelectorFromString(@"windowIDs")]; for (id u in ids) resp[[u description]] = @YES;
+			WMLog(@"%@ %@", type == 5 ? @"miniaturize" : @"deminiaturize", ids);
+			id client = self.conn.client; if (!client) { @try { client = self.conn.client = [self.conn.connection performSelector: NSSelectorFromString(@"remoteTarget")]; } @catch (id e) { } }
+			SEL rs = NSSelectorFromString(type == 5 ? @"windowMiniaturizationResponse:" : @"windowDeminiaturizationResponse:");
+			if (client && resp.count) @try { [client performSelector: rs withObject: resp]; } @catch (id e) { WMLog(@"minimize response: %@", e); }
+		}
 		id tr = [a performSelector: NSSelectorFromString(@"requestingTilingPositionActionInfo")];
 		if (tr) {
 			NSString *u = [tr valueForKey: @"windowID"]; int pos = (int)[[tr valueForKey: @"tilingPosition"] unsignedIntegerValue];

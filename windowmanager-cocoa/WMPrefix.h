@@ -13,6 +13,8 @@ extern int WMLogging;
 void WMLog(NSString *fmt, ...);
 /* WMServer.m */
 void WMServerStart(void);
+/* WMDebug.m */
+void WMDebugStart(void);
 /* WMEdgeDrag.m */
 void WMEdgeDragStart(void);
 /* the window server (SkyLight, through dlsym: private API without a header) */
