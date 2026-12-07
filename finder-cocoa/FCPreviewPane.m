@@ -54,8 +54,8 @@ static NSDictionary *Attr(CGFloat size, NSFontWeight w, NSColor *c, NSLineBreakM
 	NSString *name = entry->name; NSColor *sec = NSColor.secondaryLabelColor;
 	if (gallery) {
 		[self drawIcon: entry->icon in: NSMakeRect(x0 + 8, y, 32, 40)];
-		[name drawWithRect: NSMakeRect(x0 + 57, y + 3, W - x0 - 57 - 8, 18) options: NSStringDrawingUsesLineFragmentOrigin attributes: Attr(14, NSFontWeightMedium, NSColor.labelColor, NSLineBreakByTruncatingMiddle, NSTextAlignmentLeft)];
-		[kindLine drawWithRect: NSMakeRect(x0 + 57, y + 24, W - x0 - 57 - 8, 18) options: NSStringDrawingUsesLineFragmentOrigin attributes: Attr(13, NSFontWeightRegular, sec, NSLineBreakByTruncatingTail, NSTextAlignmentLeft)];
+		[name drawWithRect: NSMakeRect(x0 + 57, y + 3, W - x0 - 57 - 8, 18) options: NSStringDrawingUsesLineFragmentOrigin attributes: Attr(15, NSFontWeightMedium, NSColor.labelColor, NSLineBreakByTruncatingMiddle, NSTextAlignmentLeft)];       /* 15 / 14 pt on the Mac (the name is 132 pt wide, ours was 121 at 14) */
+		[kindLine drawWithRect: NSMakeRect(x0 + 57, y + 24, W - x0 - 57 - 8, 18) options: NSStringDrawingUsesLineFragmentOrigin attributes: Attr(14, NSFontWeightRegular, sec, NSLineBreakByTruncatingTail, NSTextAlignmentLeft)];
 		y += 72;
 	} else {
 		NSRect box = NSMakeRect(x0, y, W - x0 - 27, 231); [NSColor.controlBackgroundColor setFill]; [[NSBezierPath bezierPathWithRoundedRect: box xRadius: 6 yRadius: 6] fill]; [[NSColor.separatorColor colorWithAlphaComponent: 0.5] setStroke]; [[NSBezierPath bezierPathWithRoundedRect: box xRadius: 6 yRadius: 6] stroke];
