@@ -83,7 +83,7 @@ W_Y_RECENTS=42; W_Y_APPS=138; W_Y_DESK=170; W_Y_DOCS=202; W_Y_DOWN=234; W_Y_HOME
 # floating sidebar's right edge is at window x 208 = RX + 182, W_CONT_X keeps OCR boxes out of it; the width reaches the window's right edge RX + 894).
 : "${E2E_LAYOUT:=glass}"
 W_CONT_W=720; W_BAND_Y=365; W_STAT_Y=396       # the bottom band (path bar + status bar) and the status bar line, relative to the traffic lights
-if [ "$E2E_LAYOUT" = glass ]; then W_BACK=200; W_FWD=236; W_SEARCH=867; W_CONT_X=188; W_CONT_W=$((894 - W_CONT_X)); W_BAND_Y=445; W_STAT_Y=456; fi       # W_STAT_Y 456, not 480: the status line and the icon-size slider are centred 456 px under the traffic lights (screen y 546 of window 64..584; the path bar line is at 482), measured on s08-before.png of the 2026-12-07 glass run; 480 hit the path bar
+if [ "$E2E_LAYOUT" = glass ]; then W_BACK=200; W_FWD=236; W_SEARCH=867; W_CONT_X=188; W_CONT_W=$((894 - W_CONT_X)); W_BAND_Y=445; W_STAT_Y=480; fi       # (merge 2026-12-07: 480 again, measured on the 920 x 520 window of glass/all: the status line and the slider are at screen y 570 = RY + 480; 456 dragged inside the content.)  Harness note of glass/harness: W_STAT_Y 456, not 480: the status line and the icon-size slider are centred 456 px under the traffic lights (screen y 546 of window 64..584; the path bar line is at 482), measured on s08-before.png of the 2026-12-07 glass run; 480 hit the path bar
 # click on a window-relative point (needs RX RY)
 wclick() { V click $((RX + $1)) $((RY + $2)); }
 # title of the active window (OCR of the title band)
