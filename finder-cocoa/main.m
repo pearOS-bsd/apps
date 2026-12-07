@@ -1,5 +1,6 @@
 /* Finder (Cocoa).  One Objective-C source on the real AppKit, for pearOS (a Mach-O on the Mac's frameworks) and for macOS, to be put next to the real Finder and compared;
  * docs/development/FINDER-REPLACEMENT.md.  This file: the application, its delegate and the menu commands.  The desktop is FCDesktop.m, the menus FCMenu.m, file operations FCFileOps.m. */
+#include <mach/mach_time.h>
 #import "FCCommon.h"
 #import "FCBrowser.h"
 #import <objc/message.h>
@@ -294,6 +295,32 @@ static void FCCrashHandler(int sig, siginfo_t *si, void *ctx)
 		Dl_info di; memset(&di, 0, sizeof di); dladdr(pc, &di);
 		l = snprintf(b, sizeof b, "%2d %p %s +%lx  %s +%lx\n", i, pc, di.dli_fname ?: "?", (unsigned long)((char *)pc - (char *)di.dli_fbase), di.dli_sname ?: "?", di.dli_saddr ? (unsigned long)((char *)pc - (char *)di.dli_saddr) : 0UL); write(fd, b, l);
 		if (!fp || (unsigned long)fp < 0x1000 || ((unsigned long)fp & 7)) break; pc = fp[1]; fp = (void **)fp[0];
+	}
+	{	/* AttributeGraph state (macOS 26.7.2 build: offsets from its disassembly): the chain of update stacks of this thread, their flags (bit 1 = cancelled, bit 2 = deadline mode) and the graph's deadline against the clock */
+		void *f = dlsym(RTLD_DEFAULT, "AGGraphCreate");
+		if (f) {
+			char *base = (char *)f - 0x2b3c3; unsigned long key = *(unsigned long *)(base + 0x2b73d580);
+			l = snprintf(b, sizeof b, "ag: base %p key %lu now %llu\n", base, key, (unsigned long long)mach_absolute_time()); write(fd, b, l);
+			if (key < 600) {
+				unsigned long cur = (unsigned long)pthread_getspecific((pthread_key_t)key);
+				for (int i = 0; i < 8 && (cur & ~1UL) > 0x10000; i++) {
+					char *us = (char *)(cur & ~1UL); char *g = *(char **)us;
+					l = snprintf(b, sizeof b, "ag: stack[%d] %p tls %lx graph %p flags %x frames %lu deadline %llx\n", i, us, cur, g, *(unsigned *)(us + 0x78), *(unsigned long *)(us + 0x68), g ? *(unsigned long long *)(g + 0x180) : 0ULL); write(fd, b, l);
+					cur = *(unsigned long *)(us + 0x10);
+				}
+			}
+		}
+	}
+	{	/* strings the interrupted code still points at from its stack (an AttributeGraph precondition keeps its %s arguments in its register save area): words that point to 4+ printable bytes */
+		int pf[2]; if (pipe(pf) == 0) {
+			unsigned long *sp = (unsigned long *)uc->uc_mcontext->__ss.__rsp;
+			for (int i = 0; i < 1024; i++) {
+				unsigned long w = sp[i]; if (w < 0x10000 || w > 0x7fffffffffffUL) continue;
+				char t[200]; ssize_t n = 0; if (write(pf[1], (void *)w, 1) != 1) continue; read(pf[0], t, 1);
+				const char *c = (const char *)w; int k = 0; while (k < 190 && c[k] >= 32 && c[k] < 127) { if (write(pf[1], c + k + 1, 1) != 1 && k + 1 < 190) { k++; break; } read(pf[0], t, 1); k++; }
+				(void)n; if (k >= 4) { l = snprintf(b, sizeof b, "stack[%d] -> %.*s\n", i, k, c); write(fd, b, l); }
+			}
+		}
 	}
 	close(fd); signal(sig, SIG_DFL); raise(sig);
 }
