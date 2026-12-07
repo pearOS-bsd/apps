@@ -60,10 +60,12 @@ static void ShowPreview(int pos, WMRect frame, uint32_t below)
 - (void)tick:(NSTimer *)t
 {
 	BOOL b = CGEventSourceButtonState(kCGEventSourceStateCombinedSessionState, kCGMouseButtonLeft); NSPoint p = [self pointer];
+	static BOOL lastb; if (b != lastb) { lastb = b; WMLog(@"button %d at %g,%g", (int)b, p.x, p.y); }
 	if (b && !down) {       /* the button went down: remember the windows (level 0 .. 8, not as big as the screen) */
 		down = YES; dragging = NO; p0 = p; win = nil; zone = 0; ncand = 0; WMRect sc = { 0, 0, [[NSScreen mainScreen] frame].size.width, [[NSScreen mainScreen] frame].size.height };
 		uint32_t ids[256]; int n = WMSkyWindows(ids, 256);
 		for (int i = 0; i < n && ncand < 256; i++) { int lv = WMSkyLevel(ids[i]); WMRect r; if (lv < 0 || lv > 3 || !WMSkyBounds(ids[i], &r) || r.w < 120 || r.h < 60 || (r.w >= sc.w && r.h >= sc.h)) continue; cand[ncand] = ids[i]; candBox[ncand++] = r; }
+		WMLog(@"button down: %d candidate windows of %d", ncand, n);
 		edge = PrefBool(@"EnableTilingByEdgeDrag", YES); top = PrefBool(@"EnableTopTilingByEdgeDrag", YES);
 		return;
 	}
