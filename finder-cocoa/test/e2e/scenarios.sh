@@ -682,8 +682,8 @@ s28() { # the desktop: Use Stacks by Kind makes stacks, a click opens one, the d
 	ST=1; for k in 0 1 2; do cur; has Documents "$(IT ocr "$E2E_OUT/cur.png" 1160 $(( $(slot_y $k) + 28 )) 120 28)" && { ST=$k; break; }; done
 	ckx "Use Stacks by Kind: a stack is titled Documents (second slot, after the single folder)" try 3 "W 3" "OCRHAS Documents 1100 60 180 640"
 	ckx "the desktop's settings hold GroupBy = Kind (DesktopViewSettings)" try 2 "W 2" "g 'strings -a /Users/alex/Library/Preferences/com.apple.finder.plist | grep -q GroupBy'"
-	V click $(slot_x) $(slot_y $ST); W 4; shot s28-open
-	ckx "a click opens the stack: Beta.txt is on the desktop below it" try 3 "V click $(slot_x) $(slot_y $ST); W 3" "OCRHAS Beta 1100 60 180 640"
+	V click $(slot_x) $(slot_y $ST); W 4; shot s28-open       # the open stack starts its own column when it is not the first item (FCDesktop.m layoutStacks, as the Mac VM): its members are at x 1090, left of the Alpha Folder column, so the OCR region for "Beta" starts at 1030 (it started at 1100 and cut the label in half: the stack DID open, run 2026-12-07 21:06 s28-open.png)
+	ckx "a click opens the stack: Beta.txt is on the desktop below it" try 3 "OCRHAS Beta 1030 60 250 640 || V click $(slot_x) $(slot_y $ST); W 3" "OCRHAS Beta 1030 60 250 640"
 	V click $(slot_x) $(slot_y $ST); W 3
 	V click 700 600; V key cmd+j; W 4; shot s28-vo
 	ckx "Cmd-J on the desktop opens the Desktop panel with Stack By" try 3 "W 3" "OCRHAS 'Stack By' 1030 20 250 400"
