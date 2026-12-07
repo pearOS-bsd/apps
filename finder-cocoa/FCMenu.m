@@ -70,7 +70,7 @@ NSMenu *FCBuildContextMenu(int kind, NSArray *sel, id target)
 {
 	NSString *name = sel.count == 1 ? [NSString stringWithFormat: @"“%@”", [sel[0] lastPathComponent]] : [NSString stringWithFormat: @"%lu Items", (unsigned long)sel.count];
 	NSArray *sortBy = S(@"Sort By", @[ I(@"None", @"cmdSortNone:", nil, N8), SEP, I(@"Snap to Grid", @"cmdSnapToGrid:", nil, N8), SEP, I(@"Name", @"cmdSortName:", nil, N8), I(@"Kind", @"cmdSortKind:", nil, N8),
-		I(@"Date Last Opened", nil, nil, N8), I(@"Date Added", nil, nil, N8), I(@"Date Modified", @"cmdSortModified:", nil, N8), I(@"Date Created", @"cmdSortCreated:", nil, N8), I(@"Size", @"cmdSortSize:", nil, N8), I(@"Tags", nil, nil, N8) ]);
+		I(@"Date Last Opened", @"cmdSortOpened:", nil, N8), I(@"Date Added", @"cmdSortAdded:", nil, N8), I(@"Date Modified", @"cmdSortModified:", nil, N8), I(@"Date Created", @"cmdSortCreated:", nil, N8), I(@"Size", @"cmdSortSize:", nil, N8), I(@"Tags", nil, nil, N8) ]);
 	NSArray *cleanBy = S(@"Clean Up By", @[ I(@"Name", @"cmdCleanUpName:", nil, N8), I(@"Kind", @"cmdCleanUpKind:", nil, N8), I(@"Date Modified", @"cmdCleanUpModified:", nil, N8), I(@"Date Created", nil, nil, N8), I(@"Size", @"cmdCleanUpSize:", nil, N8) ]);
 	NSArray *rows;
 	if (kind == 0) rows = @[ I(@"New Folder", @"cmdNewFolder:", nil, N8), SEP, I(@"Get Info", @"cmdGetInfo:", nil, N8), I(@"Change Wallpaper…", @"cmdChangeBackground:", nil, N8), I(@"Edit Widgets…", @"cmdEditWidgets:", nil, N8), SEP,
@@ -140,8 +140,8 @@ NSMenu *FCBuildMainMenu(id target)
 		I(@"as Icons", @"cmdViewIcons:", @"1", 0), I(@"as List", @"cmdViewList:", @"2", 0), I(@"as Columns", @"cmdViewColumns:", @"3", 0), I(@"as Gallery", @"cmdViewGallery:", @"4", 0), SEP,
 		I(@"Use Stacks", nil, @"0", K4),
 		S(@"Sort By", @[ I(@"None", @"cmdSortNone:", @"0", K4 | O2), SEP, I(@"Snap to Grid", @"cmdSnapToGrid:", nil, N8), SEP,
-			I(@"Name", @"cmdSortName:", @"1", K4 | O2), I(@"Kind", @"cmdSortKind:", @"2", K4 | O2), I(@"Date Last Opened", nil, @"3", K4 | O2), I(@"Date Added", nil, @"4", K4 | O2),
-			I(@"Date Modified", @"cmdSortModified:", @"5", K4 | O2), I(@"Date Created", @"cmdSortCreated:", nil, N8), I(@"Size", @"cmdSortSize:", @"6", K4 | O2), I(@"Tags", nil, @"7", K4 | O2) ]),
+			I(@"Name", @"cmdSortName:", @"1", K4 | O2), I(@"Kind", @"cmdSortKind:", @"2", K4 | O2), I(@"Date Last Opened", @"cmdSortOpened:", @"3", K4 | O2), I(@"Date Added", @"cmdSortAdded:", @"4", K4 | O2),
+			I(@"Date Modified", @"cmdSortModified:", @"5", K4 | O2), I(@"Date Created", @"cmdSortCreated:", nil, N8), I(@"Size", @"cmdSortSize:", @"6", K4 | O2), I(@"Tags", @"cmdSortTags:", @"7", K4 | O2) ]),
 		I(@"Clean Up", @"cmdCleanUp:", nil, N8), I(@"Clean Up Selection", nil, nil, O2 | ALT),
 		S(@"Clean Up By", @[ I(@"Name", @"cmdCleanUpName:", nil, N8), I(@"Kind", @"cmdCleanUpKind:", nil, N8), I(@"Date Modified", @"cmdCleanUpModified:", nil, N8), I(@"Date Created", nil, nil, N8), I(@"Size", @"cmdCleanUpSize:", nil, N8) ]), SEP,
 		I(@"Show Tab Bar", @"toggleTabBar:", @"t", S1), I(@"Show All Tabs", @"toggleTabOverview:", @"\\", S1), SEP,

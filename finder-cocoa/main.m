@@ -109,7 +109,7 @@ static BOOL FCHandOn(SEL text, id sender) { NSText *t = FCFieldEditor(); if (!t)
 	if (a == @selector(cmdShowOriginal:)) { for (NSString *p in [c selectedPaths]) { NSNumber *al = nil, *sl = nil; NSURL *u = [NSURL fileURLWithPath: p]; [u getResourceValue: &al forKey: (__bridge NSString *)kCFURLIsAliasFileKey error: NULL]; [u getResourceValue: &sl forKey: (__bridge NSString *)kCFURLIsSymbolicLinkKey error: NULL]; if (al.boolValue || sl.boolValue) return YES; } return NO; }       /* only for an alias (real-03-menu-file.png: dim for a plain file) */
 	if (a == @selector(cmdInert:)) return [item.title isEqualToString: @"New Smart Folder"] || n > 0;
 	if (a == @selector(cmdSnapToGrid:)) { item.state = FCTheDesktopView().snapToGrid ? NSControlStateValueOn : NSControlStateValueOff; return c == FCTheDesktopView(); }
-	if (a == @selector(cmdSortNone:) || a == @selector(cmdSortName:) || a == @selector(cmdSortKind:) || a == @selector(cmdSortModified:) || a == @selector(cmdSortCreated:) || a == @selector(cmdSortSize:) || a == @selector(cmdCleanUp:) || a == @selector(cmdCleanUpName:) || a == @selector(cmdCleanUpKind:) || a == @selector(cmdCleanUpModified:) || a == @selector(cmdCleanUpSize:)) return YES;
+	if (a == @selector(cmdSortNone:) || a == @selector(cmdSortName:) || a == @selector(cmdSortKind:) || a == @selector(cmdSortModified:) || a == @selector(cmdSortCreated:) || a == @selector(cmdSortOpened:) || a == @selector(cmdSortAdded:) || a == @selector(cmdSortTags:) || a == @selector(cmdSortSize:) || a == @selector(cmdCleanUp:) || a == @selector(cmdCleanUpName:) || a == @selector(cmdCleanUpKind:) || a == @selector(cmdCleanUpModified:) || a == @selector(cmdCleanUpSize:)) return YES;
 	return YES;
 }
 
@@ -282,6 +282,9 @@ static BOOL FCExpandArchive(NSString *zip)
 - (void)cmdSortName:(id)s { FCBrowser *b = [FCBrowser frontBrowser]; if (self.activeContext != FCTheDesktopView() && b) [b setSortKey: @"name"]; else [FCTheDesktopView() sortBy: @"name"]; }
 - (void)cmdSortKind:(id)s { FCBrowser *b = [FCBrowser frontBrowser]; if (self.activeContext != FCTheDesktopView() && b) [b setSortKey: @"kind"]; else [FCTheDesktopView() sortBy: @"kind"]; }
 - (void)cmdSortModified:(id)s { FCBrowser *b = [FCBrowser frontBrowser]; if (self.activeContext != FCTheDesktopView() && b) [b setSortKey: @"modified"]; else [FCTheDesktopView() sortBy: @"dateModified"]; }
+- (void)cmdSortOpened:(id)s { FCBrowser *b = [FCBrowser frontBrowser]; if (self.activeContext != FCTheDesktopView() && b) [b setSortKey: @"dateLastOpened"]; else [FCTheDesktopView() sortBy: @"dateLastOpened"]; }
+- (void)cmdSortAdded:(id)s { FCBrowser *b = [FCBrowser frontBrowser]; if (self.activeContext != FCTheDesktopView() && b) [b setSortKey: @"dateAdded"]; else [FCTheDesktopView() sortBy: @"dateAdded"]; }
+- (void)cmdSortTags:(id)s { FCBrowser *b = [FCBrowser frontBrowser]; if (self.activeContext != FCTheDesktopView() && b) [b setSortKey: @"label"]; }
 - (void)cmdSortCreated:(id)s { FCBrowser *b = [FCBrowser frontBrowser]; if (self.activeContext != FCTheDesktopView() && b) [b setSortKey: @"created"]; else [FCTheDesktopView() sortBy: @"dateCreated"]; }
 - (void)cmdSortSize:(id)s { FCBrowser *b = [FCBrowser frontBrowser]; if (self.activeContext != FCTheDesktopView() && b) [b setSortKey: @"size"]; else [FCTheDesktopView() sortBy: @"size"]; }
 - (void)cmdCleanUp:(id)s { [FCTheDesktopView() cleanUp]; }
