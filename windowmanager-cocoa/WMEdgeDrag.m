@@ -1,0 +1,110 @@
+/* Tiling by dragging a window to the edge of the screen (macOS 15 / 26: com.apple.WindowManager EnableTilingByEdgeDrag, EnableTopTilingByEdgeDrag).  The Mac's WindowManager learns of a window drag from the
+ * window server (its CoreDrag listener); the window server of pearOS does not tell, so this watches the pointer, the left button and the windows (a window that follows the pointer is the one being dragged),
+ * every 30 ms.  While the pointer is in a hot zone (WMTiling.c: the very edge pixel of the screen; a side edge = half, the top 48 points of it = the quarter, the top edge = fill) a translucent tile
+ * preview shows the frame the window gets; the button going up asks the window's client for that frame (WMServer.m).  A tiled window that is dragged away gets the size it had back.  Own code, BSD-2-Clause. */
+#import "WMPrefix.h"
+#ifndef FC_OPEN_HEADERS
+#include <ApplicationServices/ApplicationServices.h>
+#endif
+
+typedef struct WMWindowOpaque WMWindowOpaque;
+@class WMWindow;
+extern WMRect WMVisibleTop(void);
+extern void WMTileWindow(WMWindow *w, int pos, BOOL fromDrag);
+extern WMWindow *WMWindowForCGID(uint32_t cgid);
+extern int WMWindowTile(WMWindow *w);
+extern void WMWindowUntiled(WMWindow *w);
+extern NSRect WMWindowUntiledFrame(WMWindow *w);
+extern NSRect WMWindowFrame(WMWindow *w);
+extern void WMWindowResizeToUntiledSize(WMWindow *w, NSPoint grab, double share);
+
+static NSWindow *gPreview; static int gPreviewPos;
+static BOOL PrefBool(NSString *key, BOOL def)
+{
+	CFPropertyListRef v = CFPreferencesCopyAppValue((__bridge CFStringRef)key, CFSTR("com.apple.WindowManager"));
+	if (getenv("WM_FORCE_EDGE")) return YES;        /* tests on a Mac, where the real WindowManager is switched off by the preference */
+	BOOL r = def; if (v) { if (CFGetTypeID(v) == CFBooleanGetTypeID()) r = CFBooleanGetValue(v); CFRelease(v); } return r;
+}
+static NSRect AppKitRect(WMRect r) { NSRect f = [[NSScreen mainScreen] frame]; return NSMakeRect(r.x + f.origin.x, f.origin.y + f.size.height - r.y - r.h, r.w, r.h); }
+
+/* the tile preview of the Mac: a rounded rectangle (radius 26) with a 3 point white outline (about 90 % white) over a lightly frosted fill, at the frame of the tile */
+static void ShowPreview(int pos, WMRect frame, uint32_t below)
+{
+	if (!pos) { if (gPreview && [gPreview isVisible]) { [NSAnimationContext runAnimationGroup: ^(NSAnimationContext *c) { c.duration = 0.15; [[gPreview animator] setAlphaValue: 0]; } completionHandler: ^{ if (gPreviewPos == 0) [gPreview orderOut: nil]; }]; } gPreviewPos = 0; return; }
+	NSRect r = AppKitRect(frame);
+	if (!gPreview) {
+		gPreview = [[NSWindow alloc] initWithContentRect: r styleMask: NSWindowStyleMaskBorderless backing: NSBackingStoreBuffered defer: NO];
+		gPreview.opaque = NO; gPreview.backgroundColor = [NSColor clearColor]; gPreview.hasShadow = NO; gPreview.ignoresMouseEvents = YES; gPreview.releasedWhenClosed = NO; gPreview.level = NSNormalWindowLevel;        /* the dragged window's level: ordered right under it */
+		NSVisualEffectView *ev = [[NSVisualEffectView alloc] initWithFrame: NSMakeRect(0, 0, r.size.width, r.size.height)];
+		ev.material = NSVisualEffectMaterialHUDWindow; ev.alphaValue = 0.40; ev.blendingMode = NSVisualEffectBlendingModeBehindWindow; ev.state = NSVisualEffectStateActive; ev.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+		ev.wantsLayer = YES; ev.layer.cornerRadius = 26; ev.layer.masksToBounds = YES;
+		NSView *box = [[NSView alloc] initWithFrame: ev.frame]; ev.frame = box.bounds; [box addSubview: ev];
+		NSView *ring = [[NSView alloc] initWithFrame: box.bounds]; ring.wantsLayer = YES; ring.layer.cornerRadius = 26; ring.layer.borderWidth = 3;        /* the outline over the frosted fill */
+		ring.layer.borderColor = CGColorCreateGenericGray(1, 0.9); ring.layer.backgroundColor = CGColorCreateGenericGray(1, 0.10);
+		box.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; ring.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [box addSubview: ring];
+		gPreview.contentView = box; gPreview.alphaValue = 0;
+	}
+	BOOL was = gPreviewPos != 0; gPreviewPos = pos;
+	if (was) { [NSAnimationContext runAnimationGroup: ^(NSAnimationContext *c) { c.duration = 0.2; [[gPreview animator] setFrame: r display: YES]; } completionHandler: nil]; }
+	else { [gPreview setFrame: r display: YES]; [gPreview orderFront: nil]; if (below) [gPreview orderWindow: NSWindowBelow relativeTo: (NSInteger)below];        /* under the dragged window (the Mac's preview is behind it: its content stays sharp) */ [NSAnimationContext runAnimationGroup: ^(NSAnimationContext *c) { c.duration = 0.15; [[gPreview animator] setAlphaValue: 1]; } completionHandler: nil]; }
+}
+
+@interface WMDragWatch : NSObject { @public NSTimer *timer; }
+@end
+@implementation WMDragWatch
+{
+	BOOL down, dragging; NSPoint p0; uint32_t cand[256]; WMRect candBox[256]; int ncand;
+	WMWindow *win; uint32_t wid; WMRect box0; int zone; BOOL edge, top;
+}
+- (NSPoint)pointer { NSPoint m = [NSEvent mouseLocation]; NSRect f = [[NSScreen mainScreen] frame]; return NSMakePoint(m.x - f.origin.x, f.origin.y + f.size.height - m.y); }
+- (void)tick:(NSTimer *)t
+{
+	BOOL b = CGEventSourceButtonState(kCGEventSourceStateCombinedSessionState, kCGMouseButtonLeft); NSPoint p = [self pointer];
+	if (b && !down) {       /* the button went down: remember the windows (level 0 .. 8, not as big as the screen) */
+		down = YES; dragging = NO; p0 = p; win = nil; zone = 0; ncand = 0; WMRect sc = { 0, 0, [[NSScreen mainScreen] frame].size.width, [[NSScreen mainScreen] frame].size.height };
+		uint32_t ids[256]; int n = WMSkyWindows(ids, 256);
+		for (int i = 0; i < n && ncand < 256; i++) { int lv = WMSkyLevel(ids[i]); WMRect r; if (lv < 0 || lv > 3 || !WMSkyBounds(ids[i], &r) || r.w < 120 || r.h < 60 || (r.w >= sc.w && r.h >= sc.h)) continue; cand[ncand] = ids[i]; candBox[ncand++] = r; }
+		edge = PrefBool(@"EnableTilingByEdgeDrag", YES); top = PrefBool(@"EnableTopTilingByEdgeDrag", YES);
+		return;
+	}
+	if (!b && down) { [self finish]; return; }
+	if (!down) return;
+	if (!dragging) {
+		double dx = p.x - p0.x, dy = p.y - p0.y; if (fabs(dx) < 4 && fabs(dy) < 4) return;
+		for (int i = 0; i < ncand; i++) {       /* the window that moved with the pointer is the one that is dragged (an AppKit window is two windows of the window server: the one the server knows is preferred) */
+			WMRect r; if (!WMSkyBounds(cand[i], &r)) continue;
+			if (fabs((r.x - candBox[i].x) - dx) <= 6 && fabs((r.y - candBox[i].y) - dy) <= 6 && (fabs(r.x - candBox[i].x) + fabs(r.y - candBox[i].y)) > 2 && p0.y >= candBox[i].y - 2 && p0.y <= candBox[i].y + 60) {
+				WMWindow *k = WMWindowForCGID(cand[i]);
+				if (dragging && (win || !k)) continue;
+				wid = cand[i]; box0 = candBox[i]; win = k; dragging = YES;
+			}
+		}
+		if (dragging) {
+			WMLog(@"drag of window %u (%@)", wid, win ? @"known to the server" : @"not known to the server");
+			if (win && WMWindowTile(win)) { WMWindowUntiled(win); WMWindowResizeToUntiledSize(win, p0, (p0.x - box0.x) / MAX(1, box0.w)); }
+		}
+		if (!dragging) return;
+	}
+	NSRect sf = [[NSScreen mainScreen] frame]; WMRect sc = { 0, 0, sf.size.width, sf.size.height };
+	int z = wm_hotzone(p.x, p.y, sc, edge, top);
+	if (z != zone) {
+		zone = z; WMRect v = WMVisibleTop(), out = { 0 };
+		if (z) { WMRect cur = { box0.x, box0.y, box0.w, box0.h }; wm_tile_frame(z, v, cur, 1, &out); WMLog(@"hot zone %d -> %g,%g %gx%g", z, out.x, out.y, out.w, out.h); }
+		ShowPreview(z, out, wid);
+	}
+}
+- (void)finish
+{
+	down = NO; ShowPreview(0, (WMRect){ 0 }, 0);
+	if (dragging && zone) { WMLog(@"drop in zone %d", zone); if (win) WMTileWindow(win, zone, YES); else WMLog(@"window %u has no WindowManager client: not tiled", wid); }
+	dragging = NO; zone = 0;
+}
+@end
+
+void WMEdgeDragStart(void)
+{
+	static WMDragWatch *w; w = [WMDragWatch new];
+	w->timer = [NSTimer timerWithTimeInterval: 0.03 target: w selector: @selector(tick:) userInfo: nil repeats: YES];
+	for (NSString *m in @[ NSDefaultRunLoopMode, NSEventTrackingRunLoopMode, NSModalPanelRunLoopMode ]) [[NSRunLoop currentRunLoop] addTimer: w->timer forMode: m];
+	WMLog(@"edge drag watch started");
+}

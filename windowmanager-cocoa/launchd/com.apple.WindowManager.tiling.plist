@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- pearOS: the tiling half of the Mac's WindowManager.app (the job /System/Library/LaunchAgents/com.apple.WindowManager.plist serves com.apple.windowmanager.external, .server and .dragserver; the
+	     daemon of the d repository serves .external and the click on the desktop, this agent serves .server: AppKit's window transactions and tiling requests, and the drag to the edge of the screen).
+	     @USER@ = the console user (rc.d/wsbsd_macstack).  The program must be called WindowManager: the window server lets that executable order and watch the windows of every connection. -->
+	<key>Label</key><string>com.apple.WindowManager.tiling</string>
+	<key>ProgramArguments</key><array><string>/usr/libexec/pearos/WindowManager.app/Contents/MacOS/WindowManager</string></array>
+	<key>MachServices</key><dict><key>com.apple.windowmanager.server</key><true/></dict>
+	<key>UserName</key><string>@USER@</string>
+	<key>RunAtLoad</key><true/>
+	<key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+	<key>ProcessType</key><string>App</string>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>HOME</key><string>/Users/@USER@</string>
+		<key>USER</key><string>@USER@</string>
+		<key>WS_SOCKET</key><string>/var/run/WindowServer.sock</string>
+	</dict>
+	<key>StandardErrorPath</key><string>/var/log/WindowManagerTiling.log</string>
+</dict>
+</plist>

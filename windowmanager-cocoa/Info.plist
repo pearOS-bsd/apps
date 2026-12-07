@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key><string>com.apple.WindowManager</string>
+	<key>CFBundleName</key><string>WindowManager</string>
+	<key>CFBundleExecutable</key><string>WindowManager</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>26.7.2</string>
+	<!-- Apple's version of macOS 26.7.2: Launch Services refuses an application with an Apple identifier whose version is older than it knows (-10664) -->
+	<key>CFBundleVersion</key><string>1</string>
+	<key>LSMinimumSystemVersion</key><string>14.0</string>
+	<key>LSUIElement</key><true/>
+	<key>NSPrincipalClass</key><string>NSApplication</string>
+	<!-- the service of the Mac's WindowManager.app (BoardServices reads the domains from the Info.plist of the program) -->
+	<key>BSServiceDomains</key>
+	<dict>
+		<key>com.apple.windowmanager</key>
+		<dict>
+			<key>MachName</key><string>com.apple.windowmanager.server</string>
+			<key>Services</key>
+			<dict>
+				<key>com.apple.frontboard.system-service</key><dict/>
+				<key>com.apple.frontboard.workspace-service</key><dict><key>DefaultWorkspace</key><string>com.apple.WindowManager</string></dict>
+				<key>com.apple.windowmanager.app-service</key><dict/>
+			</dict>
+		</dict>
+	</dict>
+</dict>
+</plist>
