@@ -30,3 +30,8 @@ extern NSString *const NSURLHasHiddenExtensionKey;
 @interface NSEvent (FCParityEvent) @property (readonly, copy) NSString *characters; @end
 @interface NSView (FCParityScroll) - (BOOL)scrollRectToVisible:(NSRect)r; @end
 @interface NSPopUpButton (FCTitle) @property (readonly, copy) NSString *titleOfSelectedItem; @end
+/* the pixel pass (glass/pixel): the list's header cell, the sort indicator, the scroller style */
+@interface NSTableHeaderCell : NSObject - (instancetype)initTextCell:(NSString *)s; @property (strong) NSFont *font; - (void)drawInteriorWithFrame:(NSRect)f inView:(NSView *)v; @end
+@interface NSTableView (FCPixelHeader) - (void)setIndicatorImage:(NSImage *)i inTableColumn:(NSTableColumn *)c; @end
+typedef NS_ENUM(NSInteger, NSScrollerStyle) { NSScrollerStyleLegacy = 0, NSScrollerStyleOverlay = 1 };
+@interface NSScrollView (FCPixelScroller) @property NSScrollerStyle scrollerStyle; @end
