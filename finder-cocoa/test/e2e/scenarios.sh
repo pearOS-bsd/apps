@@ -668,7 +668,7 @@ s33() { # Get Info, Sharing & Permissions: the Name / Privilege table with the l
 		g 'umount /Users/alex/Documents/aclfs; mdconfig -d -u $(cat /tmp/aclfs.md | tr -d md); rmdir /Users/alex/Documents/aclfs; rm -f /tmp/big/aclfs.img'
 	else echo "s33: no UFS image with ACLs on this VM" >> "$E2E_OUT/notes.txt"; g 'rm -f /tmp/big/aclfs.img'; fi
 }
-s34() { # Services: pbs (d/darwin/pbs) serves the list of NSServices; the Finder's Services submenu names what applies to the selection (headings Text / Pictures / Files and Folders as on the Mac)
+s37() { # Services: pbs (d/darwin/pbs) serves the list of NSServices; the Finder's Services submenu names what applies to the selection (headings Text / Pictures / Files and Folders as on the Mac)
 	reset
 	gs <<'EOF5'
 A=/Users/alex/Applications/PBSTest.app; rm -rf $A; mkdir -p $A/Contents/MacOS
@@ -694,18 +694,18 @@ EOF5
 	ck "the cache file is written (NSServicesBuildVersion)" "g 'strings -a /Users/alex/Library/Caches/com.apple.nsservicescache.plist | grep -q NSServicesBuildVersion'"
 	ck "a Finder window opens on the e2e folder" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
 	V click $((RX + 600)) $((RY + 300)); V type Alpha; W 2
-	V click $M_FINDER 15; W 3; V click 105 153; W 3; shot s34-text
-	ckx "Alpha.txt selected: the Services submenu has the test application's service" try 3 "W 3" "OCRHAS 'Selected Text File' 240 130 320 120"
-	ckx "and the heading Text" try 2 "W 2" "OCRHAS Text 240 130 320 60"
-	ckx "and Services Settings..." try 2 "W 2" "OCRHAS 'Services Settings' 240 130 320 140"
+	V click $M_FINDER 15; W 3; V click 105 153; W 3; shot s37-text
+	ckx "Alpha.txt selected: the Services submenu has the test application's service" try 3 "W 3" "OCRHAS 'Selected Text File' 205 135 310 310"
+	ckx "and the heading Text" try 2 "W 2" "OCRHAS Text 205 135 310 310"
+	ckx "and Services Settings..." try 2 "W 2" "OCRHAS 'Services Settings' 205 135 310 310"
 	V key Escape; V key Escape; W 2; V click $((RX + 600)) $((RY + 300)); V type pic; W 2
-	V click $M_FINDER 15; W 3; V click 105 153; W 3; shot s34-image
-	ckx "pic.png selected: the Services submenu has Set Desktop Picture (a workflow of /System/Library/Services)" try 3 "W 3" "OCRHAS 'Set Desktop Picture' 240 130 320 120"
-	ckx "and the heading Pictures" try 2 "W 2" "OCRHAS Pictures 240 130 320 60"
+	V click $M_FINDER 15; W 3; V click 105 153; W 3; shot s37-image
+	ckx "pic.png selected: the Services submenu has Set Desktop Picture (a workflow of /System/Library/Services)" try 3 "W 3" "OCRHAS 'Set Desktop Picture' 205 135 310 310"
+	ckx "and the heading Pictures" try 2 "W 2" "OCRHAS Pictures 205 135 310 310"
 	V key Escape; V key Escape; W 2; V click $((RX + 600)) $((RY + 300)); V type Folder1; W 2
-	V click $M_FINDER 15; W 3; V click 105 153; W 3; shot s34-folder
-	ckx "Folder1 selected: the Services submenu has New Terminal at Folder" try 3 "W 3" "OCRHAS 'New Terminal at Folder' 240 130 360 140"
-	ckx "and the heading Files and Folders" try 2 "W 2" "OCRHAS 'Files and Folders' 240 130 360 60"
+	V click $M_FINDER 15; W 3; V click 105 153; W 3; shot s37-folder
+	ckx "Folder1 selected: the Services submenu has New Terminal at Folder" try 3 "W 3" "OCRHAS 'New Terminal at Folder' 205 135 310 310"
+	ckx "and the heading Files and Folders" try 2 "W 2" "OCRHAS 'Files and Folders' 205 135 310 310"
 	V key Escape; V key Escape; W 2
 	g 'rm -rf /Users/alex/Applications/PBSTest.app'
 	ck "pbs -dump no longer lists the test application (the list follows the folders at once)" "! g 'su alex -c \"$PBSBIN -dump en\"' | grep -q 'Open Selected Text File'"

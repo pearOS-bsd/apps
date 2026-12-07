@@ -7,7 +7,7 @@
 # RESTRICTIONS: the Mac's /System/Library/CoreServices/com.apple.NSServicesRestrictions.plist (macdeps/system-resources.sh puts it on the cache disk of the next
 # image; it is Apple's file and not in any repository), copied into /System/Library/CoreServices of the VM (a tmpfs copy: gone at the next boot).
 # A reboot brings the ISO's files back: deploy again after one.
-PBS=${1:?pbs binary}; RES=$2
+PBS=${1:?pbs binary}; RES=$2; SVC=$3      # SVC: a directory with the Mac's System/Library/Services files (Info.plist, ServicesMenu.strings: macdeps/system-resources.sh), put into the VM's /System/Library/Services
 D_DIR=${D_DIR:-$(cd "$(dirname "$0")/../../../../.." && pwd)/d}
 E2E_DIR=$(cd "$(dirname "$0")/.." && pwd)
 PLIST=${PLIST:-$(ls "$D_DIR"/darwin/pbs/launchd/com.apple.pbs.plist ~/.pear/glass/wt-pbs-d/darwin/pbs/launchd/com.apple.pbs.plist 2>/dev/null | head -1)}
@@ -16,6 +16,7 @@ K="-i $HOME/fbsd-vm/id_ed25519 -o StrictHostKeyChecking=no -o UserKnownHostsFile
 scp -q $K -P 2224 "$PBS" root@localhost:/root/pbs.new || exit 1
 sed 's,/usr/libexec/pearos/pbs,/tmp/big/pbs,' "$PLIST" > /tmp/com.apple.pbs.plist.$$ && scp -q $K -P 2224 /tmp/com.apple.pbs.plist.$$ root@localhost:/root/com.apple.pbs.plist.new; rm -f /tmp/com.apple.pbs.plist.$$
 [ -n "$RES" ] && { scp -q $K -P 2224 "$RES" root@localhost:/root/NSServicesRestrictions.new || exit 1; }
+[ -n "$SVC" ] && { ( cd "$SVC" && find . -type f \( -name Info.plist -o -path "*/en.lproj/*" -o -path "*/English.lproj/*" -o -path "*/en_US.lproj/*" \) | tar cf - -T - ) | ssh $K -p 2224 root@localhost 'tar xf - -C /System/Library/Services && echo services files in' ; }
 ssh $K -p 2224 root@localhost "RES=${RES:+1} sh -s" <<'EOT'
 J=/usr/libexec/pearos/jobs
 umount $J 2>/dev/null
