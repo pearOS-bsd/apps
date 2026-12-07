@@ -691,7 +691,7 @@ s34() { # the selected row of the sidebar in Light and Dark: the screenshot and 
 	V click $((RX + W_SIDE)) $((RY + W_Y_DOCS)); W 3; shot s34-light; ldump s34-light
 	ckx "the selected row is a light pill in Light (the strip right of the title)" test "$(IT lum "$E2E_OUT/s34-light.png" $((RX + 130)) $((RY + W_Y_DOCS - 8)) 20 16 | cut -d. -f1)" -gt 150
 	aid "theme dark"; W 4; aid dark; W 4; shot s34-dark; ldump s34-dark
-	aid "theme light"; W 3
+	aid "theme light"; W 3; aid light; W 2       # "dark" forces this application dark: undone, or the next scenario runs in Dark
 }
 
 s35() { # scroll pocket (docs/development/FINDER-PIXEL-DIFF.md "Scroll pocket"): content scrolled under the toolbar fades out and blurs as on the Mac.  36 items, icon view, window 920 x 520;
