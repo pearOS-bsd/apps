@@ -81,8 +81,8 @@ W_Y_RECENTS=42; W_Y_APPS=138; W_Y_DESK=170; W_Y_DOCS=202; W_Y_DOWN=234; W_Y_HOME
 # What moves: the toolbar (Back +200 / Forward +236 on the Mac; the view mode is ONE popup there, so view_mode uses Cmd-1..4 in this layout), the search magnifier (+867) and where the content starts (RX + 188: the
 # floating sidebar's right edge is at window x 208 = RX + 182, W_CONT_X keeps OCR boxes out of it; the width reaches the window's right edge RX + 894).
 : "${E2E_LAYOUT:=glass}"
-W_CONT_W=720
-if [ "$E2E_LAYOUT" = glass ]; then W_BACK=200; W_FWD=236; W_SEARCH=867; W_CONT_X=188; W_CONT_W=$((894 - W_CONT_X)); fi
+W_CONT_W=720; W_BAND_Y=365; W_STAT_Y=396       # the bottom band (path bar + status bar) and the status bar line, relative to the traffic lights
+if [ "$E2E_LAYOUT" = glass ]; then W_BACK=200; W_FWD=236; W_SEARCH=867; W_CONT_X=188; W_CONT_W=$((894 - W_CONT_X)); W_BAND_Y=445; W_STAT_Y=480; fi
 # click on a window-relative point (needs RX RY)
 wclick() { V click $((RX + $1)) $((RY + $2)); }
 # title of the active window (OCR of the title band)

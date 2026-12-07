@@ -151,7 +151,7 @@ s07() { # sidebar navigation, Back / Forward, Cmd-Up
 }
 
 # the bottom band of the window's content (path bar and status bar): OCR of a fresh screenshot
-band() { IT ocr "$E2E_OUT/cur.png" $((RX + W_CONT_X)) $((RY + 365)) $W_CONT_W 60; }
+band() { IT ocr "$E2E_OUT/cur.png" $((RX + W_CONT_X)) $((RY + W_BAND_Y)) $W_CONT_W 60; }
 status_on() { cur; local b; b=$(band); has item "$b" || has selected "$b" || has available "$b"; }
 pathbar_on() { cur; has Documents "$(band)"; }
 # set_status on|off, set_pathbar on|off: press the shortcut only when the bar is not in the wanted state (a repeated press of a late key must not flip it back)
@@ -168,7 +168,7 @@ s08() { # path bar, status bar, icon size slider (the bars' state is kept in the
 	ckx "Cmd-Option-P hides the path bar again" try 3 "set_pathbar off" "! pathbar_on"
 	ckx "Cmd-/ hides the status bar" try 3 "set_status off" "! status_on"; shot s08-nostatus
 	ckx "Cmd-/ shows the status bar again" try 3 "set_status on" "cur; has '7 items' \"\$(band)\""; shot s08-status2
-	V drag $((RX + W_SLIDER)) $((RY + 396)) $((RX + W_SLIDER + 46)) $((RY + 396)); W 3; shot s08-size
+	V drag $((RX + W_SLIDER)) $((RY + W_STAT_Y)) $((RX + W_SLIDER + 46)) $((RY + W_STAT_Y)); W 3; shot s08-size
 	d=$(IT diff "$E2E_OUT/s08-status2.png" "$E2E_OUT/s08-size.png" $((RX + W_CONT_X)) $((RY + 40)) $W_CONT_W 320); echo "content difference after the slider drag: $d" >> "$E2E_OUT/notes.txt"
 	ck "dragging the slider to the right changes the icon size" "[ $(echo $d | tr -d .) -gt 800 ]"
 }
@@ -179,7 +179,7 @@ s09() { # search field filters the items (the toolbar shows the search magnifier
 	V click $((RX + W_SEARCH)) $RY; W 2; V type wraps; W 4; shot s09-search; b=$(IT ocr "$E2E_OUT/s09-search.png" $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 300)
 	ckx "typing 'wraps' keeps the long name" has wraps "$b"
 	ck "typing 'wraps' hides Alpha.txt" "! has Alpha '$b'"
-	ckx "the status bar counts the found items" has "item" "$(IT ocr "$E2E_OUT/s09-search.png" $((RX + W_CONT_X)) $((RY + 365)) $W_CONT_W 60)"
+	ckx "the status bar counts the found items" has "item" "$(IT ocr "$E2E_OUT/s09-search.png" $((RX + W_CONT_X)) $((RY + W_BAND_Y)) $W_CONT_W 60)"
 	V key cmd+a; V key BackSpace; W 4; shot s09-cleared; ckx "clearing the search shows all items again" has Alpha "$(IT ocr "$E2E_OUT/s09-cleared.png" $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 300)"
 }
 
