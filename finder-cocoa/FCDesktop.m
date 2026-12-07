@@ -93,6 +93,8 @@ static long long FCMTime(NSString *dir) { struct stat sb; return stat(dir.fileSy
 	if ([key isEqualToString: @"kind"]) { NSComparisonResult r = [[a kindString] localizedStandardCompare: [b kindString]]; if (r) return r; }
 	else if ([key isEqualToString: @"dateModified"]) { NSComparisonResult r = [b->modified compare: a->modified]; if (r) return r; }
 	else if ([key isEqualToString: @"dateCreated"]) { NSComparisonResult r = [b->created compare: a->created]; if (r) return r; }
+	else if ([key isEqualToString: @"dateLastOpened"]) { NSComparisonResult r = [b->opened compare: a->opened]; if (r) return r; }
+	else if ([key isEqualToString: @"dateAdded"]) { NSComparisonResult r = [b->added compare: a->added]; if (r) return r; }
 	else if ([key isEqualToString: @"size"]) { if (a->size != b->size) return a->size > b->size ? NSOrderedAscending : NSOrderedDescending; }
 	return [a->name localizedStandardCompare: b->name];
 }

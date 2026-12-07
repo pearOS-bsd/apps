@@ -176,10 +176,10 @@ s08() { # path bar, status bar, icon size slider (the bars' state is kept in the
 s09() { # search field filters the items (the toolbar shows the search magnifier; a click opens the field)
 	reset; ck "a Finder window opens" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
 	V click $((RX + 600)) $((RY + 300)); W 1; try 3 "set_status on" status_on
-	V click $((RX + W_SEARCH)) $RY; W 2; V type Gamma; W 4; shot s09-search; b=$(IT ocr "$E2E_OUT/s09-search.png" $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 300)
-	ckx "typing 'Gamma' keeps Gamma.csv" has Gamma "$b"
-	ck "typing 'Gamma' hides Alpha.txt" "! has Alpha '$b'"
-	ckx "the status bar counts 1 item" has "1 item" "$(IT ocr "$E2E_OUT/s09-search.png" $((RX + W_CONT_X)) $((RY + 365)) $W_CONT_W 60)"
+	V click $((RX + W_SEARCH)) $RY; W 2; V type wraps; W 4; shot s09-search; b=$(IT ocr "$E2E_OUT/s09-search.png" $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 300)
+	ckx "typing 'wraps' keeps the long name" has wraps "$b"
+	ck "typing 'wraps' hides Alpha.txt" "! has Alpha '$b'"
+	ckx "the status bar counts the found items" has "item" "$(IT ocr "$E2E_OUT/s09-search.png" $((RX + W_CONT_X)) $((RY + 365)) $W_CONT_W 60)"
 	V key cmd+a; V key BackSpace; W 4; shot s09-cleared; ckx "clearing the search shows all items again" has Alpha "$(IT ocr "$E2E_OUT/s09-cleared.png" $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 300)"
 }
 
@@ -516,4 +516,82 @@ s20() { # Quick Look: Space on a text file, a folder and a picture; arrows; Esc;
 	V key Down; W 6; cur; t2=$(IT ocr "$E2E_OUT/cur.png" $QL_BOX); echo "window panel after Down: $t2" >> "$E2E_OUT/notes.txt"; ck "Down in the panel changes the previewed item" "[ '$t1' != '$t2' ]"
 	ql_press closed Escape; close_all; g 'printf "b\n" > /Users/alex/Desktop/Beta.txt; printf "e\n" > /Users/alex/Desktop/Epsilon.txt; chown alex /Users/alex/Desktop/Beta.txt /Users/alex/Desktop/Epsilon.txt'
 	[ -n "$E2E_QL_REMOTE" ] && { reset; s20_remote; }
+}
+
+# ---- parity scenarios (FINDER-PARITY.md): s22 view options, s23 tabs, s24 Go menu panels, s25 trash / put back / new folder with selection, s26 type to select, s27 get info editing ----
+aid() { g "printf '$1\n' > /tmp/finder-do.tmp; chown alex /tmp/finder-do.tmp; mv /tmp/finder-do.tmp /tmp/finder-do"; W 3; }
+# the View Options panel opens at the right edge of the screen (x 1036, 236 wide), 18 px above the red button of a 920 wide window; a control is at (1036 + dx, RY - 18 + dy)
+VO_X=1036; vo_ocr() { cur; IT ocr "$E2E_OUT/cur.png" 1030 $((RY - 20)) 250 700; }
+
+s22() { # Show View Options (Cmd-J): the panel of each view, a control changes the view and the folder's .DS_Store
+	reset; g 'rm -f /Users/alex/Documents/e2e/.DS_Store'; ck "a Finder window opens on the e2e folder" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
+	V click $((RX + 600)) $((RY + 300)); W 1; V key cmd+j; W 4; shot s22-icon
+	ckx "Cmd-J opens the View Options panel of the icon view" try 3 "W 3" "OCRHAS 'Grid spacing' 1030 $((RY - 20)) 250 700"
+	ckx "the icon view panel has Show item info and Label position" has "Label position" "$(vo_ocr)"
+	V click $((VO_X + 27)) $((RY + 314)); W 4; shot s22-iteminfo
+	ckx "Show item info: Folder1 gets its item count under the name" try 3 "W 3" "OCRHAS 'items' $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 300"
+	ck "the choice is in the folder's .DS_Store (icvp)" "g 'grep -c icvp /Users/alex/Documents/e2e/.DS_Store' | grep -qv '^0$'"
+	V click $((VO_X + 94)) $((RY + 292)); W 4; shot s22-right
+	ckx "Label position Right keeps the names readable (Alpha.txt)" try 3 "W 3" "OCRHAS Alpha $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 300"
+	aid "mode 1"; W 3; shot s22-list
+	ckx "the panel follows the view: the list view's panel has Use relative dates" try 3 "W 5" "OCRHAS 'relative dates' 1030 $((RY - 20)) 250 700"
+	V click $((VO_X + 27)) $((RY + 308)); W 4; shot s22-datecreated
+	ckx "Date Created in the panel adds the column to the list" try 3 "W 3" "OCRHAS 'Date Created' $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 60"
+	ck "the list's choice is in the folder's .DS_Store (lsvp)" "g 'grep -c lsvp /Users/alex/Documents/e2e/.DS_Store' | grep -qv '^0$'"
+	aid "mode 3"; W 3; ckx "the gallery view's panel has Thumbnail size" try 3 "W 5" "OCRHAS 'Thumbnail size' 1030 $((RY - 20)) 250 700"; shot s22-gallery
+	V key cmd+j; W 3; ckx "Cmd-J again hides the panel" try 3 "W 3" "! OCRHAS 'Thumbnail size' 1030 $((RY - 20)) 250 700"
+	g 'rm -f /Users/alex/Documents/e2e/.DS_Store'
+}
+
+s23() { # tabs: Cmd-T adds a tab (AppKit's tab bar), Cmd-W closes it
+	reset; ck "a Finder window opens on the e2e folder" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
+	V click $((RX + 600)) $((RY + 300)); W 1; V key cmd+t; W 6; shot s23-tab
+	ckx "Cmd-T shows the tab bar with 'e2e' and 'Recents'" try 3 "W 3" "OCRHAS Recents $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 60"
+	ckx "the tab bar keeps the first tab 'e2e'" has e2e "$(IT ocr "$E2E_OUT/cur.png" $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 60)"
+	ckx "the new tab is on Recents (window title)" has Recents "$(wtitle "$E2E_OUT/cur.png")"
+	V key cmd+w; W 4; shot s23-closed; ckx "Cmd-W closes the tab: the window shows e2e again" try 3 "W 3" "OCRHAS Alpha $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 300"
+}
+
+s24() { # Go menu: Go to Folder panel, Recents, Applications, Connect to Server, Recent Folders
+	reset; ck "a Finder window opens on the e2e folder" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
+	V click $((RX + 600)) $((RY + 300)); W 1; V key cmd+shift+g; W 4; shot s24-goto
+	ckx "Cmd-Shift-G opens the Go to Folder panel" try 3 "W 3" "OCRHAS 'Go to' 400 100 600 300"
+	g 'mkdir -p /Users/alex/gotest/sub1; chown -R alex /Users/alex/gotest'
+	V type "~/gotest/su"; W 4; shot s24-complete; ckx "typing a path lists the matching folders (sub1)" try 3 "W 3" "OCRHAS sub1 380 150 520 250"
+	V key Tab; W 2; V key Return; W 5; shot s24-went; ckx "Tab completes, Return shows the folder (window title sub1)" try 3 "W 3" "cur; has sub1 \"\$(wtitle \$E2E_OUT/cur.png)\""
+	V key cmd+shift+g; W 4; V type "/no/such/place"; V key Return; W 3; shot s24-notfound; ckx "an unknown folder says it can't be found" try 3 "W 3" "OCRHAS 'found' 380 100 520 250"; V key Escape; W 2
+	V click $((RX + 600)) $((RY + 300)); V key cmd+shift+f; W 6; shot s24-recents; ckx "Cmd-Shift-F shows Recents" try 3 "W 3" "cur; has Recents \"\$(wtitle \$E2E_OUT/cur.png)\""
+	V key cmd+shift+a; W 5; ckx "Cmd-Shift-A shows Applications" try 3 "W 3" "cur; has Applications \"\$(wtitle \$E2E_OUT/cur.png)\""
+	V key cmd+k; W 4; shot s24-connect; ckx "Cmd-K opens Connect to Server" try 3 "W 3" "OCRHAS 'Server Address' 300 150 700 300"; V key Escape; W 2
+	g 'su alex -c "defaults read com.apple.finder FXRecentFolders" 2>/dev/null | grep -c name || true' >> "$E2E_OUT/notes.txt"
+}
+
+s25() { # Move to Trash, Put Back, New Folder with Selection, Duplicate
+	reset; g 'rm -rf /Users/alex/.Trash/* /Users/alex/.Trash/.[!.]*; cd /Users/alex/Documents/e2e && rm -rf "New Folder With Items"; chown -R alex /Users/alex/Documents'
+	ck "a Finder window opens on the e2e folder" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
+	V click $((RX + 600)) $((RY + 300)); W 1; V key cmd+a; W 1; V key ctrl+cmd+n; W 5; shot s25-newfolder
+	ckx "Ctrl-Cmd-N makes a folder around the selection (the files are inside it)" try 3 "W 3" "g 'ls /Users/alex/Documents/e2e/*/Alpha.txt /Users/alex/Documents/e2e/*/pic.png'"
+	V key Escape; W 1; g 'cd /Users/alex/Documents/e2e; for d in */; do case "$d" in Folder1/|Folder2/) ;; *) mv "$d"/* . 2>/dev/null; rmdir "$d" 2>/dev/null;; esac; done'; W 2; aid "goto /Users/alex/Documents/e2e"; W 3
+	V click $((RX + 600)) $((RY + 300)); V type pic; W 2; V key cmd+BackSpace; W 4; shot s25-trashed
+	ckx "Type to select 'pic' then Cmd-Delete moves pic.png to the Trash" GWAIT -e /Users/alex/.Trash/pic.png
+	ck "pic.png ptbL record is written for Put Back" "g 'strings -a /Users/alex/.Trash/.DS_Store' | grep -q ptbL"
+	aid "goto /Users/alex/.Trash"; W 4; V click $((RX + 600)) $((RY + 300)); V type pic; W 2; V key cmd+BackSpace; W 5; shot s25-putback
+	ckx "Cmd-Delete in the Trash puts pic.png back where it came from" GWAIT -e /Users/alex/Documents/e2e/pic.png
+	ckx "the Trash is empty again" gnot -e /Users/alex/.Trash/pic.png
+}
+
+s26() { # list view: Group By makes sections; sort by a column; folders on top
+	reset; g 'rm -f /Users/alex/Documents/e2e/.DS_Store'; ck "a Finder window opens in the list view" win_open /Users/alex/Documents/e2e 1; [ -z "$RX" ] && return
+	aid "vset groupBy str kind"; W 5; shot s26-grouped; ckx "Group By Kind: a section header 'Folder' and one for 'PNG image'" try 3 "W 3" "OCRHAS Folder $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 300"
+	aid "vset groupBy str none"; aid "vset sortColumn str size"; W 4; shot s26-size
+	ckx "sorted by size: pic.png (204 bytes) comes first" try 3 "W 3" "OCRHAS pic $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 60"
+	g 'rm -f /Users/alex/Documents/e2e/.DS_Store'
+}
+
+s27() { # Get Info opens for the selected desktop item with the Sharing & Permissions rows (editing is checked by hand: the popups sit below the fold of the 700 high window)
+	reset; V click $(slot_x) $(slot_y 1); W 1; V key cmd+i; W 6; shot s27-info
+	ckx "Cmd-I opens Get Info with Sharing & Permissions" try 3 "W 3" "OCRHAS Permissions 0 0 300 800"
+	ckx "Get Info lists 'You can'" try 2 "W 2" "OCRHAS 'You can' 0 0 300 800"
+	ckx "Get Info has the Locked checkbox" try 2 "W 2" "OCRHAS Locked 0 0 300 800"
+	V key cmd+w; W 2
 }

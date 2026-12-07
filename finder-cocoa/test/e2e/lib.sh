@@ -138,7 +138,7 @@ reboot_vm() { echo "reboot_vm: $*" >> "$E2E_OUT/notes.txt"; FINDER="${E2E_MINE:-
 recover_ui() { local _try
 	for _try in 1 2; do
 		close_windows
-		if probe_window; then close_windows; g 'rm -f /Users/alex/Documents/e2e/.DS_Store /Users/alex/Desktop/.DS_Store'; any_window || return 0; fi
+		if probe_window; then close_windows; g 'rm -f /Users/alex/Documents/e2e/.DS_Store /Users/alex/Desktop/.DS_Store /Users/alex/.DS_Store /Users/alex/Documents/.DS_Store /Users/alex/Documents/e2e-dst/.DS_Store'; any_window || return 0; fi
 		if [ $PROBE = dead ] && [ $_try = 1 ]; then restart_finder "the Finder built no window"; else reboot_vm "the window server draws wrong or the Finder stays dead (probe: $PROBE)"; fi
 	done
 	return 1; }

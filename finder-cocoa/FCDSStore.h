@@ -13,3 +13,5 @@
 - (void)setPlist:(NSDictionary *)pl forName:(NSString *)name sid:(NSString *)sid;
 - (BOOL)write;
 @end
+NSData *FCPlistData(id plist);           /* binary property list (CoreFoundation; the XML form when that fails) */
+id FCPlistFromData(NSData *data);        /* mutable containers */
