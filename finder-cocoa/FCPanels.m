@@ -78,6 +78,7 @@ static NSString *const kPaneIDs[] = { @"General", @"Tags", @"Sidebar", @"Advance
 }
 - (NSView *)paneNamed:(NSString *)n
 {
+	if (access("/tmp/finder-oldgeneral", F_OK) == 0 && [n isEqualToString: @"General"]) n = @"General-";       /* a test aid: the first General pane (no popup), to tell a drawing fault of the window server from one of the layout */
 	if ([n isEqualToString: @"General"]) return [self generalPane];
 	if ([n isEqualToString: @"General-"]) return [self checkboxPane: @[ @"Show these items on the desktop:", @[ @"ShowHardDrivesOnDesktop", @"Hard disks", @NO ], @[ @"ShowExternalHardDrivesOnDesktop", @"External disks", @YES ], @[ @"ShowRemovableMediaOnDesktop", @"CDs, DVDs, and iPods", @YES ], @[ @"ShowMountedServersOnDesktop", @"Connected servers", @YES ] ] width: 440];
 	if ([n isEqualToString: @"Sidebar"]) {
