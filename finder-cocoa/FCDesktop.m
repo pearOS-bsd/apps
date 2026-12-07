@@ -161,7 +161,7 @@ static NSString *StackTitle(NSString *key) { return !key ? @"None" : @{ @"kind":
 - (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)info { return [self draggingEntered: info]; }
 - (BOOL)performDragOperation:(id<NSDraggingInfo>)info
 {
-	NSPoint p = [self convertPoint: info.draggingLocation fromView: nil]; NSString *dest = [self dropTargetAt: p]; NSArray *src = FCPathsOfDrag(info); NSDragOperation op = FCDropOperation(info, dest); if (op == NSDragOperationNone) return NO;
+	NSPoint p = [self convertPoint: info.draggingLocation fromView: nil]; NSString *dest = [self dropTargetAt: p]; NSArray *src = FCPathsOfDrag(info); NSDragOperation op = FCDropOperation(info, dest); FCDebug(@"drag: desktop perform at %@ dest %@ sources %@ operation %lu", NSStringFromPoint(p), dest, src, (unsigned long)op); if (op == NSDragOperationNone) return NO;
 	NSArray *done = FCCopyPaths(src, dest, op == NSDragOperationMove);
 	if ([dest isEqualToString: [self desktopPath]]) { [self reload]; for (NSString *n in done) for (FCItem *i in items) if ([i->path isEqualToString: n]) { i->pos = snap ? [self snapped: NSMakePoint(p.x - 32, p.y - 32)] : NSMakePoint(p.x - 32, p.y - 32); i->placed = YES; } [self saveLocations]; }
 	else [self reload];
@@ -237,7 +237,10 @@ static NSString *StackTitle(NSString *key) { return !key ? @"None" : @{ @"kind":
 }
 - (void)endEditing
 {
-	if (!editor) return; FCItem *it = editing; NSString *n = editor.stringValue; NSTextField *ed = editor; editor = nil; editing = nil; [ed removeFromSuperview];
+	if (!editor) return; FCItem *it = editing; NSString *n = editor.stringValue; NSTextField *ed = editor; editor = nil; editing = nil;
+	/* the field gives up the first responder BEFORE it leaves the view tree: AppKit's automatic focus ring is hidden when its view resigns; a field taken out of the window first left the ring on the screen at the place of the
+	 * field (110 x 32), drawn over the next window that appears (the Connect to Server list, the desktop next to the widgets: glass e2e s30-favorite, s15-newfolder-item) */
+	[self.window makeFirstResponder: self]; [ed removeFromSuperview];
 	if (it && n.length && ![n isEqualToString: it->name]) { NSString *to = FCRenamePath(it->path, n); if (to) { FCDSStore *ds = [FCDSStore storeForFolder: [self desktopPath]]; (void)ds; it->path = to; it->name = n; } }
 	[self reload]; [self.window makeFirstResponder: self];
 }

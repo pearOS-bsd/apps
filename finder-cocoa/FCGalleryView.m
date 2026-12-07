@@ -2,6 +2,7 @@
 #import "FCBrowser.h"
 #import "FCEntry.h"
 #import "FCViewOptions.h"
+extern BOOL FCDarkAppearance(void);
 
 @interface FCGalleryStrip : NSView { @public NSMutableArray<FCEntry *> *entries; NSInteger selected; __weak id owner; CGFloat thumb; BOOL showNames; } @end
 @implementation FCGalleryStrip
@@ -40,8 +41,10 @@
 }
 - (void)drawRect:(NSRect)dirty
 {
-	CGFloat W = NSWidth(self.bounds), H = NSHeight(self.bounds); CGFloat bb = [self boxBottom]; NSRect box = NSMakeRect(32, bb, W - 66, H - 32 - bb); if (NSHeight(box) < 40) return; FCEntry *e = strip->selected >= 0 && strip->selected < (NSInteger)entries.count ? entries[strip->selected] : nil;
-	[NSColor.controlBackgroundColor setFill]; [[NSBezierPath bezierPathWithRoundedRect: box xRadius: 6 yRadius: 6] fill]; [[NSColor.separatorColor colorWithAlphaComponent: 0.5] setStroke]; [[NSBezierPath bezierPathWithRoundedRect: box xRadius: 6 yRadius: 6] stroke];
+	CGFloat W = NSWidth(self.bounds), H = NSHeight(self.bounds); CGFloat bb = [self boxBottom]; NSRect box = NSMakeRect(32, bb, W - 64, H - 31 - bb); if (NSHeight(box) < 40) return; FCEntry *e = strip->selected >= 0 && strip->selected < (NSInteger)entries.count ? entries[strip->selected] : nil;
+	[NSColor.controlBackgroundColor setFill]; [[NSBezierPath bezierPathWithRoundedRect: box xRadius: 6 yRadius: 6] fill];
+	{ BOOL dk = FCDarkAppearance(); NSBezierPath *bp = [NSBezierPath bezierPathWithRoundedRect: NSInsetRect(box, 0.5, 0.5) xRadius: 6 yRadius: 6]; bp.lineWidth = 2; [[NSColor colorWithWhite: dk ? 1 : 0 alpha: 0.05] setStroke]; [bp stroke];       /* the box's rim on the Mac: 2 px of (242) in Light, (53 / 41) in Dark; and the text view's scroller track inside it, 11 pt wide, 3 pt from the right edge */
+		[[NSColor colorWithWhite: dk ? 1 : 0 alpha: dk ? 0.1 : 0.047] setFill]; [[NSBezierPath bezierPathWithRoundedRect: NSMakeRect(NSMaxX(box) - 15, NSMinY(box) + 3, 11, NSHeight(box) - 6) xRadius: 0 yRadius: 0] fill]; }
 	if (!e) return;
 	if (previewText.length) { [previewText drawWithRect: NSInsetRect(box, 10, 10) options: NSStringDrawingUsesLineFragmentOrigin attributes: @{ NSFontAttributeName: [NSFont systemFontOfSize: 12], NSForegroundColorAttributeName: NSColor.labelColor }]; return; }
 	if (e->icon) { NSRect area = NSInsetRect(box, 12, 12); NSSize s = e->icon.size; CGFloat k = MIN(MIN(NSWidth(area) / s.width, NSHeight(area) / s.height), e->thumb ? 4 : 2.5); NSRect dr = NSMakeRect(NSMidX(area) - s.width * k / 2, NSMidY(area) - s.height * k / 2, s.width * k, s.height * k); [e->icon drawInRect: dr fromRect: NSZeroRect operation: NSCompositingOperationSourceOver fraction: 1 respectFlipped: NO hints: nil]; }

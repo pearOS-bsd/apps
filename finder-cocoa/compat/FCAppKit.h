@@ -219,7 +219,7 @@ typedef NS_OPTIONS(unsigned long long, NSEventMask) { NSEventMaskKeyDown = 1ULL 
 typedef NS_ENUM(NSUInteger, NSLineCapStyle) { NSLineCapStyleButt = 0, NSLineCapStyleRound = 1, NSLineCapStyleSquare = 2 };
 typedef NS_ENUM(NSUInteger, NSLineJoinStyle) { NSLineJoinStyleMiter = 0, NSLineJoinStyleRound = 1, NSLineJoinStyleBevel = 2 };
 @interface NSBezierPath (FCPath) + (NSBezierPath *)bezierPath; - (void)moveToPoint:(NSPoint)p; - (void)lineToPoint:(NSPoint)p; @property NSLineCapStyle lineCapStyle; @property NSLineJoinStyle lineJoinStyle; @end
-@interface NSGraphicsContext : NSObject + (NSGraphicsContext *)currentContext; - (void)saveGraphicsState; - (void)restoreGraphicsState; @end
+@interface NSGraphicsContext : NSObject + (NSGraphicsContext *)currentContext; + (void)saveGraphicsState; + (void)restoreGraphicsState; - (void)saveGraphicsState; - (void)restoreGraphicsState; @property (readonly) CGContextRef CGContext; @end       /* the class methods and CGContext: NotificationCenter's sources use them and skip their own declaration (NC_HAVE_NSGraphicsContext) when this one exists */
 @interface NSAffineTransform (FCApp) - (void)concat; @end
 @interface NSShadow (FCSet) - (void)set; @end
 @interface NSMutableParagraphStyle (FCIndent) @property CGFloat firstLineHeadIndent; @end

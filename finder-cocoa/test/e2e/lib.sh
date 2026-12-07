@@ -68,7 +68,8 @@ PY
 }
 # E2E_FOREIGN_WIN: the rectangle where Preview's window opens (its close button must not be taken for a Finder window's: Preview's window takes no input on the VM and stays until Preview is killed)
 # winfind SHOT: position of the active Finder window as "RX RY" (centre of its red close button), empty if none (x < 120 is skipped, and the calendar widget's rectangle 10 40 180 175: its red "today" dot (76,107 one day, 135,107 on a Saturday) is not a window button; the Photos widget card 10 220 360 175 has a red petal in its coloured icon since 2026-12-06; 2026-12-05 it made recover_ui reboot the VM in a loop)
-winfind() { b=$(IT_IGNORE="${E2E_FOREIGN_WIN:-470 262 340 250};10 40 180 175;10 220 360 175" IT bbox "$1" 255 95 87 20 120 40 1160 560); [ "$b" = none ] && return 1; set -- $b; echo $((($1 + $3) / 2)) $((($2 + $4) / 2)); }
+# WF_EDGE: more rectangles (";"-separated "X Y W H") to ignore; s17 uses it for the 48 px sliver of a window that slid to a screen edge: with the glass window (956 px wide, centre right of the screen's) it slides RIGHT and its red close button stays visible in the sliver
+winfind() { b=$(IT_IGNORE="${E2E_FOREIGN_WIN:-470 262 340 250};10 40 180 175;10 220 360 175${WF_EDGE:+;$WF_EDGE}" IT bbox "$1" 255 95 87 20 120 40 1160 560); [ "$b" = none ] && return 1; set -- $b; echo $((($1 + $3) / 2)) $((($2 + $4) / 2)); }
 # window-relative offsets from the red button (measured on the pearOS ISO, 2026-12-02, window 920 x 436 with the full-height sidebar and the toolbar of FCBrowser.m):
 # the Liquid Glass toolbar (SDK 26, as the Mac's: measured on macOS 26.7.2, window 920 wide, red button at 206,90): the Back / Forward capsule, the title, ONE view pop-up button (the current view's glyph and up/down
 # chevrons; its menu "as Icons / as List / as Columns / as Gallery" has items 24 px apart, the current one over the popup), the Group By pop-up, the capsule of Share / Edit Tags / Action, and the search magnifier
@@ -82,7 +83,7 @@ W_Y_RECENTS=42; W_Y_APPS=138; W_Y_DESK=170; W_Y_DOCS=202; W_Y_DOWN=234; W_Y_HOME
 # floating sidebar's right edge is at window x 208 = RX + 182, W_CONT_X keeps OCR boxes out of it; the width reaches the window's right edge RX + 894).
 : "${E2E_LAYOUT:=glass}"
 W_CONT_W=720; W_BAND_Y=365; W_STAT_Y=396       # the bottom band (path bar + status bar) and the status bar line, relative to the traffic lights
-if [ "$E2E_LAYOUT" = glass ]; then W_BACK=200; W_FWD=236; W_SEARCH=867; W_CONT_X=188; W_CONT_W=$((894 - W_CONT_X)); W_BAND_Y=445; W_STAT_Y=480; fi
+if [ "$E2E_LAYOUT" = glass ]; then W_BACK=200; W_FWD=236; W_SEARCH=867; W_CONT_X=188; W_CONT_W=$((894 - W_CONT_X)); W_BAND_Y=445; W_STAT_Y=480; fi       # (merge 2026-12-07: 480 again, measured on the 920 x 520 window of glass/all: the status line and the slider are at screen y 570 = RY + 480; 456 dragged inside the content.)  Harness note of glass/harness: W_STAT_Y 456, not 480: the status line and the icon-size slider are centred 456 px under the traffic lights (screen y 546 of window 64..584; the path bar line is at 482), measured on s08-before.png of the 2026-12-07 glass run; 480 hit the path bar
 # click on a window-relative point (needs RX RY)
 wclick() { V click $((RX + $1)) $((RY + $2)); }
 # title of the active window (OCR of the title band)
@@ -132,7 +133,7 @@ close_windows() { local _i _p
 	! any_window; }
 restart_finder() { echo "restart_finder: $*" >> "$E2E_OUT/notes.txt"; g 'kill -TERM $(pgrep -x Finder)' ; sleep 6; ensure_finder; g 'touch /tmp/finder-debug; chmod 666 /tmp/finder-debug'; P_START=$(finder_pid); V click 640 400; W 2; }       # P_START: s10 / s14 compare the Finder's pid with the one of the start; a restart made here is not a crash
 # reboot_vm: the window server of the VM is degraded or wedged: reboot (vmboot.sh, about 3 min), wait out the guest's report copying, put the fixtures back
-reboot_vm() { echo "reboot_vm: $*" >> "$E2E_OUT/notes.txt"; FINDER="${E2E_MINE:-$E2E_FINDER}" bash "$E2E_DIR/vmboot.sh" >> "$E2E_OUT/vmboot.log" 2>&1; g "pkill -x NotificationCenter" || true; g 'touch /tmp/finder-debug; chmod 666 /tmp/finder-debug'; wait_boot_reports; fixture; P_START=$(finder_pid); }
+reboot_vm() { echo "reboot_vm: $*" >> "$E2E_OUT/notes.txt"; [ -n "$E2E_NO_REBOOT" ] && { echo "reboot_vm: skipped (E2E_NO_REBOOT: the VM is shared)" >> "$E2E_OUT/notes.txt"; return 1; }; FINDER="${E2E_MINE:-$E2E_FINDER}" bash "$E2E_DIR/vmboot.sh" >> "$E2E_OUT/vmboot.log" 2>&1; g "pkill -x NotificationCenter" || true; g 'touch /tmp/finder-debug; chmod 666 /tmp/finder-debug'; wait_boot_reports; fixture; P_START=$(finder_pid); }
 # recover_ui: no popup, no window, the Finder alive and drawing its windows right; the fixture folders' remembered window state removed.  Escalation: close through the Finder; a Finder that does
 # not answer is restarted (SIGTERM, once); a window server that draws wrong or does not draw (PROBE degraded) gets the VM rebooted.
 recover_ui() { local _try

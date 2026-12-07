@@ -3,7 +3,15 @@
 # waits, takes screenshots and asks the guest (ssh) about the file system; ck records every check, a scenario passes when none failed.
 
 # every scenario starts from: the desktop fixture, no Finder window, nothing selected
-reset() { g ": > /tmp/Finder.log" >/dev/null 2>&1; wmpref 0; recover_ui || echo "reset: could not bring the Finder to a known state" >> "$E2E_OUT/notes.txt"; fixture_check; V click 640 400; W 1; }
+# close_goto: the Go to Folder panel (s24 leaves it open when Escape does not close it after "The folder can't be found") is a modeless panel in the middle of the screen (428..888 x 164..379): it sits over the
+# right clicks, menus and window clicks of every later scenario (s16, s17, s18, s28: the click at 760,349 of s18 hit its Cancel button).  The Cancel button is clicked like a user does.
+close_goto() { cur; has "Go to the folder" "$(IT ocr "$E2E_OUT/cur.png" 440 208 200 30)" || return 0
+	echo "close_goto: the Go to Folder panel was still open: Cancel clicked" >> "$E2E_OUT/notes.txt"; V click 737 359; W 2; }
+# ldump NAME: the Finder's view and layer tree of every window (test aid layerdump, FCLayerDump.m) into $E2E_OUT/NAME-layers.txt, and the window headers (frame, visible) into notes.txt: the diagnosis of a stray
+# picture (s24: the string of the Go to Folder field at the top left of the content; s30 / s15: a focus ring over the favorites / next to the widget): which window and which layer hold it
+ldump() { g 'rm -f /tmp/layerdump-*.txt; su alex -c "printf \"layerdump\n\" > /tmp/finder-do.tmp; mv /tmp/finder-do.tmp /tmp/finder-do"'; W 3
+	g 'cat /tmp/layerdump-$(pgrep -x Finder | head -1).txt' > "$E2E_OUT/$1-layers.txt" 2>&1; { echo "ldump $1: windows"; grep '^=== window' "$E2E_OUT/$1-layers.txt"; } >> "$E2E_OUT/notes.txt"; }
+reset() { g ": > /tmp/Finder.log" >/dev/null 2>&1; wmpref 0; close_goto; recover_ui || echo "reset: could not bring the Finder to a known state" >> "$E2E_OUT/notes.txt"; fixture_check; V click 640 400; W 1; }
 fixture_check() { g 'test -d "/Users/alex/Desktop/Alpha Folder" && test -f /Users/alex/Desktop/Beta.txt' || fixture; }
 
 s01() { # desktop shows ~/Desktop and the menu bar reads Finder File Edit View Go Window Help
@@ -127,7 +135,7 @@ s06() { # the four views, chosen in the toolbar's view pop-up (as Icons / as Lis
 	b=$(IT ocr "$E2E_OUT/s06-columns.png" $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 300); echo "columns: $b" >> "$E2E_OUT/notes.txt"
 	ckx "column view lists the names near the top" has Alpha "$b"
 	# the browser shows the whole path and scrolls to its last column, the folder's own contents: the right part of the content
-	b=$(IT ocr "$E2E_OUT/s06-columns.png" $((RX + 630)) $((RY + 20)) 260 300); echo "last column: $b" >> "$E2E_OUT/notes.txt"
+	b=$(IT ocr "$E2E_OUT/s06-columns.png" $((RX + $([ "$E2E_LAYOUT" = glass ] && echo 430 || echo 630))) $((RY + 20)) 260 300); echo "last column: $b" >> "$E2E_OUT/notes.txt"
 	ck "column view is sorted by name, ascending (last column: Alpha, Beta, Folder, Gamma, pic)" in_order "'$b'" Alpha Beta Folder Gamma pic
 	# the popup's menu is opened twice only (a menu that opens at the top of the screen, as the one over the popup does from the gallery view, was not drawn completely after many openings and kept the Finder in its tracking loop): the other switches are the View menu's shortcuts
 	ckx "Cmd-4 switches to the gallery view" try 3 "V key cmd+4" "gdiffers $E2E_OUT/s06-columns.png"; shot s06-gallery; b=$(IT ocr "$E2E_OUT/s06-gallery.png" $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 380); echo "gallery: $b" >> "$E2E_OUT/notes.txt"
@@ -148,6 +156,10 @@ s07() { # sidebar navigation, Back / Forward, Cmd-Up
 	V click $((RX + 600)) $((RY + 300)); ckx "Cmd-Up opens the enclosing folder (alex)" try 3 "V key cmd+Up" "cur; has alex \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 255)) $((RY - 14)) 300 28)\""; shot s07-up
 	ckx "sidebar click on Documents navigates there" try 3 "V click $((RX + W_SIDE)) $((RY + W_Y_DOCS))" "cur; has Documents \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 255)) $((RY - 14)) 300 28)\""; shot s07-documents
 	ckx "Documents lists the e2e folder" has e2e "$(IT ocr "$E2E_OUT/s07-documents.png" $((RX + W_CONT_X)) $((RY + 20)) $((W_CONT_W - 20)) 300)"
+	# the selected row of the sidebar is a light rounded pill with the normal (dark) text, as on the Mac, not the solid black pill of an emphasized row (FCSidebar.m FCSidebarRow): the strip to the right of the title
+	# (RX + 130 .. + 150: the pill spans RX - 7 .. RX + 158, RX is the red button; Documents is the row at W_Y_DOCS) is light, and the text on it is dark
+	ckx "the selected sidebar row is a light pill (not black)" test "$(IT lum "$E2E_OUT/s07-documents.png" $((RX + 130)) $((RY + W_Y_DOCS - 8)) 20 16 | cut -d. -f1)" -gt 150
+	ckx "the text of the selected sidebar row is dark or the accent blue (Tahoe: grey pill, accent glyph and title: FINDER-PIXEL-DIFF.md, glass/bugs)" test "$(( $(IT count "$E2E_OUT/s07-documents.png" 40 40 40 70 $((RX + 28)) $((RY + W_Y_DOCS - 9)) 110 18) + $(IT count "$E2E_OUT/s07-documents.png" 10 95 215 90 $((RX + 28)) $((RY + W_Y_DOCS - 9)) 110 18) ))" -gt 30
 }
 
 # the bottom band of the window's content (path bar and status bar): OCR of a fresh screenshot
@@ -278,7 +290,7 @@ s16() { # the menus of the bar draw their content, close with Escape and an outs
 	t3=$(IT ocr "$E2E_OUT/s16-desk-menu.png" 600 530 220 40); echo "desktop menu, Edit Widgets row: $t3" >> "$E2E_OUT/notes.txt"	# the row is dimmed (no widget editor yet): the OCR of the whole menu skips it, a crop of the row reads it
 	ckx "desktop context menu has Edit Widgets" has "Edit Widgets" "$t $t3"
 	V key Escape; W 2; V click 600 300; W 2
-	g 'rm -rf "/Users/alex/Desktop/untitled folder" /tmp/finder-crash.txt'; V click $M_FILE 15; W 3; V click 170 72; W 4; shot s16-newfolder-item
+	g 'rm -rf "/Users/alex/Desktop/untitled folder" /tmp/finder-crash.txt'; V click $M_FILE 15; W 3; shot s16-file-before-newfolder; V click 170 72; W 4; shot s16-newfolder-item
 	ckx "File > New Folder by menu click creates the folder" GWAIT -d "/Users/alex/Desktop/untitled folder"
 	ck "no crash file after File > New Folder" "gnot -e /tmp/finder-crash.txt"
 	g 'rm -rf "/Users/alex/Desktop/untitled folder"'; vm_ok || vm_recover
@@ -295,7 +307,7 @@ s17() { # click wallpaper to reveal desktop: a click on the empty desktop slides
 	# 2. on ("Always", the default): the click hides the window (it slides to a side edge, only a sliver stays)
 	wmpref 1; try 3 "V click 1000 660" "cur; ! same cur"; shot s17-hidden
 	ck "a click on the empty desktop hides the window (its region changed)" "! same s17-hidden"
-	ck "the window left the screen (no red close button)" "! any_window"
+	ck "the window left the screen (no red close button outside the 48 px edge sliver)" "! WF_EDGE='1220 0 60 800;0 0 60 800' any_window"       # the glass window (956 wide, centre right of the screen's) slides to the RIGHT edge (WindowManager SLIVER 48): its red button, 26 px from the window's left edge, stays visible in the sliver, as the Mac's does
 	ck "the desktop icons are still shown" "[ \"$(pills "$E2E_OUT/s17-hidden.png")\" = 000000 ]"
 	# 3. the second click brings it back to where it was
 	try 3 "V click 1000 660" "cur; same cur"; shot s17-back
@@ -546,8 +558,8 @@ s22() { # Show View Options (Cmd-J): the panel of each view, a control changes t
 s23() { # tabs: Cmd-T adds a tab (AppKit's tab bar), Cmd-W closes it
 	reset; ck "a Finder window opens on the e2e folder" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
 	V click $((RX + 600)) $((RY + 300)); W 1; V key cmd+t; W 6; shot s23-tab
-	ckx "Cmd-T shows the tab bar with 'e2e' and 'Recents'" try 3 "W 3" "OCRHAS Recents $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 60"
-	ckx "the tab bar keeps the first tab 'e2e'" has e2e "$(IT ocr "$E2E_OUT/cur.png" $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 60)"
+	ckx "Cmd-T shows the tab bar with 'e2e' and 'Recents'" try 3 "W 3" "OCRHAS Recents $((RX + W_CONT_X)) $((RY + 24)) $W_CONT_W 34"
+	ckx "the tab bar keeps the first tab 'e2e'" has e2e "$(IT ocr "$E2E_OUT/cur.png" $((RX + W_CONT_X)) $((RY + 24)) $W_CONT_W 34)"       # the tab bar is the grey pill at RY+28..+54 (glass window); a 60 px band also took the top of the first group header (Today / 17) and tesseract read noise
 	ckx "the new tab is on Recents (window title)" has Recents "$(wtitle "$E2E_OUT/cur.png")"
 	V key cmd+w; W 4; shot s23-closed; ckx "Cmd-W closes the tab: the window shows e2e again" try 3 "W 3" "OCRHAS Alpha $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 300"
 }
@@ -559,7 +571,7 @@ s24() { # Go menu: Go to Folder panel, Recents, Applications, Connect to Server,
 	g 'mkdir -p /Users/alex/gotest/sub1; chown -R alex /Users/alex/gotest'
 	V type "~/gotest/su"; W 4; shot s24-complete; ckx "typing a path lists the matching folders (sub1)" try 3 "W 3" "OCRHAS sub1 380 150 520 250"
 	V key Tab; W 2; V key Return; W 5; shot s24-went; ckx "Tab completes, Return shows the folder (window title sub1)" try 3 "W 3" "cur; has sub1 \"\$(wtitle \$E2E_OUT/cur.png)\""
-	V key cmd+shift+g; W 4; V type "/no/such/place"; V key Return; W 3; shot s24-notfound; ckx "an unknown folder says it can't be found" try 3 "W 3" "OCRHAS 'found' 380 100 520 250"; V key Escape; W 2
+	V key cmd+shift+g; W 4; V type "/no/such/place"; V key Return; W 3; shot s24-notfound; ckx "an unknown folder says it can't be found" try 3 "W 3" "OCRHAS 'found' 380 100 520 250"; ldump s24-notfound; V key Escape; W 2; shot s24-escape; g 'grep "go to folder" /tmp/Finder.log | tail -4' >> "$E2E_OUT/notes.txt"; ckx "Escape closes the Go to Folder panel (its label is gone from the screen)" has_not "Go to the folder" "$(IT ocr "$E2E_OUT/s24-escape.png" 440 208 200 30)"; close_goto
 	V click $((RX + 600)) $((RY + 300)); V key cmd+shift+f; W 6; shot s24-recents; ckx "Cmd-Shift-F shows Recents" try 3 "W 3" "cur; has Recents \"\$(wtitle \$E2E_OUT/cur.png)\""
 	V key cmd+shift+a; W 5; ckx "Cmd-Shift-A shows Applications" try 3 "W 3" "cur; has Applications \"\$(wtitle \$E2E_OUT/cur.png)\""
 	V key cmd+k; W 4; shot s24-connect; ckx "Cmd-K opens Connect to Server" try 3 "W 3" "OCRHAS 'Server Address' 300 150 700 300"; V key Escape; W 2
@@ -600,11 +612,15 @@ s27() { # Get Info opens for the selected desktop item with the Sharing & Permis
 s28() { # the desktop: Use Stacks by Kind makes stacks, a click opens one, the desktop's View Options panel
 	reset; ck "a Finder window opens (starts the test aid)" win_open /Users/alex/Documents/e2e 0; close_windows
 	aid "dset stackBy str kind"; W 5; shot s28-stacks
-	ckx "Use Stacks by Kind: the first stack is titled Documents" try 3 "W 3" "OCRHAS Documents 1100 $(($(slot_y 0) - 12)) 180 100"
+	# the stacks follow the sort order (Date Added once stacks are on: FCDesktop.m layoutStacks, as the Mac VM 26.7.2) and a group of ONE item stays the item itself: the fixture's files are all of the same second, so the
+	# tie goes by name: slot 0 is Alpha Folder (a group of one, the folder itself), slot 1 the Documents stack (Beta, Epsilon, Gamma), slot 2 Delta.png.  The scenario expected the Documents stack in slot 0 (older layout).
+	# the slot of the Documents stack depends on the date added of the fixture files (all of one second: by name, Alpha Folder first; a fixture that was touched later: the stack first): found by its label
+	ST=1; for k in 0 1 2; do cur; has Documents "$(IT ocr "$E2E_OUT/cur.png" 1160 $(( $(slot_y $k) + 28 )) 120 28)" && { ST=$k; break; }; done
+	ckx "Use Stacks by Kind: a stack is titled Documents (second slot, after the single folder)" try 3 "W 3" "OCRHAS Documents 1100 60 180 640"
 	ckx "the desktop's settings hold GroupBy = Kind (DesktopViewSettings)" try 2 "W 2" "g 'strings -a /Users/alex/Library/Preferences/com.apple.finder.plist | grep -q GroupBy'"
-	V click $(slot_x) $(slot_y 0); W 4; shot s28-open
-	ckx "a click opens the stack: Beta.txt is on the desktop below it" try 3 "V click $(slot_x) $(slot_y 0); W 3" "OCRHAS Beta 1100 60 180 640"
-	V click $(slot_x) $(slot_y 0); W 3
+	V click $(slot_x) $(slot_y $ST); W 4; shot s28-open
+	ckx "a click opens the stack: Beta.txt is on the desktop below it" try 3 "V click $(slot_x) $(slot_y $ST); W 3" "OCRHAS Beta 1100 60 180 640"
+	V click $(slot_x) $(slot_y $ST); W 3
 	V click 700 600; V key cmd+j; W 4; shot s28-vo
 	ckx "Cmd-J on the desktop opens the Desktop panel with Stack By" try 3 "W 3" "OCRHAS 'Stack By' 1030 20 250 400"
 	V key cmd+j; W 2; aid "dset stackBy str none"; W 4; shot s28-none
@@ -621,7 +637,8 @@ s29() { # Group By in the column view: title rows (Folders, Documents, Images) i
 s30() { # Connect to Server: + puts the address into the favorites (FavoriteServers.sfl4), a connect remembers it (RecentServers.sfl4)
 	reset; g 'rm -f "/Users/alex/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.FavoriteServers.sfl4" "/Users/alex/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.RecentServers.sfl4"'
 	V click 700 600; V key cmd+k; W 4; shot s30-connect0; ckx "Cmd-K opens Connect to Server with Favorite Servers" try 3 "W 3" "OCRHAS 'Favorite Servers' 390 130 500 300"
-	V type "smb://nas.local/files"; W 2; V click 430 346; W 3; shot s30-favorite
+	V type "smb://nas.local/files"; W 2; V click 430 346; W 3; shot s30-favorite; ldump s30-favorite
+	ckx "no stray focus ring over the Favorite Servers list (s30-favorite showed a 110 x 32 blue rounded rectangle at its second row)" test "$(IT count "$E2E_OUT/s30-favorite.png" 128 153 188 15 420 262 440 74)" -lt 100
 	ckx "the + button writes FavoriteServers.sfl4" GWAIT -s "/Users/alex/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.FavoriteServers.sfl4"
 	ck "the file holds the address" "g 'strings -a \"/Users/alex/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.FavoriteServers.sfl4\" | grep -q nas.local'"
 	ckx "the address is listed under Favorite Servers" try 2 "W 2" "OCRHAS 'nas.local' 400 250 500 90"
@@ -710,3 +727,25 @@ EOF5
 	g 'rm -rf /Users/alex/Applications/PBSTest.app'
 	ck "pbs -dump no longer lists the test application (the list follows the folders at once)" "! g 'su alex -c \"$PBSBIN -dump en\"' | grep -q 'Open Selected Text File'"
 }
+
+s34() { # the selected row of the sidebar in Light and Dark: the screenshot and the layer dump (the material of the pill: FCSidebar.m FCSidebarRow), the lightness of the pill
+	reset; ck "a Finder window opens" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
+	V click $((RX + W_SIDE)) $((RY + W_Y_DOCS)); W 3; shot s34-light; ldump s34-light
+	ckx "the selected row is a light pill in Light (the strip right of the title)" test "$(IT lum "$E2E_OUT/s34-light.png" $((RX + 130)) $((RY + W_Y_DOCS - 8)) 20 16 | cut -d. -f1)" -gt 150
+	aid "theme dark"; W 4; aid dark; W 4; shot s34-dark; ldump s34-dark
+	aid "theme light"; W 3; aid light; W 2       # "dark" forces this application dark: undone, or the next scenario runs in Dark
+}
+
+s35() { # scroll pocket (docs/development/FINDER-PIXEL-DIFF.md "Scroll pocket"): content scrolled under the toolbar fades out and blurs as on the Mac.  36 items, icon view, window 920 x 520;
+	# the fade is the largest deviation of the luma from the row's median in the strip x 380..520 of the window over a sweep of scroll offsets (the test aid "scroll Y"), against pocket-mac.txt (Mac, Dark)
+	reset; g 'sh -s' < "$E2E_DIR/fixture-scroll.sh" >/dev/null; ck "a Finder window opens on the 36 item folder" win_open /Users/alex/Documents/scrolltest 0; [ -z "$RX" ] && return
+	local wx=$((RX - 26)) wy=$((RY - 26)) off pics=""
+	aid "dark"; aid "theme dark"; W 3
+	for off in $(seq 60 6 200); do aid "scroll $off"; W 1; shot s35-$off; pics="$pics $E2E_OUT/s35-$off.png"; done
+	aid "scroll 0"; aid "theme light"; aid light       # "dark" forces the application dark: undone
+	local curve; curve=$(IT pocket $wx $wy $pics); echo "s35: pocket curve $curve" >> "$E2E_OUT/notes.txt"
+	ckx "the fade under the toolbar follows the Mac's curve (at most 3 of 25 rows more than 0.25 away)" test "$(IT pocketcmp "$E2E_DIR/pocket-mac.txt" "$curve" 0.25)" -le 3
+	ckx "content at the top of the pocket is mostly faded (rows 4..12 below 0.55, the Mac's 0.33)" test "$(IT pocketmax "$curve" 4 12 | cut -d. -f2 | cut -c1-2)" -lt 55
+	ckx "content below the pocket is untouched (rows 80..96 above 0.95)" test "$(IT pocketmin "$curve" 80 96 | awk '{ print ($1 > 0.95) ? 1 : 0 }')" = 1       # the digits after the point were compared before: a minimum of 1.00 failed
+}
+

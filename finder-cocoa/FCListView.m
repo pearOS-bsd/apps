@@ -2,10 +2,23 @@
 #import "FCBrowser.h"
 #import "FCEntry.h"
 #import "FCViewOptions.h"
+extern NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey);
 
 /* a Group By header row of the outline */
 @interface FCListGroup : NSObject { @public NSString *title; NSMutableArray<FCEntry *> *items; } @end
 @implementation FCListGroup @end
+
+/* the header cell of a list column: the title of the Name column is aligned with the names (20 pt in, past the icon column) and the sorted column's title is semibold with a chevron, as in the Tahoe Finder (measured: Name at x 428 against the name text at 427; the other titles start where their column's text does) */
+@interface FCHeaderCell : NSTableHeaderCell { @public CGFloat inset; BOOL sorted; } @end
+@implementation FCHeaderCell
+- (void)drawInteriorWithFrame:(NSRect)f inView:(NSView *)v { f.origin.x += inset; f.size.width -= inset; [super drawInteriorWithFrame: f inView: v]; }
+@end
+
+/* a cell whose text turns white when its row is selected (emphasized): the secondary-colour columns keep their grey otherwise (the Mac's selected row is white across all columns) */
+@interface FCListCell : NSTableCellView { @public BOOL secondary; } @end
+@implementation FCListCell
+- (void)setBackgroundStyle:(NSInteger)s { [super setBackgroundStyle: s]; if (secondary) self.textField.textColor = s == 1 ? NSColor.alternateSelectedControlTextColor : NSColor.secondaryLabelColor; }
+@end
 
 @interface FCListContent () <NSOutlineViewDataSource, NSOutlineViewDelegate, NSTextFieldDelegate, NSMenuDelegate>
 @end
@@ -17,7 +30,7 @@
 {
 	if ((self = [super initWithFrame: f])) {
 		sortKey = @"name"; ascending = YES; byPath = [NSMutableDictionary dictionary]; expanded = [NSMutableSet set];
-		scroll = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, f.size.width, f.size.height)]; scroll.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; scroll.hasVerticalScroller = YES; scroll.drawsBackground = NO;
+		scroll = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, f.size.width, f.size.height)]; scroll.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; scroll.hasVerticalScroller = YES; scroll.scrollerStyle = NSScrollerStyleOverlay; scroll.drawsBackground = NO;       /* no scroller track: the Mac's list rows run to 10 pt from the window edge */
 		table = [[NSOutlineView alloc] initWithFrame: scroll.bounds]; table.style = NSTableViewStyleInset; table.dataSource = self; table.delegate = self; table.allowsMultipleSelection = YES; table.usesAlternatingRowBackgroundColors = YES; table.rowSizeStyle = NSTableViewRowSizeStyleCustom; table.rowHeight = 20; table.intercellSpacing = NSMakeSize(0, 0);
 		vs = FCDefaultViewSettings(FCModeList); tsize = 13; folderSizes = [NSMutableDictionary dictionary]; [self rebuildColumns];
 		table.target = self; table.doubleAction = @selector(doubleClicked:); table.menu = [NSMenu new]; table.menu.delegate = self; scroll.documentView = table; [self addSubview: scroll]; self.accessibilityLabel = @"list view";
@@ -54,6 +67,8 @@ static NSString *ListText(FCEntry *e, NSString *k) { if ([k isEqualToString: @"k
 		BOOL isName = [c[@"identifier"] isEqualToString: @"name"]; if (!isName && ![c[@"visible"] boolValue]) continue;
 		NSTableColumn *col = isName ? nameCol : nil; if (!col) { col = [[NSTableColumn alloc] initWithIdentifier: c[@"identifier"]]; col.title = c[@"title"]; col.minWidth = 60; [table addTableColumn: col]; }
 		col.width = [c[@"width"] doubleValue]; if (isName) table.outlineTableColumn = col;
+		FCHeaderCell *hc = [[FCHeaderCell alloc] initTextCell: c[@"title"] ?: @"Name"]; BOOL srt = [c[@"identifier"] isEqualToString: sortKey ?: @"name"]; hc->inset = isName ? 20 : 0; hc.font = [NSFont systemFontOfSize: 11 weight: srt ? NSFontWeightSemibold : NSFontWeightRegular]; hc.textColor = srt ? NSColor.labelColor : NSColor.secondaryLabelColor; hc.attributedStringValue = [[NSAttributedString alloc] initWithString: c[@"title"] ?: @"Name" attributes: @{ NSFontAttributeName: hc.font, NSForegroundColorAttributeName: hc.textColor }]; col.headerCell = hc;       /* the sorted column's title is the strong one (38 in Light, 221 in Dark), the others are secondary (128, 158) */
+		[table setIndicatorImage: srt ? FCSymbol(ascending ? @"chevron.up" : @"chevron.down", 9, 110) : nil inTableColumn: col];
 	}
 }
 - (void)applyViewSettings:(NSDictionary *)s
@@ -161,13 +176,13 @@ static unsigned long long TreeSize(NSString *dir, int depth)
 	if ([item isKindOfClass: [FCListGroup class]]) { NSTextField *tf = [NSTextField labelWithString: [NSString stringWithFormat: @"%@", ((FCListGroup *)item)->title]]; tf.font = [NSFont systemFontOfSize: tsize weight: NSFontWeightSemibold]; return [c.identifier isEqualToString: @"name"] ? tf : nil; }
 	FCEntry *e = item; NSString *id_ = c.identifier; BOOL large = [vs[@"iconSize"] intValue] >= 32; CGFloat isz = large ? 32 : 16, rh = NSHeight(NSMakeRect(0, 0, 1, t.rowHeight)); NSTableCellView *cv = [t makeViewWithIdentifier: id_ owner: self];
 	if (!cv) {
-		cv = [[NSTableCellView alloc] initWithFrame: NSMakeRect(0, 0, c.width, rh)]; cv.identifier = id_; NSTextField *tf = [[NSTextField alloc] initWithFrame: NSZeroRect]; tf.bordered = NO; tf.drawsBackground = NO; tf.editable = NO; tf.lineBreakMode = NSLineBreakByTruncatingMiddle;
-		if ([id_ isEqualToString: @"name"]) { NSImageView *iv = [[NSImageView alloc] initWithFrame: NSZeroRect]; [cv addSubview: iv]; cv.imageView = iv; } else { tf.textColor = NSColor.secondaryLabelColor; if ([id_ isEqualToString: @"size"]) tf.alignment = NSTextAlignmentRight; }
+		cv = [[FCListCell alloc] initWithFrame: NSMakeRect(0, 0, c.width, rh)]; cv.identifier = id_; NSTextField *tf = [[NSTextField alloc] initWithFrame: NSZeroRect]; tf.bordered = NO; tf.drawsBackground = NO; tf.editable = NO; tf.lineBreakMode = NSLineBreakByTruncatingMiddle;
+		if ([id_ isEqualToString: @"name"]) { NSImageView *iv = [[NSImageView alloc] initWithFrame: NSZeroRect]; [cv addSubview: iv]; cv.imageView = iv; } else { tf.textColor = NSColor.secondaryLabelColor; ((FCListCell *)cv)->secondary = YES; if ([id_ isEqualToString: @"size"]) tf.alignment = NSTextAlignmentRight; }
 		tf.autoresizingMask = NSViewWidthSizable; [cv addSubview: tf]; cv.textField = tf;
 	}
 	cv.textField.font = [NSFont systemFontOfSize: tsize]; CGFloat th = ceil(tsize * 1.3);
-	if ([id_ isEqualToString: @"name"]) { cv.imageView.frame = NSMakeRect(2, floor((rh - isz) / 2), isz, isz); cv.textField.frame = NSMakeRect(isz + 8, floor((rh - th) / 2), c.width - isz - 12, th); cv.textField.stringValue = e->name; cv.imageView.image = e->icon; }
-	else { cv.textField.frame = NSMakeRect(2, floor((rh - th) / 2), c.width - 12, th); BOOL rel = !vs[@"useRelativeDates"] || [vs[@"useRelativeDates"] boolValue];
+	if ([id_ isEqualToString: @"name"]) { cv.imageView.frame = NSMakeRect(2, floor((rh - isz) / 2), isz, isz); cv.textField.frame = NSMakeRect(isz + 4, floor((rh - th) / 2), c.width - isz - 8, th); cv.textField.stringValue = e->name; cv.imageView.image = e->icon; }
+	else { cv.textField.frame = NSMakeRect(0, floor((rh - th) / 2), c.width - 10, th); BOOL rel = !vs[@"useRelativeDates"] || [vs[@"useRelativeDates"] boolValue];
 		cv.textField.stringValue = [id_ isEqualToString: @"dateModified"] ? FCListDateStringRelative(e->modified, rel) : [id_ isEqualToString: @"dateCreated"] ? FCListDateStringRelative(e->created, rel) : [id_ isEqualToString: @"dateLastOpened"] ? FCListDateStringRelative(e->opened, rel) : [id_ isEqualToString: @"dateAdded"] ? FCListDateStringRelative(e->added, rel)
 			: [id_ isEqualToString: @"size"] ? [self sizeStringOf: e] : [id_ isEqualToString: @"kind"] ? FCListKindString(e->path) : [id_ isEqualToString: @"label"] ? ([self tagsOf: e] ?: @"--") : @"--"; }
 	return cv;
