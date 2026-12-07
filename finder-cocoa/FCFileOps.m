@@ -1,5 +1,7 @@
 /* File operations of the Finder: names that do not collide, new folder, duplicate, alias, trash, rename, copy and move, kind and size strings. */
 #import "FCCommon.h"
+#import "FCEntry.h"
+#import <objc/message.h>
 #include <dlfcn.h>
 #include <sys/stat.h>
 
@@ -82,11 +84,68 @@ NSString *FCKindOfPath(NSString *path)
 	if ([path.pathExtension isEqualToString: @"app"]) return @"Application";
 	if (dir.boolValue) return @"Folder";
 	/* the Kind of Get Info and of the list: Launch Services' localized description ("Plain Text Document", "CSV Document"); UTTypeCopyDescription alone says "text" and "comma-separated values" (measured on the Mac VM, where the real Finder shows the former) */
-	NSString *loc = nil; [u getResourceValue: &loc forKey: @"NSURLLocalizedTypeDescriptionKey" error: NULL]; if ([loc isKindOfClass: [NSString class]] && loc.length) return loc;
+	NSString *loc = nil; [u getResourceValue: &loc forKey: @"NSURLLocalizedTypeDescriptionKey" error: NULL]; if (![loc isKindOfClass: [NSString class]]) loc = nil;
 	NSString *uti = nil; [u getResourceValue: &uti forKey: NSURLTypeIdentifierKey error: NULL];
 	if (!uti.length && path.pathExtension.length) { CFStringRef (*pref)(CFStringRef, CFStringRef, CFStringRef) = dlsym(RTLD_DEFAULT, "UTTypeCreatePreferredIdentifierForTag"); if (pref) uti = CFBridgingRelease(pref(CFSTR("public.filename-extension"), (__bridge CFStringRef)path.pathExtension, CFSTR("public.data"))); }
 	CFStringRef (*desc)(CFStringRef) = dlsym(RTLD_DEFAULT, "UTTypeCopyDescription"); NSString *d = uti.length && desc ? CFBridgingRelease(desc((__bridge CFStringRef)uti)) : nil;
+	/* a system whose Launch Services database has no kind string for the type gives nothing, or the type's bare description ("text", "comma-separated values"): the Mac VM's kinds of the same files (Finder's `kind of`, 2026-12-07: txt md json sh py swift c = "Plain Text Document", csv = "CSV Document") */
+	Boolean (*conforms)(CFStringRef, CFStringRef) = dlsym(RTLD_DEFAULT, "UTTypeConformsTo");
+	if ((!loc.length || (d.length && [loc isEqualToString: d])) && uti.length && conforms) {
+		if (conforms((__bridge CFStringRef)uti, CFSTR("public.comma-separated-values-text"))) return @"CSV Document";
+		if (conforms((__bridge CFStringRef)uti, CFSTR("public.plain-text"))) return @"Plain Text Document";
+	}
+	if (loc.length) return loc;
 	if (d.length) return d; return path.pathExtension.length ? [NSString stringWithFormat: @"%@ document", path.pathExtension.uppercaseString] : @"Document";
+}
+/* test aid "kinds": the sources of a kind string for each path (space separated, no spaces in names) -> /tmp/kinds.txt */
+void FCKindsProbe(NSString *paths)
+{
+	NSMutableString *o = [NSMutableString string];
+	for (NSString *path in [paths componentsSeparatedByString: @" "]) {
+		if (!path.length) continue; NSURL *u = [NSURL fileURLWithPath: path]; NSString *loc = nil, *uti = nil; [u getResourceValue: &loc forKey: @"NSURLLocalizedTypeDescriptionKey" error: NULL]; [u getResourceValue: &uti forKey: NSURLTypeIdentifierKey error: NULL];
+		CFStringRef (*desc)(CFStringRef) = dlsym(RTLD_DEFAULT, "UTTypeCopyDescription"); NSString *d = uti.length && desc ? CFBridgingRelease(desc((__bridge CFStringRef)uti)) : nil;
+		int (*lsk)(CFURLRef, CFStringRef *) = dlsym(RTLD_DEFAULT, "LSCopyKindStringForURL"); CFStringRef ks = NULL; int kr = lsk ? lsk((__bridge CFURLRef)u, &ks) : -1; NSString *k = CFBridgingRelease(ks);
+		id ut = uti.length ? [NSClassFromString(@"UTType") performSelector: NSSelectorFromString(@"typeWithIdentifier:") withObject: uti] : nil; NSString *ld = [ut respondsToSelector: NSSelectorFromString(@"localizedDescription")] ? [ut valueForKey: @"localizedDescription"] : nil;
+		[o appendFormat: @"%@\n  uti=%@\n  NSURLLocalizedTypeDescriptionKey=%@\n  UTTypeCopyDescription=%@\n  UTType.localizedDescription=%@\n  LSCopyKindStringForURL(%@)=%@\n  FCKindOfPath=%@ FCListKindString=%@\n", path, uti, loc, d, ld, lsk ? @"found" : @"missing", k, FCKindOfPath(path), FCListKindString(path)];
+	}
+	[o writeToFile: @"/tmp/kinds.txt" atomically: YES encoding: NSUTF8StringEncoding error: NULL];
+}
+/* test aid "imgprobe BUNDLE NAME...": what a bundle's asset catalogue gives for the names (size, representations, pixels with alpha when drawn) -> /tmp/imgprobe.txt (the Quick Look panel's close and full screen buttons: QuickLookUI's Assets.car) */
+void FCImgProbe(NSString *arg)
+{
+	NSArray *a = [arg componentsSeparatedByString: @" "]; NSMutableString *o = [NSMutableString string]; if (a.count < 2) return; NSBundle *b = [NSBundle bundleWithPath: a[0]]; [o appendFormat: @"bundle %@ -> %@\n", a[0], b];
+	for (NSUInteger i = 1; i < a.count; i++) {
+		NSString *n = a[i]; if (!n.length) continue;
+		if ([n hasPrefix: @"+"]) {       /* "+Class.selector": a class method that returns an image (QuickLookUI's QLPreviewWindowCloseButtonCell buttonImage) */
+			NSArray *cs = [[n substringFromIndex: 1] componentsSeparatedByString: @"."]; Class C = cs.count == 2 ? NSClassFromString(cs[0]) : nil; SEL sl = cs.count == 2 ? NSSelectorFromString(cs[1]) : NULL;
+			id r = C && sl && [C respondsToSelector: sl] ? ((id (*)(id, SEL))objc_msgSend)(C, sl) : nil; [o appendFormat: @"%@: class %@ -> %@ (%@)\n", n, C, r, r ? [r class] : nil]; continue; }
+		id im = ((id (*)(id, SEL, id))objc_msgSend)(b, NSSelectorFromString(@"imageForResource:"), n);
+		if (!im) im = ((id (*)(id, SEL, id))objc_msgSend)(NSClassFromString(@"NSImage"), NSSelectorFromString(@"imageNamed:"), n);
+		[o appendFormat: @"%@: image %@", n, im]; if (!im) { [o appendString: @"\n"]; continue; }
+		NSSize s = ((NSSize (*)(id, SEL))objc_msgSend)(im, NSSelectorFromString(@"size")); [o appendFormat: @" size %gx%g template %d reps %lu", s.width, s.height, (int)[[im valueForKey: @"template"] boolValue], (unsigned long)[[im valueForKey: @"representations"] count]];
+		CGImageRef cg = ((CGImageRef (*)(id, SEL, NSRect *, id, id))objc_msgSend)(im, NSSelectorFromString(@"CGImageForProposedRect:context:hints:"), NULL, nil, nil);
+		if (!cg) { [o appendString: @" no CGImage\n"]; continue; }
+		size_t w = CGImageGetWidth(cg), h = CGImageGetHeight(cg); CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB(); unsigned char *px = calloc(w * h, 4);
+		CGContextRef cx = CGBitmapContextCreate(px, w, h, 8, w * 4, cs, kCGImageAlphaPremultipliedLast); CGContextDrawImage(cx, CGRectMake(0, 0, w, h), cg); CGContextRelease(cx); CGColorSpaceRelease(cs);
+		long cnt = 0, dark = 0; for (size_t k = 0; k < w * h; k++) { unsigned char *q = px + k * 4; if (q[3] > 16) { cnt++; if (q[0] + q[1] + q[2] < 300) dark++; } } free(px);
+		[o appendFormat: @" CGImage %zux%zu: %ld pixels with alpha, %ld dark\n", w, h, cnt, dark];
+	}
+	[o writeToFile: @"/tmp/imgprobe.txt" atomically: YES encoding: NSUTF8StringEncoding error: NULL];
+}
+/* test aid "viewtree CLASS": the controls (NSButton and the like) in the view tree of every window whose class name contains CLASS, with the cell, its image, the frame, hidden / alpha and the chain of superviews -> /tmp/viewtree.txt (the Quick Look panel: QLPreviewPanel) */
+static void FCTreeWalk(NSView *v, int depth, NSMutableString *o)
+{
+	BOOL ctl = [v isKindOfClass: [NSControl class]]; id cell = ctl ? ((id (*)(id, SEL))objc_msgSend)(v, NSSelectorFromString(@"cell")) : nil; id img = [v respondsToSelector: NSSelectorFromString(@"image")] ? ((id (*)(id, SEL))objc_msgSend)(v, NSSelectorFromString(@"image")) : nil;
+	[o appendFormat: @"%*s%@ frame %@ hidden %d alpha %.2f%@", depth * 2, "", NSStringFromClass([v class]), NSStringFromRect(v.frame), (int)v.isHidden, [[v valueForKey: @"alphaValue"] doubleValue], ctl ? [NSString stringWithFormat: @" cell %@ image %@ title '%@' enabled %d", NSStringFromClass([cell class]), img, [(NSControl *)v stringValue], (int)[(NSControl *)v isEnabled]] : @""];
+	if (ctl && [v isKindOfClass: [NSButton class]]) { NSButton *bt = (NSButton *)v; [o appendFormat: @" bezel %ld imagePosition %ld template %d alternate %@", (long)bt.bezelStyle, (long)bt.imagePosition, (int)[[img valueForKey: @"template"] boolValue], [bt valueForKey: @"alternateImage"]]; }
+	[o appendString: @"\n"]; if (depth < 12) for (NSView *c in v.subviews) FCTreeWalk(c, depth + 1, o);
+}
+void FCViewTree(NSString *cls)
+{
+	NSMutableString *o = [NSMutableString string];
+	for (NSWindow *w in NSApp.windows) { if (cls.length && [NSStringFromClass([w class]) rangeOfString: cls].location == NSNotFound) continue; [o appendFormat: @"=== window %@ frame %@ visible %d level %ld\n", NSStringFromClass([w class]), NSStringFromRect(w.frame), (int)w.isVisible, (long)w.level];
+		NSView *top = w.contentView.superview ?: w.contentView; FCTreeWalk(top, 0, o); }
+	[o writeToFile: @"/tmp/viewtree.txt" atomically: YES encoding: NSUTF8StringEncoding error: NULL];
 }
 NSString *FCSizeString(unsigned long long b)
 {

@@ -1,7 +1,7 @@
 /* One file or folder shown by the Finder (on the desktop or in a window): name, path, attributes and the icon, which comes from IconServices (as the Dock's tiles do) or, for a picture, from ImageIO. */
 #import "FCCommon.h"
 @interface FCEntry : NSObject
-{ @public NSString *name, *path, *kind; NSImage *icon; BOOL selected, asked, thumb; NSInteger tries; NSDate *modified, *created, *opened, *added; unsigned long long size; NSMutableArray<FCEntry *> *children; }
+{ @public NSString *name, *path, *kind; NSImage *icon; BOOL selected, asked, thumb, skipThumb, textPage; NSString *thumbText; NSInteger tries; NSDate *modified, *created, *opened, *added; unsigned long long size; NSMutableArray<FCEntry *> *children; }
 + (NSArray<FCEntry *> *)entriesOfFolder:(NSString *)dir showHidden:(BOOL)hidden;
 - (void)refreshAttributes;
 - (NSString *)kindString;
@@ -23,3 +23,5 @@ NSArray<NSDictionary *> *FCGroupEntries(NSArray<FCEntry *> *entries, NSString *k
 NSString *FCListDateStringRelative(NSDate *d, BOOL relative);        /* the list's dates with "Use relative dates" on or off */
 BOOL FCFoldersFirst(void);                                     /* Keep folders on top in windows when sorting by name */
 NSString *FCKindGroupTitle(NSString *path, NSInteger *rank);          /* "Folders", "Documents", "Images" ...: the titles of Group By Kind and of the desktop's stacks */
+void FCDrawTextPage(NSString *text, NSRect r, BOOL rounded);       /* the thumbnail page of a text file into a rectangle (a flipped context): the rounded 3:4 page of the icon views, or the square with a hairline of the gallery strip */
+NSImage *FCTextPageImage(NSString *text, NSSize size, BOOL rounded);   /* the same as an image (drawn lazily, vector) */

@@ -13,7 +13,8 @@ extern BOOL FCDarkAppearance(void);
 	for (NSUInteger i = 0; i < entries.count; i++) {
 		FCEntry *e = entries[i]; CGFloat T = thumb ?: 48; NSRect r = NSMakeRect(8 + i * (T + 11), showNames ? 16 : 0, T, T);
 		if ((NSInteger)i == selected) { [[NSColor colorWithWhite: 0.45 alpha: 1] setStroke]; NSBezierPath *p = [NSBezierPath bezierPathWithRoundedRect: NSInsetRect(r, -2.5, -2.5) xRadius: 6 yRadius: 6]; p.lineWidth = 3; [p stroke]; }
-		if (e->icon) { NSSize s = e->icon.size; CGFloat k = MIN(T / s.width, T / s.height); NSRect dr = NSMakeRect(NSMidX(r) - s.width * k / 2, NSMidY(r) - s.height * k / 2, s.width * k, s.height * k); [e->icon drawInRect: dr fromRect: NSZeroRect operation: NSCompositingOperationSourceOver fraction: 1 respectFlipped: YES hints: nil]; }
+		if (e->textPage) { [FCTextPageImage(e->thumbText, r.size, NO) drawInRect: r fromRect: NSZeroRect operation: NSCompositingOperationSourceOver fraction: 1 respectFlipped: YES hints: nil]; }       /* the Mac's strip shows a text file's thumbnail as a square with a hairline and square corners */
+		else if (e->icon) { NSSize s = e->icon.size; CGFloat k = MIN(T / s.width, T / s.height); NSRect dr = NSMakeRect(NSMidX(r) - s.width * k / 2, NSMidY(r) - s.height * k / 2, s.width * k, s.height * k); [e->icon drawInRect: dr fromRect: NSZeroRect operation: NSCompositingOperationSourceOver fraction: 1 respectFlipped: YES hints: nil]; }
 		if (showNames) { NSMutableParagraphStyle *ps = [NSMutableParagraphStyle new]; ps.alignment = NSTextAlignmentCenter; ps.lineBreakMode = NSLineBreakByTruncatingMiddle; [e->name drawInRect: NSMakeRect(NSMinX(r) - 4, 0, T + 8, 14) withAttributes: @{ NSFontAttributeName: [NSFont systemFontOfSize: 10], NSForegroundColorAttributeName: NSColor.secondaryLabelColor, NSParagraphStyleAttributeName: ps }]; }
 	}
 }

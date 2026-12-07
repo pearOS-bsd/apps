@@ -132,6 +132,7 @@ static NSString *StackTitle(NSString *key) { return !key ? @"None" : @{ @"kind":
 	}
 	stacks = next;
 }
+- (void)forgetPlaces { items = nil; stacks = nil; openStacks = nil; [self reload]; }
 - (BOOL)useStacks { return groupKey != nil; }
 - (NSString *)stackBy { return groupKey; }
 - (void)arrangeNewItems
@@ -216,7 +217,8 @@ static NSString *StackTitle(NSString *key) { return !key ? @"None" : @{ @"kind":
 		if (it->isStack) [self drawStack: it inRect: ir];
 		else if (it->icon && (showPreview || !it->thumb)) {
 			NSSize s = it->icon.size; NSRect dr = it->thumb ? NSMakeRect(NSMidX(ir) - s.width / 2, NSMidY(ir) - s.height / 2, s.width, s.height) : ir;
-			[it->icon drawInRect: dr fromRect: NSZeroRect operation: NSCompositingOperationSourceOver fraction: 1 respectFlipped: YES hints: nil];
+			NSGraphicsContext *gcx = NSGraphicsContext.currentContext; if (it->thumb) { [gcx saveGraphicsState]; NSShadow *shd = [NSShadow new]; shd.shadowOffset = NSMakeSize(0, -1); shd.shadowBlurRadius = 3; shd.shadowColor = [NSColor colorWithWhite: 0 alpha: 0.3]; [shd set]; }       /* a thumbnail (a picture's, a text page) carries the soft shadow it has in a window */
+			[it->icon drawInRect: dr fromRect: NSZeroRect operation: NSCompositingOperationSourceOver fraction: 1 respectFlipped: YES hints: nil]; if (it->thumb) [gcx restoreGraphicsState];
 		}
 		if (it == editing) continue;
 		NSDictionary *at = [self labelAttributes: it->selected];
