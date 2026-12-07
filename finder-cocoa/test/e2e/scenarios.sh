@@ -547,7 +547,7 @@ s36() {
 	f0=$(winframe); echo "start frame: $f0" >> "$E2E_OUT/notes.txt"; ck "the window starts at 180 64 920 520" "frame_is '$f0' '180 64 920 520' 3"
 	# 0. the window drag is the window server's (AppKit sends SLSPackagesDragWindowRelativeToMouse): the window follows the pointer
 	V drag 600 94 700 300; W 3; f=$(winframe); echo "title bar drag (600,94) -> (700,300): $f" >> "$E2E_OUT/notes.txt"
-	ck "a drag by the title bar moves the window with the pointer (about +100 +206)" "frame_is \"\$(echo $f | cut -d' ' -f1-2)\" '280 270' 20"; s36_place
+	ck "a drag by the title bar moves the window with the pointer (+100 +206: 280 270)" "frame_is '$f' '280 270 920 520' 3"; s36_place
 	# 1. the Window menu: Fill, Center, Left, Right, Top, Bottom and the quarters are enabled (tag bit 57 / the space management mode) and give the frames measured on the Mac
 	V click $M_WINDOW 15; V move 345 $S22_Y_MOVERESIZE; V settle 2; shot s36-submenu; V key Escape; V settle 1; V key Escape; V settle 1
 	s36_wmenu $S22_Y_FILL; f=$(winframe); echo "Window > Fill: $f" >> "$E2E_OUT/notes.txt"; ck "Window > Fill fills the area under the menu bar (0 30 1280 699)" "frame_is '$f' '0 30 1280 699' 4"; s36_msub $S22_Y_RETURN; W 2
