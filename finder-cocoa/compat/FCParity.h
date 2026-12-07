@@ -35,3 +35,4 @@ extern NSString *const NSURLHasHiddenExtensionKey;
 @interface NSTableView (FCPixelHeader) - (void)setIndicatorImage:(NSImage *)i inTableColumn:(NSTableColumn *)c; @end
 typedef NS_ENUM(NSInteger, NSScrollerStyle) { NSScrollerStyleLegacy = 0, NSScrollerStyleOverlay = 1 };
 @interface NSScrollView (FCPixelScroller) @property NSScrollerStyle scrollerStyle; @end
+@interface NSTableCellView (FCPixelCell) @property NSInteger backgroundStyle; @end

@@ -14,6 +14,12 @@ extern NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey);
 - (void)drawInteriorWithFrame:(NSRect)f inView:(NSView *)v { f.origin.x += inset; f.size.width -= inset; [super drawInteriorWithFrame: f inView: v]; }
 @end
 
+/* a cell whose text turns white when its row is selected (emphasized): the secondary-colour columns keep their grey otherwise (the Mac's selected row is white across all columns) */
+@interface FCListCell : NSTableCellView { @public BOOL secondary; } @end
+@implementation FCListCell
+- (void)setBackgroundStyle:(NSInteger)s { [super setBackgroundStyle: s]; if (secondary) self.textField.textColor = s == 1 ? NSColor.alternateSelectedControlTextColor : NSColor.secondaryLabelColor; }
+@end
+
 @interface FCListContent () <NSOutlineViewDataSource, NSOutlineViewDelegate, NSTextFieldDelegate, NSMenuDelegate>
 @end
 
@@ -170,8 +176,8 @@ static unsigned long long TreeSize(NSString *dir, int depth)
 	if ([item isKindOfClass: [FCListGroup class]]) { NSTextField *tf = [NSTextField labelWithString: [NSString stringWithFormat: @"%@", ((FCListGroup *)item)->title]]; tf.font = [NSFont systemFontOfSize: tsize weight: NSFontWeightSemibold]; return [c.identifier isEqualToString: @"name"] ? tf : nil; }
 	FCEntry *e = item; NSString *id_ = c.identifier; BOOL large = [vs[@"iconSize"] intValue] >= 32; CGFloat isz = large ? 32 : 16, rh = NSHeight(NSMakeRect(0, 0, 1, t.rowHeight)); NSTableCellView *cv = [t makeViewWithIdentifier: id_ owner: self];
 	if (!cv) {
-		cv = [[NSTableCellView alloc] initWithFrame: NSMakeRect(0, 0, c.width, rh)]; cv.identifier = id_; NSTextField *tf = [[NSTextField alloc] initWithFrame: NSZeroRect]; tf.bordered = NO; tf.drawsBackground = NO; tf.editable = NO; tf.lineBreakMode = NSLineBreakByTruncatingMiddle;
-		if ([id_ isEqualToString: @"name"]) { NSImageView *iv = [[NSImageView alloc] initWithFrame: NSZeroRect]; [cv addSubview: iv]; cv.imageView = iv; } else { tf.textColor = NSColor.secondaryLabelColor; if ([id_ isEqualToString: @"size"]) tf.alignment = NSTextAlignmentRight; }
+		cv = [[FCListCell alloc] initWithFrame: NSMakeRect(0, 0, c.width, rh)]; cv.identifier = id_; NSTextField *tf = [[NSTextField alloc] initWithFrame: NSZeroRect]; tf.bordered = NO; tf.drawsBackground = NO; tf.editable = NO; tf.lineBreakMode = NSLineBreakByTruncatingMiddle;
+		if ([id_ isEqualToString: @"name"]) { NSImageView *iv = [[NSImageView alloc] initWithFrame: NSZeroRect]; [cv addSubview: iv]; cv.imageView = iv; } else { tf.textColor = NSColor.secondaryLabelColor; ((FCListCell *)cv)->secondary = YES; if ([id_ isEqualToString: @"size"]) tf.alignment = NSTextAlignmentRight; }
 		tf.autoresizingMask = NSViewWidthSizable; [cv addSubview: tf]; cv.textField = tf;
 	}
 	cv.textField.font = [NSFont systemFontOfSize: tsize]; CGFloat th = ceil(tsize * 1.3);
