@@ -64,7 +64,12 @@ static void ShowPreview(int pos, WMRect frame, uint32_t below)
 	if (b && !down) {       /* the button went down: remember the windows (level 0 .. 8, not as big as the screen) */
 		down = YES; dragging = NO; p0 = p; win = nil; zone = 0; ncand = 0; WMRect sc = { 0, 0, [[NSScreen mainScreen] frame].size.width, [[NSScreen mainScreen] frame].size.height };
 		uint32_t ids[256]; int n = WMSkyWindows(ids, 256);
-		for (int i = 0; i < n && ncand < 256; i++) { int lv = WMSkyLevel(ids[i]); WMRect r; if (lv < 0 || lv > 3 || !WMSkyBounds(ids[i], &r) || r.w < 120 || r.h < 60 || (r.w >= sc.w && r.h >= sc.h)) continue; cand[ncand] = ids[i]; candBox[ncand++] = r; }
+		for (int i = 0; i < n && ncand < 256; i++) {          /* the windows under the pointer (a window drag starts in a window) that are not the whole screen */
+			int lv = WMSkyLevel(ids[i]); WMRect r;
+			if (lv < 0 || lv > 3 || !WMSkyBounds(ids[i], &r) || r.w < 120 || r.h < 60 || (r.w >= sc.w && r.h >= sc.h)) continue;
+			if (p.x < r.x || p.x >= r.x + r.w || p.y < r.y || p.y >= r.y + r.h) continue;
+			cand[ncand] = ids[i]; candBox[ncand++] = r;
+		}
 		WMLog(@"button down: %d candidate windows of %d", ncand, n);
 		edge = PrefBool(@"EnableTilingByEdgeDrag", YES); top = PrefBool(@"EnableTopTilingByEdgeDrag", YES);
 		return;
@@ -74,13 +79,16 @@ static void ShowPreview(int pos, WMRect frame, uint32_t below)
 	if (!dragging) {
 		double dx = p.x - p0.x, dy = p.y - p0.y; if (fabs(dx) < 4 && fabs(dy) < 4) return;
 		static int dbg; if (dbg++ < 40) for (int i = 0; i < ncand; i++) { WMRect r; BOOL ok = WMSkyBounds(cand[i], &r); WMLog(@"drag probe: pointer %+g %+g, window %u moved %+g %+g (%d) from y %g, press y %g", dx, dy, cand[i], r.x - candBox[i].x, r.y - candBox[i].y, ok, candBox[i].y, p0.y); }
-		for (int i = 0; i < ncand; i++) {       /* the window that moved with the pointer is the one that is dragged (an AppKit window is two windows of the window server: the one the server knows is preferred) */
+		/* the window that is dragged is the one whose origin moved while its size stayed (the window server drags it with the pointer: SLSPackagesDragWindowRelativeToMouse, it keeps the grab point under the
+		 * pointer, but it starts a moment after the pointer and the two are read a moment apart, so the distance is not compared with the pointer's).  An AppKit window is two windows of the window server: the
+		 * one the server knows (WMWindowForCGID) is preferred, and a press in the top 60 points (title bar, toolbar) is what starts a drag */
+		for (int i = 0; i < ncand; i++) {
 			WMRect r; if (!WMSkyBounds(cand[i], &r)) continue;
-			if (fabs((r.x - candBox[i].x) - dx) <= 6 && fabs((r.y - candBox[i].y) - dy) <= 6 && (fabs(r.x - candBox[i].x) + fabs(r.y - candBox[i].y)) > 2 && p0.y >= candBox[i].y - 2 && p0.y <= candBox[i].y + 60) {
-				WMWindow *k = WMWindowForCGID(cand[i]);
-				if (dragging && (win || !k)) continue;
-				wid = cand[i]; box0 = candBox[i]; win = k; dragging = YES;
-			}
+			double mx = r.x - candBox[i].x, my = r.y - candBox[i].y;
+			if ((fabs(mx) + fabs(my)) < 3 || fabs(r.w - candBox[i].w) > 1 || fabs(r.h - candBox[i].h) > 1 || p0.y < candBox[i].y - 2 || p0.y > candBox[i].y + 60) continue;
+			WMWindow *k = WMWindowForCGID(cand[i]);
+			if (dragging && (win || !k)) continue;
+			wid = cand[i]; box0 = candBox[i]; win = k; dragging = YES;
 		}
 		if (dragging) {
 			WMLog(@"drag of window %u (%@)", wid, win ? @"known to the server" : @"not known to the server");
