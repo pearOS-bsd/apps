@@ -37,10 +37,12 @@ WMRect WMVisibleTop(void)
 	NSScreen *s = [NSScreen mainScreen]; NSRect f = s.frame, v = s.visibleFrame;
 	return (WMRect){ v.origin.x - f.origin.x, f.size.height - NSMaxY(v) + f.origin.y, v.size.width, v.size.height };
 }
-static NSRect ToAppKit(WMRect r) { NSRect f = [[NSScreen mainScreen] frame]; return NSMakeRect(r.x + f.origin.x, f.origin.y + f.size.height - r.y - r.h, r.w, r.h); }
+/* the frame of a resize request is in CG coordinates (top left origin of the main display): AppKit converts it with -[NSWindow convertRectFromCGCoordinates:] in -_resizeFromWindowManagerWithTargetGeometry:springSettings:completion:
+ * (decompiled; tried with AppKit coordinates on the GPU VM: Top and Bottom swapped places and the tiles were pushed up from under the Dock).  The frames that the clients send in their transactions are AppKit's (bottom left origin). */
+static NSRect ToCG(WMRect r) { return NSMakeRect(r.x, r.y, r.w, r.h); }
 static WMRect FromAppKit(NSRect r) { NSRect f = [[NSScreen mainScreen] frame]; return (WMRect){ r.origin.x - f.origin.x, f.origin.y + f.size.height - NSMaxY(r), r.size.width, r.size.height }; }
 
-/* asks the client of a window to give it that frame (AppKit coordinates): _WMClientResizeWindowRequest of WindowManagement.framework, carried out by AppKit with the spring animation */
+/* asks the client of a window to give it that frame (CG coordinates, top left origin): _WMClientResizeWindowRequest of WindowManagement.framework, carried out by AppKit with the spring animation */
 static void SendResize(WMWindow *w, NSRect frame, BOOL sizeOnly)
 {
 	NSString *rid = [[NSUUID UUID] UUIDString]; w.pending = YES; w.reqID = rid; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ if ([w.reqID isEqual: rid]) w.pending = NO; });
@@ -76,14 +78,14 @@ void WMTileWindow(WMWindow *w, int pos, BOOL fromDrag)
 {
 	WMRect v = WMVisibleTop(), out;
 	if (pos == WM_TILE_UNTILE) {
-		if (w.tile) { w.tile = 0; SendResize(w, w.untiled, NO); PushTilingState(w, 0, NSZeroRect, 0, NO); }
+		if (w.tile) { w.tile = 0; SendResize(w, ToCG(FromAppKit(w.untiled)), NO); PushTilingState(w, 0, NSZeroRect, 0, NO); }
 		return;
 	}
 	if (!w.haveFrame) { WMLog(@"tile: no frame known for %@", w.uuid); return; }
 	if (!wm_tile_frame(pos, v, FromAppKit(w.frame), fromDrag, &out)) { WMLog(@"tile: position %d has no single frame", pos); return; }
 	if (!w.tile) w.untiled = w.frame;        /* "Return to Previous Size" / a drag away give this size back */
 	w.tile = pos == WM_TILE_CENTER ? 0 : pos; w.tileFrame = out;
-	SendResize(w, ToAppKit(out), NO);
+	SendResize(w, ToCG(out), NO);
 	if (w.tile) PushTilingState(w, pos, w.untiled, v.w > 0 ? out.w / v.w : 1, YES);
 }
 
@@ -113,7 +115,7 @@ static void FollowDivider(WMWindow *a, NSRect newFrame)
 		if (o == a || !o.tile || o.pending) continue;
 		WMRect nf; wm_follow_frame(o.tile, o.tileFrame, xd, yd, &nf);
 		if (nf.x == o.tileFrame.x && nf.y == o.tileFrame.y && nf.w == o.tileFrame.w && nf.h == o.tileFrame.h) continue;
-		o.tileFrame = nf; SendResize(o, ToAppKit(nf), NO);
+		o.tileFrame = nf; SendResize(o, ToCG(nf), NO);
 	}
 }
 

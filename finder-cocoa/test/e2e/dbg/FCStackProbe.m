@@ -61,14 +61,14 @@ static void FCPatch(const char *sym, const void *to, int retval);
 static void FCOsLogImpl(void *dso, void *log, int type, const char *fmt, uint8_t *buf, uint32_t size);
 static void *FCSampler(void *arg)
 {
-	signal(SIGUSR2, FCSampleSig); sigset_t ss; sigemptyset(&ss); sigaddset(&ss, SIGUSR2); pthread_sigmask(SIG_BLOCK, &ss, NULL);
+	signal(SIGUSR2, FCSampleSig); sigset_t ss; sigemptyset(&ss); sigaddset(&ss, SIGUSR2); pthread_sigmask(SIG_BLOCK, &ss, NULL);       /* the sampler thread blocks it: the signal is sent to the main thread (pthread_kill), not to whichever thread the kernel picks */
 	for (;;) {
 		usleep(500000);
 		{ static int patched; if (!patched && access("/tmp/finder-oslog", F_OK) == 0) { patched = 1; FCPatch("os_log_type_enabled", NULL, 1); FCPatch("_os_log_impl", (const void *)FCOsLogImpl, 0); } }
 		if (access("/tmp/finder-nx", F_OK) == 0) { static time_t last; if (time(NULL) - last > 3) { last = time(NULL); FCNXProbe(); } } if (access("/tmp/finder-sample", F_OK) != 0) continue;
 		NSMutableDictionary *h = [NSMutableDictionary dictionary]; int total = 0;
 		while (access("/tmp/finder-sample", F_OK) == 0 && total < 4000) {
-			gDone = 0; kill(getpid(), SIGUSR2); for (int w = 0; w < 200 && !gDone; w++) usleep(500);
+			gDone = 0; pthread_kill(gMain, SIGUSR2); for (int w = 0; w < 200 && !gDone; w++) usleep(500);
 			if (gDone && gOnMain) { NSMutableString *k = [NSMutableString string]; int n = gN; void *b[48]; memcpy(b, gBuf, sizeof b); for (int j = 0; j < n && j < 40; j++) [k appendFormat: @"%@ ", FCFrame(b[j])]; h[k] = @([h[k] intValue] + 1); total++; }
 			usleep(10000);
 		}

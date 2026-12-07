@@ -60,10 +60,12 @@ static void ShowPreview(int pos, WMRect frame, uint32_t below)
 - (void)tick:(NSTimer *)t
 {
 	BOOL b = CGEventSourceButtonState(kCGEventSourceStateCombinedSessionState, kCGMouseButtonLeft); NSPoint p = [self pointer];
+	static BOOL lastb; if (b != lastb) { lastb = b; WMLog(@"button %d at %g,%g", (int)b, p.x, p.y); }
 	if (b && !down) {       /* the button went down: remember the windows (level 0 .. 8, not as big as the screen) */
 		down = YES; dragging = NO; p0 = p; win = nil; zone = 0; ncand = 0; WMRect sc = { 0, 0, [[NSScreen mainScreen] frame].size.width, [[NSScreen mainScreen] frame].size.height };
 		uint32_t ids[256]; int n = WMSkyWindows(ids, 256);
 		for (int i = 0; i < n && ncand < 256; i++) { int lv = WMSkyLevel(ids[i]); WMRect r; if (lv < 0 || lv > 3 || !WMSkyBounds(ids[i], &r) || r.w < 120 || r.h < 60 || (r.w >= sc.w && r.h >= sc.h)) continue; cand[ncand] = ids[i]; candBox[ncand++] = r; }
+		WMLog(@"button down: %d candidate windows of %d", ncand, n);
 		edge = PrefBool(@"EnableTilingByEdgeDrag", YES); top = PrefBool(@"EnableTopTilingByEdgeDrag", YES);
 		return;
 	}
@@ -71,6 +73,7 @@ static void ShowPreview(int pos, WMRect frame, uint32_t below)
 	if (!down) return;
 	if (!dragging) {
 		double dx = p.x - p0.x, dy = p.y - p0.y; if (fabs(dx) < 4 && fabs(dy) < 4) return;
+		static int dbg; if (dbg++ < 40) for (int i = 0; i < ncand; i++) { WMRect r; BOOL ok = WMSkyBounds(cand[i], &r); WMLog(@"drag probe: pointer %+g %+g, window %u moved %+g %+g (%d) from y %g, press y %g", dx, dy, cand[i], r.x - candBox[i].x, r.y - candBox[i].y, ok, candBox[i].y, p0.y); }
 		for (int i = 0; i < ncand; i++) {       /* the window that moved with the pointer is the one that is dragged (an AppKit window is two windows of the window server: the one the server knows is preferred) */
 			WMRect r; if (!WMSkyBounds(cand[i], &r)) continue;
 			if (fabs((r.x - candBox[i].x) - dx) <= 6 && fabs((r.y - candBox[i].y) - dy) <= 6 && (fabs(r.x - candBox[i].x) + fabs(r.y - candBox[i].y)) > 2 && p0.y >= candBox[i].y - 2 && p0.y <= candBox[i].y + 60) {
