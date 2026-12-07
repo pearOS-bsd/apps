@@ -162,3 +162,21 @@ void FCPopExp(void)
 	}
 	gIndMode = 0;
 }
+
+/* test aid "popfix": every NSPopUpButton of the front toolbar gets its arrow position set again and its size invalidated; the cell sizes before and after go to /tmp/symhook.txt (is the chevron a first-measure problem?) */
+static void PopFixWalk(id v, int d)
+{
+	if (IsA(v, "NSPopUpButton")) {
+		typedef struct { double w, h; } Sz; id cell = G(v, @"cell");
+		Sz b = ((Sz (*)(id, SEL))objc_msgSend)(cell, NSSelectorFromString(@"cellSize")); long ap = (long)GI(cell, "arrowPosition");
+		((void (*)(id, SEL, NSInteger))objc_msgSend)(cell, NSSelectorFromString(@"setArrowPosition:"), 0); ((void (*)(id, SEL, NSInteger))objc_msgSend)(cell, NSSelectorFromString(@"setArrowPosition:"), ap);
+		((void (*)(id, SEL))objc_msgSend)(v, NSSelectorFromString(@"invalidateIntrinsicContentSize")); ((void (*)(id, SEL, BOOL))objc_msgSend)(v, NSSelectorFromString(@"setNeedsLayout:"), YES);
+		Sz a = ((Sz (*)(id, SEL))objc_msgSend)(cell, NSSelectorFromString(@"cellSize"));
+		SymLog(@"popfix %@ arrow %ld: cellSize %g x %g -> %g x %g, frame %@", NSStringFromClass([v class]), ap, b.w, b.h, a.w, a.h, G(v, @"frame"));
+	}
+	for (id c in G(v, @"subviews") ?: @[]) PopFixWalk(c, d + 1);
+}
+void FCPopFix(void)
+{
+	for (id w in G(NSApp, @"windows") ?: @[]) { id tb = G(w, @"toolbar"); if (!tb || !GI(w, "isVisible")) continue; PopFixWalk(G(G(w, @"contentView"), @"superview"), 0); }
+}

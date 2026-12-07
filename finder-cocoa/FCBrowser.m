@@ -100,7 +100,7 @@ static void SetPref(NSString *k, BOOL on) { CFPreferencesSetAppValue((__bridge C
 @synthesize window = window, folder = folder;
 
 /* a test aid like /tmp/finder-open: /tmp/finder-do holds one command per line for the front window: "select NAME", "info NAME" (Get Info), "settings", "statusbar", "pathbar", "sidebar", "mode N", "size N" (icon size), "frame X Y W H" (top left origin), "dark" */
-extern void FCAGState(void); extern void FCViewShot(NSWindow *w, NSString *cls); extern void FCSettingsSelectPane(NSString *name); extern void FCInfoAddACL(NSString *path, NSString *spec); extern void FCInfoUnlock(NSString *path, NSString *pw); extern void FCInfoCollapse(NSString *path); extern void FCLayerDump(void); extern void FCToolbarProbe(void); extern void FCSymHookInstall(void); extern void FCSymExp(void); extern void FCPopExp(void); extern void FCSolProbe(NSWindow *w); extern void FCShowGetInfo(NSString *path); extern void FCShowSettings(void);
+extern void FCAGState(void); extern void FCViewShot(NSWindow *w, NSString *cls); extern void FCSettingsSelectPane(NSString *name); extern void FCInfoAddACL(NSString *path, NSString *spec); extern void FCInfoUnlock(NSString *path, NSString *pw); extern void FCInfoCollapse(NSString *path); extern void FCLayerDump(void); extern void FCToolbarProbe(void); extern void FCSymHookInstall(void); extern void FCSymExp(void); extern void FCPopExp(void); extern void FCPopFix(void); extern void FCSolProbe(NSWindow *w); extern void FCShowGetInfo(NSString *path); extern void FCShowSettings(void);
 static void FCTestAid(void);
 void FCStartTestAid(void) { static dispatch_once_t once; dispatch_once(&once, ^{ [NSTimer scheduledTimerWithTimeInterval: 1 repeats: YES block: ^(NSTimer *t) { FCTestAid(); }]; }); }       /* started with the application: a Finder that was restarted has no window yet and must still answer the aids */
 static void FCTestAid(void)
@@ -121,6 +121,7 @@ static void FCTestAid(void)
 			}       /* the menus too: the system draws a menu with its own appearance, not the application's */
 		else if ([cmd isEqualToString: @"solprobe"]) FCSolProbe(b.window);
 		else if ([cmd isEqualToString: @"agstate"]) FCAGState();
+		else if ([cmd isEqualToString: @"popfix"]) FCPopFix();
 		else if ([cmd isEqualToString: @"popexp"]) FCPopExp();      /* pop-up size with the indicator replaced (FCToolbarProbe.m) */
 		else if ([cmd isEqualToString: @"symexp"]) FCSymExp();      /* the chevron symbol of a pop-up by hand (FCToolbarProbe.m) */
 		else if ([cmd isEqualToString: @"tbprobe"]) FCToolbarProbe();      /* the toolbar of every window (items, views, cells, symbols) to /tmp/tbprobe-PID.txt (FCToolbarProbe.m) */
