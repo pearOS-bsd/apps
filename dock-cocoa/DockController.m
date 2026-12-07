@@ -40,7 +40,7 @@ static void DockDisplayReconfigured(CGDirectDisplayID display, CGDisplayChangeSu
 	CGDisplayRegisterReconfigurationCallback(DockDisplayReconfigured, (__bridge void *)self);
 	[win setEventRect: CGRectInset(_model.hitRect, 0, -2)]; [wall setEventRect: CGRectMake(-4, -4, 1, 1)];	/* none (a rectangle outside the window: an empty region means "all of it" to some servers) */
 	if (getenv("DOCK_NOTIFY")) DockNotifyStart();       /* experiment: registers ~1500 notification types, logs them; off by default */
-	DockServerSetMinimizeHandler(^BOOL(uint32_t wid, NSString *title, BOOL animate) { return DockMinimizeWindow(wid, title, animate); });
+	DockServerSetMinimizeHandler(^BOOL(uint32_t wid, NSString *title, BOOL animate, mach_port_t client) { return DockMinimizeWindow(wid, title, animate, client); });
 	__weak DockController *wself = self; DockMinimizedSetChangedHandler(^{ [wself reload]; });
 	hover = [[DockHover alloc] initWithController: self]; magnify = [[DockMagnify alloc] initWithController: self]; DockBounceInstall(self);
 	input = [[DockInput alloc] initWithController: self];

@@ -1,6 +1,7 @@
 #import "DockMinimize.h"
 #import "SkyLightAPI.h"
 #import "DockRunning.h"
+#import "DockServer.h"
 #import <dlfcn.h>
 #import <CoreServices/CoreServices.h>
 @implementation DockMinimized @end
@@ -17,12 +18,12 @@ static NSString *OwnerPath(SLCid cid, uint32_t wid)
 	for (NSDictionary *a in DockRunningApplications()) if ([a[@"pid"] intValue] == pid) return a[@"path"];
 	return nil;
 }
-BOOL DockMinimizeWindow(uint32_t wid, NSString *title, BOOL animate)
+BOOL DockMinimizeWindow(uint32_t wid, NSString *title, BOOL animate, uint32_t client)
 {
 	const SkyLightAPI *sl = SkyLightLoad(); if (!sl || !sl->OrderWindow) return NO;
 	SLCid cid = sl->MainConnectionID();
 	for (DockMinimized *m in list) if (m.windowID == wid) return YES;          /* already minimized */
-	DockMinimized *m = [DockMinimized new]; m.windowID = wid; m.title = title.length ? title : @"Window"; m.appPath = OwnerPath(cid, wid);
+	DockMinimized *m = [DockMinimized new]; m.windowID = wid; m.title = title.length ? title : @"Window"; m.appPath = OwnerPath(cid, wid); m.client = client;
 	CGRect b = CGRectZero; if (sl->GetWindowBounds) sl->GetWindowBounds(cid, wid, &b); m.frame = b;
 	(void)animate;                                                            /* the genie is not done: the window goes at once */
 	CGError e = sl->OrderWindow(cid, wid, 0 /* out */, 0);
@@ -38,17 +39,12 @@ BOOL DockMinimizeWindow(uint32_t wid, NSString *title, BOOL animate)
 }
 void DockRestoreMinimized(DockMinimized *m)
 {
-	const SkyLightAPI *sl = SkyLightLoad(); if (!sl || !sl->OrderWindow || !m) return;
-	SLCid cid = sl->MainConnectionID();
-	CGError e = sl->OrderWindow(cid, m.windowID, 1 /* above */, 0);
-	if (e != 0 && sl->TransactionCreate) { CFTypeRef tx = sl->TransactionCreate(cid); if (tx) { sl->TransactionOrderWindow(tx, m.windowID, 1, 0); e = sl->TransactionCommit(tx, 1); CFRelease(tx); } }
-	if (logging()) NSLog(@"dock: restore window %u \"%@\": order in error %d", m.windowID, m.title, (int)e);
-	[list removeObject: m]; if (changed) changed();
-	if (m.appPath.length) {         /* the application is brought to the front like a click on its tile does (the window it gets back is its main window) */
-		NSURL *u = [NSURL fileURLWithPath: m.appPath];
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
-		LSOpenCFURLRef((__bridge CFURLRef)u, NULL);
-#pragma clang diagnostic pop
+	if (!m) return;
+	/* The Dock does not put the window back itself: it tells the application (CoreDock's SelectWindow, 97000), and AppKit's _doRestoreComingFromDock orders the window in, makes it key and updates its own
+	 * minimized state.  When there is no client port (the application registered with another Dock) or the message does not go, the window is ordered in here. */
+	if (m.client) DockServerSendSelectWindow(m.client, m.windowID);
+	else {
+		const SkyLightAPI *sl = SkyLightLoad(); if (sl && sl->OrderWindow) { SLCid cid = sl->MainConnectionID(); CGError e = sl->OrderWindow(cid, m.windowID, 1 /* above */, 0); if (logging()) NSLog(@"dock: restore window %u without a client port: order in error %d", m.windowID, (int)e); }
 	}
+	[list removeObject: m]; if (changed) changed();
 }

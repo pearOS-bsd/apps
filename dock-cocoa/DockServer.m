@@ -25,6 +25,13 @@ void DockServerSetMinimizeHandler(DockMinimizeHandler h) { minimizeHandler = [h 
  * subsystem (id 97000 +: _DockClientDefs_server_routine, table decoded in HIServices 26.7.2) is what the Dock sends back: 97003 = _XTransactionComplete (NDR, three ints: the item, the transaction id
  * the client sent in its request, the result; HIServices _DCXTransactionComplete: result 0 calls the client with kind 8, another result with kind 7, then counts the transaction down: the application
  * waits for one such message per item in the run loop mode of its CoreDock source ("dockmsg-mode", 8 s) and stays blocked until they all came). */
+void DockServerSendSelectWindow(mach_port_t client, uint32_t windowID)
+{
+	struct { mach_msg_header_t h; NDR_record_t ndr; int32_t window; } m; memset(&m, 0, sizeof m);
+	m.h.msgh_bits = MACH_MSGH_BITS(MACH_MSG_TYPE_COPY_SEND, 0); m.h.msgh_remote_port = client; m.h.msgh_id = 97000; m.h.msgh_size = sizeof m; m.ndr = NDR_record; m.window = (int32_t)windowID;
+	kern_return_t k = mach_msg(&m.h, MACH_SEND_MSG | MACH_SEND_TIMEOUT, m.h.msgh_size, 0, MACH_PORT_NULL, 1000, MACH_PORT_NULL);
+	if (getenv("DOCK_LOG") || access("/tmp/dock-server.debug", F_OK) == 0) NSLog(@"dock: SelectWindow (97000) window %u to port %u: %s", windowID, client, mach_error_string(k));
+}
 static NSMutableDictionary<NSNumber *, NSNumber *> *clients;        /* psn (u64) -> send right */
 static void sendTransactionComplete(mach_port_t client, uint32_t item, uint32_t transaction, int32_t result)
 {
@@ -59,7 +66,7 @@ void DockServerStart(const char *name)
 				mach_port_t client = clients[@(((uint64_t)psn[0] << 32) | psn[1])].unsignedIntValue;
 				if (getenv("DOCK_LOG") || access("/tmp/dock-server.debug", F_OK) == 0) NSLog(@"dock: minimize request: %lu item(s), psn %u/%u, transaction %u, client port %u", (unsigned long)items.count, psn[0], psn[1], trans, client);
 				for (NSDictionary *it in items) {
-					BOOL ok = minimizeHandler ? minimizeHandler([it[@"window"] unsignedIntValue], it[@"title"], [it[@"animate"] boolValue]) : NO;
+					BOOL ok = minimizeHandler ? minimizeHandler([it[@"window"] unsignedIntValue], it[@"title"], [it[@"animate"] boolValue], client) : NO;
 					if (client) sendTransactionComplete(client, [it[@"window"] unsignedIntValue], trans, ok ? 0 : -1);
 				}
 			}

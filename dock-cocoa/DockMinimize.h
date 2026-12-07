@@ -6,9 +6,10 @@
 @property uint32_t windowID;
 @property (copy) NSString *title;          /* the window's title (the tile's label) */
 @property (copy) NSString *appPath;        /* the application's bundle: its icon is the tile's picture (the real Dock shows the window's image with the icon in a corner) */
+@property uint32_t client;                 /* the send right of the application's CoreDock port (message 96519): SelectWindow goes there */
 @property CGRect frame;                    /* the window's frame (top left origin) when it was minimized */
 @end
 NSArray<DockMinimized *> *DockMinimizedWindows(void);
-BOOL DockMinimizeWindow(uint32_t windowID, NSString *title, BOOL animate);     /* YES: the window is off the screen and has a tile */
-void DockRestoreMinimized(DockMinimized *m);                                    /* the window comes back, the tile goes */
+BOOL DockMinimizeWindow(uint32_t windowID, NSString *title, BOOL animate, uint32_t client);     /* YES: the window is off the screen and has a tile */
+void DockRestoreMinimized(DockMinimized *m);                                    /* the application is asked to bring the window back (CoreDock SelectWindow), the tile goes */
 void DockMinimizedSetChangedHandler(void (^h)(void));                           /* the list changed: the controller rebuilds the tiles */
