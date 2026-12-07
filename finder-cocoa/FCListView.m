@@ -11,7 +11,7 @@
 @end
 
 @implementation FCListContent
-{ NSScrollView *scroll; NSOutlineView *table; NSMutableArray<FCEntry *> *entries, *all; NSString *filter; NSString *folder; NSString *sortKey; BOOL ascending; NSMutableDictionary<NSString *, FCEntry *> *byPath; NSMutableSet<NSString *> *expanded; NSDictionary *vs; NSMutableArray<FCListGroup *> *groups; NSString *groupKey; BOOL applying; NSMutableDictionary<NSString *, NSNumber *> *folderSizes; CGFloat tsize; }
+{ NSScrollView *scroll; NSOutlineView *table; NSMutableArray<FCEntry *> *entries, *all; NSString *filter; NSString *folder; NSString *sortKey; BOOL ascending; NSMutableDictionary<NSString *, FCEntry *> *byPath; NSMutableSet<NSString *> *expanded; NSDictionary *vs; BOOL applied; NSMutableArray<FCListGroup *> *groups; NSString *groupKey; BOOL applying; NSMutableDictionary<NSString *, NSNumber *> *folderSizes; CGFloat tsize; }
 @synthesize owner;
 - (instancetype)initWithFrame:(NSRect)f
 {
@@ -58,15 +58,15 @@ static NSString *ListText(FCEntry *e, NSString *k) { if ([k isEqualToString: @"k
 }
 - (void)applyViewSettings:(NSDictionary *)s
 {
-	applying = YES; vs = [s copy]; tsize = [s[@"textSize"] doubleValue] ?: 13; BOOL large = [s[@"iconSize"] intValue] >= 32; table.rowHeight = large ? 36 : MAX(20, ceil(tsize * 1.5)); [self rebuildColumns];
+	applying = YES; vs = [s copy]; tsize = [s[@"textSize"] doubleValue] ?: 13; BOOL large = [s[@"iconSize"] intValue] >= 32; table.rowHeight = large ? 36 : MAX(20, ceil(tsize * 1.5)); FCDebug(@"list apply: iconSize %@ textSize %@ -> rowHeight %.0f (table says %.0f, style %ld)", s[@"iconSize"], s[@"textSize"], (double)table.rowHeight, (double)table.rowHeight, (long)table.rowSizeStyle); [self rebuildColumns];
 	NSString *sc = FCSortKeyName(s[@"sortColumn"] ?: @"name"); sortKey = sc; id asc = s[@"columns"][sc][@"ascending"]; ascending = asc ? [asc boolValue] : YES;
 	groupKey = [s[@"groupBy"] isEqual: @"none"] ? nil : s[@"groupBy"]; [folderSizes removeAllObjects]; if (folder) { NSArray *sel = [self selectedPaths]; [self reload]; [self selectPaths: sel]; }
-	applying = NO;
+	applying = NO; applied = YES;
 }
 /* the columns' widths and order are kept in the settings when the user changes them */
 - (void)columnsChanged
 {
-	if (applying || !table.window) return; NSMutableDictionary *cols = [vs[@"columns"] mutableCopy] ?: [NSMutableDictionary dictionary]; NSUInteger i = 0;
+	if (applying || !table.window || !applied) return; NSMutableDictionary *cols = [vs[@"columns"] mutableCopy] ?: [NSMutableDictionary dictionary]; NSUInteger i = 0;
 	for (NSTableColumn *c in table.tableColumns) { NSMutableDictionary *x = [cols[c.identifier] mutableCopy] ?: [NSMutableDictionary dictionary]; x[@"width"] = @((int)c.width); x[@"index"] = @(i++); x[@"visible"] = @YES; cols[c.identifier] = x; }
 	NSMutableDictionary *n = [vs mutableCopy]; n[@"columns"] = cols; vs = n; [(FCBrowser *)owner viewSettings][@"columns"] = cols; [(FCBrowser *)owner storeViewSettings];
 }

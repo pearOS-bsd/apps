@@ -164,7 +164,7 @@ static NSArray *ViewCodes(void) { return @[ @"icnv", @"Nlsv", @"clmv", @"glyv" ]
 }
 - (void)setViewMode:(NSInteger)m
 {
-	if (m == viewMode && content) return; BOOL fresh = folder != nil; viewMode = m; if (viewGroup) viewGroup.selectedIndex = m; NSArray *sel = [content selectedPaths]; NSRect fr = content.frame; NSUInteger mask = content.autoresizingMask; [content removeFromSuperview];
+	if (m == viewMode && content) return; BOOL fresh = folder != nil; viewMode = m; vset = nil;       /* the settings of the old view must not be taken for the new one's (a column resize of the new list view stored the icon view's dictionary under lsvp) */ if (viewGroup) viewGroup.selectedIndex = m; NSArray *sel = [content selectedPaths]; NSRect fr = content.frame; NSUInteger mask = content.autoresizingMask; [content removeFromSuperview];
 	if (pane) { [pane removeFromSuperview]; pane = nil; } content = [self makeContent: m]; content.frame = fr; content.autoresizingMask = mask; [container addSubview: content]; [self reloadViewSettings]; [content setFolder: folder]; [self applyViewSettings]; [content selectPaths: sel]; [self updateStatus]; [self relayout]; [window makeFirstResponder: content]; if (fresh) [self saveFolderState];
 }
 - (void)sliderMoved:(NSSlider *)s { [self setIconSize: s.doubleValue]; }
