@@ -206,7 +206,7 @@ s11() { # context menus on the desktop and on an icon (a popup menu: the VM may 
 }
 
 s12() { # drag and drop: onto a folder inside a window, from a window to the desktop
-	reset; ck "a Finder window opens" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
+	reset; fixture_e2e; g 'rm -f "/Users/alex/Desktop/Beta document.txt"'; ck "a Finder window opens" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
 	shot s12-before; fpid=$(finder_pid); g "rm -f /tmp/finder-crash.txt"
 	V drag $((RX + 352)) $((RY + 71)) $((RX + 576)) $((RY + 71)); W 3; shot s12-onto-folder
 	ckx "the Finder survives the start of a drag (it died in abort() of HIToolbox's TTheme::Open without Extras2.rsrc)" test "$(finder_pid)" = "$fpid"
