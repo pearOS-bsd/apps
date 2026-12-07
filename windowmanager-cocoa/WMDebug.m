@@ -65,8 +65,27 @@ static void WMProbeProtocol(void)
 		}
 	} @catch (id e) { WMLog(@"probe: exception %@", e); }
 }
+/* what the space and menu bar calls of SkyLight answer (the menu code of AppKit takes other ways when the displays have separate Spaces) */
+static void WMProbeSpaces(void)
+{
+	int (*mc)(void) = dlsym(RTLD_DEFAULT, "SLSMainConnectionID"); void *(*cam)(int) = dlsym(RTLD_DEFAULT, "SLSCopyActiveMenuBarDisplayIdentifier"); void *(*cms)(int) = dlsym(RTLD_DEFAULT, "SLSCopyManagedDisplaySpaces");
+	uint64_t (*gas)(int) = dlsym(RTLD_DEFAULT, "SLSGetActiveSpace"); unsigned (*mdid)(void) = dlsym(RTLD_DEFAULT, "SLMainDisplayID");
+	if (!mc) { WMLog(@"spaces: no SLSMainConnectionID"); return; }
+	int cid = mc(); WMLog(@"spaces: cid %d main display %u active space %llu", cid, mdid ? mdid() : 0, gas ? gas(cid) : 0);
+	if (cam) { id u = (__bridge_transfer id)cam(cid); WMLog(@"spaces: SLSCopyActiveMenuBarDisplayIdentifier = %@", u); }
+	if (cms) { id a = (__bridge_transfer id)cms(cid); WMLog(@"spaces: SLSCopyManagedDisplaySpaces = %@", [[a description] stringByReplacingOccurrencesOfString: @"\n" withString: @" "]); }
+	{ unsigned (*gdu)(void *) = dlsym(RTLD_DEFAULT, "SLSGetDisplayForUUID"); int (*gdw)(void *, int, unsigned *, int *) = dlsym(RTLD_DEFAULT, "SLSGetDisplaysWithUUID"); void *(*cdu)(unsigned) = dlsym(RTLD_DEFAULT, "SLSCopyDisplayUUID");
+	  int (*gdl)(unsigned, unsigned *, unsigned *) = dlsym(RTLD_DEFAULT, "SLSGetActiveDisplayList");
+	  (void)gdu;        /* SLSGetDisplayForUUID(NULL) crashes in CFUUIDGetUUIDBytes: a display identifier must be a UUID string */
+	  unsigned ids[8] = { 0 }; int n = -1; if (0 && gdw) { int r = gdw(NULL, 1, ids, &n); WMLog(@"spaces: SLSGetDisplaysWithUUID(NULL, 1) = %d, count %d, first %u", r, n, ids[0]); }
+	  unsigned al[8] = { 0 }, an = 0; if (gdl) { int r = gdl(8, al, &an); WMLog(@"spaces: SLSGetActiveDisplayList = %d, count %u, first %u", r, an, al[0]); }
+	  if (cdu) { id u = (__bridge_transfer id)cdu(mdid ? mdid() : 1); WMLog(@"spaces: SLSCopyDisplayUUID(main) = %@", u); } }
+	Class mu = NSClassFromString(@"NSMenuUtils"); if (mu) { unsigned (*ad)(id, SEL) = (void *)objc_msgSend; SEL sa = NSSelectorFromString(@"activeDisplay"); if ([mu respondsToSelector: sa]) WMLog(@"spaces: +[NSMenuUtils activeDisplay] = %u", ad(mu, sa)); }
+	Class mp = NSClassFromString(@"NSMenuBarPresentationInstance"); if (mp) { SEL fv = NSSelectorFromString(@"_isFrontMenuBarVisible"), as = NSSelectorFromString(@"_activeMenuBarScreen"); if ([mp respondsToSelector: fv]) WMLog(@"spaces: _isFrontMenuBarVisible = %d", (int)((BOOL (*)(id, SEL))objc_msgSend)(mp, fv)); if ([mp respondsToSelector: as]) WMLog(@"spaces: _activeMenuBarScreen = %@", ((id (*)(id, SEL))objc_msgSend)(mp, as)); }
+}
 void WMDebugStart(void)
 {
+	if (getenv("WM_PROBE2")) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ WMProbeSpaces(); });
 	if (getenv("WM_PROBE")) WMProbeProtocol();
 	if (getenv("WM_LOG")) { int (*mc)(void) = dlsym(RTLD_DEFAULT, "SLSMainConnectionID"); int (*gm)(int) = dlsym(RTLD_DEFAULT, "SLSGetSpaceManagementMode"); WMLog(@"SLSGetSpaceManagementMode(main) = %d", mc && gm ? gm(mc()) : -99); }
 	if (getenv("WM_LOG")) { SEL sp = NSSelectorFromString(@"_spacePerDisplay"); WMLog(@"+[NSScreen _spacePerDisplay] = %d", [NSScreen respondsToSelector: sp] ? (int)((BOOL (*)(id, SEL))objc_msgSend)([NSScreen class], sp) : -1); }

@@ -521,31 +521,51 @@ sys.exit(0 if len(a)==4 and len(b)==4 and all(abs(x-y)<=t for x,y in zip(a,b)) e
 s22_place() { aid 'frame 180 64 920 520'; W 4; }
 # a white outline (the preview's 3 point stroke) at x = X0 .. X1 over the rows Y0 .. Y1 of a screenshot: its pixel count
 outline() { IT count "$1" 240 240 240 14 $2 $3 $4 $5; }
+# Window menu geometry (the menu opens under the Window title; Move & Resize opens its submenu to the right): the items of the menu and of the submenu, as measured on the screenshots of the Mac and of pearOS
+S22_MENU_X=330; S22_Y_MINIMIZE=48; S22_Y_ZOOM=72; S22_Y_FILL=96; S22_Y_CENTER=120; S22_Y_MOVERESIZE=155
+S22_SUB_X=575; S22_Y_LEFT=179; S22_Y_RIGHT=203; S22_Y_TOP=227; S22_Y_BOTTOM=251; S22_Y_TL=310; S22_Y_TR=334; S22_Y_BL=358; S22_Y_BR=382; S22_Y_RETURN=572
+# a click on an item of the Window menu / of Window > Move & Resize
+s22_wmenu() { V click $M_WINDOW 15; V move $S22_MENU_X $1; V settle 1; V click $S22_MENU_X $1; W 3; }
+s22_msub() { V click $M_WINDOW 15; V move 345 $S22_Y_MOVERESIZE; V settle 2; V move $S22_SUB_X $1; V settle 1; V click $S22_SUB_X $1; W 3; }
+# s22_tile NAME Y EXPECTED: the item of Window > Move & Resize with the Mac's frame; the window is put back first (Return to Previous Size when it is tiled, else its place)
+s22_tile() { local n=$1 y=$2 want=$3 f
+	s22_msub $y; f=$(winframe); echo "Move & Resize > $n: $f (expected $want)" >> "$E2E_OUT/notes.txt"; shot s22-m-$(echo $n | tr -d ' ')
+	ck "Window > Move & Resize > $n gives $want" "frame_is '$f' '$want' 4"; s22_msub $S22_Y_RETURN; }
 s22() {
-	reset; ckx "the tiling agent runs" PWAIT WindowManager
+	reset; ckx "the window management agent runs" PWAIT WindowManager
 	g 'printf "180 64 920 520" > /tmp/finder-frame; chmod 666 /tmp/finder-frame'; open_win /Users/alex/Documents/e2e 1; W 4
 	f0=$(winframe); echo "start frame: $f0" >> "$E2E_OUT/notes.txt"; ck "the window starts at 180 64 920 520" "frame_is '$f0' '180 64 920 520' 3"
-	# 1. a drag to the left edge: the preview while the button is down, the tile after it
+	# 0. the window drag is the window server's (AppKit sends SLSPackagesDragWindowRelativeToMouse): the window follows the pointer
+	V drag 600 94 700 300; W 3; f=$(winframe); echo "title bar drag (600,94) -> (700,300): $f" >> "$E2E_OUT/notes.txt"
+	ck "a drag by the title bar moves the window with the pointer (about +100 +206)" "frame_is \"\$(echo $f | cut -d' ' -f1-2)\" '280 270' 20"; s22_place
+	# 1. the Window menu: Fill, Center, Left, Right, Top, Bottom and the quarters are enabled (tag bit 57 / the space management mode) and give the frames measured on the Mac
+	V click $M_WINDOW 15; V move 345 $S22_Y_MOVERESIZE; V settle 2; shot s22-submenu; V key Escape; V settle 1; V key Escape; V settle 1
+	s22_wmenu $S22_Y_FILL; f=$(winframe); echo "Window > Fill: $f" >> "$E2E_OUT/notes.txt"; ck "Window > Fill fills the area under the menu bar (0 30 1280 699)" "frame_is '$f' '0 30 1280 699' 4"; s22_msub $S22_Y_RETURN; W 2
+	f=$(winframe); ck "Return to Previous Size gives the old frame back (180 64 920 520)" "frame_is '$f' '180 64 920 520' 4"
+	s22_tile Left $S22_Y_LEFT "0 30 641 699"; s22_tile Right $S22_Y_RIGHT "639 30 641 699"; s22_tile Top $S22_Y_TOP "0 30 1280 350"; s22_tile Bottom $S22_Y_BOTTOM "0 378 1280 351"
+	s22_tile "Top Left" $S22_Y_TL "0 30 641 350"; s22_tile "Top Right" $S22_Y_TR "639 30 641 350"; s22_tile "Bottom Left" $S22_Y_BL "0 378 641 351"; s22_tile "Bottom Right" $S22_Y_BR "639 378 641 351"
+	s22_wmenu $S22_Y_CENTER; f=$(winframe); echo "Window > Center: $f" >> "$E2E_OUT/notes.txt"; ck "Window > Center keeps the size (920 520) and centres the window (180 154)" "frame_is '$f' '180 154 920 520' 6"; s22_place
+	# 2. a drag to the left edge: the preview while the button is down, the tile after it
 	V dragshot 600 94 0 400 "$E2E_OUT/s22-dragL.png"; W 4; shot s22-left; f=$(winframe); echo "left edge: $f" >> "$E2E_OUT/notes.txt"
 	ck "a drag to the left edge tiles the window to the left half (-1 30 641 699)" "frame_is '$f' '-1 30 641 699' 4"
 	ck "the preview was drawn: a bright outline on the right edge of the tile while the button was down" "[ $(outline "$E2E_OUT/s22-dragL.png" 630 120 14 300) -gt 300 ]"
-	# 2. dragged away: the old size comes back
+	# 3. dragged away: the old size comes back
 	V drag 300 94 700 300; W 4; f=$(winframe); echo "dragged away: $f" >> "$E2E_OUT/notes.txt"; ck "a tiled window dragged away gets its old size back (920 520)" "frame_is \"\$(echo $f | cut -d' ' -f3-4)\" '920 520' 4"
-	# 3. a pointer 1 point from the edge does nothing
+	# 4. a pointer 1 point from the edge does nothing
 	s22_place; V drag 600 94 1 400; W 3; f=$(winframe); echo "1 px from the edge: $f" >> "$E2E_OUT/notes.txt"
 	ck "a pointer one point from the edge does not tile (the size stays 920 520)" "frame_is \"\$(echo $f | cut -d' ' -f3-4)\" '920 520' 4"
-	# 4. the top edge fills, the top left corner is a quarter
+	# 5. the top edge fills, the top left corner is a quarter
 	s22_place; V dragshot 600 94 640 0 "$E2E_OUT/s22-dragT.png"; W 4; f=$(winframe); echo "top edge: $f" >> "$E2E_OUT/notes.txt"; ck "a drag to the top edge fills the area under the menu bar (0 30 1280 699)" "frame_is '$f' '0 30 1280 699' 4"
 	s22_place; V dragshot 600 94 0 5 "$E2E_OUT/s22-dragTL.png"; W 4; f=$(winframe); echo "top left corner: $f" >> "$E2E_OUT/notes.txt"; ck "a drag to the top left corner gives the top left quarter (-1 30 641 350)" "frame_is '$f' '-1 30 641 350' 4"
-	# 5. Option held during the drag gives the same tile
+	# 6. Option held during the drag gives the same tile
 	s22_place; V adragshot 600 94 1279 400 "$E2E_OUT/s22-dragR-opt.png"; W 4; f=$(winframe); echo "right edge with Option: $f" >> "$E2E_OUT/notes.txt"; ck "an Option-drag to the right edge tiles to the right half (640 30 641 699)" "frame_is '$f' '640 30 641 699' 4"
-	# 6. the preference off: nothing
+	# 7. the preference off: nothing
 	aid 'pref com.apple.WindowManager EnableTilingByEdgeDrag bool 0'; W 3; s22_place; V drag 600 94 0 400; W 3; f=$(winframe); echo "edge drag off: $f" >> "$E2E_OUT/notes.txt"
 	ck "with EnableTilingByEdgeDrag off a drag to the edge does not tile" "frame_is \"\$(echo $f | cut -d' ' -f3-4)\" '920 520' 4"
 	aid 'pref com.apple.WindowManager EnableTilingByEdgeDrag bool 1'; W 3
-	# 7. Window > Move & Resize > Left (the request goes to the server, which answers with a resize request for the window)
-	s22_place; V click $M_WINDOW 15; V move 345 155; V settle 2; shot s22-submenu; V click $S22_LEFT_X $S22_LEFT_Y; W 4; shot s22-menu-left; f=$(winframe); echo "menu Left: $f" >> "$E2E_OUT/notes.txt"
-	ck "Window > Move & Resize > Left tiles to the left half (0 30 641 699)" "frame_is '$f' '0 30 641 699' 4"
+	# 8. minimize (Window > Minimize): the window leaves the screen (the window server lists it without a place on the screen); the Dock shows a tile for it; a click on the tile brings it back
+	s22_place; V key cmd+m; W 5; shot s22-minimized; f=$(winframe); echo "after Command-M: [$f]" >> "$E2E_OUT/notes.txt"
+	ck "Command-M takes the window off the screen" "[ -z '$f' ] || ! frame_is '$f' '180 64 920 520' 3"
 	close_windows
 }
 S22_LEFT_X=600; S22_LEFT_Y=179

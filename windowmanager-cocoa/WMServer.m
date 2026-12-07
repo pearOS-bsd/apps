@@ -55,12 +55,28 @@ static void SendResize(WMWindow *w, NSRect frame, BOOL sizeOnly)
 	@try { WM_MSG(void, id)(client, NSSelectorFromString(@"performResizeWindowRequest:"), req); } @catch (id e) { WMLog(@"resize: exception %@", e); }
 }
 
+/* The tiling state of a window goes to its client as an agent property (WMWindowAgentPropertySnapshot, WMXPCClientInterface applyAgentPropertySnapshots:): AppKit's -[NSWindow tilingState] reads it, and Window > Move & Resize >
+ * Return to Previous Size (_zoomUntile:) is enabled when the window has one.  validProperties: a bit per field (1 in user window set, 2 mostly occluded, 4 live resize, 8 and 0x10 the others: all set). */
+static void PushTilingState(WMWindow *w, int pos, NSRect untiled, double normalized, BOOL tiled)
+{
+	id client = w.conn.client; if (!client) { @try { client = w.conn.client = [w.conn.connection performSelector: NSSelectorFromString(@"remoteTarget")]; } @catch (id e) { } }
+	Class sc = NSClassFromString(@"WMWindowAgentPropertySnapshot"), ts = NSClassFromString(@"_WMWindowTilingState"); if (!client || !sc || !ts) return;
+	@try {
+		id snap = [[sc alloc] performSelector: NSSelectorFromString(@"initWithWindowIdentifier:") withObject: w.uuid];
+		[snap setValue: @1 forKey: @"inUserWindowSet"];
+		if (tiled) { id st = WM_MSG(id, long, NSRect, double)([ts alloc], NSSelectorFromString(@"initWithTilingPosition:untiledFrame:normalizedSize:"), pos, untiled, normalized); [snap setValue: st forKey: @"tilingState"]; }
+		WM_MSG(void, unsigned long)(snap, NSSelectorFromString(@"setValidProperties:"), 0x1f);
+		WMLog(@"tiling state of %@: position %d tiled %d", w.uuid, pos, tiled);
+		[client performSelector: NSSelectorFromString(@"applyAgentPropertySnapshots:") withObject: @[ snap ]];
+	} @catch (id e) { WMLog(@"tiling state: exception %@", e); }
+}
+
 /* Window > Move & Resize, the green button's popover: a window and a tiling position (WM_TILE_*) */
 void WMTileWindow(WMWindow *w, int pos, BOOL fromDrag)
 {
 	WMRect v = WMVisibleTop(), out;
 	if (pos == WM_TILE_UNTILE) {
-		if (w.tile) { w.tile = 0; SendResize(w, w.untiled, NO); }
+		if (w.tile) { w.tile = 0; SendResize(w, w.untiled, NO); PushTilingState(w, 0, NSZeroRect, 0, NO); }
 		return;
 	}
 	if (!w.haveFrame) { WMLog(@"tile: no frame known for %@", w.uuid); return; }
@@ -68,6 +84,7 @@ void WMTileWindow(WMWindow *w, int pos, BOOL fromDrag)
 	if (!w.tile) w.untiled = w.frame;        /* "Return to Previous Size" / a drag away give this size back */
 	w.tile = pos == WM_TILE_CENTER ? 0 : pos; w.tileFrame = out;
 	SendResize(w, ToAppKit(out), NO);
+	if (w.tile) PushTilingState(w, pos, w.untiled, v.w > 0 ? out.w / v.w : 1, YES);
 }
 
 WMWindow *WMWindowForCGID(uint32_t cgid)
