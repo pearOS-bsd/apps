@@ -1,6 +1,7 @@
 #import "NCHost.h"
 #import "NCDraw.h"
 #import "NCPopup.h"
+#include <dlfcn.h>
 
 static BOOL NCDesktopWidgetsHidden(void);
 static const NSWindowLevel kWidgetLevel = -2147483601;       /* two above the desktop icons' -2147483603, measured on the Mac */
@@ -13,8 +14,8 @@ static const NSWindowLevel kWidgetLevel = -2147483601;       /* two above the de
 @end
 
 @implementation NCHost
-{ NCStore *_store; NSMutableDictionary<NSString *, NSWindow *> *_windows; NCGallery *_gallery; BOOL _color, _own, _dark, _editing; int _forced; long _minute; }
-@synthesize store = _store, colorStyle = _color, ownMaterial = _own, editing = _editing;
+{ NCStore *_store; NSMutableDictionary<NSString *, NSWindow *> *_windows; NCGallery *_gallery; BOOL _color, _own, _dark, _editing; int _forced; long _minute; NSMutableArray *_tints; BOOL _useDrawnTint; }
+@synthesize store = _store, colorStyle = _color, ownMaterial = _own, editing = _editing, drawnTint = _useDrawnTint;
 
 - (void)applicationDidFinishLaunching:(NSNotification *)n
 {
@@ -33,7 +34,29 @@ static const NSWindowLevel kWidgetLevel = -2147483601;       /* two above the de
 	long minute = (long)([[NSDate date] timeIntervalSince1970] / 60); if (minute == _minute) return;
 	if (_minute) { if (getenv("NC_DEBUG")) NSLog(@"NC: minute tick"); [self redrawAll]; } _minute = minute;
 }
-- (void)redrawAll { for (NSWindow *w in _windows.allValues) { NSView *g = [w.contentView subviews].firstObject; if (g && ![g isKindOfClass: [NCWidgetView class]]) g.hidden = _color; } for (NSWindow *w in _windows.allValues) [w.contentView setNeedsDisplay: YES]; for (NSWindow *w in _windows.allValues) for (NSView *v in [w.contentView subviews]) [v setNeedsDisplay: YES]; }
+- (void)redrawAll
+{
+	for (NSWindow *w in _windows.allValues) for (NSView *g in [w.contentView subviews]) if (![g isKindOfClass: [NCWidgetView class]]) g.hidden = _color;       /* the glass and the tint under the drawing: only in the monochrome style */
+	for (NSView *t in _tints) [self paintTint: t];
+	for (NSWindow *w in _windows.allValues) [w.contentView setNeedsDisplay: YES]; for (NSWindow *w in _windows.allValues) for (NSView *v in [w.contentView subviews]) [v setNeedsDisplay: YES];
+}
+/* the tint of the monochrome glass as a layer with a background colour (a layer without contents) */
+- (void)paintTint:(NSView *)t
+{
+	CGColorRef c = NCGlassTintColor(); id layer = NC_MSG(id)(t, sel_registerName("layer")); if (layer) NC_MSG(void, CGColorRef)(layer, sel_registerName("setBackgroundColor:"), c); CGColorRelease(c);
+}
+
+/* is a normal window (level 0) on screen: the window server's on-screen list through SkyLight (CGWindowListCopyWindowInfo gives nothing on pearOS yet).  The owner of a window of another process cannot be told
+ * (SLSConnectionGetPID answers -1 for it), so any application window counts: with the Finder in front that is the Finder's. */
+static BOOL NCNormalWindowOnScreen(void)
+{
+	static int (*mainc)(void), (*onscreen)(int, int, int, uint32_t *, int *), (*level)(int, uint32_t, int *); static dispatch_once_t once;
+	dispatch_once(&once, ^{ void *sl = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY); if (!sl) return; mainc = dlsym(sl, "SLSMainConnectionID"); onscreen = dlsym(sl, "SLSGetOnScreenWindowList"); level = dlsym(sl, "SLSGetWindowLevel"); });
+	if (!mainc || !onscreen || !level) return NO;
+	int cid = mainc(), n = 0; uint32_t ids[512]; if (onscreen(cid, 0, 512, ids, &n) != 0) return NO;
+	for (int i = 0; i < n && i < 512; i++) { int lv = -1; if (level(cid, ids[i], &lv) == 0 && lv == 0) return YES; }
+	return NO;
+}
 
 /* "Automatic" widget style of the Mac: colour while the desktop is in front (the Finder is the active application), monochrome while another application is */
 - (void)updateStyle
@@ -41,7 +64,10 @@ static const NSWindowLevel kWidgetLevel = -2147483601;       /* two above the de
 	BOOL dark = YES; NSString *an = nil; @try { an = [NSApp valueForKeyPath: @"effectiveAppearance.name"]; dark = !an || [an rangeOfString: @"Dark"].length > 0; } @catch (id e) {} if (getenv("NC_DEBUG")) NSLog(@"NC: appearance %@ date %@ front %@", an, [NSDate date], [[NSWorkspace sharedWorkspace] valueForKeyPath: @"frontmostApplication.bundleIdentifier"]);
 	NCSetDarkAppearance(dark); if (dark != _dark) { _dark = dark; [self redrawAll]; }
 	NSString *front = nil; @try { front = [[NSWorkspace sharedWorkspace] valueForKeyPath: @"frontmostApplication.bundleIdentifier"]; } @catch (id e) {}
-	BOOL color = _forced ? _forced == 1 : (front == nil || [front isEqual: @"com.apple.finder"] || [front isEqual: NSBundle.mainBundle.bundleIdentifier] || [front hasPrefix: @"com.apple.Spotlight"] || [front hasPrefix: @"com.pearos.spotlight"]); if (color != _color) { _color = color; [self redrawAll]; }
+	BOOL desk = front == nil || [front isEqual: NSBundle.mainBundle.bundleIdentifier] || [front hasPrefix: @"com.apple.Spotlight"] || [front hasPrefix: @"com.pearos.spotlight"];
+	if ([front isEqual: @"com.apple.finder"]) desk = !NCNormalWindowOnScreen();       /* the Finder in front with a window open is "an application in front": the glass (measured on the Mac VM 26.7.2) */
+	int forced = _forced; { char b[16] = { 0 }; FILE *f = fopen("/tmp/nc-style", "r"); if (f) { if (fgets(b, sizeof b, f)) forced = strncmp(b, "color", 5) == 0 ? 1 : strncmp(b, "mono", 4) == 0 ? 2 : forced; fclose(f); } }	/* test aid: /tmp/nc-style holds color or mono (the style by hand, for the glass captures) */
+	BOOL color = forced ? forced == 1 : desk; if (color != _color) { _color = color; [self redrawAll]; }
 }
 
 /* ---- windows */
@@ -57,8 +83,10 @@ static const NSWindowLevel kWidgetLevel = -2147483601;       /* two above the de
 	Class G = NSClassFromString(@"NSGlassEffectView"); if (!G || getenv("NC_NOGLASS")) return nil;
 	id g = NC_MSG(id, NSRect)([G alloc], sel_registerName("initWithFrame:"), f);
 	NC_MSG(void, CGFloat)(g, sel_registerName("setCornerRadius:"), NCCardRadius);
-	/* the glass of the widgets: SwiftUI's Material._GlassVariant list is regular, clear, dock, appIcons, widgets ... and NSGlassEffectView._variant counts it from 1 (controlCenter, the ninth, is variant 9) */
-	long variant = getenv("NC_VARIANT") ? atol(getenv("NC_VARIANT")) : 5;
+	/* the glass of the widgets: SwiftUI's Material._GlassVariant list is regular, clear, dock, appIcons, widgets ... and NSGlassEffectView._variant counts it from 1 (controlCenter, the ninth, is variant 9).  On the window server of pearOS (2026-12-07, a scan of 1..12 in Light and Dark): 11 is the one with the blur and no tint of its own (45, 89, 135 over a 46, 92, 141 picture), 1 and 12 bright frosted in Light, 2 3 7 8 9 10 frosted (+47), 4 5 6 no glass at all; the Mac's tint and rim come from NCFillGlassTint */
+	long variant = getenv("NC_VARIANT") ? atol(getenv("NC_VARIANT")) : 11;
+	{ static int nth; FILE *vf = fopen("/tmp/nc-variant", "r"); if (vf) { char b[64] = { 0 }; if (fgets(b, sizeof b, vf)) { long v[16]; int n = 0; char *q = b; while (n < 16 && *q) { char *e; long x = strtol(q, &e, 10); if (e == q) break; v[n++] = x; q = e; } if (n) variant = v[nth++ % n]; } fclose(vf); }	/* test aid: /tmp/nc-variant "5 6 7": the glass variant of the 1st, 2nd, 3rd widget window made */
+	  FILE *tf = fopen("/tmp/nc-tint", "r"); if (tf) { double r, gg, bb, a; if (fscanf(tf, "%lf %lf %lf %lf", &r, &gg, &bb, &a) == 4 && [g respondsToSelector: sel_registerName("setTintColor:")]) NC_MSG(void, id)(g, sel_registerName("setTintColor:"), [NSColor colorWithSRGBRed: r green: gg blue: bb alpha: a]); fclose(tf); } }	/* test aid: /tmp/nc-tint "r g b a" (0..1) */
 	if ([g respondsToSelector: sel_registerName("set_variant:")]) NC_MSG(void, long)(g, sel_registerName("set_variant:"), variant);
 	return g;
 }
@@ -75,6 +103,12 @@ static const NSWindowLevel kWidgetLevel = -2147483601;       /* two above the de
 	/* the content is a plain view holding the glass and the drawing: a visual effect view as the content view of this window leaves it unplaced (level 0, centred) on pearOS */
 	NSView *box = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, fr.size.width, fr.size.height)];
 	id glass = [self newGlassWithFrame: NSInsetRect(box.bounds, NCCardInset, NCCardInset)]; if (glass) { [box addSubview: glass]; ((NSView *)glass).hidden = _color; }
+	{ const char *om = getenv("NC_OVERLAY") ?: "below"; char fb[16] = { 0 }; FILE *of = fopen("/tmp/nc-ovmode", "r"); if (of) { if (fgets(fb, sizeof fb, of)) om = fb; fclose(of); }        /* test aid (the file or NC_OVERLAY): below the glass (default: the glass passes the tint on with its blur), layer (above the glass: not painted), draw (in the widget's view: the glass under it turned bright in Dark) */
+	  if (glass && !(om && strncmp(om, "draw", 4) == 0)) {
+		NSView *t = [[NSView alloc] initWithFrame: NSInsetRect(box.bounds, NCCardInset, NCCardInset)]; NC_MSG(void, BOOL)(t, sel_registerName("setWantsLayer:"), YES);
+		id layer = NC_MSG(id)(t, sel_registerName("layer")); if (layer) NC_MSG(void, CGFloat)(layer, sel_registerName("setCornerRadius:"), NCCardRadius);
+		if (om && strncmp(om, "below", 5) == 0) NC_MSG(void, id, long, id)(box, sel_registerName("addSubview:positioned:relativeTo:"), t, -1, glass); else [box addSubview: t];
+		if (!_tints) _tints = [NSMutableArray array]; [_tints addObject: t]; t.hidden = _color; [self paintTint: t]; _useDrawnTint = NO; } else _useDrawnTint = YES; }
 	NCWidgetView *v = [[NCWidgetView alloc] initWithFrame: box.bounds]; v->widget = w; v->host = self; v.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [box addSubview: v];
 	win.contentView = box; [win orderFront: nil]; return win;
 }
