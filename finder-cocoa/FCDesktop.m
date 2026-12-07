@@ -161,7 +161,7 @@ static NSString *StackTitle(NSString *key) { return !key ? @"None" : @{ @"kind":
 - (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)info { return [self draggingEntered: info]; }
 - (BOOL)performDragOperation:(id<NSDraggingInfo>)info
 {
-	NSPoint p = [self convertPoint: info.draggingLocation fromView: nil]; NSString *dest = [self dropTargetAt: p]; NSArray *src = FCPathsOfDrag(info); NSDragOperation op = FCDropOperation(info, dest); if (op == NSDragOperationNone) return NO;
+	NSPoint p = [self convertPoint: info.draggingLocation fromView: nil]; NSString *dest = [self dropTargetAt: p]; NSArray *src = FCPathsOfDrag(info); NSDragOperation op = FCDropOperation(info, dest); FCDebug(@"drag: desktop perform at %@ dest %@ sources %@ operation %lu", NSStringFromPoint(p), dest, src, (unsigned long)op); if (op == NSDragOperationNone) return NO;
 	NSArray *done = FCCopyPaths(src, dest, op == NSDragOperationMove);
 	if ([dest isEqualToString: [self desktopPath]]) { [self reload]; for (NSString *n in done) for (FCItem *i in items) if ([i->path isEqualToString: n]) { i->pos = snap ? [self snapped: NSMakePoint(p.x - 32, p.y - 32)] : NSMakePoint(p.x - 32, p.y - 32); i->placed = YES; } [self saveLocations]; }
 	else [self reload];

@@ -10,6 +10,11 @@ RUN=$D/run-vm-vnc.sh; sed 's|-monitor unix:|-vnc 127.0.0.1:9 -monitor unix:|' "$
 python3 -I "$E2E_DIR/mon.py" "$D/monitor.sock" quit >/dev/null 2>&1; sleep 8; rm -f "$D/vars.fd" "$D/serial.sock" "$D/monitor.sock"
 # the VM is down now: put the fonts that macdeps/fonts.sh took from the Mac (Keyboard.ttf = the key glyphs of the menus, Apple Symbols ...) into the cache disk (never while a VM uses it); FONTS=dir overrides, FONTS=none skips
 FONTS=${FONTS:-$HOME/.pear/macdeps-fonts}; [ "$FONTS" != none ] && [ -d "$FONTS" ] && mcopy -o -i "$CACHE" "$FONTS"/* ::/Fonts/ 2>&1 | tail -2
+# the Quick Look programs (macdeps/framework-resources.sh output: the *.qldisplay display bundles, QuickLookUIService, ViewBridgeAuxiliary ...): a cache disk without them gives "Can't load Display Bundles" in the panel (s20) and blank previews; MACFW=dir overrides, MACFW=none skips
+MACFW=${MACFW:-$HOME/.pear/macdeps-fw}
+if [ "$MACFW" != none ] && [ -d "$MACFW/System" ] && ! mdir -i "$CACHE" ::System/Library/Frameworks/QuickLookUI.framework/PlugIns/Text.qldisplay/Contents/MacOS/Text >/dev/null 2>&1; then
+	echo "vmboot: the cache disk has no Quick Look programs, copying $MACFW into it"; mcopy -s -o -i "$CACHE" "$MACFW/System" "$MACFW/usr" ::/ 2>&1 | tail -2
+fi
 screen -dmS dyldvm bash -c "cd $HOME/pearOS/iso && GL=1 WORK=$D SSH_KEY=$HOME/fbsd-vm/id_ed25519.pub SMBIOS=wsbsd-gl RAM=16384 CPUS=8 DISPLAY_OPT=egl-headless sh $RUN $ISO $CACHE > $D/qemu.out 2>&1"
 sleep 110; for k in p e a r ret; do python3 -I "$E2E_DIR/mon.py" "$D/monitor.sock" "sendkey $k"; done; sleep 55
 . "$E2E_DIR/lib.sh"; ensure_ssh || { echo "no ssh"; exit 1; }
