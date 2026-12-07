@@ -158,7 +158,7 @@ void NCFillCard(NCKind *info, NSRect card, CGFloat radius)
  * The tint is a layer with a background colour in the window (NCHost.m, paintTint); drawn into the widget's view (NC_OVERLAY=draw) the glass under it turned bright in Dark. */
 static void TintRGBA(double *r, double *g, double *b, double *a)
 {
-	*r = gDark ? 0 : 70; *g = gDark ? 0 : 132; *b = gDark ? 25 : 255; *a = gDark ? 0.85 : 0.81;
+	*r = gDark ? 0 : 127; *g = gDark ? 0 : 185; *b = gDark ? 25 : 255; *a = gDark ? 0.85 : 0.2;
 	FILE *f = fopen("/tmp/nc-ov", "r"); if (f) { double q[4]; if (fscanf(f, "%lf %lf %lf %lf", &q[0], &q[1], &q[2], &q[3]) == 4) { *r = q[0]; *g = q[1]; *b = q[2]; *a = q[3]; } fclose(f); }       /* test aid: /tmp/nc-ov "r g b a" (0..255, alpha 0..1) replaces the fill */
 }
 CGColorRef NCGlassTintColor(void)
@@ -169,6 +169,7 @@ CGColorRef NCGlassTintColor(void)
 void NCStrokeGlassRim(NSRect card, CGFloat radius)
 {
 	if (access("/tmp/nc-norim", F_OK) == 0) return;       /* test aid */
+	if (gDark && access("/tmp/nc-rimdark", F_OK) != 0) return;       /* Dark: a stroke in the widget's view made the window server's glass turn bright (seen with the tint above the glass: interior (47, 95, 139) -> (78, 112, 148)); Light is not affected.  /tmp/nc-rimdark brings it back for a test */
 	[(gDark ? [NSColor colorWithSRGBRed: 130 / 255.0 green: 160 / 255.0 blue: 200 / 255.0 alpha: 0.58] : [NSColor colorWithSRGBRed: 170 / 255.0 green: 215 / 255.0 blue: 1 alpha: 0.4]) setStroke];
 	NSBezierPath *r = [NSBezierPath bezierPathWithRoundedRect: NSInsetRect(card, 0.5, 0.5) xRadius: radius - 0.5 yRadius: radius - 0.5]; r.lineWidth = 1; [r stroke];
 }
