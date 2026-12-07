@@ -2,6 +2,10 @@
  * Read and written here after the format as the Mac's own files show it; a file written by this code was opened by the real Finder on a Mac and its icon places were honoured (see docs/desktop/DSStore.md).
  * Every record is kept as read, so settings of programs we know nothing about survive a rewrite. */
 #import "FCDSStore.h"
+#include <unistd.h>
+#define FCDebug(...) do { if (access("/tmp/finder-debug", F_OK) == 0) NSLog(__VA_ARGS__); } while (0)
+#include <unistd.h>
+#define FCDebug(...) do { if (access("/tmp/finder-debug", F_OK) == 0) NSLog(__VA_ARGS__); } while (0)
 
 static uint32_t R32(const uint8_t *p) { return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
 static void W32(NSMutableData *d, uint32_t v) { uint8_t b[4] = { (uint8_t)(v >> 24), (uint8_t)(v >> 16), (uint8_t)(v >> 8), (uint8_t)v }; [d appendBytes: b length: 4]; }
@@ -48,8 +52,19 @@ static void W32(NSMutableData *d, uint32_t v) { uint8_t b[4] = { (uint8_t)(v >> 
 - (void)removeName:(NSString *)name sid:(NSString *)sid { NSMutableArray *r = [self _find: name sid: sid]; if (r) [_records removeObject: r]; }
 - (BOOL)iconLocationOfName:(NSString *)name x:(int *)x y:(int *)y { NSData *d = [self valueForName: name sid: @"Iloc"]; if ([d length] < 8) return NO; const uint8_t *b = (const uint8_t *)[d bytes]; *x = (int)R32(b); *y = (int)R32(b + 4); return YES; }
 - (void)setIconLocation:(NSPoint)c ofName:(NSString *)name { NSMutableData *d = [NSMutableData data]; W32(d, (uint32_t)(int)lround(c.x)); W32(d, (uint32_t)(int)lround(c.y)); const uint8_t tail[8] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0, 0 }; [d appendBytes: tail length: 8]; [self setValue: d type: @"blob" forName: name sid: @"Iloc"]; }
-- (NSMutableDictionary *)plistForName:(NSString *)name sid:(NSString *)sid { NSData *d = [self valueForName: name sid: sid]; id pl = [d length] ? [NSPropertyListSerialization propertyListWithData: d options: NSPropertyListMutableContainers format: NULL error: NULL] : nil; return [pl isKindOfClass: [NSMutableDictionary class]] ? pl : nil; }
-- (void)setPlist:(NSDictionary *)pl forName:(NSString *)name sid:(NSString *)sid { NSData *d = [NSPropertyListSerialization dataWithPropertyList: pl format: NSPropertyListBinaryFormat_v1_0 options: 0 error: NULL]; if (d) [self setValue: d type: @"blob" forName: name sid: sid]; }
+/* property lists in the records: CoreFoundation's own calls (NSPropertyListSerialization returned nil for every dictionary on pearOS, with no error, so no window bounds or view settings were ever kept) */
+NSData *FCPlistData(id pl)
+{
+	CFErrorRef err = NULL; CFDataRef d = CFPropertyListCreateData(kCFAllocatorDefault, (__bridge CFPropertyListRef)pl, kCFPropertyListBinaryFormat_v1_0, 0, &err); FCDebug(@"ds plist binary: %ld bytes", d ? (long)CFDataGetLength(d) : -1L);
+	if (!d) { d = CFPropertyListCreateData(kCFAllocatorDefault, (__bridge CFPropertyListRef)pl, kCFPropertyListXMLFormat_v1_0, 0, NULL); FCDebug(@"ds plist xml: %ld bytes", d ? (long)CFDataGetLength(d) : -1L); }
+	return CFBridgingRelease(d);
+}
+id FCPlistFromData(NSData *d)
+{
+	if (!d.length) return nil; CFPropertyListRef p = CFPropertyListCreateWithData(kCFAllocatorDefault, (__bridge CFDataRef)d, kCFPropertyListMutableContainers, NULL, NULL); return CFBridgingRelease(p);
+}
+- (NSMutableDictionary *)plistForName:(NSString *)name sid:(NSString *)sid { NSData *d = [self valueForName: name sid: sid]; id pl = FCPlistFromData(d); return [pl isKindOfClass: [NSMutableDictionary class]] ? pl : nil; }
+- (void)setPlist:(NSDictionary *)pl forName:(NSString *)name sid:(NSString *)sid { NSData *d = FCPlistData(pl); if (d.length) [self setValue: d type: @"blob" forName: name sid: sid]; }
 
 static NSData *EncodeRecord(NSArray *r)
 {
@@ -62,6 +77,7 @@ static NSData *EncodeRecord(NSArray *r)
 }
 - (BOOL)write
 {
+	FCDebug(@"ds write %@: %lu records", _path, (unsigned long)_records.count);
 	NSArray *sorted = [_records sortedArrayUsingComparator: ^NSComparisonResult(NSArray *a, NSArray *b) { NSComparisonResult c = [[a[0] lowercaseString] compare: [b[0] lowercaseString] options: NSLiteralSearch]; return c != NSOrderedSame ? c : [a[1] compare: b[1]]; }];
 	const NSUInteger PS = 4096; NSMutableArray *enc = [NSMutableArray array]; for (NSArray *r in sorted) [enc addObject: EncodeRecord(r)];
 	NSMutableArray *leaves = [NSMutableArray array], *seps = [NSMutableArray array]; NSUInteger total = 8; for (NSData *e in enc) total += [e length];

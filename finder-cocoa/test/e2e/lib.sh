@@ -70,10 +70,19 @@ PY
 # winfind SHOT: position of the active Finder window as "RX RY" (centre of its red close button), empty if none (x < 120 is skipped, and the calendar widget's rectangle 10 40 180 175: its red "today" dot (76,107 one day, 135,107 on a Saturday) is not a window button; the Photos widget card 10 220 360 175 has a red petal in its coloured icon since 2026-12-06; 2026-12-05 it made recover_ui reboot the VM in a loop)
 winfind() { b=$(IT_IGNORE="${E2E_FOREIGN_WIN:-470 262 340 250};10 40 180 175;10 220 360 175" IT bbox "$1" 255 95 87 20 120 40 1160 560); [ "$b" = none ] && return 1; set -- $b; echo $((($1 + $3) / 2)) $((($2 + $4) / 2)); }
 # window-relative offsets from the red button (measured on the pearOS ISO, 2026-12-02, window 920 x 436 with the full-height sidebar and the toolbar of FCBrowser.m):
-# the toolbar shows Back, Forward, the view popup ("as Icons / as List / as Columns / as Gallery": its menu items are 24 px apart, the first one under the popup), Group By, Share, Edit Tags, Action and the search
-# magnifier (a click on it opens the search field); the sidebar rows are 32 px apart (changed 2026-12-04: Custom 32 pt rows, back and forward navigational at the leading edge, the title after them: its OCR box starts at RX + 255)
-W_BACK=206; W_FWD=247; W_VIEWSEG=542; W_SEARCH=866; W_SIDE=57; W_SLIDER=833
+# the Liquid Glass toolbar (SDK 26, as the Mac's: measured on macOS 26.7.2, window 920 wide, red button at 206,90): the Back / Forward capsule, the title, ONE view pop-up button (the current view's glyph and up/down
+# chevrons; its menu "as Icons / as List / as Columns / as Gallery" has items 24 px apart, the current one over the popup), the Group By pop-up, the capsule of Share / Edit Tags / Action, and the search magnifier
+# (a click on it opens the search field); the sidebar rows are 32 px apart (changed 2026-12-04: Custom 32 pt rows, back and forward navigational at the leading edge, the title after them: its OCR box starts at RX + 255)
+W_BACK=201; W_FWD=235; W_VIEW=613; W_VIEW_ALT=520; W_GROUP=671; W_SHARE=739; W_TAGS=776; W_ACTION=813; W_SEARCH=867; W_SIDE=57; W_SLIDER=833
 W_Y_RECENTS=42; W_Y_APPS=138; W_Y_DESK=170; W_Y_DOCS=202; W_Y_DOWN=234; W_Y_HOME=330; W_CONT_X=174; W_CONT_Y=26
+# E2E_LAYOUT=glass (DEFAULT, the Tahoe / Liquid Glass Finder: SDK 26 link + the dyld with the extended version map) | classic (FC_SDK=14.0 Finder).  Window 920 x 520 on the Mac, radius 26, the sidebar FLOATS (8,8 200 x 504 inside the
+# window, glass, radius 26) and the content runs under it to the window's left edge; red close button at window (26,26) in both layouts (Mac capture ~/.pear/cmp3/mac-finder-light.png: window x 180..1100, red centre 206,90), so
+# RX / RY keep their meaning and the sidebar rows (Recents +42 ... alex +330) are the same as the classic ones (measured on the Mac: Recents y 132, Applications 228, Desktop 260, Documents 292, Downloads 324, alex 420 for RY 90).
+# What moves: the toolbar (Back +200 / Forward +236 on the Mac; the view mode is ONE popup there, so view_mode uses Cmd-1..4 in this layout), the search magnifier (+867) and where the content starts (RX + 188: the
+# floating sidebar's right edge is at window x 208 = RX + 182, W_CONT_X keeps OCR boxes out of it; the width reaches the window's right edge RX + 894).
+: "${E2E_LAYOUT:=glass}"
+W_CONT_W=720; W_BAND_Y=365; W_STAT_Y=396       # the bottom band (path bar + status bar) and the status bar line, relative to the traffic lights
+if [ "$E2E_LAYOUT" = glass ]; then W_BACK=200; W_FWD=236; W_SEARCH=867; W_CONT_X=188; W_CONT_W=$((894 - W_CONT_X)); W_BAND_Y=445; W_STAT_Y=480; fi
 # click on a window-relative point (needs RX RY)
 wclick() { V click $((RX + $1)) $((RY + $2)); }
 # title of the active window (OCR of the title band)
@@ -129,10 +138,18 @@ reboot_vm() { echo "reboot_vm: $*" >> "$E2E_OUT/notes.txt"; [ -n "$E2E_NO_REBOOT
 recover_ui() { local _try
 	for _try in 1 2; do
 		close_windows
-		if probe_window; then close_windows; g 'rm -f /Users/alex/Documents/e2e/.DS_Store /Users/alex/Desktop/.DS_Store'; any_window || return 0; fi
+		if probe_window; then close_windows; g 'rm -f /Users/alex/Documents/e2e/.DS_Store /Users/alex/Desktop/.DS_Store /Users/alex/.DS_Store /Users/alex/Documents/.DS_Store /Users/alex/Documents/e2e-dst/.DS_Store'; any_window || return 0; fi
 		if [ $PROBE = dead ] && [ $_try = 1 ]; then restart_finder "the Finder built no window"; else reboot_vm "the window server draws wrong or the Finder stays dead (probe: $PROBE)"; fi
 	done
 	return 1; }
+# the e2e folder alone, as the fixture makes it (a scenario that moves its files, s12, starts from it: the drop of an earlier run that left Alpha.txt in Folder1 shifted every icon and made the next run drag the wrong file)
+fixture_e2e() { gs <<'EOF4'
+D=/Users/alex/Documents/e2e; rm -rf $D; mkdir -p $D/Folder1/Sub $D/Folder2
+for f in Alpha.txt "Beta document.txt" Gamma.csv "A rather long file name that wraps.txt"; do echo x > "$D/$f"; done
+cp /tmp/fixture-photo.png $D/pic.png 2>/dev/null; echo y > $D/Folder1/inner.txt
+chown -R alex:wheel /Users/alex/Documents/e2e
+EOF4
+}
 # desktop fixture (5 known items in one column) and the folder fixtures
 fixture() { scp -q $SSHK -P "$E2E_SSHPORT" "$E2E_DIR/fixture-photo.png" root@localhost:/tmp/fixture-photo.png; gs <<'EOF2'
 cd /Users/alex/Desktop && rm -rf ./* ./.[!.]* 2>/dev/null; sleep 5; rm -rf ./.[!.]* 2>/dev/null

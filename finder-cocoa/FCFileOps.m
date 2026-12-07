@@ -13,6 +13,7 @@ NSString *FCUniqueName(NSString *dir, NSString *name, NSString *suffix)
 }
 NSString *FCNewFolderIn(NSString *dir)
 {
+	if ([dir hasPrefix: @"fc:"]) return nil;
 	NSString *n = FCUniqueName(dir, @"untitled folder", nil), *p = [dir stringByAppendingPathComponent: n];
 	return [[NSFileManager defaultManager] createDirectoryAtPath: p withIntermediateDirectories: NO attributes: nil error: NULL] ? p : nil;
 }
@@ -37,16 +38,32 @@ NSString *FCMakeAliasOf(NSString *path)
 	NSData *bm = [[NSURL fileURLWithPath: path] bookmarkDataWithOptions: NSURLBookmarkCreationSuitableForBookmarkFile includingResourceValuesForKeys: nil relativeToURL: nil error: NULL]; if (!bm) return nil;
 	return [NSURL writeBookmarkData: bm toURL: [NSURL fileURLWithPath: to] options: NSURLBookmarkCreationSuitableForBookmarkFile error: NULL] ? to : nil;
 }
+/* Move to Trash keeps where an item came from for Put Back, as the real Finder does: the Trash folder's .DS_Store has ptbL (the original folder, without the leading slash) and ptbN (the original name) for the item's name there */
 BOOL FCTrashPaths(NSArray<NSString *> *paths)
 {
-	BOOL all = YES; NSFileManager *fm = [NSFileManager defaultManager];
+	BOOL all = YES; NSFileManager *fm = [NSFileManager defaultManager]; NSString *trash = [NSHomeDirectory() stringByAppendingPathComponent: @".Trash"]; FCDSStore *ds = nil;
 	for (NSString *p in paths) {
-		NSError *e = nil; if ([fm trashItemAtURL: [NSURL fileURLWithPath: p] resultingItemURL: NULL error: &e]) continue;
-		NSString *trash = [NSHomeDirectory() stringByAppendingPathComponent: @".Trash"]; [fm createDirectoryAtPath: trash withIntermediateDirectories: YES attributes: nil error: NULL];       /* no trash service: the folder itself */
-		NSString *to = [trash stringByAppendingPathComponent: FCUniqueName(trash, p.lastPathComponent, nil)]; if (![fm moveItemAtPath: p toPath: to error: NULL]) all = NO;
+		NSURL *res = nil; NSError *e = nil; NSString *now = nil;
+		if ([fm trashItemAtURL: [NSURL fileURLWithPath: p] resultingItemURL: &res error: &e]) now = res.path;
+		else { [fm createDirectoryAtPath: trash withIntermediateDirectories: YES attributes: nil error: NULL];       /* no trash service: the folder itself */
+			NSString *to = [trash stringByAppendingPathComponent: FCUniqueName(trash, p.lastPathComponent, nil)]; if ([fm moveItemAtPath: p toPath: to error: NULL]) now = to; else all = NO; }
+		if (now.length && [now.stringByDeletingLastPathComponent isEqualToString: trash]) { if (!ds) ds = [FCDSStore storeForFolder: trash]; NSString *dir = p.stringByDeletingLastPathComponent; if ([dir hasPrefix: @"/"]) dir = [dir substringFromIndex: 1];
+			[ds setValue: dir type: @"ustr" forName: now.lastPathComponent sid: @"ptbL"]; [ds setValue: p.lastPathComponent type: @"ustr" forName: now.lastPathComponent sid: @"ptbN"]; }
 	}
-	return all;
+	[ds write]; return all;
 }
+/* Put Back: every item that is in the Trash and has its record goes back to its folder (under a new name when that one is taken); the others are left; returns where they went */
+NSArray<NSString *> *FCPutBackPaths(NSArray<NSString *> *paths)
+{
+	NSFileManager *fm = [NSFileManager defaultManager]; NSString *trash = [NSHomeDirectory() stringByAppendingPathComponent: @".Trash"]; FCDSStore *ds = [FCDSStore storeForFolder: trash]; NSMutableArray *out = [NSMutableArray array];
+	for (NSString *p in paths) {
+		if (![p.stringByDeletingLastPathComponent isEqualToString: trash]) continue; NSString *name = p.lastPathComponent, *dir = [ds valueForName: name sid: @"ptbL"], *orig = [ds valueForName: name sid: @"ptbN"]; if (![dir isKindOfClass: [NSString class]]) continue;
+		NSString *d = [@"/" stringByAppendingString: dir]; BOOL isdir = NO; if (![fm fileExistsAtPath: d isDirectory: &isdir] || !isdir) continue;
+		NSString *to = [d stringByAppendingPathComponent: FCUniqueName(d, [orig isKindOfClass: [NSString class]] && orig.length ? orig : name, nil)]; if ([fm moveItemAtPath: p toPath: to error: NULL]) { [out addObject: to]; [ds removeName: name sid: @"ptbL"]; [ds removeName: name sid: @"ptbN"]; }
+	}
+	[ds write]; return out;
+}
+BOOL FCPathInTrash(NSString *p) { return [p hasPrefix: [[NSHomeDirectory() stringByAppendingPathComponent: @".Trash"] stringByAppendingString: @"/"]]; }
 BOOL FCEmptyTrash(void)
 {
 	NSFileManager *fm = [NSFileManager defaultManager]; NSString *trash = [NSHomeDirectory() stringByAppendingPathComponent: @".Trash"]; BOOL all = YES;
@@ -89,10 +106,12 @@ NSArray<NSString *> *FCPathsOfDrag(id<NSDraggingInfo> info)
 static BOOL SameVolume(NSString *a, NSString *b) { struct stat sa, sb; return !stat(a.fileSystemRepresentation, &sa) && !stat(b.fileSystemRepresentation, &sb) && sa.st_dev == sb.st_dev; }
 NSDragOperation FCDropOperation(id<NSDraggingInfo> info, NSString *dest)
 {
+	if ([dest hasPrefix: @"fc:"]) return NSDragOperationNone;       /* Recents, tags ...: not a place to drop into */
 	NSArray *paths = FCPathsOfDrag(info); if (!paths.count || !FCPathIsFolderLike(dest)) return NSDragOperationNone;
 	for (NSString *p in paths) if ([dest isEqualToString: p] || [dest hasPrefix: [p stringByAppendingString: @"/"]]) return NSDragOperationNone;       /* not into itself */
 	/* the Finder's modifiers (macOS Help, "Move or copy items"): Option copies, Command moves (also to another volume), nothing moves on the same volume and copies to another one */
 	NSEventModifierFlags mods = [NSEvent modifierFlags];
+	if ((mods & NSEventModifierFlagOption) && (mods & NSEventModifierFlagCommand)) return (NSDragOperation)2;       /* Option-Command: an alias is made in the folder (NSDragOperationLink) */
 	if (mods & NSEventModifierFlagOption) return NSDragOperationCopy;
 	if (mods & NSEventModifierFlagCommand) return NSDragOperationMove;
 	return SameVolume(paths[0], dest) ? NSDragOperationMove : NSDragOperationCopy;
@@ -100,6 +119,7 @@ NSDragOperation FCDropOperation(id<NSDraggingInfo> info, NSString *dest)
 BOOL FCPerformDrop(id<NSDraggingInfo> info, NSString *dest)
 {
 	NSDragOperation op = FCDropOperation(info, dest); if (op == NSDragOperationNone) return NO; NSArray *paths = FCPathsOfDrag(info);
+	if (op == (NSDragOperation)2) { NSMutableArray *al = [NSMutableArray array]; for (NSString *p in paths) { NSString *a = FCMakeAliasOf(p); if (a) [al addObject: a]; } if ([dest isEqualToString: [paths[0] stringByDeletingLastPathComponent]]) return al.count > 0; return FCCopyPaths(al, dest, YES).count > 0; }
 	NSArray *done = FCCopyPaths(paths, dest, op == NSDragOperationMove); return done.count > 0;
 }
 void FCStartDrag(NSView *view, NSArray<NSString *> *paths, NSArray<NSImage *> *images, NSArray *frames, NSEvent *event, id<NSDraggingSource> source)

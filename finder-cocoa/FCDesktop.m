@@ -6,6 +6,7 @@
  * The places of the icons are the Iloc records of ~/Desktop/.DS_Store (centre of the icon, screen coordinates), as the Finder keeps them. */
 #import "FCCommon.h"
 #import "FCEntry.h"
+#import "FCViewOptions.h"
 #include <sys/event.h>
 #include <sys/stat.h>
 #include <fcntl.h>
@@ -22,14 +23,14 @@ static void FCDesktopBackgroundClickEnd(void)
 	if (post) post("com.apple.WindowManager.desktopBackgroundClickEnd");
 }
 
-static const CGFloat kIcon = 64, kPitchX = 124, kPitchY = 112, kRight = 34, kTop = 38, kDockReserve = 77, kLabelH = 17, kLabelGap = 6, kLabelWrap = 100;
+static const CGFloat kRight = 34, kTop = 38, kDockReserve = 77, kLabelH = 17, kLabelGap = 6, kLabelWrap = 100;
 static NSString *const kFinderDomain = @"com.apple.finder";
 NSNumber *FCSettingsBool(NSString *key, BOOL def) { id v = CFBridgingRelease(CFPreferencesCopyAppValue((__bridge CFStringRef)key, (__bridge CFStringRef)kFinderDomain)); return @(v ? [v boolValue] : def); }
 
 static long long FCMTime(NSString *dir) { struct stat sb; return stat(dir.fileSystemRepresentation, &sb) ? 0 : (long long)sb.st_mtimespec.tv_sec * 1000000000LL + sb.st_mtimespec.tv_nsec; }
 
 @interface FCItem : FCEntry
-{ @public NSPoint pos; BOOL placed; }
+{ @public NSPoint pos; BOOL placed, isStack, hidden, expanded; NSArray<FCItem *> *members; }       /* a stack (Use Stacks): a placeholder item that stands for its members; hidden = a member of a collapsed stack */
 @end
 @implementation FCItem @end
 
@@ -37,8 +38,12 @@ static long long FCMTime(NSString *dir) { struct stat sb; return stat(dir.fileSy
 @interface FCItemAX : NSAccessibilityElement { @public __weak FCDesktopView *view; __weak FCItem *item; } @end
 
 @interface FCDesktopView () <NSTextFieldDelegate, NSDraggingDestination>
-{ NSMutableArray<FCItem *> *items; NSPoint dragStart, lastDrag; NSRect rubber; BOOL rubbering, moving, moved, emptyClick; NSArray *axItems; dispatch_source_t watch; NSTextField *editor; FCItem *editing; BOOL startingEdit; NSString *arrange; BOOL snap; }
+{ NSMutableArray<FCItem *> *items; NSPoint dragStart, lastDrag; NSRect rubber; BOOL rubbering, moving, moved, emptyClick; NSArray *axItems; dispatch_source_t watch; NSTextField *editor; FCItem *editing; BOOL startingEdit; NSString *arrange; BOOL snap; NSString *groupKey; NSMutableArray<FCItem *> *stacks; NSMutableSet<NSString *> *openStacks; CGFloat isz, spacing, tsz; BOOL showInfo, labelRight, showPreview; }
 @end
+/* the sizes follow View Options of the desktop (icon size, grid spacing): the pitch of the grid is the real one at the defaults (124 x 112 for 64 px icons, spacing 54) */
+#define kIcon (self->isz)
+#define kPitchX (self->isz + 60 + (self->spacing - 54))
+#define kPitchY (self->isz + 48 + (self->spacing - 54))
 
 @implementation FCItemAX
 - (NSRect)accessibilityFrame { NSRect r = [(FCDesktopView *)view iconRect: item]; return [view.window convertRectToScreen: [view convertRect: r toView: nil]]; }
@@ -57,16 +62,20 @@ static long long FCMTime(NSString *dir) { struct stat sb; return stat(dir.fileSy
 - (NSPoint)cellOrigin:(NSInteger)col row:(NSInteger)row { return NSMakePoint(NSWidth(self.bounds) - kRight - kIcon - col * kPitchX, kTop + row * kPitchY); }
 - (NSPoint)snapped:(NSPoint)p { NSInteger col = (NSInteger)lround((NSWidth(self.bounds) - kRight - kIcon - p.x) / kPitchX), row = (NSInteger)lround((p.y - kTop) / kPitchY); return [self cellOrigin: MAX(0, col) row: MAX(0, MIN(row, [self rows] - 1))]; }
 
+static NSString *StackKey(NSString *title) { return title.length ? @{ @"Kind": @"kind", @"Date Last Opened": @"dateLastOpened", @"Date Added": @"dateAdded", @"Date Modified": @"dateModified", @"Date Created": @"dateCreated", @"Tags": @"label" }[title] : nil; }
 /* ---- settings: com.apple.finder DesktopViewSettings > IconViewSettings > arrangeBy ("none", "grid", "name", "kind", "dateModified", "dateCreated", "size") ---- */
 - (void)loadSettings
 {
-	NSDictionary *d = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("DesktopViewSettings"), (__bridge CFStringRef)kFinderDomain)); NSString *a = d[@"IconViewSettings"][@"arrangeBy"];
+	NSDictionary *d = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("DesktopViewSettings"), (__bridge CFStringRef)kFinderDomain)); NSDictionary *iv = d[@"IconViewSettings"]; NSString *a = iv[@"arrangeBy"];
 	arrange = a.length ? a : @"grid"; snap = [arrange isEqualToString: @"grid"];
+	isz = [iv[@"iconSize"] doubleValue] ?: 64; spacing = [iv[@"gridSpacing"] doubleValue] ?: 54; tsz = [iv[@"textSize"] doubleValue] ?: 12; showInfo = [iv[@"showItemInfo"] boolValue]; labelRight = iv[@"labelOnBottom"] ? ![iv[@"labelOnBottom"] boolValue] : NO; showPreview = iv[@"showIconPreview"] ? [iv[@"showIconPreview"] boolValue] : YES;
+	NSString *g = d[@"GroupBy"]; groupKey = StackKey(g);
 }
+static NSString *StackTitle(NSString *key) { return !key ? @"None" : @{ @"kind": @"Kind", @"dateLastOpened": @"Date Last Opened", @"dateAdded": @"Date Added", @"dateModified": @"Date Modified", @"dateCreated": @"Date Created", @"label": @"Tags" }[key] ?: @"None"; }
 - (void)saveSettings
 {
 	NSMutableDictionary *d = [CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("DesktopViewSettings"), (__bridge CFStringRef)kFinderDomain)) mutableCopy] ?: [NSMutableDictionary dictionary];
-	NSMutableDictionary *iv = [d[@"IconViewSettings"] mutableCopy] ?: [NSMutableDictionary dictionary]; iv[@"arrangeBy"] = arrange; d[@"IconViewSettings"] = iv;
+	NSMutableDictionary *iv = [d[@"IconViewSettings"] mutableCopy] ?: [NSMutableDictionary dictionary]; iv[@"arrangeBy"] = arrange; iv[@"iconSize"] = @((int)isz); iv[@"gridSpacing"] = @((int)spacing); iv[@"textSize"] = @((int)tsz); iv[@"showItemInfo"] = @(showInfo); iv[@"labelOnBottom"] = @(!labelRight); iv[@"showIconPreview"] = @(showPreview); d[@"IconViewSettings"] = iv; d[@"GroupBy"] = StackTitle(groupKey);
 	CFPreferencesSetAppValue(CFSTR("DesktopViewSettings"), (__bridge CFPropertyListRef)d, (__bridge CFStringRef)kFinderDomain); CFPreferencesAppSynchronize((__bridge CFStringRef)kFinderDomain);
 }
 
@@ -93,6 +102,9 @@ static long long FCMTime(NSString *dir) { struct stat sb; return stat(dir.fileSy
 	if ([key isEqualToString: @"kind"]) { NSComparisonResult r = [[a kindString] localizedStandardCompare: [b kindString]]; if (r) return r; }
 	else if ([key isEqualToString: @"dateModified"]) { NSComparisonResult r = [b->modified compare: a->modified]; if (r) return r; }
 	else if ([key isEqualToString: @"dateCreated"]) { NSComparisonResult r = [b->created compare: a->created]; if (r) return r; }
+	else if ([key isEqualToString: @"dateLastOpened"]) { NSComparisonResult r = [b->opened compare: a->opened]; if (r) return r; }
+	else if ([key isEqualToString: @"dateAdded"]) { NSComparisonResult r = [b->added compare: a->added]; if (r) return r; }
+	else if ([key isEqualToString: @"label"]) { NSArray *tx = nil, *ty = nil; [[NSURL fileURLWithPath: a->path] getResourceValue: &tx forKey: (__bridge NSString *)kCFURLTagNamesKey error: NULL]; [[NSURL fileURLWithPath: b->path] getResourceValue: &ty forKey: (__bridge NSString *)kCFURLTagNamesKey error: NULL]; NSComparisonResult r = [(tx.firstObject ?: @"~") localizedStandardCompare: (ty.firstObject ?: @"~")]; if (r) return r; }
 	else if ([key isEqualToString: @"size"]) { if (a->size != b->size) return a->size > b->size ? NSOrderedAscending : NSOrderedDescending; }
 	return [a->name localizedStandardCompare: b->name];
 }
@@ -100,8 +112,32 @@ static long long FCMTime(NSString *dir) { struct stat sb; return stat(dir.fileSy
 {
 	NSRect r = NSMakeRect(o.x, o.y, kIcon, kIcon); r = NSInsetRect(r, 8, 8); for (FCItem *it in items) if (it->placed && NSIntersectsRect(r, NSInsetRect([self iconRect: it], 8, 8))) return NO; return YES;
 }
+/* Use Stacks (Mac VM 26.7.2, 2026-12-07): the items are grouped by Kind / Date ... / Tags; a group of several items is one stack icon (titled with the group), a group of one stays the item itself.  A click on a stack opens it: the stack and its items fill the column
+ * and the next stack starts a new column; a second click closes it.  The stacks follow the sort order (Date Added newest first once stacks are on), the arrangement is automatic (no dragging, no Clean Up). */
+- (NSArray<FCItem *> *)displayItems { return stacks.count ? [items arrayByAddingObjectsFromArray: stacks] : items; }
+- (void)layoutStacks
+{
+	NSString *sk = FCSortKeyName(arrange); if (!sk.length || [sk isEqualToString: @"none"] || [sk isEqualToString: @"grid"]) sk = @"name";
+	NSArray *list = [items sortedArrayUsingComparator: ^NSComparisonResult(FCItem *a, FCItem *b) { return [self compare: a with: b by: sk]; }]; NSArray *gs = FCGroupEntries(list, groupKey);
+	gs = [gs sortedArrayUsingComparator: ^NSComparisonResult(NSDictionary *a, NSDictionary *b) { NSUInteger i = [list indexOfObject: [a[@"entries"] firstObject]], j = [list indexOfObject: [b[@"entries"] firstObject]]; return i < j ? NSOrderedAscending : i > j ? NSOrderedDescending : NSOrderedSame; }];
+	NSMutableDictionary *old = [NSMutableDictionary dictionary]; for (FCItem *s in stacks) old[s->name] = s; NSMutableArray *next = [NSMutableArray array]; if (!openStacks) openStacks = [NSMutableSet set];
+	NSInteger rows = [self rows]; __block NSInteger col = 0, row = 0; BOOL prevOpen = NO;
+	void (^place)(FCItem *) = ^(FCItem *it) { it->pos = [self cellOrigin: col row: row]; it->placed = YES; if (++row >= rows) { row = 0; col++; } };
+	for (NSDictionary *g in gs) {
+		NSArray<FCItem *> *m = g[@"entries"];
+		if (m.count == 1) { m[0]->hidden = NO; if (prevOpen && row != 0) { col++; row = 0; } place(m[0]); prevOpen = NO; continue; }
+		FCItem *st = old[g[@"title"]] ?: [FCItem new]; st->isStack = YES; st->name = g[@"title"]; st->members = m; st->expanded = [openStacks containsObject: st->name]; [next addObject: st]; st->selected = NO;
+		if ((st->expanded || prevOpen) && row != 0) { col++; row = 0; }
+		place(st); for (FCItem *x in m) { x->hidden = !st->expanded; if (st->expanded) place(x); } prevOpen = st->expanded;
+	}
+	stacks = next;
+}
+- (BOOL)useStacks { return groupKey != nil; }
+- (NSString *)stackBy { return groupKey; }
 - (void)arrangeNewItems
 {
+	if (groupKey) { [self layoutStacks]; return; }
+	if (stacks.count) { stacks = nil; for (FCItem *i in items) { i->hidden = NO; i->placed = NO; } }
 	BOOL sorted = ![arrange isEqualToString: @"none"] && ![arrange isEqualToString: @"grid"]; NSInteger rows = [self rows];
 	if (sorted) { for (FCItem *it in items) it->placed = NO; }
 	NSArray *order = sorted ? [items sortedArrayUsingComparator: ^NSComparisonResult(FCItem *a, FCItem *b) { return [self compare: a with: b by: arrange]; }] : items;
@@ -112,7 +148,7 @@ static long long FCMTime(NSString *dir) { struct stat sb; return stat(dir.fileSy
 - (void)rebuildAX
 {
 	NSMutableArray *ax = [NSMutableArray array];
-	for (FCItem *it in items) { FCItemAX *a = [FCItemAX accessibilityElementWithRole: NSAccessibilityImageRole frame: NSZeroRect label: it->name parent: self]; a->view = self; a->item = it; a.accessibilityTitle = it->name; [ax addObject: a]; }
+	for (FCItem *it in [self displayItems]) { if (it->hidden) continue; FCItemAX *a = [FCItemAX accessibilityElementWithRole: NSAccessibilityImageRole frame: NSZeroRect label: it->name parent: self]; a->view = self; a->item = it; a.accessibilityTitle = it->name; [ax addObject: a]; }
 	axItems = ax;
 }
 - (void)saveLocations
@@ -144,27 +180,41 @@ static long long FCMTime(NSString *dir) { struct stat sb; return stat(dir.fileSy
 /* ---- drawing ---- */
 - (NSDictionary *)labelAttributes:(BOOL)selected
 {
-	NSMutableParagraphStyle *ps = [NSMutableParagraphStyle new]; ps.alignment = NSTextAlignmentCenter; ps.lineBreakMode = NSLineBreakByWordWrapping;
+	NSMutableParagraphStyle *ps = [NSMutableParagraphStyle new]; ps.alignment = labelRight ? NSTextAlignmentLeft : NSTextAlignmentCenter; ps.lineBreakMode = NSLineBreakByWordWrapping;
 	NSShadow *sh = nil; if (!selected) { sh = [NSShadow new]; sh.shadowOffset = NSMakeSize(0, -1); sh.shadowBlurRadius = 2; sh.shadowColor = [NSColor colorWithWhite: 0 alpha: 0.7]; }
-	NSMutableDictionary *d = [@{ NSFontAttributeName: [NSFont systemFontOfSize: 12 weight: NSFontWeightMedium], NSForegroundColorAttributeName: NSColor.whiteColor, NSParagraphStyleAttributeName: ps } mutableCopy]; if (sh) d[NSShadowAttributeName] = sh; return d;
+	NSMutableDictionary *d = [@{ NSFontAttributeName: [NSFont systemFontOfSize: tsz weight: NSFontWeightMedium], NSForegroundColorAttributeName: NSColor.whiteColor, NSParagraphStyleAttributeName: ps } mutableCopy]; if (sh) d[NSShadowAttributeName] = sh; return d;
 }
 - (NSRect)labelRect:(FCItem *)it
 {
 	NSRect ir = [self iconRect: it]; NSRect tb = [it->name boundingRectWithSize: NSMakeSize(kLabelWrap, 200) options: NSStringDrawingUsesLineFragmentOrigin attributes: [self labelAttributes: it->selected]];
-	CGFloat w = ceil(NSWidth(tb)), h = ceil(NSHeight(tb)); return NSMakeRect(NSMidX(ir) - w / 2, NSMaxY(ir) + kLabelGap, w, MAX(h, 15));
+	CGFloat w = ceil(NSWidth(tb)), h = ceil(NSHeight(tb)); if (labelRight) return NSMakeRect(NSMaxX(ir) + kLabelGap, NSMidY(ir) - MAX(h, 15) / 2, w, MAX(h, 15)); return NSMakeRect(NSMidX(ir) - w / 2, NSMaxY(ir) + kLabelGap, w, MAX(h, 15));
+}
+/* a stack's icon: the first icons of its items piled up, a little turned; an open stack has a chevron badge */
+- (void)drawStack:(FCItem *)st inRect:(NSRect)ir
+{
+	NSUInteger n = MIN((NSUInteger)3, st->members.count); static const CGFloat ang[3] = { -8, 6, 0 };
+	for (NSInteger i = (NSInteger)n - 1; i >= 0; i--) {
+		FCItem *m = st->members[i]; NSImage *im = m->icon; if (!im) continue; NSGraphicsContext *gc = NSGraphicsContext.currentContext; [gc saveGraphicsState];
+		NSAffineTransform *t = [NSAffineTransform transform]; [t translateXBy: NSMidX(ir) yBy: NSMidY(ir)]; [t rotateByDegrees: ang[i]]; [t translateXBy: -NSMidX(ir) yBy: -NSMidY(ir)]; [t concat];
+		NSShadow *sh = [NSShadow new]; sh.shadowOffset = NSMakeSize(0, -1); sh.shadowBlurRadius = 2; sh.shadowColor = [NSColor colorWithWhite: 0 alpha: 0.35]; [sh set];
+		[im drawInRect: NSInsetRect(ir, 6, 6) fromRect: NSZeroRect operation: NSCompositingOperationSourceOver fraction: 1 respectFlipped: YES hints: nil]; [gc restoreGraphicsState];
+	}
+	if (st->expanded) { NSRect b = NSMakeRect(NSMaxX(ir) - 22, NSMaxY(ir) - 22, 20, 20); [[NSColor colorWithSRGBRed: 0 green: 0.48 blue: 1 alpha: 1] setFill]; [[NSBezierPath bezierPathWithOvalInRect: b] fill];
+		NSBezierPath *c = [NSBezierPath bezierPath]; [c moveToPoint: NSMakePoint(NSMinX(b) + 6, NSMidY(b) - 2)]; [c lineToPoint: NSMakePoint(NSMidX(b), NSMidY(b) + 3)]; [c lineToPoint: NSMakePoint(NSMaxX(b) - 6, NSMidY(b) - 2)]; c.lineWidth = 2; c.lineCapStyle = NSLineCapStyleRound; c.lineJoinStyle = NSLineJoinStyleRound; [NSColor.whiteColor setStroke]; [c stroke]; }
 }
 - (void)drawRect:(NSRect)dirty
 {
 	/* the window server hit-tests a transparent window by its pixels: a click on a pixel of alpha 0 goes to the window below (the wallpaper), so on a real Mac
 	 * the empty desktop never got the click (no deselect, no context menu, no rubber band).  An alpha of 1/255 is invisible and makes the whole window hit. */
 	[[NSColor colorWithWhite: 0 alpha: 1.0 / 255] setFill]; NSRectFillUsingOperation(dirty, NSCompositingOperationSourceOver);
-	for (FCItem *it in items) {
-		NSRect ir = [self iconRect: it]; NSRect lr = [self labelRect: it]; if (!NSIntersectsRect(NSInsetRect(ir, -8, -8), dirty) && !NSIntersectsRect(NSInsetRect(lr, -12, -4), dirty)) continue;
+	for (FCItem *it in [self displayItems]) {
+		if (it->hidden) continue; NSRect ir = [self iconRect: it]; NSRect lr = [self labelRect: it]; if (!NSIntersectsRect(NSInsetRect(ir, -8, -8), dirty) && !NSIntersectsRect(NSInsetRect(lr, -12, -4), dirty)) continue;
 		if (it->selected) {
 			NSBezierPath *box = [NSBezierPath bezierPathWithRoundedRect: NSInsetRect(ir, -4, -4) xRadius: 8 yRadius: 8]; [[NSColor colorWithWhite: 0 alpha: 0.28] setFill]; [box fill];
 			NSBezierPath *rim = [NSBezierPath bezierPathWithRoundedRect: NSInsetRect(ir, -3, -3) xRadius: 7 yRadius: 7]; rim.lineWidth = 2; [[NSColor colorWithWhite: 1 alpha: 0.27] setStroke]; [rim stroke];
 		}
-		if (it->icon) {
+		if (it->isStack) [self drawStack: it inRect: ir];
+		else if (it->icon && (showPreview || !it->thumb)) {
 			NSSize s = it->icon.size; NSRect dr = it->thumb ? NSMakeRect(NSMidX(ir) - s.width / 2, NSMidY(ir) - s.height / 2, s.width, s.height) : ir;
 			[it->icon drawInRect: dr fromRect: NSZeroRect operation: NSCompositingOperationSourceOver fraction: 1 respectFlipped: YES hints: nil];
 		}
@@ -172,6 +222,9 @@ static long long FCMTime(NSString *dir) { struct stat sb; return stat(dir.fileSy
 		NSDictionary *at = [self labelAttributes: it->selected];
 		if (it->selected) { NSRect pill = NSMakeRect(NSMinX(lr) - 6, NSMinY(lr) - 1, NSWidth(lr) + 12, MAX(kLabelH, NSHeight(lr) + 2)); [[NSColor colorWithSRGBRed: 0 green: 89 / 255.0 blue: 209 / 255.0 alpha: 1] setFill]; [[NSBezierPath bezierPathWithRoundedRect: pill xRadius: 5 yRadius: 5] fill]; }
 		[it->name drawWithRect: lr options: NSStringDrawingUsesLineFragmentOrigin attributes: at];
+		if (showInfo && !it->isStack && FCPathIsFolderLike(it->path)) {       /* Show item info: a folder tells how many items it holds */
+			NSUInteger n = [[[NSFileManager defaultManager] contentsOfDirectoryAtPath: it->path error: NULL] count]; NSMutableParagraphStyle *ps = [NSMutableParagraphStyle new]; ps.alignment = labelRight ? NSTextAlignmentLeft : NSTextAlignmentCenter;
+			[[NSString stringWithFormat: @"%lu item%@", (unsigned long)n, n == 1 ? @"" : @"s"] drawWithRect: NSMakeRect(NSMinX(lr) - 20, NSMaxY(lr) + 1, NSWidth(lr) + 40, 14) options: NSStringDrawingUsesLineFragmentOrigin attributes: @{ NSFontAttributeName: [NSFont systemFontOfSize: MAX(9, tsz - 2)], NSForegroundColorAttributeName: [NSColor colorWithWhite: 1 alpha: 0.75], NSParagraphStyleAttributeName: ps }]; }
 	}
 	if (rubbering) { [[NSColor colorWithWhite: 1 alpha: 0.12] setFill]; NSRectFillUsingOperation(rubber, NSCompositingOperationSourceOver); [[NSColor colorWithWhite: 1 alpha: 0.5] setStroke]; NSFrameRect(rubber); }
 }
@@ -179,7 +232,7 @@ static long long FCMTime(NSString *dir) { struct stat sb; return stat(dir.fileSy
 /* ---- the mouse ---- */
 - (FCItem *)itemAt:(NSPoint)p
 {
-	for (FCItem *it in [items reverseObjectEnumerator]) { NSRect ir = [self iconRect: it]; if (NSPointInRect(p, NSInsetRect(ir, -2, -2)) || NSPointInRect(p, NSInsetRect([self labelRect: it], -6, -2))) return it; }
+	for (FCItem *it in [[self displayItems] reverseObjectEnumerator]) { if (it->hidden) continue; NSRect ir = [self iconRect: it]; if (NSPointInRect(p, NSInsetRect(ir, -2, -2)) || NSPointInRect(p, NSInsetRect([self labelRect: it], -6, -2))) return it; }
 	return nil;
 }
 - (void)endEditing
@@ -193,7 +246,8 @@ static long long FCMTime(NSString *dir) { struct stat sb; return stat(dir.fileSy
 	if (editor) [self endEditing];
 	FCDebug(@"desktop mouseDown: clickCount %ld", (long)e.clickCount);
 	NSPoint p = [self convertPoint: e.locationInWindow fromView: nil]; FCItem *hit = [self itemAt: p]; BOOL cmd = (e.modifierFlags & NSEventModifierFlagCommand) != 0, shift = (e.modifierFlags & NSEventModifierFlagShift) != 0;
-	[self.window makeKeyWindow]; [NSApp activateIgnoringOtherApps: YES];
+	[self.window makeKeyWindow]; [NSApp activateIgnoringOtherApps: YES]; FCViewOptionsFollowDesktop();
+	if (hit && hit->isStack) { if (e.clickCount == 1) [self toggleStack: hit]; return; }
 	if (hit && e.clickCount == 2) { [[FCController shared] openPath: hit->path]; return; }
 	moved = NO; moving = NO; emptyClick = NO;
 	if (hit) { if (cmd || shift) hit->selected = !hit->selected; else if (!hit->selected) { for (FCItem *i in items) i->selected = NO; hit->selected = YES; } moving = hit->selected; lastDrag = p; }
@@ -205,12 +259,12 @@ static long long FCMTime(NSString *dir) { struct stat sb; return stat(dir.fileSy
 	NSPoint p = [self convertPoint: e.locationInWindow fromView: nil];
 	if (moving) {
 		CGFloat dx = p.x - lastDrag.x, dy = p.y - lastDrag.y; if (!moved && fabs(dx) < 3 && fabs(dy) < 3) return; moved = YES; lastDrag = p;
-		if (![arrange isEqualToString: @"none"] && ![arrange isEqualToString: @"grid"]) return;
+		if (groupKey || (![arrange isEqualToString: @"none"] && ![arrange isEqualToString: @"grid"])) return;
 		for (FCItem *i in items) if (i->selected) i->pos = NSMakePoint(i->pos.x + dx, i->pos.y + dy); [self setNeedsDisplay: YES]; return;
 	}
 	if (!rubbering) return; if (fabs(p.x - dragStart.x) > 3 || fabs(p.y - dragStart.y) > 3) emptyClick = NO;
 	rubber = NSMakeRect(MIN(p.x, dragStart.x), MIN(p.y, dragStart.y), fabs(p.x - dragStart.x), fabs(p.y - dragStart.y));
-	for (FCItem *i in items) i->selected = NSIntersectsRect(rubber, NSInsetRect([self iconRect: i], -4, -4)); [self setNeedsDisplay: YES];
+	for (FCItem *i in items) i->selected = !i->hidden && NSIntersectsRect(rubber, NSInsetRect([self iconRect: i], -4, -4)); [self setNeedsDisplay: YES];
 }
 - (void)mouseUp:(NSEvent *)e
 {
@@ -245,18 +299,45 @@ static long long FCMTime(NSString *dir) { struct stat sb; return stat(dir.fileSy
 	FCItem *cur = nil; for (FCItem *i in items) if (i->selected) cur = i; if (!cur) { for (FCItem *i in items) i->selected = NO; items[0]->selected = YES; [self setNeedsDisplay: YES]; [[FCController shared] contextChanged]; return YES; }
 	FCItem *best = nil; CGFloat bestScore = 1e30;
 	for (FCItem *i in items) {
-		if (i == cur) continue; CGFloat dx = i->pos.x - cur->pos.x, dy = i->pos.y - cur->pos.y, along = key == 0xF700 ? -dy : key == 0xF701 ? dy : key == 0xF702 ? -dx : dx, across = (key == 0xF700 || key == 0xF701) ? fabs(dx) : fabs(dy);
+		if (i == cur || i->hidden) continue; CGFloat dx = i->pos.x - cur->pos.x, dy = i->pos.y - cur->pos.y, along = key == 0xF700 ? -dy : key == 0xF701 ? dy : key == 0xF702 ? -dx : dx, across = (key == 0xF700 || key == 0xF701) ? fabs(dx) : fabs(dy);
 		if (along < 8) continue; CGFloat score = along + 4 * across; if (score < bestScore) { bestScore = score; best = i; }
 	}
 	if (!best) return YES; if (!extend) for (FCItem *i in items) i->selected = NO; best->selected = YES; [self setNeedsDisplay: YES]; [[FCController shared] contextChanged]; return YES;
 }
 
+/* ---- Use Stacks, and the desktop's View Options (the panel edits through these) ---- */
+- (void)toggleStack:(FCItem *)st
+{
+	if (!openStacks) openStacks = [NSMutableSet set]; if (st->expanded) [openStacks removeObject: st->name]; else [openStacks addObject: st->name];
+	for (FCItem *i in items) i->selected = NO; [self layoutStacks]; [self rebuildAX]; [self setNeedsDisplay: YES]; [[FCController shared] contextChanged];
+}
+- (void)setStackBy:(NSString *)key
+{
+	key = [key isEqualToString: @"none"] ? nil : key; if ([key isEqualToString: groupKey] || (!key && !groupKey)) return;
+	if (!arrange) [self loadSettings];
+	if (key && !groupKey && ([arrange isEqualToString: @"none"] || [arrange isEqualToString: @"grid"])) { arrange = @"dateAdded"; snap = NO; }       /* the real Finder sorts by Date Added once the stacks are on, and back to None when they go */
+	if (!key && groupKey && [arrange isEqualToString: @"dateAdded"]) arrange = @"none";
+	groupKey = key; [self saveSettings]; if (!key) { items = nil; openStacks = nil; [self reload]; } else { [self arrangeNewItems]; [self rebuildAX]; [self setNeedsDisplay: YES]; }
+}
+- (NSMutableDictionary *)viewSettings
+{
+	if (!arrange) [self loadSettings]; return [@{ @"stackBy": groupKey ?: @"none", @"arrangeBy": arrange ?: @"none", @"iconSize": @((int)isz), @"gridSpacing": @((int)spacing), @"textSize": @((int)tsz), @"labelOnBottom": @(!labelRight), @"showItemInfo": @(showInfo), @"showIconPreview": @(showPreview) } mutableCopy];
+}
+- (void)setViewSetting:(id)v forKey:(NSString *)k
+{
+	if ([k isEqualToString: @"stackBy"]) { [self setStackBy: v]; return; }
+	if ([k isEqualToString: @"arrangeBy"]) { [self sortBy: v]; return; }
+	if ([k isEqualToString: @"iconSize"]) { isz = [v doubleValue]; for (FCItem *i in items) i->asked = NO; } else if ([k isEqualToString: @"gridSpacing"]) spacing = [v doubleValue]; else if ([k isEqualToString: @"textSize"]) tsz = [v doubleValue];
+	else if ([k isEqualToString: @"labelOnBottom"]) labelRight = ![v boolValue]; else if ([k isEqualToString: @"showItemInfo"]) showInfo = [v boolValue]; else if ([k isEqualToString: @"showIconPreview"]) showPreview = [v boolValue];
+	[self saveSettings]; if ([k isEqualToString: @"iconSize"]) { [self reload]; } for (FCItem *i in items) i->placed = i->placed && ![k isEqualToString: @"gridSpacing"] && ![k isEqualToString: @"iconSize"]; [self arrangeNewItems]; [self rebuildAX]; [self setNeedsDisplay: YES];
+}
 /* ---- sorting and arranging (View > Sort By, Clean Up) ---- */
-- (void)sortBy:(NSString *)key { arrange = key; snap = [key isEqualToString: @"grid"]; for (FCItem *i in items) i->placed = NO; if ([key isEqualToString: @"none"] || snap) { for (FCItem *i in items) i->placed = NO; } [self saveSettings]; [self reloadKeepingNothing]; }
+- (void)sortBy:(NSString *)key { if (!arrange) [self loadSettings]; arrange = key; snap = [key isEqualToString: @"grid"]; for (FCItem *i in items) i->placed = NO; if ([key isEqualToString: @"none"] || snap) { for (FCItem *i in items) i->placed = NO; } [self saveSettings]; [self reloadKeepingNothing]; }
 - (void)reloadKeepingNothing { [self arrangeNewItems]; [self saveLocations]; [self setNeedsDisplay: YES]; }
 - (void)setSnapToGrid:(BOOL)on { snap = on; arrange = on ? @"grid" : @"none"; [self saveSettings]; if (on) [self cleanUp]; }
 - (void)cleanUp
 {
+	if (groupKey) return;
 	NSArray *order = [items sortedArrayUsingComparator: ^NSComparisonResult(FCItem *a, FCItem *b) { return a->pos.x != b->pos.x ? (a->pos.x > b->pos.x ? NSOrderedAscending : NSOrderedDescending) : (a->pos.y < b->pos.y ? NSOrderedAscending : NSOrderedDescending); }];
 	for (FCItem *i in items) i->placed = NO; (void)order; NSArray *byPos = order; items = [byPos mutableCopy]; [self arrangeNewItems]; [self saveLocations]; [self setNeedsDisplay: YES];
 }
@@ -271,7 +352,7 @@ static long long FCMTime(NSString *dir) { struct stat sb; return stat(dir.fileSy
 - (NSRect)quickLookScreenFrameForPath:(NSString *)p { FCItem *i = [self itemForPath: p]; if (!i || !self.window) return NSZeroRect; return [self.window convertRectToScreen: [self convertRect: [self iconRect: i] toView: nil]]; }
 - (NSImage *)quickLookImageForPath:(NSString *)p { return [self itemForPath: p]->icon; }
 - (NSWindow *)quickLookWindow { return self.window; }
-- (void)selectAllItems { for (FCItem *i in items) i->selected = YES; [self setNeedsDisplay: YES]; [[FCController shared] contextChanged]; }
+- (void)selectAllItems { for (FCItem *i in items) i->selected = !i->hidden; [self setNeedsDisplay: YES]; [[FCController shared] contextChanged]; }
 - (void)deselectAllItems { for (FCItem *i in items) i->selected = NO; [self setNeedsDisplay: YES]; [[FCController shared] contextChanged]; }
 - (void)beginRename
 {

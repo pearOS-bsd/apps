@@ -2,10 +2,13 @@
 #ifdef FC_OPEN_HEADERS
 #import "compat/FCAppKit.h"
 #import "compat/FCChrome.h"
+#import "compat/FCParity.h"
 #else
 #import <Cocoa/Cocoa.h>
 #endif
 #import "FCDSStore.h"
+/* the text field delegate calls that the panels use (the compat headers of the FreeBSD build declare no such protocol) */
+@protocol FCParityTextDelegate <NSObject> @optional - (BOOL)control:(NSControl *)c textView:(NSTextView *)tv doCommandBySelector:(SEL)sel; - (void)controlTextDidChange:(NSNotification *)n; @end
 #import <objc/runtime.h>
 #include <unistd.h>
 /* a log line only while /tmp/finder-debug exists (a test aid, see the README) */
@@ -39,6 +42,9 @@ void FCHeapWatchStopSoon(int seconds);
 - (void)openPath:(NSString *)path;                        /* a file: its application; a folder: a window; an application: launched */
 - (void)contextChanged;
 - (void)fillOpenWith:(NSMenuItem *)ow sel:(NSArray *)sel;   /* the applications of the Open With submenu */
+- (void)goToPath:(NSString *)path selecting:(NSString *)item;      /* Go to Folder, Recent Folders: the front window (or a new one) shows the folder */
+- (void)openFolderInNewTab:(NSString *)path;
+- (void)openFolderCommandDouble:(NSString *)path;
 @end
 
 /* file operations */
@@ -48,6 +54,8 @@ NSArray<NSString *> *FCDuplicatePaths(NSArray<NSString *> *paths);
 NSString *FCMakeAliasOf(NSString *path);
 BOOL FCTrashPaths(NSArray<NSString *> *paths);
 BOOL FCEmptyTrash(void);
+NSArray<NSString *> *FCPutBackPaths(NSArray<NSString *> *paths);      /* Put Back: the items of the Trash go to where they came from (ptbL / ptbN in the Trash's .DS_Store) */
+BOOL FCPathInTrash(NSString *path);
 void FCConfirmPanel(NSString *message, NSString *info, NSString *okTitle, void (^action)(void));       /* a confirmation in a window of its own, for where NSAlert's runModal gives no answer */
 NSString *FCRenamePath(NSString *path, NSString *newName);
 NSArray<NSString *> *FCCopyPaths(NSArray<NSString *> *paths, NSString *dest, BOOL move);
@@ -75,6 +83,11 @@ void FCFillContextMenu(NSMenu *menu, NSString *clickedPath);      /* a view's co
 - (void)sortBy:(NSString *)key;
 - (void)setSnapToGrid:(BOOL)on;
 - (void)cleanUp;
+- (BOOL)useStacks;
+- (NSString *)stackBy;                                    /* nil = no stacks, else kind, dateLastOpened, dateAdded, dateModified, dateCreated, label */
+- (void)setStackBy:(NSString *)key;
+- (NSMutableDictionary *)viewSettings;                    /* View Options of the desktop (the panel's keys) */
+- (void)setViewSetting:(id)v forKey:(NSString *)k;
 @property (readonly) BOOL snapToGrid;
 @property (readonly, copy) NSString *arrangeBy;
 @end
@@ -86,3 +99,15 @@ NSArray<NSString *> *FCPathsOfDrag(id<NSDraggingInfo> info);
 NSDragOperation FCDropOperation(id<NSDraggingInfo> info, NSString *destFolder);
 BOOL FCPerformDrop(id<NSDraggingInfo> info, NSString *destFolder);
 void FCStartDrag(NSView *view, NSArray<NSString *> *paths, NSArray<NSImage *> *images, NSArray *frames, NSEvent *event, id<NSDraggingSource> source);
+
+/* Go to Folder, Connect to Server, Recent Folders (FCGoTo.m) */
+void FCShowGoToFolder(void);
+void FCShowConnectToServer(void);
+NSArray<NSString *> *FCFavoriteServers(void);                 /* Connect to Server: ~/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.FavoriteServers.sfl4 */
+NSArray<NSString *> *FCRecentServers(void);
+void FCAddFavoriteServer(NSString *url);
+void FCRemoveFavoriteServer(NSString *url);
+void FCRememberRecentFolder(NSString *path);
+void FCFillRecentFoldersMenu(NSMenu *m, id target, SEL action);
+void FCShowTags(NSArray<NSString *> *paths);                  /* Tags… panel (FCTags.m) */
+void FCShowRenamePanel(NSString *path, void (^done)(NSString *newPath));      /* FCRename.m: the column and gallery views rename through a small panel */

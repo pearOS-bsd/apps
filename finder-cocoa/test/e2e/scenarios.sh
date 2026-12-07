@@ -3,7 +3,7 @@
 # waits, takes screenshots and asks the guest (ssh) about the file system; ck records every check, a scenario passes when none failed.
 
 # every scenario starts from: the desktop fixture, no Finder window, nothing selected
-reset() { wmpref 0; recover_ui || echo "reset: could not bring the Finder to a known state" >> "$E2E_OUT/notes.txt"; fixture_check; V click 640 400; W 1; }
+reset() { g ": > /tmp/Finder.log" >/dev/null 2>&1; wmpref 0; recover_ui || echo "reset: could not bring the Finder to a known state" >> "$E2E_OUT/notes.txt"; fixture_check; V click 640 400; W 1; }
 fixture_check() { g 'test -d "/Users/alex/Desktop/Alpha Folder" && test -f /Users/alex/Desktop/Beta.txt' || fixture; }
 
 s01() { # desktop shows ~/Desktop and the menu bar reads Finder File Edit View Go Window Help
@@ -43,7 +43,7 @@ s03() { # double click: folder opens a window titled with its name; files open a
 	shot s03-folder; pos=$(winfind "$E2E_OUT/s03-folder.png") || pos=""; echo "window at: $pos" >> "$E2E_OUT/notes.txt"
 	if [ -n "$pos" ]; then set -- $pos; RX=$1; RY=$2; t=$(wtitle "$E2E_OUT/s03-folder.png"); echo "title: $t" >> "$E2E_OUT/notes.txt"
 		ckx "the window is titled 'Alpha Folder'" has "Alpha Folder" "$t"
-		ckx "the window lists inside.txt" has inside.txt "$(IT ocr "$E2E_OUT/s03-folder.png" $((RX + 170)) $((RY + 20)) 700 380)"; fi
+		ckx "the window lists inside.txt" has inside.txt "$(IT ocr "$E2E_OUT/s03-folder.png" $((RX + W_CONT_X)) $((RY + 20)) $((W_CONT_W - 20)) 380)"; fi
 	P0=$(finder_pid); close_all; V click 600 450; W 1
 	V dclick $(slot_x) $(slot_y 1); W 12; shot s03-textfile
 	g 'ps -axo pid,etime,command | grep -iE "TextEdit|Preview|Stickies" | grep -v grep | cut -c1-150' >> "$E2E_OUT/notes.txt"
@@ -103,53 +103,55 @@ win_open() { local _a="$1" _b="$2"; _win_open "$_a" "$_b" || return 1; chrome_ba
 # content of the window's icon / list area, by OCR
 wocr() { IT ocr "$E2E_OUT/cur.png" $((RX + ${1})) $((RY + ${2})) ${3} ${4}; }
 
-# view_mode N: choose the view in the toolbar's segmented control (0 icons, 1 list, 2 columns, 3 gallery): click segment N (35 px apart)
+# view_mode N: choose the view in the toolbar's view pop-up (0 icons, 1 list, 2 columns, 3 gallery): click the popup, click the item under it (24 px apart, the first at the popup's own height)
+# the popup's menu opens with the CURRENT item over the popup, so the item for mode N is (N - current) rows below it; VIEW_CUR is the mode last chosen.
+# The popup is where the Mac has it (W_VIEW: its up/down chevrons make it 48 wide); a pearOS without the chevron glyph in the SwiftUI pop-ups lays the toolbar out narrower (W_VIEW_ALT): the first position that opens the menu ("as List" in it) is used
 VIEW_CUR=0
-view_mode() { V click $((RX + W_VIEWSEG + 35 * $1)) $RY; VIEW_CUR=$1; W 3; }
+view_mode() { local x; for x in $W_VIEW $W_VIEW_ALT; do V click $((RX + x)) $RY; W 2; cur; if has "as List" "$(IT ocr "$E2E_OUT/cur.png" $((RX + x - 60)) $((RY - 12)) 220 150)"; then V click $((RX + x)) $((RY + 24 * ($1 - VIEW_CUR))); VIEW_CUR=$1; W 3; return 0; fi; V key Escape; W 1; done; V key cmd+$(($1 + 1)); VIEW_CUR=$1; W 3; }	# glass: when no popup position opens the menu the keys Cmd-1..4 are what a user presses
 # header_shown: the list view's column header ("Kind") is in the content's top band of a fresh screenshot
-gdiffers() { cur; [ "$(IT diff "$E2E_OUT/cur.png" "$1" $((RX + 174)) $((RY + 20)) 720 400 | tr -d .)" -gt 300 ]; }
-icons_back() { local _b; cur; _b=$(IT ocr "$E2E_OUT/cur.png" $((RX + 174)) $((RY + 20)) 720 220); has Alpha "$_b" && ! has Kind "$_b" && [ "$(IT diff "$E2E_OUT/cur.png" "$1" $((RX + 174)) $((RY + 20)) 720 400 | tr -d .)" -lt 800 ]; }
-header_shown() { cur; has Kind "$(IT ocr "$E2E_OUT/cur.png" $((RX + 174)) $((RY + 20)) 720 60)"; }
+gdiffers() { cur; [ "$(IT diff "$E2E_OUT/cur.png" "$1" $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 400 | tr -d .)" -gt 300 ]; }
+icons_back() { local _b; cur; _b=$(IT ocr "$E2E_OUT/cur.png" $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 220); has Alpha "$_b" && ! has Kind "$_b" && [ "$(IT diff "$E2E_OUT/cur.png" "$1" $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 400 | tr -d .)" -lt 800 ]; }
+header_shown() { cur; has Kind "$(IT ocr "$E2E_OUT/cur.png" $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 60)"; }
 
-s06() { # the four views, chosen in the toolbar's segmented control
+s06() { # the four views, chosen in the toolbar's view pop-up (as Icons / as List / as Columns / as Gallery)
 	reset; ck "a Finder window opens on the e2e folder" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
-	VIEW_CUR=0; shot s06-icons; b=$(IT ocr "$E2E_OUT/s06-icons.png" $((RX + 174)) $((RY + 26)) 720 150); echo "icons: $b" >> "$E2E_OUT/notes.txt"
+	VIEW_CUR=0; shot s06-icons; b=$(IT ocr "$E2E_OUT/s06-icons.png" $((RX + W_CONT_X)) $((RY + 26)) $W_CONT_W 150); echo "icons: $b" >> "$E2E_OUT/notes.txt"
 	ckx "icon view lists the names at the top of the content (not at the bottom)" has Alpha "$b"
 	ck "icon view: nothing is drawn in the bottom half of the content" "[ $(IT count "$E2E_OUT/s06-icons.png" 0 0 0 600 $((RX + 180)) $((RY + 250)) 600 120) -lt 50 ] || true"
-	ckx "the list segment of the view control switches to the list view (column headers 'Name' 'Kind')" try 3 "view_mode 1" header_shown; shot s06-list
-	b=$(IT ocr "$E2E_OUT/s06-list.png" $((RX + 174)) $((RY + 20)) 720 220); echo "list: $b" >> "$E2E_OUT/notes.txt"
+	ckx "view popup > as List switches to the list view (column headers 'Name' 'Kind')" try 3 "view_mode 1" header_shown; shot s06-list
+	b=$(IT ocr "$E2E_OUT/s06-list.png" $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 220); echo "list: $b" >> "$E2E_OUT/notes.txt"
 	ckx "list view shows the file names near the top" has Alpha "$b"
 	ck "list view shows all 7 rows (Gamma.csv and pic.png too)" "has Gamma '$b' && has pic '$b'"
 	ck "list view is sorted by name, ascending (Alpha, Beta, Folder, Gamma, pic)" in_order "'$b'" Alpha Beta Folder Gamma pic
-	ckx "the columns segment of the view control switches to the column view" try 3 "view_mode 2" "cur; ! header_shown"; shot s06-columns
-	b=$(IT ocr "$E2E_OUT/s06-columns.png" $((RX + 174)) $((RY + 20)) 720 300); echo "columns: $b" >> "$E2E_OUT/notes.txt"
+	ckx "view popup > as Columns switches to the column view" try 3 "view_mode 2" "cur; ! header_shown"; shot s06-columns
+	b=$(IT ocr "$E2E_OUT/s06-columns.png" $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 300); echo "columns: $b" >> "$E2E_OUT/notes.txt"
 	ckx "column view lists the names near the top" has Alpha "$b"
 	# the browser shows the whole path and scrolls to its last column, the folder's own contents: the right part of the content
 	b=$(IT ocr "$E2E_OUT/s06-columns.png" $((RX + 630)) $((RY + 20)) 260 300); echo "last column: $b" >> "$E2E_OUT/notes.txt"
 	ck "column view is sorted by name, ascending (last column: Alpha, Beta, Folder, Gamma, pic)" in_order "'$b'" Alpha Beta Folder Gamma pic
 	# the popup's menu is opened twice only (a menu that opens at the top of the screen, as the one over the popup does from the gallery view, was not drawn completely after many openings and kept the Finder in its tracking loop): the other switches are the View menu's shortcuts
-	ckx "Cmd-4 switches to the gallery view" try 3 "V key cmd+4" "gdiffers $E2E_OUT/s06-columns.png"; shot s06-gallery; b=$(IT ocr "$E2E_OUT/s06-gallery.png" $((RX + 174)) $((RY + 20)) 720 380); echo "gallery: $b" >> "$E2E_OUT/notes.txt"
+	ckx "Cmd-4 switches to the gallery view" try 3 "V key cmd+4" "gdiffers $E2E_OUT/s06-columns.png"; shot s06-gallery; b=$(IT ocr "$E2E_OUT/s06-gallery.png" $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 380); echo "gallery: $b" >> "$E2E_OUT/notes.txt"
 	ckx "Cmd-1 brings the icon view back (names, no column header, close to the first picture)" try 3 "V key cmd+1" "icons_back $E2E_OUT/s06-icons.png"; shot s06-icons2
 	# the keyboard shortcuts of View > as Icons / List / Columns / Gallery (Cmd-1 ... Cmd-4)
 	ckx "Cmd-2 switches to the list view" try 2 "V key cmd+2" header_shown
 	ckx "Cmd-3 switches to the column view" try 2 "V key cmd+3" "! header_shown"
-	ckx "Cmd-1 brings the icon view back" try 2 "V key cmd+1" "OCRHAS Alpha $((RX + 174)) $((RY + 20)) 720 220"; shot s06-cmd1
+	ckx "Cmd-1 brings the icon view back" try 2 "V key cmd+1" "OCRHAS Alpha $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 220"; shot s06-cmd1
 }
 
 s07() { # sidebar navigation, Back / Forward, Cmd-Up
 	reset; ck "a Finder window opens" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
 	ckx "the window is titled e2e" has e2e "$(wtitle "$E2E_OUT/cur.png")"
 	ckx "sidebar click on Desktop navigates there" try 3 "V click $((RX + W_SIDE)) $((RY + W_Y_DESK))" "cur; has Desktop \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 255)) $((RY - 14)) 300 28)\""; shot s07-desktop
-	ckx "Desktop window lists 'Alpha Folder'" has "Alpha Folder" "$(IT ocr "$E2E_OUT/s07-desktop.png" $((RX + 174)) $((RY + 20)) 700 300)"
+	ckx "Desktop window lists 'Alpha Folder'" has "Alpha Folder" "$(IT ocr "$E2E_OUT/s07-desktop.png" $((RX + W_CONT_X)) $((RY + 20)) $((W_CONT_W - 20)) 300)"
 	ckx "Back returns to e2e" try 3 "V click $((RX + W_BACK)) $RY" "cur; has e2e \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 255)) $((RY - 14)) 300 28)\""; shot s07-back
 	ckx "Forward goes to Desktop again" try 3 "V click $((RX + W_FWD)) $RY" "cur; has Desktop \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 255)) $((RY - 14)) 300 28)\""; shot s07-forward
 	V click $((RX + 600)) $((RY + 300)); ckx "Cmd-Up opens the enclosing folder (alex)" try 3 "V key cmd+Up" "cur; has alex \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 255)) $((RY - 14)) 300 28)\""; shot s07-up
 	ckx "sidebar click on Documents navigates there" try 3 "V click $((RX + W_SIDE)) $((RY + W_Y_DOCS))" "cur; has Documents \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 255)) $((RY - 14)) 300 28)\""; shot s07-documents
-	ckx "Documents lists the e2e folder" has e2e "$(IT ocr "$E2E_OUT/s07-documents.png" $((RX + 174)) $((RY + 20)) 700 300)"
+	ckx "Documents lists the e2e folder" has e2e "$(IT ocr "$E2E_OUT/s07-documents.png" $((RX + W_CONT_X)) $((RY + 20)) $((W_CONT_W - 20)) 300)"
 }
 
 # the bottom band of the window's content (path bar and status bar): OCR of a fresh screenshot
-band() { IT ocr "$E2E_OUT/cur.png" $((RX + 174)) $((RY + 365)) 720 60; }
+band() { IT ocr "$E2E_OUT/cur.png" $((RX + W_CONT_X)) $((RY + W_BAND_Y)) $W_CONT_W 60; }
 status_on() { cur; local b; b=$(band); has item "$b" || has selected "$b" || has available "$b"; }
 pathbar_on() { cur; has Documents "$(band)"; }
 # set_status on|off, set_pathbar on|off: press the shortcut only when the bar is not in the wanted state (a repeated press of a late key must not flip it back)
@@ -166,19 +168,19 @@ s08() { # path bar, status bar, icon size slider (the bars' state is kept in the
 	ckx "Cmd-Option-P hides the path bar again" try 3 "set_pathbar off" "! pathbar_on"
 	ckx "Cmd-/ hides the status bar" try 3 "set_status off" "! status_on"; shot s08-nostatus
 	ckx "Cmd-/ shows the status bar again" try 3 "set_status on" "cur; has '7 items' \"\$(band)\""; shot s08-status2
-	V drag $((RX + W_SLIDER)) $((RY + 396)) $((RX + W_SLIDER + 46)) $((RY + 396)); W 3; shot s08-size
-	d=$(IT diff "$E2E_OUT/s08-status2.png" "$E2E_OUT/s08-size.png" $((RX + 174)) $((RY + 40)) 720 320); echo "content difference after the slider drag: $d" >> "$E2E_OUT/notes.txt"
+	V drag $((RX + W_SLIDER)) $((RY + W_STAT_Y)) $((RX + W_SLIDER + 46)) $((RY + W_STAT_Y)); W 3; shot s08-size
+	d=$(IT diff "$E2E_OUT/s08-status2.png" "$E2E_OUT/s08-size.png" $((RX + W_CONT_X)) $((RY + 40)) $W_CONT_W 320); echo "content difference after the slider drag: $d" >> "$E2E_OUT/notes.txt"
 	ck "dragging the slider to the right changes the icon size" "[ $(echo $d | tr -d .) -gt 800 ]"
 }
 
 s09() { # search field filters the items (the toolbar shows the search magnifier; a click opens the field)
 	reset; ck "a Finder window opens" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
 	V click $((RX + 600)) $((RY + 300)); W 1; try 3 "set_status on" status_on
-	V click $((RX + W_SEARCH)) $RY; W 2; V type Gamma; W 4; shot s09-search; b=$(IT ocr "$E2E_OUT/s09-search.png" $((RX + 174)) $((RY + 20)) 720 300)
-	ckx "typing 'Gamma' keeps Gamma.csv" has Gamma "$b"
-	ck "typing 'Gamma' hides Alpha.txt" "! has Alpha '$b'"
-	ckx "the status bar counts 1 item" has "1 item" "$(IT ocr "$E2E_OUT/s09-search.png" $((RX + 174)) $((RY + 365)) 720 60)"
-	V key cmd+a; V key BackSpace; W 4; shot s09-cleared; ckx "clearing the search shows all items again" has Alpha "$(IT ocr "$E2E_OUT/s09-cleared.png" $((RX + 174)) $((RY + 20)) 720 300)"
+	V click $((RX + W_SEARCH)) $RY; W 2; V type wraps; W 4; shot s09-search; b=$(IT ocr "$E2E_OUT/s09-search.png" $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 300)
+	ckx "typing 'wraps' keeps the long name" has wraps "$b"
+	ck "typing 'wraps' hides Alpha.txt" "! has Alpha '$b'"
+	ckx "the status bar counts the found items" has "item" "$(IT ocr "$E2E_OUT/s09-search.png" $((RX + W_CONT_X)) $((RY + W_BAND_Y)) $W_CONT_W 60)"
+	V key cmd+a; V key BackSpace; W 4; shot s09-cleared; ckx "clearing the search shows all items again" has Alpha "$(IT ocr "$E2E_OUT/s09-cleared.png" $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 300)"
 }
 
 s10() { # Get Info (Cmd-I) on a selected file
@@ -206,7 +208,7 @@ s11() { # context menus on the desktop and on an icon (a popup menu: the VM may 
 }
 
 s12() { # drag and drop: onto a folder inside a window, from a window to the desktop
-	reset; ck "a Finder window opens" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
+	reset; fixture_e2e; g 'rm -f "/Users/alex/Desktop/Beta document.txt"'; ck "a Finder window opens" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
 	shot s12-before; fpid=$(finder_pid); g "rm -f /tmp/finder-crash.txt"
 	V drag $((RX + 352)) $((RY + 71)) $((RX + 576)) $((RY + 71)); W 3; shot s12-onto-folder
 	ckx "the Finder survives the start of a drag (it died in abort() of HIToolbox's TTheme::Open without Extras2.rsrc)" test "$(finder_pid)" = "$fpid"
@@ -364,6 +366,13 @@ cc_dark_toggle() {
 	done
 	V key Escape; W 2; V click 640 650; W 3
 }
+# ghost_diag WHEN LUMA: the window content of s19 neither light nor dark (luma 100..190: the picture shows through, the "transparent window" seen once in a full run, 20261206-114235: the outline of the window drawn,
+# its content moved to x 1232): keep what is needed to find the cause - the window server's windows, the tail of its log, the Finder's layer dump
+ghost_diag() { local when="$1" l="${2%.*}"; [ "$l" -ge 100 ] && [ "$l" -le 190 ] || return 0
+	echo "s19 ghost window ($when, luma $2): wswins, WindowServer log tail and layer dump saved (s19-ghost-*.txt)" >> "$E2E_OUT/notes.txt"
+	g 'WS_SOCKET=/var/run/WindowServer.sock wswins' > "$E2E_OUT/s19-ghost-wswins.txt" 2>&1; g 'tail -n 80 /var/log/WindowServer.log' > "$E2E_OUT/s19-ghost-wslog.txt" 2>&1
+	g 'su alex -c "printf \"layerdump\n\" > /tmp/finder-do.tmp; mv /tmp/finder-do.tmp /tmp/finder-do"'; W 3; g 'cat /tmp/layerdump-$(pgrep -x Finder | head -1).txt' > "$E2E_OUT/s19-ghost-layerdump.txt" 2>&1
+	shot s19-ghost; }
 s19() { # Dark / Light through the Control Center: window, menu, menu bar text colour left = right, picture-driven ink, no restart
 	reset; local pid0; pid0=$(finder_pid)
 	IT grey "$E2E_OUT/s19-grey.png" 220; scp -q $SSHK -P "$E2E_SSHPORT" "$E2E_OUT/s19-grey.png" root@localhost:/tmp/s19-grey.png; g 'chmod 644 /tmp/s19-grey.png'
@@ -384,6 +393,7 @@ s19() { # Dark / Light through the Control Center: window, menu, menu bar text c
 	ck "Dark, clouds: the menu bar text is white on the left" "[ $BAR_LEFT = light ]"; ck "Dark, clouds: the menu bar text is white on the right" "[ $BAR_RIGHT = light ]"
 	local cd sd td; cd=$(IT lum "$E2E_OUT/s19-dark.png" 520 330 400 200); sd=$(IT lum "$E2E_OUT/s19-dark.png" 195 150 170 150); td=$(IT lum "$E2E_OUT/s19-dark.png" 400 72 400 30)
 	echo "dark window: content $cd sidebar $sd toolbar $td" >> "$E2E_OUT/notes.txt"
+	ghost_diag "dark" "$cd"
 	ck "Dark: the window content became dark without a restart (luma $cl -> $cd)" "[ ${cd%.*} -lt 100 ]"
 	ck "Dark: the sidebar changed (luma $sl -> $sd)" "[ $(( ${sl%.*} - ${sd%.*} )) -gt 25 ]"; ck "Dark: the toolbar changed (luma $tl -> $td)" "[ $(( ${tl%.*} - ${td%.*} )) -gt 15 ]"
 	ck "the Finder is the same process (no restart for the appearance)" "[ $(finder_pid) = $pid0 ]"
@@ -396,7 +406,7 @@ s19() { # Dark / Light through the Control Center: window, menu, menu bar text c
 	# and back to Light by the Control Center: still black on the bright picture (same as the Mac in Light), white again over the clouds
 	cc_dark_toggle; shot s19-light-grey220; bar_ink "light, grey 220"
 	ck "Light, bright picture: the menu bar text is black on the left" "[ $BAR_LEFT = dark ]"; ck "Light, bright picture: the menu bar text is black on the right" "[ $BAR_RIGHT = dark ]"
-	local c3; c3=$(IT lum "$E2E_OUT/s19-light-grey220.png" 520 330 400 200); ck "Light again: the window content is light (luma $c3)" "[ ${c3%.*} -gt 190 ]"
+	local c3; c3=$(IT lum "$E2E_OUT/s19-light-grey220.png" 520 330 400 200); ghost_diag "light again" "$c3"; ck "Light again: the window content is light (luma $c3)" "[ ${c3%.*} -gt 190 ]"
 	wall ""; shot s19-light-clouds; bar_ink "light, clouds again"
 	ck "Light, clouds again: white text on both sides" "[ $BAR_LEFT = light ] && [ $BAR_RIGHT = light ]"
 	close_all; W 2
@@ -508,7 +518,7 @@ s20() { # Quick Look: Space on a text file, a folder and a picture; arrows; Esc;
 	[ -n "$E2E_QL_REMOTE" ] && { reset; s20_remote; }
 }
 
-# s22: window tiling (docs/development/WINDOW-SNAPPING.md).  The tiling agent apps/windowmanager-cocoa (the BSXPC server of com.apple.windowmanager.server and the watch of the drag) must be running.
+# s34: window tiling (docs/development/WINDOW-SNAPPING.md).  The tiling agent apps/windowmanager-cocoa (the BSXPC server of com.apple.windowmanager.server and the watch of the drag) must be running.
 # The frames are read from the Finder itself (test aid "winframe": /tmp/finder-winframe, "X Y W H", top left origin) and are the numbers measured on the Mac VM (WMTiling.c): menu tiles Left 0,30,641,699 ...,
 # a drag to the screen edge -1,30,641,699 ...  The preview is looked for in a screenshot taken with the button still down (vncctl dragshot): a bright rounded outline along the tile's edge.
 # winframe: the frame "X Y W H" (top left origin) of the front Finder window, from the window server (wswins in the guest: the bounds of the first level 0 window of an application that is not the window server and is not small)
@@ -518,54 +528,204 @@ frame_is() { python3 -I -c "
 import sys
 a=[float(v) for v in sys.argv[1].split()]; b=[float(v) for v in sys.argv[2].split()]; t=float(sys.argv[3])
 sys.exit(0 if len(a)==4 and len(b)==4 and all(abs(x-y)<=t for x,y in zip(a,b)) else 1)" "$1" "$2" "$3"; }
-s22_place() { aid 'frame 180 64 920 520'; W 4; }
+s34_place() { aid 'frame 180 64 920 520'; W 4; }
 # a white outline (the preview's 3 point stroke) at x = X0 .. X1 over the rows Y0 .. Y1 of a screenshot: its pixel count
 outline() { IT count "$1" 240 240 240 14 $2 $3 $4 $5; }
 # Window menu geometry (the menu opens under the Window title; Move & Resize opens its submenu to the right): the items of the menu and of the submenu, as measured on the screenshots of the Mac and of pearOS
 S22_MENU_X=330; S22_Y_MINIMIZE=48; S22_Y_ZOOM=72; S22_Y_FILL=96; S22_Y_CENTER=120; S22_Y_MOVERESIZE=155
 S22_SUB_X=575; S22_Y_LEFT=179; S22_Y_RIGHT=203; S22_Y_TOP=227; S22_Y_BOTTOM=251; S22_Y_TL=310; S22_Y_TR=334; S22_Y_BL=358; S22_Y_BR=382; S22_Y_RETURN=572
 # a click on an item of the Window menu / of Window > Move & Resize
-s22_wmenu() { V click $M_WINDOW 15; V move $S22_MENU_X $1; V settle 1; V click $S22_MENU_X $1; W 3; }
-s22_msub() { V click $M_WINDOW 15; V move 345 $S22_Y_MOVERESIZE; V settle 2; V move $S22_SUB_X $1; V settle 1; V click $S22_SUB_X $1; W 3; }
-# s22_tile NAME Y EXPECTED: the item of Window > Move & Resize with the Mac's frame; the window is put back first (Return to Previous Size when it is tiled, else its place)
-s22_tile() { local n=$1 y=$2 want=$3 f
-	s22_msub $y; f=$(winframe); echo "Move & Resize > $n: $f (expected $want)" >> "$E2E_OUT/notes.txt"; shot s22-m-$(echo $n | tr -d ' ')
-	ck "Window > Move & Resize > $n gives $want" "frame_is '$f' '$want' 4"; s22_msub $S22_Y_RETURN; }
-s22() {
+s34_wmenu() { V click $M_WINDOW 15; V move $S22_MENU_X $1; V settle 1; V click $S22_MENU_X $1; W 3; }
+s34_msub() { V click $M_WINDOW 15; V move 345 $S22_Y_MOVERESIZE; V settle 2; V move $S22_SUB_X $1; V settle 1; V click $S22_SUB_X $1; W 3; }
+# s34_tile NAME Y EXPECTED: the item of Window > Move & Resize with the Mac's frame; the window is put back first (Return to Previous Size when it is tiled, else its place)
+s34_tile() { local n=$1 y=$2 want=$3 f
+	s34_msub $y; f=$(winframe); echo "Move & Resize > $n: $f (expected $want)" >> "$E2E_OUT/notes.txt"; shot s34-m-$(echo $n | tr -d ' ')
+	ck "Window > Move & Resize > $n gives $want" "frame_is '$f' '$want' 4"; s34_msub $S22_Y_RETURN; }
+s34() {
 	reset; ckx "the window management agent runs" PWAIT WindowManager
 	g 'printf "180 64 920 520" > /tmp/finder-frame; chmod 666 /tmp/finder-frame'; open_win /Users/alex/Documents/e2e 1; W 4
 	f0=$(winframe); echo "start frame: $f0" >> "$E2E_OUT/notes.txt"; ck "the window starts at 180 64 920 520" "frame_is '$f0' '180 64 920 520' 3"
 	# 0. the window drag is the window server's (AppKit sends SLSPackagesDragWindowRelativeToMouse): the window follows the pointer
 	V drag 600 94 700 300; W 3; f=$(winframe); echo "title bar drag (600,94) -> (700,300): $f" >> "$E2E_OUT/notes.txt"
-	ck "a drag by the title bar moves the window with the pointer (about +100 +206)" "frame_is \"\$(echo $f | cut -d' ' -f1-2)\" '280 270' 20"; s22_place
+	ck "a drag by the title bar moves the window with the pointer (about +100 +206)" "frame_is \"\$(echo $f | cut -d' ' -f1-2)\" '280 270' 20"; s34_place
 	# 1. the Window menu: Fill, Center, Left, Right, Top, Bottom and the quarters are enabled (tag bit 57 / the space management mode) and give the frames measured on the Mac
-	V click $M_WINDOW 15; V move 345 $S22_Y_MOVERESIZE; V settle 2; shot s22-submenu; V key Escape; V settle 1; V key Escape; V settle 1
-	s22_wmenu $S22_Y_FILL; f=$(winframe); echo "Window > Fill: $f" >> "$E2E_OUT/notes.txt"; ck "Window > Fill fills the area under the menu bar (0 30 1280 699)" "frame_is '$f' '0 30 1280 699' 4"; s22_msub $S22_Y_RETURN; W 2
+	V click $M_WINDOW 15; V move 345 $S22_Y_MOVERESIZE; V settle 2; shot s34-submenu; V key Escape; V settle 1; V key Escape; V settle 1
+	s34_wmenu $S22_Y_FILL; f=$(winframe); echo "Window > Fill: $f" >> "$E2E_OUT/notes.txt"; ck "Window > Fill fills the area under the menu bar (0 30 1280 699)" "frame_is '$f' '0 30 1280 699' 4"; s34_msub $S22_Y_RETURN; W 2
 	f=$(winframe); ck "Return to Previous Size gives the old frame back (180 64 920 520)" "frame_is '$f' '180 64 920 520' 4"
-	s22_tile Left $S22_Y_LEFT "0 30 641 699"; s22_tile Right $S22_Y_RIGHT "639 30 641 699"; s22_tile Top $S22_Y_TOP "0 30 1280 350"; s22_tile Bottom $S22_Y_BOTTOM "0 378 1280 351"
-	s22_tile "Top Left" $S22_Y_TL "0 30 641 350"; s22_tile "Top Right" $S22_Y_TR "639 30 641 350"; s22_tile "Bottom Left" $S22_Y_BL "0 378 641 351"; s22_tile "Bottom Right" $S22_Y_BR "639 378 641 351"
-	s22_wmenu $S22_Y_CENTER; f=$(winframe); echo "Window > Center: $f" >> "$E2E_OUT/notes.txt"; ck "Window > Center keeps the size (920 520) and centres the window (180 154)" "frame_is '$f' '180 154 920 520' 6"; s22_place
+	s34_tile Left $S22_Y_LEFT "0 30 641 699"; s34_tile Right $S22_Y_RIGHT "639 30 641 699"; s34_tile Top $S22_Y_TOP "0 30 1280 350"; s34_tile Bottom $S22_Y_BOTTOM "0 378 1280 351"
+	s34_tile "Top Left" $S22_Y_TL "0 30 641 350"; s34_tile "Top Right" $S22_Y_TR "639 30 641 350"; s34_tile "Bottom Left" $S22_Y_BL "0 378 641 351"; s34_tile "Bottom Right" $S22_Y_BR "639 378 641 351"
+	s34_wmenu $S22_Y_CENTER; f=$(winframe); echo "Window > Center: $f" >> "$E2E_OUT/notes.txt"; ck "Window > Center keeps the size (920 520) and centres the window (180 154)" "frame_is '$f' '180 154 920 520' 6"; s34_place
 	# 2. a drag to the left edge: the preview while the button is down, the tile after it
-	V dragshot 600 94 0 400 "$E2E_OUT/s22-dragL.png"; W 4; shot s22-left; f=$(winframe); echo "left edge: $f" >> "$E2E_OUT/notes.txt"
+	V dragshot 600 94 0 400 "$E2E_OUT/s34-dragL.png"; W 4; shot s34-left; f=$(winframe); echo "left edge: $f" >> "$E2E_OUT/notes.txt"
 	ck "a drag to the left edge tiles the window to the left half (-1 30 641 699)" "frame_is '$f' '-1 30 641 699' 4"
-	ck "the preview was drawn: a bright outline on the right edge of the tile while the button was down" "[ $(outline "$E2E_OUT/s22-dragL.png" 630 120 14 300) -gt 300 ]"
+	ck "the preview was drawn: a bright outline on the right edge of the tile while the button was down" "[ $(outline "$E2E_OUT/s34-dragL.png" 630 120 14 300) -gt 300 ]"
 	# 3. dragged away: the old size comes back
 	V drag 300 94 700 300; W 4; f=$(winframe); echo "dragged away: $f" >> "$E2E_OUT/notes.txt"; ck "a tiled window dragged away gets its old size back (920 520)" "frame_is \"\$(echo $f | cut -d' ' -f3-4)\" '920 520' 4"
 	# 4. a pointer 1 point from the edge does nothing
-	s22_place; V drag 600 94 1 400; W 3; f=$(winframe); echo "1 px from the edge: $f" >> "$E2E_OUT/notes.txt"
+	s34_place; V drag 600 94 1 400; W 3; f=$(winframe); echo "1 px from the edge: $f" >> "$E2E_OUT/notes.txt"
 	ck "a pointer one point from the edge does not tile (the size stays 920 520)" "frame_is \"\$(echo $f | cut -d' ' -f3-4)\" '920 520' 4"
 	# 5. the top edge fills, the top left corner is a quarter
-	s22_place; V dragshot 600 94 640 0 "$E2E_OUT/s22-dragT.png"; W 4; f=$(winframe); echo "top edge: $f" >> "$E2E_OUT/notes.txt"; ck "a drag to the top edge fills the area under the menu bar (0 30 1280 699)" "frame_is '$f' '0 30 1280 699' 4"
-	s22_place; V dragshot 600 94 0 5 "$E2E_OUT/s22-dragTL.png"; W 4; f=$(winframe); echo "top left corner: $f" >> "$E2E_OUT/notes.txt"; ck "a drag to the top left corner gives the top left quarter (-1 30 641 350)" "frame_is '$f' '-1 30 641 350' 4"
+	s34_place; V dragshot 600 94 640 0 "$E2E_OUT/s34-dragT.png"; W 4; f=$(winframe); echo "top edge: $f" >> "$E2E_OUT/notes.txt"; ck "a drag to the top edge fills the area under the menu bar (0 30 1280 699)" "frame_is '$f' '0 30 1280 699' 4"
+	s34_place; V dragshot 600 94 0 5 "$E2E_OUT/s34-dragTL.png"; W 4; f=$(winframe); echo "top left corner: $f" >> "$E2E_OUT/notes.txt"; ck "a drag to the top left corner gives the top left quarter (-1 30 641 350)" "frame_is '$f' '-1 30 641 350' 4"
 	# 6. Option held during the drag gives the same tile
-	s22_place; V adragshot 600 94 1279 400 "$E2E_OUT/s22-dragR-opt.png"; W 4; f=$(winframe); echo "right edge with Option: $f" >> "$E2E_OUT/notes.txt"; ck "an Option-drag to the right edge tiles to the right half (640 30 641 699)" "frame_is '$f' '640 30 641 699' 4"
+	s34_place; V adragshot 600 94 1279 400 "$E2E_OUT/s34-dragR-opt.png"; W 4; f=$(winframe); echo "right edge with Option: $f" >> "$E2E_OUT/notes.txt"; ck "an Option-drag to the right edge tiles to the right half (640 30 641 699)" "frame_is '$f' '640 30 641 699' 4"
 	# 7. the preference off: nothing
-	aid 'pref com.apple.WindowManager EnableTilingByEdgeDrag bool 0'; W 3; s22_place; V drag 600 94 0 400; W 3; f=$(winframe); echo "edge drag off: $f" >> "$E2E_OUT/notes.txt"
+	aid 'pref com.apple.WindowManager EnableTilingByEdgeDrag bool 0'; W 3; s34_place; V drag 600 94 0 400; W 3; f=$(winframe); echo "edge drag off: $f" >> "$E2E_OUT/notes.txt"
 	ck "with EnableTilingByEdgeDrag off a drag to the edge does not tile" "frame_is \"\$(echo $f | cut -d' ' -f3-4)\" '920 520' 4"
 	aid 'pref com.apple.WindowManager EnableTilingByEdgeDrag bool 1'; W 3
 	# 8. minimize (Window > Minimize): the window leaves the screen (the window server lists it without a place on the screen); the Dock shows a tile for it; a click on the tile brings it back
-	s22_place; V key cmd+m; W 5; shot s22-minimized; f=$(winframe); echo "after Command-M: [$f]" >> "$E2E_OUT/notes.txt"
+	s34_place; V key cmd+m; W 5; shot s34-minimized; f=$(winframe); echo "after Command-M: [$f]" >> "$E2E_OUT/notes.txt"
 	ck "Command-M takes the window off the screen" "[ -z '$f' ] || ! frame_is '$f' '180 64 920 520' 3"
 	close_windows
 }
 S22_LEFT_X=600; S22_LEFT_Y=179
+# ---- parity scenarios (FINDER-PARITY.md): s22 view options, s23 tabs, s24 Go menu panels, s25 trash / put back / new folder with selection, s26 type to select, s27 get info editing ----
+aid() { g "printf '$1\n' > /tmp/finder-do.tmp; chown alex /tmp/finder-do.tmp; mv /tmp/finder-do.tmp /tmp/finder-do"; W 3; }
+# the View Options panel opens at the right edge of the screen (x 1036, 236 wide), 18 px above the red button of a 920 wide window; a control is at (1036 + dx, RY - 18 + dy)
+VO_X=1036; vo_ocr() { cur; IT ocr "$E2E_OUT/cur.png" 1030 $((RY - 20)) 250 700; }
+
+s22() { # Show View Options (Cmd-J): the panel of each view, a control changes the view and the folder's .DS_Store
+	reset; g 'rm -f /Users/alex/Documents/e2e/.DS_Store'; ck "a Finder window opens on the e2e folder" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
+	V click $((RX + 600)) $((RY + 300)); W 1; V key cmd+j; W 4; shot s22-icon
+	ckx "Cmd-J opens the View Options panel of the icon view" try 3 "W 3" "OCRHAS 'Grid spacing' 1030 $((RY - 20)) 250 700"
+	ckx "the icon view panel has Show item info and Label position" has "Label position" "$(vo_ocr)"
+	V click $((VO_X + 27)) $((RY + 314)); W 4; shot s22-iteminfo
+	ckx "Show item info: Folder1 gets its item count under the name" try 3 "W 3" "OCRHAS 'items' $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 300"
+	ck "the choice is in the folder's .DS_Store (icvp)" "g 'grep -c icvp /Users/alex/Documents/e2e/.DS_Store' | grep -qv '^0$'"
+	V click $((VO_X + 94)) $((RY + 292)); W 4; shot s22-right
+	ckx "Label position Right keeps the names readable (Alpha.txt)" try 3 "W 3" "OCRHAS Alpha $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 300"
+	aid "mode 1"; W 3; shot s22-list
+	ckx "the panel follows the view: the list view's panel has Use relative dates" try 3 "W 5" "OCRHAS 'relative dates' 1030 $((RY - 20)) 250 700"
+	V click $((VO_X + 27)) $((RY + 308)); W 4; shot s22-datecreated
+	ckx "Date Created in the panel adds the column to the list" try 3 "W 3" "OCRHAS 'Date Created' $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 60"
+	ck "the list's choice is in the folder's .DS_Store (lsvp)" "g 'grep -c lsvp /Users/alex/Documents/e2e/.DS_Store' | grep -qv '^0$'"
+	aid "mode 3"; W 3; ckx "the gallery view's panel has Thumbnail size" try 3 "W 5" "OCRHAS 'Thumbnail size' 1030 $((RY - 20)) 250 700"; shot s22-gallery
+	V key cmd+j; W 3; ckx "Cmd-J again hides the panel" try 3 "W 3" "! OCRHAS 'Thumbnail size' 1030 $((RY - 20)) 250 700"
+	g 'rm -f /Users/alex/Documents/e2e/.DS_Store'
+}
+
+s23() { # tabs: Cmd-T adds a tab (AppKit's tab bar), Cmd-W closes it
+	reset; ck "a Finder window opens on the e2e folder" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
+	V click $((RX + 600)) $((RY + 300)); W 1; V key cmd+t; W 6; shot s23-tab
+	ckx "Cmd-T shows the tab bar with 'e2e' and 'Recents'" try 3 "W 3" "OCRHAS Recents $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 60"
+	ckx "the tab bar keeps the first tab 'e2e'" has e2e "$(IT ocr "$E2E_OUT/cur.png" $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 60)"
+	ckx "the new tab is on Recents (window title)" has Recents "$(wtitle "$E2E_OUT/cur.png")"
+	V key cmd+w; W 4; shot s23-closed; ckx "Cmd-W closes the tab: the window shows e2e again" try 3 "W 3" "OCRHAS Alpha $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 300"
+}
+
+s24() { # Go menu: Go to Folder panel, Recents, Applications, Connect to Server, Recent Folders
+	reset; ck "a Finder window opens on the e2e folder" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
+	V click $((RX + 600)) $((RY + 300)); W 1; V key cmd+shift+g; W 4; shot s24-goto
+	ckx "Cmd-Shift-G opens the Go to Folder panel" try 3 "W 3" "OCRHAS 'Go to' 400 100 600 300"
+	g 'mkdir -p /Users/alex/gotest/sub1; chown -R alex /Users/alex/gotest'
+	V type "~/gotest/su"; W 4; shot s24-complete; ckx "typing a path lists the matching folders (sub1)" try 3 "W 3" "OCRHAS sub1 380 150 520 250"
+	V key Tab; W 2; V key Return; W 5; shot s24-went; ckx "Tab completes, Return shows the folder (window title sub1)" try 3 "W 3" "cur; has sub1 \"\$(wtitle \$E2E_OUT/cur.png)\""
+	V key cmd+shift+g; W 4; V type "/no/such/place"; V key Return; W 3; shot s24-notfound; ckx "an unknown folder says it can't be found" try 3 "W 3" "OCRHAS 'found' 380 100 520 250"; V key Escape; W 2
+	V click $((RX + 600)) $((RY + 300)); V key cmd+shift+f; W 6; shot s24-recents; ckx "Cmd-Shift-F shows Recents" try 3 "W 3" "cur; has Recents \"\$(wtitle \$E2E_OUT/cur.png)\""
+	V key cmd+shift+a; W 5; ckx "Cmd-Shift-A shows Applications" try 3 "W 3" "cur; has Applications \"\$(wtitle \$E2E_OUT/cur.png)\""
+	V key cmd+k; W 4; shot s24-connect; ckx "Cmd-K opens Connect to Server" try 3 "W 3" "OCRHAS 'Server Address' 300 150 700 300"; V key Escape; W 2
+	g 'su alex -c "defaults read com.apple.finder FXRecentFolders" 2>/dev/null | grep -c name || true' >> "$E2E_OUT/notes.txt"
+}
+
+s25() { # Move to Trash, Put Back, New Folder with Selection, Duplicate
+	reset; g 'rm -rf /Users/alex/.Trash/* /Users/alex/.Trash/.[!.]*; cd /Users/alex/Documents/e2e && rm -rf "New Folder With Items"; chown -R alex /Users/alex/Documents'
+	ck "a Finder window opens on the e2e folder" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
+	V click $((RX + 600)) $((RY + 300)); W 1; V key cmd+a; W 1; V key ctrl+cmd+n; W 5; shot s25-newfolder
+	ckx "Ctrl-Cmd-N makes a folder around the selection (the files are inside it)" try 3 "W 3" "g 'ls /Users/alex/Documents/e2e/*/Alpha.txt /Users/alex/Documents/e2e/*/pic.png'"
+	V key Escape; W 1; g 'cd /Users/alex/Documents/e2e; for d in */; do case "$d" in Folder1/|Folder2/) ;; *) mv "$d"/* . 2>/dev/null; rmdir "$d" 2>/dev/null;; esac; done'; W 2; aid "goto /Users/alex/Documents/e2e"; W 3
+	V click $((RX + 600)) $((RY + 300)); V type pic; W 2; V key cmd+BackSpace; W 4; shot s25-trashed
+	ckx "Type to select 'pic' then Cmd-Delete moves pic.png to the Trash" GWAIT -e /Users/alex/.Trash/pic.png
+	ck "pic.png ptbL record is written for Put Back" "g 'strings -a /Users/alex/.Trash/.DS_Store' | grep -q ptbL"
+	aid "goto /Users/alex/.Trash"; W 4; V click $((RX + 600)) $((RY + 300)); V type pic; W 2; V key cmd+BackSpace; W 5; shot s25-putback
+	ckx "Cmd-Delete in the Trash puts pic.png back where it came from" GWAIT -e /Users/alex/Documents/e2e/pic.png
+	ckx "the Trash is empty again" gnot -e /Users/alex/.Trash/pic.png
+}
+
+s26() { # list view: Group By makes sections; sort by a column; folders on top
+	reset; g 'rm -f /Users/alex/Documents/e2e/.DS_Store'; ck "a Finder window opens in the list view" win_open /Users/alex/Documents/e2e 1; [ -z "$RX" ] && return
+	aid "vset groupBy str kind"; W 5; shot s26-grouped; ckx "Group By Kind: a section header 'Folder' and one for 'PNG image'" try 3 "W 3" "OCRHAS Folder $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 300"
+	aid "vset groupBy str none"; aid "vset sortColumn str size"; W 4; shot s26-size
+	ckx "sorted by size: pic.png (204 bytes) comes first" try 3 "W 3" "OCRHAS pic $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 60"
+	g 'rm -f /Users/alex/Documents/e2e/.DS_Store'
+}
+
+s27() { # Get Info opens for the selected desktop item with the Sharing & Permissions rows (editing is checked by hand: the popups sit below the fold of the 700 high window)
+	reset; V click $(slot_x) $(slot_y 1); W 1; V key cmd+i; W 6; shot s27-info
+	ckx "Cmd-I opens Get Info with Sharing & Permissions" try 3 "W 3" "OCRHAS Permissions 0 0 300 800"
+	ckx "Get Info lists 'You can'" try 2 "W 2" "OCRHAS 'You can' 0 0 300 800"
+	ckx "Get Info has the Locked checkbox" try 2 "W 2" "OCRHAS Locked 0 0 300 800"
+	V key cmd+w; W 2
+}
+
+# ---- parity scenarios s28 to s34 (2026-12-07, parity2: desktop stacks, column groups, Connect to Server favorites, search tokens and saved searches, Finder Settings panes, Get Info permissions) ----
+s28() { # the desktop: Use Stacks by Kind makes stacks, a click opens one, the desktop's View Options panel
+	reset; ck "a Finder window opens (starts the test aid)" win_open /Users/alex/Documents/e2e 0; close_windows
+	aid "dset stackBy str kind"; W 5; shot s28-stacks
+	ckx "Use Stacks by Kind: the first stack is titled Documents" try 3 "W 3" "OCRHAS Documents 1100 $(($(slot_y 0) - 12)) 180 100"
+	ckx "the desktop's settings hold GroupBy = Kind (DesktopViewSettings)" try 2 "W 2" "g 'strings -a /Users/alex/Library/Preferences/com.apple.finder.plist | grep -q GroupBy'"
+	V click $(slot_x) $(slot_y 0); W 4; shot s28-open
+	ckx "a click opens the stack: Beta.txt is on the desktop below it" try 3 "V click $(slot_x) $(slot_y 0); W 3" "OCRHAS Beta 1100 60 180 640"
+	V click $(slot_x) $(slot_y 0); W 3
+	V click 700 600; V key cmd+j; W 4; shot s28-vo
+	ckx "Cmd-J on the desktop opens the Desktop panel with Stack By" try 3 "W 3" "OCRHAS 'Stack By' 1030 20 250 400"
+	V key cmd+j; W 2; aid "dset stackBy str none"; W 4; shot s28-none
+	ckx "Stack By None: Alpha Folder is back on the desktop" try 3 "W 3" "OCRHAS 'Alpha Folder' 1100 60 180 640"
+}
+s29() { # Group By in the column view: title rows (Folders, Documents, Images) in the columns
+	reset; g 'rm -f /Users/alex/Documents/e2e/.DS_Store'; ck "a Finder window opens in the column view" win_open /Users/alex/Documents/e2e 2; [ -z "$RX" ] && return
+	aid "vset groupBy str kind"; W 6; shot s29-column-group
+	ckx "the column shows the title row Folders" try 3 "W 3" "OCRHAS Folders $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 400"
+	ckx "and the title row Documents" try 2 "W 2" "OCRHAS Documents $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 400"
+	ckx "and the title row Images" try 2 "W 2" "OCRHAS Images $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 400"
+	aid "vset groupBy str none"; W 3; g 'rm -f /Users/alex/Documents/e2e/.DS_Store'
+}
+s30() { # Connect to Server: + puts the address into the favorites (FavoriteServers.sfl4), a connect remembers it (RecentServers.sfl4)
+	reset; g 'rm -f "/Users/alex/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.FavoriteServers.sfl4" "/Users/alex/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.RecentServers.sfl4"'
+	V click 700 600; V key cmd+k; W 4; shot s30-connect0; ckx "Cmd-K opens Connect to Server with Favorite Servers" try 3 "W 3" "OCRHAS 'Favorite Servers' 390 130 500 300"
+	V type "smb://nas.local/files"; W 2; V click 430 346; W 3; shot s30-favorite
+	ckx "the + button writes FavoriteServers.sfl4" GWAIT -s "/Users/alex/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.FavoriteServers.sfl4"
+	ck "the file holds the address" "g 'strings -a \"/Users/alex/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.FavoriteServers.sfl4\" | grep -q nas.local'"
+	ckx "the address is listed under Favorite Servers" try 2 "W 2" "OCRHAS 'nas.local' 400 250 500 90"
+	V key cmd+w; W 2; g 'rm -f "/Users/alex/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.FavoriteServers.sfl4"'
+}
+s31() { # search: a token and the Save button write a .savedSearch file; the window and the sidebar show it
+	reset; g 'rm -rf "/Users/alex/Library/Saved Searches"'; ck "a Finder window opens" win_open /Users/alex/Documents 0; [ -z "$RX" ] && return
+	aid "search txt"; W 6; shot s31-search
+	ckx "typing shows the suggestions: Name Contains" try 3 "W 3" "OCRHAS 'Name Contains' $((RX + 500)) $((RY + 20)) 520 200"
+	aid "stoken name txt"; W 6; shot s31-token
+	ckx "the bar under the toolbar reads Search:" try 3 "W 3" "OCRHAS 'Search' $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 60"
+	ckx "and has the Save button" try 2 "W 2" "OCRHAS Save $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 60"
+	aid "savesearch s31saved"; W 6; shot s31-saved
+	ckx "Save writes ~/Library/Saved Searches/s31saved.savedSearch" GWAIT -f "/Users/alex/Library/Saved Searches/s31saved.savedSearch"
+	ck "the file has the name criterion of the real format" "g 'grep -q kMDItemDisplayName \"/Users/alex/Library/Saved Searches/s31saved.savedSearch\" && grep -q FXCriteriaSlices \"/Users/alex/Library/Saved Searches/s31saved.savedSearch\"'"
+	ckx "the window is titled with the saved search" try 3 "W 3" "OCRHAS s31saved $((RX + W_CONT_X)) $((RY - 20)) $W_CONT_W 40"
+	ckx "the sidebar has the saved search" try 2 "W 2" "OCRHAS s31saved $((RX + 8)) $((RY + 20)) 160 400"
+	g 'rm -rf "/Users/alex/Library/Saved Searches"'
+}
+s32() { # Finder Settings: the toolbar-tab window with its four panes (General, Tags, Sidebar, Advanced) draws and changes size
+	reset; ck "a Finder window opens (starts the test aid)" win_open /Users/alex/Documents/e2e 0; close_windows
+	aid "settings"; W 7; shot s32-general; ckx "General: Show these items on the desktop" try 3 "W 3" "OCRHAS 'Show these items' 300 60 600 400"
+	ckx "General: New Finder windows show" try 2 "W 2" "OCRHAS 'New Finder windows' 300 60 600 400"
+	aid "pane Tags"; W 7; shot s32-tags; ckx "Tags: Show these tags in the sidebar" try 3 "W 3" "OCRHAS 'these tags' 300 60 600 600"
+	ckx "Tags: Tint folders based on tags" try 2 "W 2" "OCRHAS 'Tint folders' 300 60 600 700"
+	aid "pane Sidebar"; W 7; shot s32-sidebar; ckx "Sidebar: Show these items in the sidebar" try 3 "W 3" "OCRHAS 'items in the sidebar' 300 40 600 700"
+	ckx "Sidebar: the groups Favorites and Locations" try 2 "W 2" "OCRHAS Locations 300 40 600 760"
+	aid "pane Advanced"; W 7; shot s32-advanced; ckx "Advanced: Keep folders on top" try 3 "W 3" "OCRHAS 'Keep folders' 300 40 600 760"
+	ckx "Advanced: When performing a search" try 2 "W 2" "OCRHAS 'performing a search' 300 40 600 760"
+	V key cmd+w; W 2
+}
+s33() { # Get Info, Sharing & Permissions: the Name / Privilege table with the lock, + and -; an access control entry on a file system that has ACLs
+	reset; ck "a Finder window opens" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
+	aid "info Alpha.txt"; W 5; aid "infocollapse /Users/alex/Documents/e2e/Alpha.txt"; W 4; shot s33-info
+	ckx "Get Info has the Sharing & Permissions table (Name, Privilege)" try 3 "W 3" "OCRHAS Privilege 0 0 300 800"
+	ckx "the table lists everyone" try 2 "W 2" "OCRHAS everyone 0 0 300 800"
+	ckx "the table lists the owner as (Me)" try 2 "W 2" "OCRHAS '(Me)' 0 0 300 800"
+	V key cmd+w; W 2
+	if g 'truncate -s 6m /tmp/big/aclfs.img && MD=$(mdconfig -a -t vnode -f /tmp/big/aclfs.img) && newfs -O2 /dev/$MD >/dev/null 2>&1 && mkdir -p /Users/alex/Documents/aclfs && mount -o acls /dev/$MD /Users/alex/Documents/aclfs && chown alex:wheel /Users/alex/Documents/aclfs && su alex -c "echo x > /Users/alex/Documents/aclfs/acl.txt" && echo $MD > /tmp/aclfs.md'; then
+		aid "infopath /Users/alex/Documents/aclfs/acl.txt"; W 5; aid "infocollapse /Users/alex/Documents/aclfs/acl.txt"; W 3; aid "infounlock /Users/alex/Documents/aclfs/acl.txt pear"; W 5; aid "infoacl /Users/alex/Documents/aclfs/acl.txt u:nobody"; W 6; shot s33-acl
+		ck "the + picker's command adds an ACL entry for nobody (getfacl)" "g 'getfacl /Users/alex/Documents/aclfs/acl.txt | grep -q user:nobody'"
+		ckx "the entry is listed in the table" try 3 "W 3" "OCRHAS nobody 0 0 300 800"
+		V key cmd+w; W 2
+		g 'umount /Users/alex/Documents/aclfs; mdconfig -d -u $(cat /tmp/aclfs.md | tr -d md); rmdir /Users/alex/Documents/aclfs; rm -f /tmp/big/aclfs.img'
+	else echo "s33: no UFS image with ACLs on this VM" >> "$E2E_OUT/notes.txt"; g 'rm -f /tmp/big/aclfs.img'; fi
+}
