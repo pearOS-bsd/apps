@@ -52,7 +52,7 @@ void FCSidebarSetShows(NSString *key, BOOL on)
 - (void)layout
 {
 	[super layout]; NSRect b = self.bounds; BOOL hasImage = self.iconView != nil;       /* item rows keep the icon column even when a glyph is missing */ CGFloat x = 0;
-	if (hasImage) { self.iconView.frame = NSMakeRect(x, floor((NSHeight(b) - 18) / 2), 20, 18); x += 28; }
+	if (hasImage) { self.iconView.frame = NSMakeRect(x + 2, floor((NSHeight(b) - 22) / 2), 22, 22); x += 28;       /* the Mac's sidebar glyphs are 17 pt wide, centred 13 pt in */ }
 	self.textField.frame = NSMakeRect(x, floor((NSHeight(b) - 17) / 2), MAX(10, NSWidth(b) - x - 4), 17);
 }
 @end
@@ -142,9 +142,9 @@ static FCSidebarNode *Group(NSString *title) { FCSidebarNode *n = [FCSidebarNode
 	if (g) { cv.textField.stringValue = n->title; cv.textField.font = [NSFont systemFontOfSize: 11 weight: NSFontWeightSemibold]; cv.textField.textColor = NSColor.secondaryLabelColor; }
 	else {
 		cv.textField.stringValue = n->title; cv.textField.font = [NSFont systemFontOfSize: 13]; cv.textField.textColor = NSColor.labelColor;
-		NSImage *im = FCSymbol(n->symbol, 16, 0); if (!im) { NSString *alt = [n->symbol isEqualToString: @"appstore"] ? @"square.grid.2x2" : [n->symbol isEqualToString: @"airdrop"] ? @"dot.radiowaves.left.and.right" : nil; if (alt) im = FCSymbol(alt, 16, 0); }       /* the private glyphs (CoreGlyphsPrivate) are missing on some systems */
+		NSImage *im = FCSymbol(n->symbol, 21, 0); if (!im) { NSString *alt = [n->symbol isEqualToString: @"appstore"] ? @"square.grid.2x2" : [n->symbol isEqualToString: @"airdrop"] ? @"dot.radiowaves.left.and.right" : nil; if (alt) im = FCSymbol(alt, 21, 0); }       /* the private glyphs (CoreGlyphsPrivate) are missing on some systems */
 		if (n->tint) {      /* a tag: a filled dot of the tag's colour, drawn here (the tint of a template image is not applied on pearOS) */
-			NSImage *dot = [[NSImage alloc] initWithSize: NSMakeSize(16, 16)]; [dot lockFocus]; [n->tint setFill]; [[NSBezierPath bezierPathWithOvalInRect: NSMakeRect(3, 3, 10, 10)] fill]; [dot unlockFocus]; im = dot;
+			NSImage *dot = [[NSImage alloc] initWithSize: NSMakeSize(21, 21)]; [dot lockFocus]; [n->tint setFill]; [[NSBezierPath bezierPathWithOvalInRect: NSMakeRect(5.5, 5.5, 10, 10)] fill]; [dot unlockFocus]; im = dot;
 		} else FCMarkTemplate(im);
 		cv.iconView.image = im; cv.iconView.contentTintColor = n->tint ? nil : NSColor.labelColor;
 	}
