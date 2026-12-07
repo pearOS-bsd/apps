@@ -7,6 +7,10 @@
 # right clicks, menus and window clicks of every later scenario (s16, s17, s18, s28: the click at 760,349 of s18 hit its Cancel button).  The Cancel button is clicked like a user does.
 close_goto() { cur; has "Go to the folder" "$(IT ocr "$E2E_OUT/cur.png" 440 208 200 30)" || return 0
 	echo "close_goto: the Go to Folder panel was still open: Cancel clicked" >> "$E2E_OUT/notes.txt"; V click 737 359; W 2; }
+# ldump NAME: the Finder's view and layer tree of every window (test aid layerdump, FCLayerDump.m) into $E2E_OUT/NAME-layers.txt, and the window headers (frame, visible) into notes.txt: the diagnosis of a stray
+# picture (s24: the string of the Go to Folder field at the top left of the content; s30 / s15: a focus ring over the favorites / next to the widget): which window and which layer hold it
+ldump() { g 'rm -f /tmp/layerdump-*.txt; su alex -c "printf \"layerdump\n\" > /tmp/finder-do.tmp; mv /tmp/finder-do.tmp /tmp/finder-do"'; W 3
+	g 'cat /tmp/layerdump-$(pgrep -x Finder | head -1).txt' > "$E2E_OUT/$1-layers.txt" 2>&1; { echo "ldump $1: windows"; grep '^=== window' "$E2E_OUT/$1-layers.txt"; } >> "$E2E_OUT/notes.txt"; }
 reset() { g ": > /tmp/Finder.log" >/dev/null 2>&1; wmpref 0; close_goto; recover_ui || echo "reset: could not bring the Finder to a known state" >> "$E2E_OUT/notes.txt"; fixture_check; V click 640 400; W 1; }
 fixture_check() { g 'test -d "/Users/alex/Desktop/Alpha Folder" && test -f /Users/alex/Desktop/Beta.txt' || fixture; }
 
@@ -152,6 +156,10 @@ s07() { # sidebar navigation, Back / Forward, Cmd-Up
 	V click $((RX + 600)) $((RY + 300)); ckx "Cmd-Up opens the enclosing folder (alex)" try 3 "V key cmd+Up" "cur; has alex \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 255)) $((RY - 14)) 300 28)\""; shot s07-up
 	ckx "sidebar click on Documents navigates there" try 3 "V click $((RX + W_SIDE)) $((RY + W_Y_DOCS))" "cur; has Documents \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 255)) $((RY - 14)) 300 28)\""; shot s07-documents
 	ckx "Documents lists the e2e folder" has e2e "$(IT ocr "$E2E_OUT/s07-documents.png" $((RX + W_CONT_X)) $((RY + 20)) $((W_CONT_W - 20)) 300)"
+	# the selected row of the sidebar is a light rounded pill with the normal (dark) text, as on the Mac, not the solid black pill of an emphasized row (FCSidebar.m FCSidebarRow): the strip to the right of the title
+	# (x 160..180 of the sidebar, rows 32 high: Documents is the row at W_Y_DOCS) is light, and the text on it is dark
+	ckx "the selected sidebar row is a light pill (not black)" test "$(IT lum "$E2E_OUT/s07-documents.png" $((RX + 160)) $((RY + W_Y_DOCS - 8)) 20 16 | cut -d. -f1)" -gt 150
+	ckx "the text of the selected sidebar row is dark" test "$(IT count "$E2E_OUT/s07-documents.png" 40 40 40 70 $((RX + 28)) $((RY + W_Y_DOCS - 9)) 110 18)" -gt 30
 }
 
 # the bottom band of the window's content (path bar and status bar): OCR of a fresh screenshot
@@ -282,7 +290,7 @@ s16() { # the menus of the bar draw their content, close with Escape and an outs
 	t3=$(IT ocr "$E2E_OUT/s16-desk-menu.png" 600 530 220 40); echo "desktop menu, Edit Widgets row: $t3" >> "$E2E_OUT/notes.txt"	# the row is dimmed (no widget editor yet): the OCR of the whole menu skips it, a crop of the row reads it
 	ckx "desktop context menu has Edit Widgets" has "Edit Widgets" "$t $t3"
 	V key Escape; W 2; V click 600 300; W 2
-	g 'rm -rf "/Users/alex/Desktop/untitled folder" /tmp/finder-crash.txt'; V click $M_FILE 15; W 3; V click 170 72; W 4; shot s16-newfolder-item
+	g 'rm -rf "/Users/alex/Desktop/untitled folder" /tmp/finder-crash.txt'; V click $M_FILE 15; W 3; shot s16-file-before-newfolder; V click 170 72; W 4; shot s16-newfolder-item
 	ckx "File > New Folder by menu click creates the folder" GWAIT -d "/Users/alex/Desktop/untitled folder"
 	ck "no crash file after File > New Folder" "gnot -e /tmp/finder-crash.txt"
 	g 'rm -rf "/Users/alex/Desktop/untitled folder"'; vm_ok || vm_recover
@@ -563,7 +571,7 @@ s24() { # Go menu: Go to Folder panel, Recents, Applications, Connect to Server,
 	g 'mkdir -p /Users/alex/gotest/sub1; chown -R alex /Users/alex/gotest'
 	V type "~/gotest/su"; W 4; shot s24-complete; ckx "typing a path lists the matching folders (sub1)" try 3 "W 3" "OCRHAS sub1 380 150 520 250"
 	V key Tab; W 2; V key Return; W 5; shot s24-went; ckx "Tab completes, Return shows the folder (window title sub1)" try 3 "W 3" "cur; has sub1 \"\$(wtitle \$E2E_OUT/cur.png)\""
-	V key cmd+shift+g; W 4; V type "/no/such/place"; V key Return; W 3; shot s24-notfound; ckx "an unknown folder says it can't be found" try 3 "W 3" "OCRHAS 'found' 380 100 520 250"; V key Escape; W 2; close_goto
+	V key cmd+shift+g; W 4; V type "/no/such/place"; V key Return; W 3; shot s24-notfound; ckx "an unknown folder says it can't be found" try 3 "W 3" "OCRHAS 'found' 380 100 520 250"; ldump s24-notfound; V key Escape; W 2; shot s24-escape; g 'grep "go to folder" /tmp/Finder.log | tail -4' >> "$E2E_OUT/notes.txt"; ckx "Escape closes the Go to Folder panel (its label is gone from the screen)" has_not "Go to the folder" "$(IT ocr "$E2E_OUT/s24-escape.png" 440 208 200 30)"; close_goto
 	V click $((RX + 600)) $((RY + 300)); V key cmd+shift+f; W 6; shot s24-recents; ckx "Cmd-Shift-F shows Recents" try 3 "W 3" "cur; has Recents \"\$(wtitle \$E2E_OUT/cur.png)\""
 	V key cmd+shift+a; W 5; ckx "Cmd-Shift-A shows Applications" try 3 "W 3" "cur; has Applications \"\$(wtitle \$E2E_OUT/cur.png)\""
 	V key cmd+k; W 4; shot s24-connect; ckx "Cmd-K opens Connect to Server" try 3 "W 3" "OCRHAS 'Server Address' 300 150 700 300"; V key Escape; W 2
@@ -628,7 +636,8 @@ s29() { # Group By in the column view: title rows (Folders, Documents, Images) i
 s30() { # Connect to Server: + puts the address into the favorites (FavoriteServers.sfl4), a connect remembers it (RecentServers.sfl4)
 	reset; g 'rm -f "/Users/alex/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.FavoriteServers.sfl4" "/Users/alex/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.RecentServers.sfl4"'
 	V click 700 600; V key cmd+k; W 4; shot s30-connect0; ckx "Cmd-K opens Connect to Server with Favorite Servers" try 3 "W 3" "OCRHAS 'Favorite Servers' 390 130 500 300"
-	V type "smb://nas.local/files"; W 2; V click 430 346; W 3; shot s30-favorite
+	V type "smb://nas.local/files"; W 2; V click 430 346; W 3; shot s30-favorite; ldump s30-favorite
+	ckx "no stray focus ring over the Favorite Servers list (s30-favorite showed a 110 x 32 blue rounded rectangle at its second row)" test "$(IT count "$E2E_OUT/s30-favorite.png" 128 153 188 15 420 262 440 74)" -lt 100
 	ckx "the + button writes FavoriteServers.sfl4" GWAIT -s "/Users/alex/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.FavoriteServers.sfl4"
 	ck "the file holds the address" "g 'strings -a \"/Users/alex/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.FavoriteServers.sfl4\" | grep -q nas.local'"
 	ckx "the address is listed under Favorite Servers" try 2 "W 2" "OCRHAS 'nas.local' 400 250 500 90"

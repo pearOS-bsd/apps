@@ -71,11 +71,11 @@ void FCFillRecentFoldersMenu(NSMenu *m, id target, SEL action)
 	if (sel == @selector(insertTab:)) { NSArray *a = [self completions]; if (a.count) { NSString *p = a.count == 1 ? [a[0] stringByAppendingString: @"/"] : a[0]; self.field.stringValue = Abbrev([p hasSuffix: @"/"] ? p : p); [self refreshRows]; } return YES; }
 	if (sel == @selector(insertNewline:)) { [self go: nil]; return YES; } if (sel == @selector(cancelOperation:)) { [self cancel: nil]; return YES; } return NO;
 }
-- (void)cancel:(id)s { [self.panel orderOut: nil]; }
+- (void)cancel:(id)s { FCDebug(@"go to folder: cancel (panel visible %d, key %d)", self.panel.isVisible, self.panel.isKeyWindow); [self.panel orderOut: nil]; FCDebug(@"go to folder: ordered out (visible %d)", self.panel.isVisible); }        /* the e2e (s24) reads these two lines: Escape reached the panel or not, and the panel left or not */
 - (void)go:(id)s
 {
 	NSString *p = self.field.stringValue.stringByExpandingTildeInPath; BOOL d = NO; if (p.length && [[NSFileManager defaultManager] fileExistsAtPath: p isDirectory: &d]) { [self.panel orderOut: nil]; [[FCController shared] goToPath: d ? p : p.stringByDeletingLastPathComponent selecting: d ? nil : p]; return; }
-	self.error.stringValue = @"The folder can’t be found.";
+	self.error.stringValue = @"The folder can’t be found."; FCDebug(@"go to folder: '%@' not found", p);
 }
 @end
 void FCShowGoToFolder(void) { static FCGoToController *c; if (!c) c = [FCGoToController new]; [c show]; }
