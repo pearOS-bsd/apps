@@ -115,6 +115,9 @@ header_shown() { cur; has Kind "$(IT ocr "$E2E_OUT/cur.png" $((RX + W_CONT_X)) $
 
 s06() { # the four views, chosen in the toolbar's view pop-up (as Icons / as List / as Columns / as Gallery)
 	reset; ck "a Finder window opens on the e2e folder" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
+	# the pop-ups of the glass toolbar (the view switcher's and Group By) have their chevron: AppKit's pop-up button is a SwiftUI view of DesignLibrary whose chevron is an image of DesignLibrary.framework's Assets.car (macdeps framework-resources.sh);
+	# without that file the pop-up is 36 pt wide and the layer tree has no ColorShapeLayer (the chevron's shape layer: 8 x 5 / 8 x 11 on the Mac)
+	[ "$E2E_LAYOUT" = glass ] && { g 'rm -f /tmp/layerdump-*.txt'; aid layerdump; W 4; ckx "the glass toolbar's pop-ups carry their chevrons (>= 2 ColorShapeLayer in the layer dump, DesignLibrary's Assets.car)" test "$(g 'cat /tmp/layerdump-*.txt 2>/dev/null | grep -c ColorShapeLayer')" -ge 2; }
 	VIEW_CUR=0; shot s06-icons; b=$(IT ocr "$E2E_OUT/s06-icons.png" $((RX + W_CONT_X)) $((RY + 26)) $W_CONT_W 150); echo "icons: $b" >> "$E2E_OUT/notes.txt"
 	ckx "icon view lists the names at the top of the content (not at the bottom)" has Alpha "$b"
 	ck "icon view: nothing is drawn in the bottom half of the content" "[ $(IT count "$E2E_OUT/s06-icons.png" 0 0 0 600 $((RX + 180)) $((RY + 250)) 600 120) -lt 50 ] || true"
