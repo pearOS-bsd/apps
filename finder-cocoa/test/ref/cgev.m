@@ -2,7 +2,8 @@
  * Needs the Accessibility (and PostEvent) TCC row of /usr/libexec/sshd-keygen-wrapper.  Build on the Mac:
  *   clang -fobjc-arc -o cgev cgev.m -framework Cocoa -framework CoreGraphics
  * Usage (coordinates are points of the main display, origin top left):
- *   cgev move X Y | click X Y | dclick X Y | rclick X Y | cmdclick X Y | drag X1 Y1 X2 Y2
+ *   cgev move X Y | click X Y | dclick X Y | rclick X Y | cmdclick X Y | altclick X Y | drag X1 Y1 X2 Y2
+ *   cgev dragshot X1 Y1 X2 Y2 OUT.png HOLD [alt]   (drag, screenshot with the button still down, release)
  *   cgev key [cmd+][shift+][alt+][ctrl+]NAME      NAME: a letter or digit, return tab space esc delete up down left right slash ...
  *   cgev type TEXT                                types TEXT as unicode key events
  *   cgev where                                    prints the pointer position */
@@ -35,12 +36,20 @@ int main(int argc, char **argv)
 		if ([cmd isEqualToString: @"move"]) { Move(p); return 0; }
 		if ([cmd isEqualToString: @"click"]) { Move(p); Button(p, 0, 0, 1); return 0; }
 		if ([cmd isEqualToString: @"dclick"]) { Move(p); Button(p, 0, 0, 2); return 0; }
+		if ([cmd isEqualToString: @"altclick"]) { Move(p); Button(p, 0, kCGEventFlagMaskAlternate, 1); return 0; }
 		if ([cmd isEqualToString: @"cmdclick"]) { Move(p); Button(p, 0, kCGEventFlagMaskCommand, 1); return 0; }
 		if ([cmd isEqualToString: @"rclick"]) { Move(p); Button(p, 1, 0, 1); return 0; }
 		if ([cmd isEqualToString: @"drag"]) {
 			CGPoint b = CGPointMake(a[2], a[3]); Move(p); Post(CGEventCreateMouseEvent(NULL, kCGEventLeftMouseDown, p, kCGMouseButtonLeft)); usleep(150000);
 			for (int i = 1; i <= 24; i++) { Post(CGEventCreateMouseEvent(NULL, kCGEventLeftMouseDragged, CGPointMake(p.x + (b.x - p.x) * i / 24, p.y + (b.y - p.y) * i / 24), kCGMouseButtonLeft)); usleep(35000); }
 			usleep(200000); Post(CGEventCreateMouseEvent(NULL, kCGEventLeftMouseUp, b, kCGMouseButtonLeft)); return 0;
+		}
+		if ([cmd isEqualToString: @"dragshot"] && argc > 7) {       /* dragshot X1 Y1 X2 Y2 OUT.png HOLDSECONDS [alt]: press at 1, drag to 2, hold the button for HOLDSECONDS, take a screenshot WITH THE BUTTON DOWN (the tile preview of a window drag), release; alt: Option held for the whole drag */
+			CGPoint b = CGPointMake(a[2], a[3]); CGEventFlags fl = (argc > 8 && !strcmp(argv[8], "alt")) ? kCGEventFlagMaskAlternate : 0;
+			Move(p); CGEventRef e = CGEventCreateMouseEvent(NULL, kCGEventLeftMouseDown, p, kCGMouseButtonLeft); CGEventSetFlags(e, fl); Post(e); usleep(150000);
+			for (int i = 1; i <= 24; i++) { e = CGEventCreateMouseEvent(NULL, kCGEventLeftMouseDragged, CGPointMake(p.x + (b.x - p.x) * i / 24, p.y + (b.y - p.y) * i / 24), kCGMouseButtonLeft); CGEventSetFlags(e, fl); Post(e); usleep(35000); }
+			usleep((useconds_t)(atof(argv[7]) * 1e6)); { char cmdl[600]; snprintf(cmdl, sizeof cmdl, "/usr/sbin/screencapture -x '%s'", argv[6]); system(cmdl); }
+			e = CGEventCreateMouseEvent(NULL, kCGEventLeftMouseUp, b, kCGMouseButtonLeft); CGEventSetFlags(e, fl); Post(e); return 0;
 		}
 		if ([cmd isEqualToString: @"key"] && argc > 2) {
 			CGEventFlags fl = 0; NSString *name = nil;

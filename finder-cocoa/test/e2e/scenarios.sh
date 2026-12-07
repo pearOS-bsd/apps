@@ -123,6 +123,9 @@ header_shown() { cur; has Kind "$(IT ocr "$E2E_OUT/cur.png" $((RX + W_CONT_X)) $
 
 s06() { # the four views, chosen in the toolbar's view pop-up (as Icons / as List / as Columns / as Gallery)
 	reset; ck "a Finder window opens on the e2e folder" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
+	# the pop-ups of the glass toolbar (the view switcher's and Group By) have their chevron: AppKit's pop-up button is a SwiftUI view of DesignLibrary whose chevron is an image of DesignLibrary.framework's Assets.car (macdeps framework-resources.sh);
+	# without that file the pop-up is 36 pt wide and the layer tree has no ColorShapeLayer (the chevron's shape layer: 8 x 5 / 8 x 11 on the Mac)
+	[ "$E2E_LAYOUT" = glass ] && { g 'rm -f /tmp/layerdump-*.txt'; aid layerdump; W 4; ckx "the glass toolbar's pop-ups carry their chevrons (>= 2 ColorShapeLayer in the layer dump, DesignLibrary's Assets.car)" test "$(g 'cat /tmp/layerdump-*.txt 2>/dev/null | grep -c ColorShapeLayer')" -ge 2; }
 	VIEW_CUR=0; shot s06-icons; b=$(IT ocr "$E2E_OUT/s06-icons.png" $((RX + W_CONT_X)) $((RY + 26)) $W_CONT_W 150); echo "icons: $b" >> "$E2E_OUT/notes.txt"
 	ckx "icon view lists the names at the top of the content (not at the bottom)" has Alpha "$b"
 	ck "icon view: nothing is drawn in the bottom half of the content" "[ $(IT count "$E2E_OUT/s06-icons.png" 0 0 0 600 $((RX + 180)) $((RY + 250)) 600 120) -lt 50 ] || true"
@@ -530,6 +533,67 @@ s20() { # Quick Look: Space on a text file, a folder and a picture; arrows; Esc;
 	[ -n "$E2E_QL_REMOTE" ] && { reset; s20_remote; }
 }
 
+# s36: window tiling (docs/development/WINDOW-SNAPPING.md).  The tiling agent apps/windowmanager-cocoa (the BSXPC server of com.apple.windowmanager.server and the watch of the drag) must be running.
+# The frames are read from the Finder itself (test aid "winframe": /tmp/finder-winframe, "X Y W H", top left origin) and are the numbers measured on the Mac VM (WMTiling.c): menu tiles Left 0,30,641,699 ...,
+# a drag to the screen edge -1,30,641,699 ...  The preview is looked for in a screenshot taken with the button still down (vncctl dragshot): a bright rounded outline along the tile's edge.
+# winframe: the frame "X Y W H" (top left origin) of the front Finder window, from the window server (wswins in the guest: the bounds of the first level 0 window of an application that is not the window server and is not small)
+winframe() { g 'WS_SOCKET=/var/run/WindowServer.sock wswins 2>/dev/null' | awk '$1 == "window" && $6 == 0 && $4 != 0 { split($10, p, ","); split($11, d, "x"); if (d[1] >= 300 && d[2] >= 250) { print p[1], p[2], d[1], d[2]; exit } }'; }
+# frame_is "X Y W H" "x y w h" TOL: every number within TOL
+frame_is() { python3 -I -c "
+import sys
+a=[float(v) for v in sys.argv[1].split()]; b=[float(v) for v in sys.argv[2].split()]; t=float(sys.argv[3])
+sys.exit(0 if len(a)==4 and len(b)==4 and all(abs(x-y)<=t for x,y in zip(a,b)) else 1)" "$1" "$2" "$3"; }
+s36_place() { aid 'frame 180 64 920 520'; W 4; }
+# a white outline (the preview's 3 point stroke) at x = X0 .. X1 over the rows Y0 .. Y1 of a screenshot: its pixel count
+outline() { IT count "$1" 240 240 240 14 $2 $3 $4 $5; }
+# Window menu geometry (the menu opens under the Window title; Move & Resize opens its submenu to the right): the items of the menu and of the submenu, as measured on the screenshots of the Mac and of pearOS
+S22_MENU_X=330; S22_Y_MINIMIZE=48; S22_Y_ZOOM=72; S22_Y_FILL=96; S22_Y_CENTER=120; S22_Y_MOVERESIZE=155
+S22_SUB_X=575; S22_Y_LEFT=179; S22_Y_RIGHT=203; S22_Y_TOP=227; S22_Y_BOTTOM=251; S22_Y_TL=310; S22_Y_TR=334; S22_Y_BL=358; S22_Y_BR=382; S22_Y_RETURN=572
+# a click on an item of the Window menu / of Window > Move & Resize
+s36_wmenu() { V click $M_WINDOW 15; V move $S22_MENU_X $1; V settle 1; V click $S22_MENU_X $1; W 3; }
+s36_msub() { V click $M_WINDOW 15; V move 345 $S22_Y_MOVERESIZE; V settle 2; V move $S22_SUB_X $1; V settle 1; V click $S22_SUB_X $1; W 3; }
+# s36_tile NAME Y EXPECTED: the item of Window > Move & Resize with the Mac's frame; the window is put back first (Return to Previous Size when it is tiled, else its place)
+s36_tile() { local n=$1 y=$2 want=$3 f
+	s36_msub $y; f=$(winframe); echo "Move & Resize > $n: $f (expected $want)" >> "$E2E_OUT/notes.txt"; shot s36-m-$(echo $n | tr -d ' ')
+	ck "Window > Move & Resize > $n gives $want" "frame_is '$f' '$want' 4"; s36_msub $S22_Y_RETURN; }
+s36() {
+	reset; ckx "the window management agent runs" PWAIT WindowManager
+	g 'printf "180 64 920 520" > /tmp/finder-frame; chmod 666 /tmp/finder-frame'; open_win /Users/alex/Documents/e2e 1; W 4
+	f0=$(winframe); echo "start frame: $f0" >> "$E2E_OUT/notes.txt"; ck "the window starts at 180 64 920 520" "frame_is '$f0' '180 64 920 520' 3"
+	# 0. the window drag is the window server's (AppKit sends SLSPackagesDragWindowRelativeToMouse): the window follows the pointer
+	V drag 600 94 700 300; W 3; f=$(winframe); echo "title bar drag (600,94) -> (700,300): $f" >> "$E2E_OUT/notes.txt"
+	ck "a drag by the title bar moves the window with the pointer (about +100 +206)" "frame_is \"\$(echo $f | cut -d' ' -f1-2)\" '280 270' 20"; s36_place
+	# 1. the Window menu: Fill, Center, Left, Right, Top, Bottom and the quarters are enabled (tag bit 57 / the space management mode) and give the frames measured on the Mac
+	V click $M_WINDOW 15; V move 345 $S22_Y_MOVERESIZE; V settle 2; shot s36-submenu; V key Escape; V settle 1; V key Escape; V settle 1
+	s36_wmenu $S22_Y_FILL; f=$(winframe); echo "Window > Fill: $f" >> "$E2E_OUT/notes.txt"; ck "Window > Fill fills the area under the menu bar (0 30 1280 699)" "frame_is '$f' '0 30 1280 699' 4"; s36_msub $S22_Y_RETURN; W 2
+	f=$(winframe); ck "Return to Previous Size gives the old frame back (180 64 920 520)" "frame_is '$f' '180 64 920 520' 4"
+	s36_tile Left $S22_Y_LEFT "0 30 641 699"; s36_tile Right $S22_Y_RIGHT "639 30 641 699"; s36_tile Top $S22_Y_TOP "0 30 1280 350"; s36_tile Bottom $S22_Y_BOTTOM "0 378 1280 351"
+	s36_tile "Top Left" $S22_Y_TL "0 30 641 350"; s36_tile "Top Right" $S22_Y_TR "639 30 641 350"; s36_tile "Bottom Left" $S22_Y_BL "0 378 641 351"; s36_tile "Bottom Right" $S22_Y_BR "639 378 641 351"
+	s36_wmenu $S22_Y_CENTER; f=$(winframe); echo "Window > Center: $f" >> "$E2E_OUT/notes.txt"; ck "Window > Center keeps the size (920 520) and centres the window (180 154)" "frame_is '$f' '180 154 920 520' 6"; s36_place
+	# 2. a drag to the left edge: the preview while the button is down, the tile after it
+	V dragshot 600 94 0 400 "$E2E_OUT/s36-dragL.png"; W 4; shot s36-left; f=$(winframe); echo "left edge: $f" >> "$E2E_OUT/notes.txt"
+	ck "a drag to the left edge tiles the window to the left half (-1 30 641 699)" "frame_is '$f' '-1 30 641 699' 4"
+	ck "the preview was drawn: a bright outline on the right edge of the tile while the button was down" "[ $(outline "$E2E_OUT/s36-dragL.png" 630 120 14 300) -gt 300 ]"
+	# 3. dragged away: the old size comes back
+	V drag 300 94 700 300; W 4; f=$(winframe); echo "dragged away: $f" >> "$E2E_OUT/notes.txt"; ck "a tiled window dragged away gets its old size back (920 520)" "frame_is \"\$(echo $f | cut -d' ' -f3-4)\" '920 520' 4"
+	# 4. a pointer 1 point from the edge does nothing
+	s36_place; V drag 600 94 1 400; W 3; f=$(winframe); echo "1 px from the edge: $f" >> "$E2E_OUT/notes.txt"
+	ck "a pointer one point from the edge does not tile (the size stays 920 520)" "frame_is \"\$(echo $f | cut -d' ' -f3-4)\" '920 520' 4"
+	# 5. the top edge fills, the top left corner is a quarter
+	s36_place; V dragshot 600 94 640 0 "$E2E_OUT/s36-dragT.png"; W 4; f=$(winframe); echo "top edge: $f" >> "$E2E_OUT/notes.txt"; ck "a drag to the top edge fills the area under the menu bar (0 30 1280 699)" "frame_is '$f' '0 30 1280 699' 4"
+	s36_place; V dragshot 600 94 0 5 "$E2E_OUT/s36-dragTL.png"; W 4; f=$(winframe); echo "top left corner: $f" >> "$E2E_OUT/notes.txt"; ck "a drag to the top left corner gives the top left quarter (-1 30 641 350)" "frame_is '$f' '-1 30 641 350' 4"
+	# 6. Option held during the drag gives the same tile
+	s36_place; V adragshot 600 94 1279 400 "$E2E_OUT/s36-dragR-opt.png"; W 4; f=$(winframe); echo "right edge with Option: $f" >> "$E2E_OUT/notes.txt"; ck "an Option-drag to the right edge tiles to the right half (640 30 641 699)" "frame_is '$f' '640 30 641 699' 4"
+	# 7. the preference off: nothing
+	aid 'pref com.apple.WindowManager EnableTilingByEdgeDrag bool 0'; W 3; s36_place; V drag 600 94 0 400; W 3; f=$(winframe); echo "edge drag off: $f" >> "$E2E_OUT/notes.txt"
+	ck "with EnableTilingByEdgeDrag off a drag to the edge does not tile" "frame_is \"\$(echo $f | cut -d' ' -f3-4)\" '920 520' 4"
+	aid 'pref com.apple.WindowManager EnableTilingByEdgeDrag bool 1'; W 3
+	# 8. minimize (Window > Minimize): the window leaves the screen (the window server lists it without a place on the screen); the Dock shows a tile for it; a click on the tile brings it back
+	s36_place; V key cmd+m; W 5; shot s36-minimized; f=$(winframe); echo "after Command-M: [$f]" >> "$E2E_OUT/notes.txt"
+	ck "Command-M takes the window off the screen" "[ -z '$f' ] || ! frame_is '$f' '180 64 920 520' 3"
+	close_windows
+}
+S22_LEFT_X=600; S22_LEFT_Y=179
 # ---- parity scenarios (FINDER-PARITY.md): s22 view options, s23 tabs, s24 Go menu panels, s25 trash / put back / new folder with selection, s26 type to select, s27 get info editing ----
 aid() { g "printf '$1\n' > /tmp/finder-do.tmp; chown alex /tmp/finder-do.tmp; mv /tmp/finder-do.tmp /tmp/finder-do"; W 3; }
 # the View Options panel opens at the right edge of the screen (x 1036, 236 wide), 18 px above the red button of a 920 wide window; a control is at (1036 + dx, RY - 18 + dy)
@@ -684,6 +748,48 @@ s33() { # Get Info, Sharing & Permissions: the Name / Privilege table with the l
 		V key cmd+w; W 2
 		g 'umount /Users/alex/Documents/aclfs; mdconfig -d -u $(cat /tmp/aclfs.md | tr -d md); rmdir /Users/alex/Documents/aclfs; rm -f /tmp/big/aclfs.img'
 	else echo "s33: no UFS image with ACLs on this VM" >> "$E2E_OUT/notes.txt"; g 'rm -f /tmp/big/aclfs.img'; fi
+}
+s37() { # Services: pbs (d/darwin/pbs) serves the list of NSServices; the Finder's Services submenu names what applies to the selection (headings Text / Pictures / Files and Folders as on the Mac)
+	reset
+	gs <<'EOF5'
+A=/Users/alex/Applications/PBSTest.app; rm -rf $A; mkdir -p $A/Contents/MacOS
+cat > $A/Contents/Info.plist <<'EOP'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>xyz.pearos.pbstest</string><key>CFBundleName</key><string>PBSTest</string><key>CFBundleExecutable</key><string>PBSTest</string>
+<key>CFBundlePackageType</key><string>APPL</string><key>CFBundleVersion</key><string>1</string>
+<key>NSServices</key><array>
+<dict><key>NSMenuItem</key><dict><key>default</key><string>PBS Test/Open Selected Text File</string></dict><key>NSMessage</key><string>openA</string><key>NSPortName</key><string>PBSTest</string>
+<key>NSSendFileTypes</key><array><string>public.plain-text</string></array><key>NSSendTypes</key><array><string>public.plain-text</string></array>
+<key>NSRequiredContext</key><dict><key>NSTextContent</key><string>FilePath</string></dict></dict>
+</array></dict></plist>
+EOP
+printf '#!/bin/sh\nexit 0\n' > $A/Contents/MacOS/PBSTest; chmod 755 $A/Contents/MacOS/PBSTest; chown -R alex:wheel /Users/alex/Applications
+EOF5
+	PBSBIN=$(g 'ls /usr/libexec/pearos/pbs /tmp/big/pbs 2>/dev/null | head -1')
+	ckx "pbs is in the image and its job answers com.apple.pbs.fetch_services" test -n "$PBSBIN"
+	ck "pbs -dump lists TextEdit's New TextEdit Window Containing Selection (the list comes from the NSServices of the installed applications)" "g 'su alex -c \"$PBSBIN -dump en\"' | grep -q 'New TextEdit Window Containing Selection'"
+	ck "pbs -dump lists the test application's service (an application in ~/Applications, not yet known to Launch Services)" "g 'su alex -c \"$PBSBIN -dump en\"' | grep -q 'Open Selected Text File'"
+	ck "the list is in com.apple.ServicesMenu.Services (CFServiceController's copy, written by pbs)" "g 'strings -a /Users/alex/Library/Preferences/com.apple.ServicesMenu.Services.plist | grep -q CFVendedServices'"
+	ck "the cache file is written (NSServicesBuildVersion)" "g 'strings -a /Users/alex/Library/Caches/com.apple.nsservicescache.plist | grep -q NSServicesBuildVersion'"
+	ck "a Finder window opens on the e2e folder" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
+	V click $((RX + 600)) $((RY + 300)); V type Alpha; W 2
+	V click $M_FINDER 15; W 3; V click 105 153; W 3; shot s37-text
+	ckx "Alpha.txt selected: the Services submenu has the test application's service" try 3 "W 3" "OCRHAS 'Selected Text File' 205 135 310 310"
+	ckx "and the heading Text" try 2 "W 2" "OCRHAS Text 205 135 310 310"
+	ckx "and Services Settings..." try 2 "W 2" "OCRHAS 'Services Settings' 205 135 310 310"
+	V key Escape; V key Escape; W 2; V click $((RX + 600)) $((RY + 300)); V type pic; W 2
+	V click $M_FINDER 15; W 3; V click 105 153; W 3; shot s37-image
+	ckx "pic.png selected: the Services submenu has Set Desktop Picture (a workflow of /System/Library/Services)" try 3 "W 3" "OCRHAS 'Set Desktop Picture' 205 135 310 310"
+	ckx "and the heading Pictures" try 2 "W 2" "OCRHAS Pictures 205 135 310 310"
+	V key Escape; V key Escape; W 2; V click $((RX + 600)) $((RY + 300)); V type Folder1; W 2
+	V click $M_FINDER 15; W 3; V click 105 153; W 3; shot s37-folder
+	ckx "Folder1 selected: the Services submenu has New Terminal at Folder" try 3 "W 3" "OCRHAS 'New Terminal at Folder' 205 135 310 310"
+	ckx "and the heading Files and Folders" try 2 "W 2" "OCRHAS 'Files and Folders' 205 135 310 310"
+	V key Escape; V key Escape; W 2
+	g 'rm -rf /Users/alex/Applications/PBSTest.app'
+	ck "pbs -dump no longer lists the test application (the list follows the folders at once)" "! g 'su alex -c \"$PBSBIN -dump en\"' | grep -q 'Open Selected Text File'"
 }
 
 s34() { # the selected row of the sidebar in Light and Dark: the screenshot and the layer dump (the material of the pill: FCSidebar.m FCSidebarRow), the lightness of the pill

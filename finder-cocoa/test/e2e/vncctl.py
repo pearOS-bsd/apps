@@ -10,6 +10,7 @@ usage: vncctl.py [-p PORT] COMMAND ARGS... [COMMAND ARGS...]     (commands run i
   down X Y / up X Y        press / release the left button at X Y
   drag X1 Y1 X2 Y2         press at 1, move in steps, release at 2
   rdrag / cdrag            same with the right button / with Command held
+  dragshot X1 Y1 X2 Y2 OUT press, move, take a screenshot WITH THE BUTTON STILL DOWN (the drag preview), release (adragshot: with Option held)
   scroll X Y N             wheel: N > 0 up, N < 0 down, |N| notches
   key COMBO                one key or chord: n, Return, cmd+shift+n, cmd+BackSpace, Escape, F3, Up ...
   type TEXT                type characters (shifted ones with Shift)
@@ -116,6 +117,19 @@ class VNC:
         for m in reversed(mods): self.keyev(m, 0)
         self.settle()
 
+    def dragshot(self, x1, y1, x2, y2, out, hold=2.0, mods=()):
+        """press at 1, move to 2, keep the button down (the pointer wiggles by 1 px so that the guest keeps handling input), save a screenshot taken while the button is still down, release"""
+        for m in mods: self.keyev(m, 1)
+        self.pointer(x1, y1, 0); time.sleep(0.2); self.pointer(x1, y1, 1); time.sleep(0.25)
+        steps = 14
+        for i in range(1, steps + 1):
+            self.pointer(x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps, 1); time.sleep(0.06)
+        end = time.time() + hold; i = 0
+        while time.time() < end: i += 1; self.pointer(x2 + (i & 1), y2, 1); time.sleep(0.06)
+        self.pointer(x2, y2, 1); self.frame().save(out); time.sleep(0.2); self.pointer(x2, y2, 0)
+        for m in reversed(mods): self.keyev(m, 0)
+        self.settle()
+
     def scroll(self, x, y, n):
         b = 8 if n > 0 else 16
         self.pointer(x, y, 0)
@@ -183,6 +197,8 @@ def main(a):
         elif c == "rdrag": v.drag(*n(4), btn=4); i += 5
         elif c == "cdrag": v.drag(*n(4), mods=[v.cmd]); i += 5
         elif c == "adrag": v.drag(*n(4), mods=[0xffe9]); i += 5
+        elif c == "dragshot": v.dragshot(*n(4), a[i + 5]); i += 6
+        elif c == "adragshot": v.dragshot(*n(4), a[i + 5], mods=[0xffe9]); i += 6
         elif c == "scroll": x, y, k = n(3); v.scroll(x, y, k); i += 4
         elif c == "key": v.key(a[i + 1]); i += 2
         elif c == "type": v.type(a[i + 1]); i += 2
