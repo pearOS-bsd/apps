@@ -359,7 +359,7 @@ static NSArray *ViewCodes(void) { return @[ @"icnv", @"Nlsv", @"clmv", @"glyv" ]
 {
 	if (!container.window) return; NSRect b = container.bounds; CGFloat top = 0, cw = NSHeight(window.contentView.bounds);
 	if (cw > 0) { top = cw - NSMaxY(window.contentLayoutRect); if (top < 0 || top > 120) top = 0; }       /* the toolbar and title bar: the content starts under them */
-	CGFloat inset = 0; if (viewMode == 0 && [content respondsToSelector: NSSelectorFromString(@"setTopInset:")]) { inset = top; top = 0; }       /* the icon view's scroll view runs under the toolbar and takes its height as the top content inset: what scrolls under the toolbar fades and blurs in AppKit's NSScrollPocket (as the Mac's Finder 26) */
+	CGFloat inset = 0; if (viewMode == 0 && !scopeBar && [content respondsToSelector: NSSelectorFromString(@"setTopInset:")]) { inset = top; top = 0; }       /* the icon view's scroll view runs under the toolbar and takes its height as the top content inset: what scrolls under the toolbar fades and blurs in AppKit's NSScrollPocket (as the Mac's Finder 26); not while the search scope bar is shown: it sits under the toolbar, so the icon view keeps its place below the bar */
 	if ([content respondsToSelector: NSSelectorFromString(@"setTopInset:")]) ((void (*)(id, SEL, CGFloat))objc_msgSend)(content, NSSelectorFromString(@"setTopInset:"), inset);
 	CGFloat W = NSWidth(b), H = NSHeight(b) - top, bottom = 0, pw = [self paneWidth];
 	if (pathShown) { pathBar.frame = NSMakeRect(0, 0, W, 24); bottom += 24; } if (statusShown) { status.frame = NSMakeRect(0, bottom, pw ? W - pw : W, 28); sizeSlider.frame = NSMakeRect(W - pw - 98, bottom + 6, 82, 16); sizeSlider.hidden = viewMode != 0;       /* the zoom slider is the icon view's only */ bottom += 28; }
