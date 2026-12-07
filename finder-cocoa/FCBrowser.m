@@ -259,22 +259,14 @@ static void DumpLayer(id layer, int depth)
 	if ([ident isEqualToString: kShare]) { it.label = @"Share"; it.toolTip = @"Share"; it.image = [self symbol: @"square.and.arrow.up" size: 15]; it.target = self; it.action = @selector(noop:); shareItem = it; it.enabled = [content selectedPaths].count > 0; }
 	else if ([ident isEqualToString: kTags]) { it.label = @"Edit Tags"; it.toolTip = @"Add tags to the selected items"; it.image = [self symbol: @"tag" size: 15]; it.target = self; it.action = @selector(noop:); tagsItem = it; it.enabled = [content selectedPaths].count > 0; }
 	else if ([ident isEqualToString: kSearch]) {
-		NSSearchToolbarItem *si = [[NSSearchToolbarItem alloc] initWithItemIdentifier: ident]; si.label = @"Search"; searchField = si.searchField; searchField.target = self; searchField.action = @selector(searchChanged:); si.preferredWidthForSearchField = 160; return si;
+		NSSearchToolbarItem *si = [[NSSearchToolbarItem alloc] initWithItemIdentifier: ident]; si.label = @"Search"; searchField = si.searchField; searchField.target = self; searchField.action = @selector(searchChanged:); return si;
 	}
 	return it;
 }
 - (void)noop:(id)s { }
 - (void)navClicked:(NSToolbarItemGroup *)g { if (g.selectedIndex == 0) [self goBack]; else [self goForward]; }
 - (void)viewClicked:(NSToolbarItemGroup *)g { [self setViewMode: g.selectedIndex]; }
-/* the collapsed pop-up shows the glyph and the name of the current view (setCollapsedRepresentationImage: / Label: are what the real Finder calls) */
-- (void)updateViewSwitcher
-{
-	if (!viewGroup || viewMode < 0 || viewMode > 3) return; viewGroup.selectedIndex = viewMode;
-	SEL si = NSSelectorFromString(@"setCollapsedRepresentationImage:"), sl = NSSelectorFromString(@"setCollapsedRepresentationLabel:");
-	if ([viewGroup respondsToSelector: si]) ((void (*)(id, SEL, id))objc_msgSend)(viewGroup, si, [self symbol: ViewSymbols()[viewMode] size: 15]);
-	if ([viewGroup respondsToSelector: sl]) ((void (*)(id, SEL, id))objc_msgSend)(viewGroup, sl, @[ @"icon view", @"list view", @"column view", @"gallery view" ][viewMode]);
-}
-
+- (void)updateViewSwitcher { if (viewGroup && viewMode >= 0 && viewMode <= 3) viewGroup.selectedIndex = viewMode; }      /* the collapsed pop-up takes the glyph of the selected sub-item itself */
 /* ---- FCContext ---- */
 - (NSArray<NSString *> *)selectedPaths { return [content selectedPaths]; }
 - (NSString *)targetFolder { return folder; }

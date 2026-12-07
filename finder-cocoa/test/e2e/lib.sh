@@ -73,7 +73,7 @@ winfind() { b=$(IT_IGNORE="${E2E_FOREIGN_WIN:-470 262 340 250};10 40 180 175;10 
 # the Liquid Glass toolbar (SDK 26, as the Mac's: measured on macOS 26.7.2, window 920 wide, red button at 206,90): the Back / Forward capsule, the title, ONE view pop-up button (the current view's glyph and up/down
 # chevrons; its menu "as Icons / as List / as Columns / as Gallery" has items 24 px apart, the current one over the popup), the Group By pop-up, the capsule of Share / Edit Tags / Action, and the search magnifier
 # (a click on it opens the search field); the sidebar rows are 32 px apart (changed 2026-12-04: Custom 32 pt rows, back and forward navigational at the leading edge, the title after them: its OCR box starts at RX + 255)
-W_BACK=201; W_FWD=235; W_VIEW=613; W_GROUP=671; W_SHARE=739; W_TAGS=776; W_ACTION=813; W_SEARCH=867; W_SIDE=57; W_SLIDER=833
+W_BACK=201; W_FWD=235; W_VIEW=613; W_VIEW_ALT=520; W_GROUP=671; W_SHARE=739; W_TAGS=776; W_ACTION=813; W_SEARCH=867; W_SIDE=57; W_SLIDER=833
 W_Y_RECENTS=42; W_Y_APPS=138; W_Y_DESK=170; W_Y_DOCS=202; W_Y_DOWN=234; W_Y_HOME=330; W_CONT_X=174; W_CONT_Y=26
 # click on a window-relative point (needs RX RY)
 wclick() { V click $((RX + $1)) $((RY + $2)); }

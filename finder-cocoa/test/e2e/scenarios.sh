@@ -104,9 +104,10 @@ win_open() { local _a="$1" _b="$2"; _win_open "$_a" "$_b" || return 1; chrome_ba
 wocr() { IT ocr "$E2E_OUT/cur.png" $((RX + ${1})) $((RY + ${2})) ${3} ${4}; }
 
 # view_mode N: choose the view in the toolbar's view pop-up (0 icons, 1 list, 2 columns, 3 gallery): click the popup, click the item under it (24 px apart, the first at the popup's own height)
-# the popup's menu opens with the CURRENT item over the popup, so the item for mode N is (N - current) rows below it; VIEW_CUR is the mode last chosen
+# the popup's menu opens with the CURRENT item over the popup, so the item for mode N is (N - current) rows below it; VIEW_CUR is the mode last chosen.
+# The popup is where the Mac has it (W_VIEW: its up/down chevrons make it 48 wide); a pearOS without the chevron glyph in the SwiftUI pop-ups lays the toolbar out narrower (W_VIEW_ALT): the first position that opens the menu ("as List" in it) is used
 VIEW_CUR=0
-view_mode() { V click $((RX + W_VIEW)) $RY; W 2; V click $((RX + W_VIEW)) $((RY + 24 * ($1 - VIEW_CUR))); VIEW_CUR=$1; W 3; }
+view_mode() { local x; for x in $W_VIEW $W_VIEW_ALT; do V click $((RX + x)) $RY; W 2; cur; if has "as List" "$(IT ocr "$E2E_OUT/cur.png" $((RX + x - 60)) $((RY - 12)) 220 150)"; then V click $((RX + x)) $((RY + 24 * ($1 - VIEW_CUR))); VIEW_CUR=$1; W 3; return 0; fi; V key Escape; W 1; done; return 1; }
 # header_shown: the list view's column header ("Kind") is in the content's top band of a fresh screenshot
 gdiffers() { cur; [ "$(IT diff "$E2E_OUT/cur.png" "$1" $((RX + 174)) $((RY + 20)) 720 400 | tr -d .)" -gt 300 ]; }
 icons_back() { local _b; cur; _b=$(IT ocr "$E2E_OUT/cur.png" $((RX + 174)) $((RY + 20)) 720 220); has Alpha "$_b" && ! has Kind "$_b" && [ "$(IT diff "$E2E_OUT/cur.png" "$1" $((RX + 174)) $((RY + 20)) 720 400 | tr -d .)" -lt 800 ]; }
