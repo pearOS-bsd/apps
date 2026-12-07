@@ -64,9 +64,156 @@ static NSString *WhereString(NSString *dir)
 - (NSDictionary *)panes { NSDictionary *d = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("FXInfoPanesExpanded"), CFSTR("com.apple.finder"))); NSMutableDictionary *m = [d mutableCopy] ?: [NSMutableDictionary dictionary]; m[key] = @(open); return m; }
 @end
 
+/* ---- Sharing & Permissions (Mac VM 26.7.2, 2026-12-07): a table "Name | Privilege" of the access control entries, then the owner, the group and everyone, each with a pop-up (Read & Write, Read only, Write only, No Access; the entries
+ * only the first two); under it + (a Users & Groups picker adds an entry), - (removes the selected entry), a gear menu (Revert changes) and the lock.  The real Get Info does not change the owner or the group: it adds ACL entries
+ * and changes the privileges.  The lock asks for the user's password ("Finder wants to change permissions on ...") and enables the buttons; the privileges of the owner, group and everyone follow the file's mode. ---- */
+static int RunTool(NSArray<NSString *> *argv, NSString *input, NSString **out)
+{
+	NSTask *t = [NSTask new]; t.launchPath = argv[0]; t.arguments = [argv subarrayWithRange: NSMakeRange(1, argv.count - 1)]; NSPipe *o = [NSPipe pipe], *e = [NSPipe pipe], *i = [NSPipe pipe]; t.standardOutput = o; t.standardError = e; if (input) t.standardInput = i;
+	@try { [t launch]; } @catch (id x) { return 127; } if (input) { [[i fileHandleForWriting] writeData: [input dataUsingEncoding: NSUTF8StringEncoding]]; [[i fileHandleForWriting] closeFile]; }
+	NSData *d = [[o fileHandleForReading] readDataToEndOfFile]; [t waitUntilExit]; if (out) *out = [[NSString alloc] initWithData: d encoding: NSUTF8StringEncoding] ?: @""; return t.terminationStatus;
+}
+@interface FCUserPicker : NSObject
++ (void)pickFor:(NSWindow *)parent done:(void (^)(NSString *spec, NSString *display))done;
+@end
+@implementation FCUserPicker
+{ NSPanel *panel; NSMutableArray<NSArray *> *entries; NSInteger sel; void (^done)(NSString *, NSString *); NSView *list; NSButton *selectButton; }
+static FCUserPicker *gPicker;
++ (void)pickFor:(NSWindow *)parent done:(void (^)(NSString *, NSString *))d { gPicker = [FCUserPicker new]; [gPicker show: parent done: d]; }
+- (void)show:(NSWindow *)parent done:(void (^)(NSString *, NSString *))d
+{
+	done = d; sel = -1; entries = [NSMutableArray array];
+	for (NSArray *g in @[ @[ @"wheel", @"Administrators" ], @[ @"staff", @"staff" ] ]) if (getgrnam([g[0] UTF8String])) [entries addObject: @[ [@"g:" stringByAppendingString: g[0]], g[1], @"person.2.fill" ]];
+	setpwent(); struct passwd *pw; while ((pw = getpwent())) if (pw->pw_uid >= 500 && pw->pw_uid < 60000) [entries addObject: @[ [@"u:" stringByAppendingString: @(pw->pw_name)], pw->pw_gecos && pw->pw_gecos[0] ? @(pw->pw_gecos) : @(pw->pw_name), @"person.fill" ]]; endpwent();
+	panel = [[NSPanel alloc] initWithContentRect: NSMakeRect(0, 0, 360, 240) styleMask: NSWindowStyleMaskTitled backing: NSBackingStoreBuffered defer: NO]; panel.title = @"Users & Groups"; panel.releasedWhenClosed = NO; NSView *v = [[FCFlipped alloc] initWithFrame: NSMakeRect(0, 0, 360, 240)]; panel.contentView = v;
+	NSTextField *h = Text(@"Users & Groups", 11, NSFontWeightSemibold, NSColor.secondaryLabelColor, NSTextAlignmentLeft); h.frame = NSMakeRect(14, 10, 200, 16); [v addSubview: h];
+	list = [[FCFlipped alloc] initWithFrame: NSMakeRect(14, 32, 332, 150)]; [v addSubview: list]; [self rebuildList];
+	NSButton *c = [NSButton buttonWithTitle: @"Cancel" target: self action: @selector(cancel:)]; c.frame = NSMakeRect(180, 200, 78, 26); [v addSubview: c]; selectButton = [NSButton buttonWithTitle: @"Select" target: self action: @selector(choose:)]; selectButton.frame = NSMakeRect(266, 200, 80, 26); selectButton.enabled = NO; [v addSubview: selectButton];
+	NSRect f = parent.frame; [panel setFrameTopLeftPoint: NSMakePoint(NSMinX(f) + 10, NSMaxY(f) - 80)]; [panel makeKeyAndOrderFront: nil];
+}
+- (void)rebuildList
+{
+	for (NSView *x in [list.subviews copy]) [x removeFromSuperview]; CGFloat y = 0; NSInteger i = 0;
+	for (NSArray *e in entries) { NSButton *b = [NSButton checkboxWithTitle: e[1] target: self action: @selector(rowClicked:)]; b.tag = i; b.state = i == sel ? NSControlStateValueOn : NSControlStateValueOff; b.frame = NSMakeRect(2, y, 320, 24); [list addSubview: b]; y += 26; i++; }
+}
+- (void)rowClicked:(NSButton *)b { sel = b.tag; selectButton.enabled = YES; [self rebuildList]; }
+- (void)cancel:(id)s { [panel orderOut: nil]; gPicker = nil; }
+- (void)choose:(id)s { if (sel < 0) return; NSArray *e = entries[(NSUInteger)sel]; [panel orderOut: nil]; void (^d)(NSString *, NSString *) = done; gPicker = nil; if (d) d(e[0], e[1]); }
+@end
+
+/* the password panel of the lock (Authorization Services has no security agent on pearOS: the password is checked and used through sudo) */
+@interface FCPermView : NSView
+{ @public NSString *path; mode_t origMode; NSString *origACL; BOOL aclOK, unlocked, folder; NSInteger sel; NSMutableArray<NSMutableDictionary *> *rows; NSString *password; NSButton *plus, *minus, *lock; NSPopUpButton *gear; NSTextField *summary; NSMutableArray *popups; NSPanel *auth; NSTextField *authError; NSTextField *pwField; __weak id info; }
+- (instancetype)initForPath:(NSString *)p;
+@end
+static NSString *const kPrivNames[] = { @"Read & Write", @"Read only", @"Write only", @"No Access" };
+static NSInteger PrivOfBits(mode_t m) { mode_t rw = m & 6; return rw == 6 ? 0 : rw == 4 ? 1 : rw == 2 ? 2 : 3; }
+static NSInteger PrivIndex(NSString *bits) { BOOL r = [bits hasPrefix: @"r"], w = bits.length > 1 && [bits characterAtIndex: 1] == 'w'; return r && w ? 0 : r ? 1 : w ? 2 : 3; }
+@implementation FCPermView
+- (BOOL)isFlipped { return YES; }
+- (instancetype)initForPath:(NSString *)p
+{
+	if ((self = [super initWithFrame: NSMakeRect(0, 0, kWidth, 190)])) { path = p; struct stat sb; stat(p.fileSystemRepresentation, &sb); origMode = sb.st_mode & 07777; folder = S_ISDIR(sb.st_mode); NSString *o = nil; origACL = RunTool(@[ @"/bin/getfacl", @"-q", p ], nil, &o) == 0 ? o : nil; [self reload]; }
+	return self;
+}
+/* the ACL entries of the file: "user:NAME:rwx" and "group:NAME:rwx" lines of getfacl (POSIX.1e; a file system without ACLs, or NFSv4 ACLs, gives none and a disabled + button) */
+- (NSArray<NSDictionary *> *)aclEntries
+{
+	NSString *o = nil; int st = RunTool(@[ @"/bin/getfacl", @"-q", path ], nil, &o); aclOK = st == 0 && ![o containsString: @"@:"]; NSMutableArray *a = [NSMutableArray array]; if (!aclOK) return a;
+	for (NSString *l in [o componentsSeparatedByString: @"\n"]) { NSArray *f = [l componentsSeparatedByString: @":"]; if (f.count < 3) continue; BOOL u = [f[0] isEqualToString: @"user"], g = [f[0] isEqualToString: @"group"]; if ((!u && !g) || ![f[1] length]) continue;
+		NSString *perm = f[2]; [a addObject: @{ @"type": u ? @"acl-user" : @"acl-group", @"name": f[1], @"priv": @(PrivIndex(perm)), @"qual": [NSString stringWithFormat: @"%@:%@", u ? @"u" : @"g", f[1]] }]; }
+	return a;
+}
+- (void)reload
+{
+	struct stat sb; if (stat(path.fileSystemRepresentation, &sb)) return; struct passwd *pw = getpwuid(sb.st_uid); struct group *gr = getgrgid(sb.st_gid); rows = [NSMutableArray array];
+	for (NSDictionary *e in [self aclEntries]) [rows addObject: [e mutableCopy]];
+	[rows addObject: [@{ @"type": @"owner", @"name": pw ? [NSString stringWithFormat: @"%s (Me)", pw->pw_name] : @"owner", @"priv": @(PrivOfBits((sb.st_mode >> 6) & 7)), @"shift": @6 } mutableCopy]];
+	[rows addObject: [@{ @"type": @"group", @"name": gr ? @(gr->gr_name) : @"group", @"priv": @(PrivOfBits((sb.st_mode >> 3) & 7)), @"shift": @3 } mutableCopy]];
+	[rows addObject: [@{ @"type": @"everyone", @"name": @"everyone", @"priv": @(PrivOfBits(sb.st_mode & 7)), @"shift": @0 } mutableCopy]];
+	[self rebuild];
+}
+static const CGFloat kRowH = 16, kHeadH = 20, kTabTop = 24, kTabX = 14;
+- (void)rebuild
+{
+	for (NSView *x in [self.subviews copy]) [x removeFromSuperview]; popups = [NSMutableArray array]; struct stat sb; stat(path.fileSystemRepresentation, &sb); uid_t me = getuid(); BOOL mine = sb.st_uid == me || me == 0;
+	NSString *you = (sb.st_mode & 0200) ? @"read and write" : (sb.st_mode & 0400) ? @"read only" : @"not read or write"; summary = Text([@"You can " stringByAppendingString: you], 11, NSFontWeightRegular, NSColor.labelColor, NSTextAlignmentLeft); summary.frame = NSMakeRect(kTabX + 2, 2, kWidth - 2 * kTabX, 16); [self addSubview: summary];
+	CGFloat w = kWidth - 2 * kTabX; NSInteger n = 0;
+	for (NSMutableDictionary *r in rows) {
+		NSPopUpButton *pp = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(kTabX + w / 2, kTabTop + kHeadH + n * kRowH - 3, w / 2 - 2, 20) pullsDown: NO]; pp.controlSize = NSControlSizeSmall; pp.font = [NSFont systemFontOfSize: 11]; pp.bordered = NO; BOOL acl = [r[@"type"] hasPrefix: @"acl"];
+		for (NSUInteger k = 0; k < (acl ? 2 : 4); k++) [pp addItemWithTitle: kPrivNames[k]]; [pp selectItemAtIndex: MIN([r[@"priv"] integerValue], acl ? 1 : 3)]; pp.tag = n; pp.target = self; pp.action = @selector(privChanged:);
+		pp.enabled = acl ? unlocked : (mine || unlocked); [self addSubview: pp]; [popups addObject: pp]; n++;
+	}
+	CGFloat by = kTabTop + kHeadH + MAX((CGFloat)n, 5) * kRowH + 8; plus = [NSButton buttonWithTitle: @"+" target: self action: @selector(addEntry:)]; plus.frame = NSMakeRect(kTabX, by, 26, 20); plus.enabled = unlocked && aclOK; [self addSubview: plus];
+	minus = [NSButton buttonWithTitle: @"−" target: self action: @selector(removeEntry:)]; minus.frame = NSMakeRect(kTabX + 26, by, 26, 20); minus.enabled = unlocked && sel >= 0 && sel < (NSInteger)rows.count && [rows[(NSUInteger)sel][@"type"] hasPrefix: @"acl"]; [self addSubview: minus];
+	gear = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(kTabX + 54, by, 40, 20) pullsDown: YES]; gear.controlSize = NSControlSizeSmall; [gear addItemWithTitle: @"⚙︎"]; NSMenuItem *rv = [gear.menu addItemWithTitle: @"Revert changes" action: @selector(revert:) keyEquivalent: @""]; rv.target = self; [self addSubview: gear];
+	lock = [NSButton buttonWithTitle: @"" target: self action: @selector(lockClicked:)]; lock.bordered = NO; lock.image = FCSymbol(unlocked ? @"lock.open.fill" : @"lock.fill", 14, 90); lock.frame = NSMakeRect(kWidth - kTabX - 24, by - 1, 24, 22); [self addSubview: lock];
+	self.frame = NSMakeRect(0, 0, kWidth, by + 28); [self setNeedsDisplay: YES]; [(id)info performSelector: NSSelectorFromString(@"relayoutAfterPermissions")];
+}
+- (BOOL)validateMenuItem:(NSMenuItem *)i { return i.action != @selector(revert:) || unlocked; }
+- (void)drawRect:(NSRect)r
+{
+	CGFloat w = kWidth - 2 * kTabX; NSRect tab = NSMakeRect(kTabX, kTabTop, w, kHeadH + MAX((CGFloat)rows.count, 5) * kRowH); [NSColor.controlBackgroundColor setFill]; NSRectFill(tab);
+	[[NSColor colorWithWhite: 0.5 alpha: 0.12] setFill]; NSRectFill(NSMakeRect(kTabX, kTabTop, w, kHeadH));
+	NSDictionary *hd = @{ NSFontAttributeName: [NSFont systemFontOfSize: 11], NSForegroundColorAttributeName: NSColor.labelColor }; [@"Name" drawAtPoint: NSMakePoint(kTabX + 8, kTabTop + 3) withAttributes: hd]; [@"Privilege" drawAtPoint: NSMakePoint(kTabX + w / 2 + 8, kTabTop + 3) withAttributes: hd];
+	for (NSInteger i = 0; i < (NSInteger)MAX((CGFloat)rows.count, 5); i++) {
+		NSRect rr = NSMakeRect(kTabX, kTabTop + kHeadH + i * kRowH, w, kRowH); BOOL has = i < (NSInteger)rows.count, s = has && i == sel;
+		if (s) { [NSColor.selectedContentBackgroundColor setFill]; NSRectFill(rr); } else if (i % 2) { [[NSColor colorWithWhite: 0.5 alpha: 0.08] setFill]; NSRectFill(rr); }
+		if (!has) continue; NSString *t = rows[(NSUInteger)i][@"type"]; NSImage *im = FCSymbol([t isEqualToString: @"owner"] || [t isEqualToString: @"acl-user"] ? @"person.circle" : @"person.2.fill", 11, s ? 100 : 40); if (im) [im drawInRect: NSMakeRect(rr.origin.x + 6, rr.origin.y + 2, 13, 12) fromRect: NSZeroRect operation: NSCompositingOperationSourceOver fraction: 1 respectFlipped: YES hints: nil];
+		[rows[(NSUInteger)i][@"name"] drawAtPoint: NSMakePoint(rr.origin.x + 24, rr.origin.y + 1) withAttributes: @{ NSFontAttributeName: [NSFont systemFontOfSize: 11], NSForegroundColorAttributeName: s ? NSColor.alternateSelectedControlTextColor : NSColor.labelColor }];
+	}
+	[[NSColor colorWithWhite: 0.5 alpha: 0.4] setStroke]; NSFrameRect(tab); NSRectFill(NSMakeRect(kTabX + w / 2, kTabTop, 1, NSHeight(tab)));
+}
+- (void)mouseDown:(NSEvent *)e { NSPoint p = [self convertPoint: e.locationInWindow fromView: nil]; NSInteger i = (NSInteger)floor((p.y - kTabTop - kHeadH) / kRowH); sel = (p.x > kTabX && p.x < kTabX + (kWidth - 2 * kTabX) / 2 && i >= 0 && i < (NSInteger)rows.count) ? i : -1; [self rebuild]; }
+/* a command with the user's own rights, or through sudo once the lock is open */
+- (BOOL)run:(NSArray<NSString *> *)argv
+{
+	if (RunTool(argv, nil, NULL) == 0) return YES; if (!unlocked || !password) return NO; NSMutableArray *a = [NSMutableArray arrayWithObjects: @"/usr/local/bin/sudo", @"-S", @"-p", @"", nil]; [a addObjectsFromArray: argv]; return RunTool(a, [password stringByAppendingString: @"\n"], NULL) == 0;
+}
+static NSString *AclBits(NSInteger priv, BOOL dir) { NSString *b = priv == 0 ? @"rw" : priv == 1 ? @"r-" : priv == 2 ? @"-w" : @"--"; return [b stringByAppendingString: dir && priv != 3 ? @"x" : @"-"]; }
+- (void)privChanged:(NSPopUpButton *)p
+{
+	NSMutableDictionary *r = rows[(NSUInteger)p.tag]; NSInteger i = p.indexOfSelectedItem;
+	if ([r[@"type"] hasPrefix: @"acl"]) { [self run: @[ @"/bin/setfacl", @"-m", [NSString stringWithFormat: @"%@:%@", r[@"qual"], AclBits(i, folder)], path ]]; [self reload]; return; }
+	struct stat sb; if (stat(path.fileSystemRepresentation, &sb)) return; int shift = [r[@"shift"] intValue]; mode_t cur = sb.st_mode & 07777, rw = i == 0 ? 6 : i == 1 ? 4 : i == 2 ? 2 : 0, x = folder ? (rw ? 1 : 0) : ((cur >> shift) & 1);
+	cur = (cur & ~(mode_t)(7 << shift)) | (mode_t)((rw | x) << shift); if (chmod(path.fileSystemRepresentation, cur) != 0) [self run: @[ @"/bin/chmod", [NSString stringWithFormat: @"%o", cur], path ]]; [self reload];
+}
+- (void)addEntry:(id)s
+{
+	__weak FCPermView *w = self; [FCUserPicker pickFor: self.window done: ^(NSString *spec, NSString *display) { FCPermView *x = w; if (!x) return; [x run: @[ @"/bin/setfacl", @"-m", [NSString stringWithFormat: @"%@:%@", spec, AclBits(1, x->folder)], x->path ]]; [x reload]; }];
+}
+- (void)removeEntry:(id)s { if (sel < 0 || sel >= (NSInteger)rows.count) return; NSDictionary *r = rows[(NSUInteger)sel]; if (![r[@"type"] hasPrefix: @"acl"]) return; [self run: @[ @"/bin/setfacl", @"-x", r[@"qual"], path ]]; sel = -1; [self reload]; }
+- (void)revert:(id)s
+{
+	[self run: @[ @"/bin/chmod", [NSString stringWithFormat: @"%o", origMode], path ]]; if (aclOK) { [self run: @[ @"/bin/setfacl", @"-b", path ]]; for (NSString *l in [origACL componentsSeparatedByString: @"\n"]) { NSArray *f = [l componentsSeparatedByString: @":"]; if (f.count >= 3 && [f[1] length] && ([f[0] isEqualToString: @"user"] || [f[0] isEqualToString: @"group"])) [self run: @[ @"/bin/setfacl", @"-m", [NSString stringWithFormat: @"%@:%@:%@", [f[0] isEqualToString: @"user"] ? @"u" : @"g", f[1], f[2]], path ]]; } } [self reload];
+}
+/* the lock: closed asks for the password (Name, Password, Cancel, OK, as the real "Finder wants to change permissions" window), open locks again */
+- (void)lockClicked:(id)s
+{
+	if (unlocked) { unlocked = NO; password = nil; [self rebuild]; return; }
+	auth = [[NSPanel alloc] initWithContentRect: NSMakeRect(0, 0, 260, 215) styleMask: NSWindowStyleMaskTitled backing: NSBackingStoreBuffered defer: NO]; auth.title = @""; auth.releasedWhenClosed = NO; NSView *v = [[FCFlipped alloc] initWithFrame: NSMakeRect(0, 0, 260, 215)]; auth.contentView = v;
+	NSImageView *iv = [NSImageView imageViewWithImage: FCSymbol(@"lock.fill", 40, 90)]; iv.frame = NSMakeRect(20, 14, 48, 48); [v addSubview: iv];
+	NSTextField *t = Text(@"Finder", 13, NSFontWeightSemibold, nil, NSTextAlignmentLeft); t.frame = NSMakeRect(20, 68, 220, 18); [v addSubview: t];
+	NSTextField *m = Text([NSString stringWithFormat: @"Finder wants to change permissions on “%@”.\n\nEnter your password to allow this.", path.lastPathComponent], 11, NSFontWeightRegular, nil, NSTextAlignmentLeft); m.frame = NSMakeRect(20, 88, 222, 56); [v addSubview: m];
+	NSTextField *nm = Text(NSFullUserName().length ? NSFullUserName() : NSUserName(), 12, NSFontWeightRegular, nil, NSTextAlignmentLeft); nm.frame = NSMakeRect(20, 146, 220, 16); [v addSubview: nm];
+	pwField = [[NSClassFromString(@"NSSecureTextField") alloc] initWithFrame: NSMakeRect(20, 166, 220, 22)]; [pwField setValue: @"Password" forKey: @"placeholderString"]; pwField.stringValue = @""; [v addSubview: pwField];
+	authError = Text(@"", 10, NSFontWeightRegular, NSColor.systemRedColor, NSTextAlignmentLeft); authError.frame = NSMakeRect(20, 190, 220, 14); [v addSubview: authError];
+	NSButton *c = [NSButton buttonWithTitle: @"Cancel" target: self action: @selector(authCancel:)]; c.frame = NSMakeRect(20, 208, 100, 26); NSButton *ok = [NSButton buttonWithTitle: @"OK" target: self action: @selector(authOK:)]; ok.frame = NSMakeRect(140, 208, 100, 26); [ok setValue: @"\r" forKey: @"keyEquivalent"]; [v addSubview: c]; [v addSubview: ok];
+	[auth setContentSize: NSMakeSize(260, 244)]; NSRect f = self.window.frame; [auth setFrameTopLeftPoint: NSMakePoint(NSMidX(f) - 130, NSMaxY(f) - 120)]; [auth makeKeyAndOrderFront: nil]; [auth makeFirstResponder: pwField];
+}
+- (void)authCancel:(id)s { [auth orderOut: nil]; auth = nil; }
+- (void)authOK:(id)s
+{
+	NSString *pw = pwField.stringValue; if (!pw.length) return; RunTool(@[ @"/usr/local/bin/sudo", @"-K" ], nil, NULL);
+	if (RunTool(@[ @"/usr/local/bin/sudo", @"-S", @"-p", @"", @"-v" ], [pw stringByAppendingString: @"\n"], NULL) != 0) { authError.stringValue = @"Sorry, try again."; pwField.stringValue = @""; return; }
+	password = pw; unlocked = YES; [auth orderOut: nil]; auth = nil; [self rebuild];
+}
+@end
+
 @interface FCInfoController : NSObject <NSWindowDelegate, NSTextFieldDelegate>
-{ @public NSString *path; NSWindow *window; NSScrollView *scroll; NSView *doc; NSView *header; NSMutableArray *sections; FCEntry *entry; NSImageView *icon; FCInfoPreviewBox *previewBox; }
+{ @public NSString *path; NSWindow *window; NSScrollView *scroll; NSView *doc; NSView *header; NSMutableArray *sections; FCEntry *entry; NSImageView *icon; FCInfoPreviewBox *previewBox; FCPermView *permView; }
 - (void)relayout;
+- (void)relayoutAfterPermissions;
 @end
 
 static BOOL PaneOpen(NSString *key, BOOL def)
@@ -176,12 +323,10 @@ static void WriteComment(NSString *path, NSString *c)
 	/* Preview */
 	NSView *pv = [[FCFlipped alloc] initWithFrame: NSMakeRect(0, 0, kWidth, 228)]; previewBox = [[FCInfoPreviewBox alloc] initWithFrame: NSMakeRect(16, 8, 216, 210)]; previewBox->image = entry->icon; if (!folder && size < 1000000 && ([kind hasPrefix: @"Plain Text"] || [kind hasPrefix: @"TXT"] || [path.pathExtension.lowercaseString isEqualToString: @"txt"] || [path.pathExtension.lowercaseString isEqualToString: @"csv"])) { NSData *d = [NSData dataWithContentsOfFile: path]; if (d.length > 3000) d = [d subdataWithRange: NSMakeRange(0, 3000)]; if (d.length) previewBox->text = [[NSString alloc] initWithData: d encoding: NSUTF8StringEncoding]; } [pv addSubview: previewBox]; add(@"Preview", @"Preview", YES, pv);
 	/* Sharing & Permissions */
-	struct passwd *pw = getpwuid(sb.st_uid); struct group *gr = getgrgid(sb.st_gid); NSMutableArray *pr = [NSMutableArray array];
-	[pr addObject: @[ @"You can", (sb.st_mode & 0200) ? @"read and write" : (sb.st_mode & 0400) ? @"read only" : @"not read or write" ]];
-	[pr addObject: @[ pw ? [NSString stringWithFormat: @"%s (Me)", pw->pw_name] : @"owner", Privilege((sb.st_mode >> 6) & 7) ]]; [pr addObject: @[ gr ? @(gr->gr_name) : @"group", Privilege((sb.st_mode >> 3) & 7) ]]; [pr addObject: @[ @"everyone", Privilege(sb.st_mode & 7) ]];
-	add(@"Privileges", @"Sharing & Permissions", YES, [self permissionRows: pr modes: @[ @((sb.st_mode >> 6) & 7), @((sb.st_mode >> 3) & 7), @(sb.st_mode & 7) ] shifts: @[ @6, @3, @0 ]]);
+	FCPermView *pv2 = [[FCPermView alloc] initForPath: path]; pv2->info = self; permView = pv2; add(@"Privileges", @"Sharing & Permissions", YES, pv2);
 	[self relayout];
 }
+- (void)relayoutAfterPermissions { for (FCInfoSection *x in sections) if ([x->key isEqualToString: @"Privileges"]) { x->bodyHeight = NSHeight(permView.frame); } [self relayout]; }
 - (void)relayout
 {
 	CGFloat y = NSHeight(header.frame);

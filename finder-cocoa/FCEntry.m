@@ -98,13 +98,31 @@ static NSString *DateBucket(NSDate *d, NSInteger *rank)
 	NSDateComponents *c = [cal components: NSCalendarUnitYear | NSCalendarUnitMonth fromDate: d], *n = [cal components: NSCalendarUnitYear fromDate: now]; NSDateFormatter *f = [NSDateFormatter new];
 	if (c.year == n.year) { f.dateFormat = @"MMMM"; *rank = 100 + (NSInteger)(12 - c.month); return [f stringFromDate: d]; } *rank = 1000 + (NSInteger)(3000 - c.year); return [NSString stringWithFormat: @"%ld", (long)c.year];
 }
+/* Group By Kind and the desktop's stacks use these titles (Mac VM 26.7.2: a folder of text files, a picture and two folders shows "Folders", "Documents", "Images"); the rank is the order of the groups */
+#define CONF(u) (uti.length && conforms && conforms((__bridge CFStringRef)uti, CFSTR(u)))
+NSString *FCKindGroupTitle(NSString *path, NSInteger *rank)
+{
+	NSInteger r = 90; NSString *t = @"Other"; NSString *ext = path.pathExtension.lowercaseString; NSString *uti = nil; [[NSURL fileURLWithPath: path] getResourceValue: &uti forKey: NSURLTypeIdentifierKey error: NULL];
+	Boolean (*conforms)(CFStringRef, CFStringRef) = dlsym(RTLD_DEFAULT, "UTTypeConformsTo");
+	if ([ext isEqualToString: @"app"]) { t = @"Applications"; r = 1; } else if (FCPathIsFolderLike(path)) { t = @"Folders"; r = 0; }
+	else if ([@[ @"pdf" ] containsObject: ext] || CONF("com.adobe.pdf")) { t = @"PDF Documents"; r = 3; }
+	else if ([@[ @"xls", @"xlsx", @"numbers", @"ods" ] containsObject: ext]) { t = @"Spreadsheets"; r = 4; }
+	else if ([@[ @"ppt", @"pptx", @"key", @"odp" ] containsObject: ext]) { t = @"Presentations"; r = 5; }
+	else if ([@[ @"png", @"jpg", @"jpeg", @"gif", @"tif", @"tiff", @"bmp", @"heic", @"webp", @"ico", @"icns", @"svg" ] containsObject: ext] || CONF("public.image")) { t = @"Images"; r = 6; }
+	else if ([@[ @"mov", @"mp4", @"m4v", @"avi", @"mkv", @"webm" ] containsObject: ext] || CONF("public.movie")) { t = @"Movies"; r = 7; }
+	else if ([@[ @"mp3", @"m4a", @"aac", @"wav", @"aif", @"aiff", @"flac", @"ogg" ] containsObject: ext] || CONF("public.audio")) { t = @"Music"; r = 8; }
+	else if ([@[ @"zip", @"tar", @"gz", @"tgz", @"bz2", @"xz", @"7z", @"rar", @"dmg" ] containsObject: ext]) { t = @"Archives"; r = 9; }
+	else if ([@[ @"txt", @"rtf", @"doc", @"docx", @"pages", @"odt", @"md", @"html", @"htm", @"xml", @"json", @"log", @"c", @"h", @"m", @"py", @"sh", @"csv", @"tsv" ] containsObject: ext] || CONF("public.text") || CONF("public.content")) { t = @"Documents"; r = 2; }
+	if (rank) *rank = r; return t;
+}
+#undef CONF
 NSArray<NSDictionary *> *FCGroupEntries(NSArray<FCEntry *> *entries, NSString *key)
 {
 	key = FCSortKeyName(key); if (!key.length || [key isEqualToString: @"none"]) return nil; NSMutableDictionary *by = [NSMutableDictionary dictionary], *rank = [NSMutableDictionary dictionary];
 	for (FCEntry *e in entries) {
 		NSString *t; NSInteger r = 0;
 		if ([key isEqualToString: @"name"]) { unichar c = e->name.length ? [e->name characterAtIndex: 0] : '#'; NSString *u = [[NSString stringWithCharacters: &c length: 1] uppercaseString]; t = [u rangeOfCharacterFromSet: NSCharacterSet.letterCharacterSet].length ? u : @"#"; }
-		else if ([key isEqualToString: @"kind"] || [key isEqualToString: @"application"]) t = [e kindString];
+		else if ([key isEqualToString: @"kind"] || [key isEqualToString: @"application"]) t = FCKindGroupTitle(e->path, &r);
 		else if ([key isEqualToString: @"dateModified"]) t = DateBucket(e->modified, &r); else if ([key isEqualToString: @"dateCreated"]) t = DateBucket(e->created, &r);
 		else if ([key isEqualToString: @"dateLastOpened"]) t = DateBucket(e->opened, &r); else if ([key isEqualToString: @"dateAdded"]) t = DateBucket(e->added, &r);
 		else if ([key isEqualToString: @"size"]) { unsigned long long z = e->size; BOOL dir = FCPathIsFolderLike(e->path); NSArray *lim = @[ @10000ULL, @100000ULL, @1000000ULL, @10000000ULL, @100000000ULL, @1000000000ULL ]; NSArray *nm = @[ @"0 – 10 KB", @"10 – 100 KB", @"100 KB – 1 MB", @"1 – 10 MB", @"10 – 100 MB", @"100 MB – 1 GB", @"Over 1 GB" ]; NSUInteger i = 0; while (i < lim.count && z >= [lim[i] unsignedLongLongValue]) i++; t = dir ? @"Folders" : nm[i]; r = dir ? 100 : (NSInteger)(10 - i); }

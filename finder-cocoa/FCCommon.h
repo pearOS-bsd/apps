@@ -83,6 +83,11 @@ void FCFillContextMenu(NSMenu *menu, NSString *clickedPath);      /* a view's co
 - (void)sortBy:(NSString *)key;
 - (void)setSnapToGrid:(BOOL)on;
 - (void)cleanUp;
+- (BOOL)useStacks;
+- (NSString *)stackBy;                                    /* nil = no stacks, else kind, dateLastOpened, dateAdded, dateModified, dateCreated, label */
+- (void)setStackBy:(NSString *)key;
+- (NSMutableDictionary *)viewSettings;                    /* View Options of the desktop (the panel's keys) */
+- (void)setViewSetting:(id)v forKey:(NSString *)k;
 @property (readonly) BOOL snapToGrid;
 @property (readonly, copy) NSString *arrangeBy;
 @end
@@ -98,6 +103,10 @@ void FCStartDrag(NSView *view, NSArray<NSString *> *paths, NSArray<NSImage *> *i
 /* Go to Folder, Connect to Server, Recent Folders (FCGoTo.m) */
 void FCShowGoToFolder(void);
 void FCShowConnectToServer(void);
+NSArray<NSString *> *FCFavoriteServers(void);                 /* Connect to Server: ~/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.FavoriteServers.sfl4 */
+NSArray<NSString *> *FCRecentServers(void);
+void FCAddFavoriteServer(NSString *url);
+void FCRemoveFavoriteServer(NSString *url);
 void FCRememberRecentFolder(NSString *path);
 void FCFillRecentFoldersMenu(NSMenu *m, id target, SEL action);
 void FCShowTags(NSArray<NSString *> *paths);                  /* Tags… panel (FCTags.m) */

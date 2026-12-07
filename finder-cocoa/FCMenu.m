@@ -31,7 +31,7 @@ static NSImage *MenuIcon(NSString *title)
 		@"Tags…": @"tag", @"Find": @"magnifyingglass", @"Undo": @"arrow.uturn.backward", @"Redo": @"arrow.uturn.forward", @"Cut": @"scissors", @"Copy": @"doc.on.doc", @"Paste": @"doc.on.clipboard",
 		@"Select All": @"checkmark.circle", @"Show Clipboard": @"doc.on.clipboard", @"AutoFill": @"rectangle.and.pencil.and.ellipsis", @"Start Dictation…": @"mic", @"Emoji & Symbols": @"face.smiling",
 		@"as Icons": @"square.grid.2x2", @"as List": @"list.bullet", @"as Columns": @"rectangle.split.3x1", @"as Gallery": @"rectangle.grid.1x2", @"Use Stacks": @"square.grid.3x3", @"Use Groups": @"square.grid.3x3",
-		@"Sort By": @"arrow.up.arrow.down", @"Clean Up": @"square.grid.3x3", @"Hide Sidebar": @"sidebar.left", @"Show Sidebar": @"sidebar.left", @"Hide Preview": @"sidebar.right", @"Customize Toolbar…": @"wrench", @"Show View Options": @"gearshape",
+		@"Sort By": @"arrow.up.arrow.down", @"Group Stacks By": @"arrow.up.arrow.down", @"Clean Up": @"square.grid.3x3", @"Hide Sidebar": @"sidebar.left", @"Show Sidebar": @"sidebar.left", @"Hide Preview": @"sidebar.right", @"Customize Toolbar…": @"wrench", @"Show View Options": @"gearshape",
 		@"Back": @"chevron.left", @"Forward": @"chevron.right", @"Enclosing Folder": @"folder", @"Recents": @"clock", @"Documents": @"doc", @"Desktop": @"menubar.dock.rectangle", @"Downloads": @"arrow.down.circle", @"Home": @"house",
 		@"Computer": @"desktopcomputer", @"AirDrop": @"airdrop", @"Network": @"network", @"iCloud Drive": @"icloud", @"Shared": @"folder.badge.person.crop", @"Applications": @"app", @"Utilities": @"wrench.and.screwdriver",
 		@"Recent Folders": @"clock", @"Go to Folder…": @"folder.badge.gearshape", @"Connect to Server…": @"display" }; }
@@ -71,10 +71,12 @@ NSMenu *FCBuildContextMenu(int kind, NSArray *sel, id target)
 	NSString *name = sel.count == 1 ? [NSString stringWithFormat: @"“%@”", [sel[0] lastPathComponent]] : [NSString stringWithFormat: @"%lu Items", (unsigned long)sel.count];
 	NSArray *sortBy = S(@"Sort By", @[ I(@"None", @"cmdSortNone:", nil, N8), SEP, I(@"Snap to Grid", @"cmdSnapToGrid:", nil, N8), SEP, I(@"Name", @"cmdSortName:", nil, N8), I(@"Kind", @"cmdSortKind:", nil, N8),
 		I(@"Date Last Opened", @"cmdSortOpened:", nil, N8), I(@"Date Added", @"cmdSortAdded:", nil, N8), I(@"Date Modified", @"cmdSortModified:", nil, N8), I(@"Date Created", @"cmdSortCreated:", nil, N8), I(@"Size", @"cmdSortSize:", nil, N8), I(@"Tags", nil, nil, N8) ]);
-	NSArray *cleanBy = S(@"Clean Up By", @[ I(@"Name", @"cmdCleanUpName:", nil, N8), I(@"Kind", @"cmdCleanUpKind:", nil, N8), I(@"Date Modified", @"cmdCleanUpModified:", nil, N8), I(@"Date Created", nil, nil, N8), I(@"Size", @"cmdCleanUpSize:", nil, N8) ]);
+	NSArray *cleanBy = S(@"Clean Up By", @[ I(@"Name", @"cmdCleanUpName:", nil, N8), I(@"Kind", @"cmdCleanUpKind:", nil, N8), I(@"Date Modified", @"cmdCleanUpModified:", nil, N8), I(@"Date Created", @"cmdCleanUpCreated:", nil, N8), I(@"Size", @"cmdCleanUpSize:", nil, N8), I(@"Tags", @"cmdCleanUpTags:", nil, N8) ]);
+	NSArray *groupStacks = S(@"Group Stacks By", @[ I(@"None", @"cmdStackNone:", nil, N8), SEP, I(@"Kind", @"cmdStackKind:", @"2", K4), I(@"Date Last Opened", @"cmdStackOpened:", @"3", K4), I(@"Date Added", @"cmdStackAdded:", @"4", K4), I(@"Date Modified", @"cmdStackModified:", @"5", K4), I(@"Date Created", @"cmdStackCreated:", nil, N8), I(@"Tags", @"cmdStackTags:", @"7", K4) ]);
+	BOOL stacked = FCTheDesktopView().useStacks;
 	NSArray *rows;
 	if (kind == 0) rows = @[ I(@"New Folder", @"cmdNewFolder:", nil, N8), SEP, I(@"Get Info", @"cmdGetInfo:", nil, N8), I(@"Change Wallpaper…", @"cmdChangeBackground:", nil, N8), I(@"Edit Widgets…", @"cmdEditWidgets:", nil, N8), SEP,
-		I(@"Use Stacks", nil, nil, N8), sortBy, I(@"Clean Up", @"cmdCleanUp:", nil, N8), cleanBy, I(@"Show View Options", @"cmdViewOptions:", nil, N8) ];
+		I(@"Use Stacks", @"cmdUseStacks:", nil, N8), stacked ? groupStacks : sortBy, I(@"Clean Up", @"cmdCleanUp:", nil, N8), cleanBy, I(@"Show View Options", @"cmdViewOptions:", nil, N8) ];
 	else if (kind == 1) {
 		BOOL folder = sel.count == 1 && FCPathIsFolderLike(sel[0]);
 		NSMutableArray *r = [NSMutableArray arrayWithObject: I(@"Open", @"cmdOpen:", nil, N8)];
@@ -86,7 +88,7 @@ NSMenu *FCBuildContextMenu(int kind, NSArray *sel, id target)
 		[r addObjectsFromArray: @[ I([@"Compress " stringByAppendingString: name], @"cmdCompress:", nil, N8), I(@"Duplicate", @"cmdDuplicate:", nil, N8), I(@"Make Alias", @"cmdMakeAlias:", nil, N8), I([@"Quick Look " stringByAppendingString: name], @"cmdQuickLook:", nil, N8), SEP,
 			I([@"Copy " stringByAppendingString: name], @"cmdCopy:", nil, N8), I(@"Share…", @"cmdShare:", nil, N8), SEP, I(@"", nil, nil, N8), I(@"Tags…", @"cmdTags:", nil, N8) ]]; rows = r;
 	} else rows = @[ I(@"New Folder", @"cmdNewFolder:", nil, N8), SEP, I(@"Paste", @"cmdPaste:", nil, N8), I(@"Get Info", @"cmdGetInfo:", nil, N8), SEP,
-		I(@"Use Groups", nil, nil, N8), sortBy, I(@"Clean Up", @"cmdCleanUp:", nil, N8), cleanBy, I(@"Show View Options", @"cmdViewOptions:", nil, N8) ];
+		I(@"Use Groups", @"cmdUseStacks:", nil, N8), sortBy, I(@"Clean Up", @"cmdCleanUp:", nil, N8), cleanBy, I(@"Show View Options", @"cmdViewOptions:", nil, N8) ];
 	NSMenu *m = Build(@"", rows, target);
 	for (NSMenuItem *i in m.itemArray) {
 		if (!i.isSeparatorItem && !i.title.length) i.view = FCTagsRowView();
@@ -138,12 +140,13 @@ NSMenu *FCBuildMainMenu(id target)
 		I(@"Show Clipboard", nil, nil, N8) ], target);       /* AutoFill, Start Dictation… and Emoji & Symbols are added by AppKit itself (a second copy of ours showed up twice) */
 	Add(bar, @"View", @[
 		I(@"as Icons", @"cmdViewIcons:", @"1", 0), I(@"as List", @"cmdViewList:", @"2", 0), I(@"as Columns", @"cmdViewColumns:", @"3", 0), I(@"as Gallery", @"cmdViewGallery:", @"4", 0), SEP,
-		I(@"Use Stacks", nil, @"0", K4),
+		I(@"Use Stacks", @"cmdUseStacks:", @"0", K4),
+		S(@"Group Stacks By", @[ I(@"None", @"cmdStackNone:", nil, N8), SEP, I(@"Kind", @"cmdStackKind:", @"2", K4), I(@"Date Last Opened", @"cmdStackOpened:", @"3", K4), I(@"Date Added", @"cmdStackAdded:", @"4", K4), I(@"Date Modified", @"cmdStackModified:", @"5", K4), I(@"Date Created", @"cmdStackCreated:", nil, N8), I(@"Tags", @"cmdStackTags:", @"7", K4) ]),
 		S(@"Sort By", @[ I(@"None", @"cmdSortNone:", @"0", K4 | O2), SEP, I(@"Snap to Grid", @"cmdSnapToGrid:", nil, N8), SEP,
 			I(@"Name", @"cmdSortName:", @"1", K4 | O2), I(@"Kind", @"cmdSortKind:", @"2", K4 | O2), I(@"Date Last Opened", @"cmdSortOpened:", @"3", K4 | O2), I(@"Date Added", @"cmdSortAdded:", @"4", K4 | O2),
 			I(@"Date Modified", @"cmdSortModified:", @"5", K4 | O2), I(@"Date Created", @"cmdSortCreated:", nil, N8), I(@"Size", @"cmdSortSize:", @"6", K4 | O2), I(@"Tags", @"cmdSortTags:", @"7", K4 | O2) ]),
 		I(@"Clean Up", @"cmdCleanUp:", nil, N8), I(@"Clean Up Selection", nil, nil, O2 | ALT),
-		S(@"Clean Up By", @[ I(@"Name", @"cmdCleanUpName:", nil, N8), I(@"Kind", @"cmdCleanUpKind:", nil, N8), I(@"Date Modified", @"cmdCleanUpModified:", nil, N8), I(@"Date Created", nil, nil, N8), I(@"Size", @"cmdCleanUpSize:", nil, N8) ]), SEP,
+		S(@"Clean Up By", @[ I(@"Name", @"cmdCleanUpName:", @"1", O2), I(@"Kind", @"cmdCleanUpKind:", @"2", O2), I(@"Date Modified", @"cmdCleanUpModified:", @"5", O2), I(@"Date Created", @"cmdCleanUpCreated:", nil, N8), I(@"Size", @"cmdCleanUpSize:", @"6", O2), I(@"Tags", @"cmdCleanUpTags:", @"7", O2) ]), SEP,
 		I(@"Show Tab Bar", @"toggleTabBar:", @"t", S1), I(@"Show All Tabs", @"toggleTabOverview:", @"\\", S1), SEP,
 		I(@"Hide Sidebar", @"cmdToggleSidebar:", @"s", K4), I(@"Hide Preview", nil, @"p", S1), SEP,
 		I(@"Hide Toolbar", @"cmdToggleToolbar:", @"t", O2), I(@"Show Path Bar", @"cmdTogglePathBar:", @"p", O2), I(@"Show Status Bar", @"cmdToggleStatusBar:", @"/", 0), SEP,

@@ -11,3 +11,8 @@ NSArray<FCEntry *> *FCVirtualEntries(NSString *path);
 NSString *FCSearchPath(NSString *scope, NSString *query);
 BOOL FCIsSearchPath(NSString *path);
 void FCSearchParts(NSString *path, NSString **scope, NSString **query);
+NSArray<NSString *> *FCSearchKinds(void);                         /* the kinds of the search suggestions: Folder, Image, Document, Text, PDF, Movie, Music, Application, Archive */
+BOOL FCKindMatches(NSString *path, NSString *kind);
+NSString *FCSavedSearchPath(NSString *file);                      /* "fc:Saved:/path/x.savedSearch": a window that shows a saved search */
+BOOL FCIsSavedSearchPath(NSString *path);
+NSString *FCWriteSavedSearch(NSString *name, NSString *scope, NSString *query, NSString *dir);     /* the .savedSearch file (Apple's property list), its path */

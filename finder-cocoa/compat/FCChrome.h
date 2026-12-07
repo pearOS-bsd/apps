@@ -99,3 +99,18 @@ extern const CFStringRef kCFPreferencesAnyApplication;
 @interface NSIndexPath (FCChromeIndexPath) - (NSIndexPath *)indexPathByAddingIndex:(NSUInteger)i; @end
 /* a filled shape drawn into an image (the sidebar's tag dots) */
 @interface NSImage (FCChromeDraw) - (instancetype)initWithSize:(NSSize)s; - (void)lockFocus; - (void)unlockFocus; @end
+
+/* Finder Settings: AppKit's toolbar-tab preferences window */
+typedef NS_ENUM(NSInteger, NSTabViewControllerTabStyle) { NSTabViewControllerTabStyleSegmentedControlOnTop = 0, NSTabViewControllerTabStyleToolbar = 2 };
+@interface NSTabViewItem : NSObject + (instancetype)tabViewItemWithViewController:(NSViewController *)vc; @property (copy) NSString *label; @property (strong) NSImage *image; @property (readonly, strong) NSViewController *viewController; @end
+@interface NSTabViewController : NSViewController @property NSTabViewControllerTabStyle tabStyle; @property NSInteger selectedTabViewItemIndex; @property (readonly, copy) NSArray<NSTabViewItem *> *tabViewItems; - (void)addTabViewItem:(NSTabViewItem *)i; @end
+@interface NSViewController (FCPreferred) @property NSSize preferredContentSize; @end
+@interface NSWindow (FCContentVC) + (instancetype)windowWithContentViewController:(NSViewController *)vc; @property (strong) NSViewController *contentViewController; @end
+@interface NSImageView (FCCreate) + (instancetype)imageViewWithImage:(NSImage *)i; @end
+@interface NSWindow (FCStyle) @property NSWindowStyleMask styleMask; @end
+@interface NSBrowser (FCTitled) @property (getter=isTitled) BOOL titled; @end
+@interface NSTextAttachment : NSObject @property (strong) NSImage *image; @end
+@interface NSAttributedString (FCAttach) + (NSAttributedString *)attributedStringWithAttachment:(NSTextAttachment *)a; @end
+@interface NSImage (FCDraw) + (NSImage *)imageWithSize:(NSSize)s flipped:(BOOL)f drawingHandler:(BOOL (^)(NSRect))h; @end
+@interface NSControl (FCAttrValue) @property (copy) NSAttributedString *attributedStringValue; @end
+@interface NSWindow (FCChild) - (void)addChildWindow:(NSWindow *)w ordered:(NSInteger)o; - (void)removeChildWindow:(NSWindow *)w; @end

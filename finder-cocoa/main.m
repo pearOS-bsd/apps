@@ -63,6 +63,7 @@ static FCController *gShared;
 - (void)openPath:(NSString *)path
 {
 	if (FCPathIsFolderLike(path)) { [self openFolder: path]; return; }
+	if ([path.pathExtension isEqualToString: @"savedSearch"]) { [self openFolder: FCSavedSearchPath(path)]; return; }       /* a smart folder: its window shows the search */
 	if ([path.pathExtension.lowercaseString isEqualToString: @"zip"] && FCExpandArchive(path)) return;       /* Archive Utility's job: a zip opened in the Finder is expanded next to itself */
 	BOOL ok = [[NSWorkspace sharedWorkspace] openURL: [NSURL fileURLWithPath: path]]; FCDebug(@"openPath %@: openURL %d", path, ok); if (ok) return;
 	/* pearOS: Launch Services cannot open a document under /Users yet (-43: the Mac's coreservicesd is not in the image, STATE.md "apps open from Launch Services"), so openURL: says NO and nothing starts, although launching
@@ -104,16 +105,21 @@ static BOOL FCHandOn(SEL text, id sender) { NSText *t = FCFieldEditor(); if (!t)
 	if (a == @selector(cmdEmptyTrash:) || a == @selector(cmdEmptyTrashNow:)) return [[[NSFileManager defaultManager] contentsOfDirectoryAtPath: [NSHomeDirectory() stringByAppendingPathComponent: @".Trash"] error: NULL] count] > 0;       /* disabled while the Trash is empty, as the real one */
 	if (a == @selector(cmdPutBack:) || a == @selector(cmdTags:) || a == @selector(cmdShare:)) return n > 0;
 	if (a == @selector(cmdFind:)) return [FCBrowser frontBrowser] != nil;
-	if (a == @selector(cmdViewOptions:)) { item.title = FCViewOptionsShowing() ? @"Hide View Options" : @"Show View Options"; return [FCBrowser frontBrowser] != nil; }
+	if (a == @selector(cmdViewOptions:)) { item.title = FCViewOptionsShowing() ? @"Hide View Options" : @"Show View Options"; return YES; }
 	if (a == @selector(cmdEject:)) { for (NSString *p in [c selectedPaths]) if ([p hasPrefix: @"/Volumes/"]) return YES; return NO; }
 	if (a == @selector(cmdShowOriginal:)) { for (NSString *p in [c selectedPaths]) { NSNumber *al = nil, *sl = nil; NSURL *u = [NSURL fileURLWithPath: p]; [u getResourceValue: &al forKey: (__bridge NSString *)kCFURLIsAliasFileKey error: NULL]; [u getResourceValue: &sl forKey: (__bridge NSString *)kCFURLIsSymbolicLinkKey error: NULL]; if (al.boolValue || sl.boolValue) return YES; } return NO; }       /* only for an alias (real-03-menu-file.png: dim for a plain file) */
 	if (a == @selector(cmdInert:)) return [item.title isEqualToString: @"New Smart Folder"] || n > 0;
+	if (a == @selector(cmdUseStacks:)) { BOOL d = c == FCTheDesktopView() || ![FCBrowser frontBrowser]; item.state = (d ? FCTheDesktopView().useStacks : [[FCBrowser frontBrowser] viewSettings][@"groupBy"] != nil && ![[[FCBrowser frontBrowser] viewSettings][@"groupBy"] isEqual: @"none"]) ? NSControlStateValueOn : NSControlStateValueOff; return YES; }
+	if (a == @selector(cmdStackNone:) || a == @selector(cmdStackKind:) || a == @selector(cmdStackOpened:) || a == @selector(cmdStackAdded:) || a == @selector(cmdStackModified:) || a == @selector(cmdStackCreated:) || a == @selector(cmdStackTags:)) {
+		NSString *k = FCTheDesktopView().stackBy ?: @"none"; NSString *mine = a == @selector(cmdStackNone:) ? @"none" : a == @selector(cmdStackKind:) ? @"kind" : a == @selector(cmdStackOpened:) ? @"dateLastOpened" : a == @selector(cmdStackAdded:) ? @"dateAdded" : a == @selector(cmdStackModified:) ? @"dateModified" : a == @selector(cmdStackCreated:) ? @"dateCreated" : @"label";
+		item.state = [k isEqualToString: mine] ? NSControlStateValueOn : NSControlStateValueOff; return YES; }
+	if (a == @selector(cmdCleanUp:) || a == @selector(cmdCleanUpName:) || a == @selector(cmdCleanUpKind:) || a == @selector(cmdCleanUpModified:) || a == @selector(cmdCleanUpCreated:) || a == @selector(cmdCleanUpSize:) || a == @selector(cmdCleanUpTags:)) return !FCTheDesktopView().useStacks;       /* stacks arrange themselves: Clean Up is dimmed (Mac VM) */
 	if (a == @selector(cmdSnapToGrid:)) { item.state = FCTheDesktopView().snapToGrid ? NSControlStateValueOn : NSControlStateValueOff; return c == FCTheDesktopView(); }
 	if (a == @selector(cmdSortNone:) || a == @selector(cmdSortName:) || a == @selector(cmdSortKind:) || a == @selector(cmdSortModified:) || a == @selector(cmdSortCreated:) || a == @selector(cmdSortOpened:) || a == @selector(cmdSortAdded:) || a == @selector(cmdSortTags:) || a == @selector(cmdSortSize:) || a == @selector(cmdCleanUp:) || a == @selector(cmdCleanUpName:) || a == @selector(cmdCleanUpKind:) || a == @selector(cmdCleanUpModified:) || a == @selector(cmdCleanUpSize:)) return YES;
 	return YES;
 }
 
-- (void)cmdViewOptions:(id)s { if ([FCBrowser frontBrowser]) FCToggleViewOptions(); }
+- (void)cmdViewOptions:(id)s { FCToggleViewOptions(); }
 - (void)cmdToggleToolbar:(id)s { [[FCBrowser frontBrowser].window toggleToolbarShown: s]; }
 
 /* ---- File ---- */
@@ -216,7 +222,8 @@ extern void FCRefreshMenuIcons(NSMenu *m);
 		BOOL opt = (NSEvent.modifierFlags & NSEventModifierFlagOption) != 0;       /* Library is shown while Option is held (the dump of the real menu lists it without a key equivalent) */
 		for (NSMenuItem *i in menu.itemArray) if (i.action == @selector(cmdGoLibrary:)) { i.alternate = NO; i.hidden = !opt; } else if ([i.title isEqualToString: @"Recent Folders"]) FCFillRecentFoldersMenu(i.submenu, self, @selector(cmdGoRecentFolder:));
 	} else if ([menu.title isEqualToString: @"View"]) {
-		for (NSMenuItem *i in menu.itemArray) if (i.action == NULL && [i.title hasPrefix: @"Use "]) i.title = desk ? @"Use Stacks" : @"Use Groups";
+		BOOL stk = desk && FCTheDesktopView().useStacks;
+		for (NSMenuItem *i in menu.itemArray) { if (i.action == @selector(cmdUseStacks:)) i.title = desk ? @"Use Stacks" : @"Use Groups"; else if ([i.title isEqualToString: @"Sort By"]) i.hidden = stk; else if ([i.title isEqualToString: @"Group Stacks By"]) i.hidden = !stk; }
 	}
 }
 /* the Open With list is built when the File menu opens (menuNeedsUpdate: also runs for every key equivalent AppKit looks up, and asking Launch Services each time is slow) */
@@ -284,7 +291,7 @@ static BOOL FCExpandArchive(NSString *zip)
 - (void)cmdSortModified:(id)s { FCBrowser *b = [FCBrowser frontBrowser]; if (self.activeContext != FCTheDesktopView() && b) [b setSortKey: @"modified"]; else [FCTheDesktopView() sortBy: @"dateModified"]; }
 - (void)cmdSortOpened:(id)s { FCBrowser *b = [FCBrowser frontBrowser]; if (self.activeContext != FCTheDesktopView() && b) [b setSortKey: @"dateLastOpened"]; else [FCTheDesktopView() sortBy: @"dateLastOpened"]; }
 - (void)cmdSortAdded:(id)s { FCBrowser *b = [FCBrowser frontBrowser]; if (self.activeContext != FCTheDesktopView() && b) [b setSortKey: @"dateAdded"]; else [FCTheDesktopView() sortBy: @"dateAdded"]; }
-- (void)cmdSortTags:(id)s { FCBrowser *b = [FCBrowser frontBrowser]; if (self.activeContext != FCTheDesktopView() && b) [b setSortKey: @"label"]; }
+- (void)cmdSortTags:(id)s { FCBrowser *b = [FCBrowser frontBrowser]; if (self.activeContext != FCTheDesktopView() && b) [b setSortKey: @"label"]; else [FCTheDesktopView() sortBy: @"label"]; }
 - (void)cmdSortCreated:(id)s { FCBrowser *b = [FCBrowser frontBrowser]; if (self.activeContext != FCTheDesktopView() && b) [b setSortKey: @"created"]; else [FCTheDesktopView() sortBy: @"dateCreated"]; }
 - (void)cmdSortSize:(id)s { FCBrowser *b = [FCBrowser frontBrowser]; if (self.activeContext != FCTheDesktopView() && b) [b setSortKey: @"size"]; else [FCTheDesktopView() sortBy: @"size"]; }
 - (void)cmdCleanUp:(id)s { [FCTheDesktopView() cleanUp]; }
@@ -292,6 +299,17 @@ static BOOL FCExpandArchive(NSString *zip)
 - (void)cmdCleanUpKind:(id)s { [FCTheDesktopView() sortBy: @"kind"]; [FCTheDesktopView() sortBy: @"grid"]; }
 - (void)cmdCleanUpModified:(id)s { [FCTheDesktopView() sortBy: @"dateModified"]; [FCTheDesktopView() sortBy: @"grid"]; }
 - (void)cmdCleanUpSize:(id)s { [FCTheDesktopView() sortBy: @"size"]; [FCTheDesktopView() sortBy: @"grid"]; }
+- (void)cmdCleanUpCreated:(id)s { [FCTheDesktopView() sortBy: @"dateCreated"]; [FCTheDesktopView() sortBy: @"grid"]; }
+- (void)cmdCleanUpTags:(id)s { [FCTheDesktopView() sortBy: @"label"]; [FCTheDesktopView() sortBy: @"grid"]; }
+/* View > Use Stacks (Use Groups in a window): the desktop's stacks by Kind, a window's Group By Kind; Group Stacks By picks the grouping */
+- (void)cmdUseStacks:(id)s { if (self.activeContext == FCTheDesktopView() || ![FCBrowser frontBrowser]) { FCDesktopView *d = FCTheDesktopView(); [d setStackBy: d.useStacks ? @"none" : @"kind"]; } else { FCBrowser *b = [FCBrowser frontBrowser]; [b changeViewSetting: [[b viewSettings][@"groupBy"] isEqual: @"kind"] ? @"none" : @"kind" forKey: @"groupBy"]; } }
+- (void)cmdStackNone:(id)s { [FCTheDesktopView() setStackBy: @"none"]; }
+- (void)cmdStackKind:(id)s { [FCTheDesktopView() setStackBy: @"kind"]; }
+- (void)cmdStackOpened:(id)s { [FCTheDesktopView() setStackBy: @"dateLastOpened"]; }
+- (void)cmdStackAdded:(id)s { [FCTheDesktopView() setStackBy: @"dateAdded"]; }
+- (void)cmdStackModified:(id)s { [FCTheDesktopView() setStackBy: @"dateModified"]; }
+- (void)cmdStackCreated:(id)s { [FCTheDesktopView() setStackBy: @"dateCreated"]; }
+- (void)cmdStackTags:(id)s { [FCTheDesktopView() setStackBy: @"label"]; }
 
 /* ---- Go ---- */
 - (void)goTo:(NSString *)p { FCBrowser *b = [FCBrowser frontBrowser]; if (b) { [b navigateTo: p history: YES]; [b.window makeKeyAndOrderFront: nil]; } else [self openFolder: p]; }

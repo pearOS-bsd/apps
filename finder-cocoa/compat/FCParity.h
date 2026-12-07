@@ -29,3 +29,4 @@ extern NSString *const NSURLHasHiddenExtensionKey;
 @interface NSView (FCParitySubviews) @property (readonly, copy) NSArray<NSView *> *subviews; @end
 @interface NSEvent (FCParityEvent) @property (readonly, copy) NSString *characters; @end
 @interface NSView (FCParityScroll) - (BOOL)scrollRectToVisible:(NSRect)r; @end
+@interface NSPopUpButton (FCTitle) @property (readonly, copy) NSString *titleOfSelectedItem; @end
