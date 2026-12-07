@@ -67,7 +67,7 @@ static NSString *ListText(FCEntry *e, NSString *k) { if ([k isEqualToString: @"k
 		BOOL isName = [c[@"identifier"] isEqualToString: @"name"]; if (!isName && ![c[@"visible"] boolValue]) continue;
 		NSTableColumn *col = isName ? nameCol : nil; if (!col) { col = [[NSTableColumn alloc] initWithIdentifier: c[@"identifier"]]; col.title = c[@"title"]; col.minWidth = 60; [table addTableColumn: col]; }
 		col.width = [c[@"width"] doubleValue]; if (isName) table.outlineTableColumn = col;
-		FCHeaderCell *hc = [[FCHeaderCell alloc] initTextCell: c[@"title"] ?: @"Name"]; BOOL srt = [c[@"identifier"] isEqualToString: sortKey ?: @"name"]; hc->inset = isName ? 20 : 0; hc.font = [NSFont systemFontOfSize: 11 weight: srt ? NSFontWeightSemibold : NSFontWeightRegular]; hc.textColor = srt ? NSColor.labelColor : NSColor.secondaryLabelColor; col.headerCell = hc;       /* the sorted column's title is the strong one (38 in Light, 221 in Dark), the others are secondary (128, 158) */
+		FCHeaderCell *hc = [[FCHeaderCell alloc] initTextCell: c[@"title"] ?: @"Name"]; BOOL srt = [c[@"identifier"] isEqualToString: sortKey ?: @"name"]; hc->inset = isName ? 20 : 0; hc.font = [NSFont systemFontOfSize: 11 weight: srt ? NSFontWeightSemibold : NSFontWeightRegular]; hc.textColor = srt ? NSColor.labelColor : NSColor.secondaryLabelColor; hc.attributedStringValue = [[NSAttributedString alloc] initWithString: c[@"title"] ?: @"Name" attributes: @{ NSFontAttributeName: hc.font, NSForegroundColorAttributeName: hc.textColor }]; col.headerCell = hc;       /* the sorted column's title is the strong one (38 in Light, 221 in Dark), the others are secondary (128, 158) */
 		[table setIndicatorImage: srt ? FCSymbol(ascending ? @"chevron.up" : @"chevron.down", 9, 110) : nil inTableColumn: col];
 	}
 }
