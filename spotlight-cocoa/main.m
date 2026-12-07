@@ -133,28 +133,29 @@ static void textDraw(id self, SEL _cmd, CGRect dirty)
 	/* the caret is the field's own (its insertion point colour is set in show) */
 }
 
-/* the rings of the Mac's capsule, measured at x 700 on the Mac VM 26.7.2 (Light and Dark, the same picture without Spotlight subtracted; research/spotlight/README.md): a black ring of one pixel
- * just outside the glass (alpha 0.87 Dark, 0.30 Light), then a white one on the glass' first pixel (0.39 Dark, 0.78 Light) and a faint second one (0.05 / 0.17): a view one point larger than the panel on
- * every side, drawn above the glass; it takes no mouse */
+/* the rings of the Mac's capsule, measured at x 700 on the Mac VM 26.7.2 (Light and Dark, the same picture without Spotlight subtracted; research/spotlight/README.md): a black ring of one pixel just outside the glass
+ * (alpha 0.87 Dark, 0.30 Light), then white ones on the first two rows of the glass.  The glass shader of the window server darkens those two rows (the pixels there are 0..40 before the ring), so the alphas that
+ * give the Mac's final pixels are higher than the Mac's own ring: 0.69 / 0.98 on the first row, 0.12 / 0.90 on the second (Dark / Light), measured on the GPU VM against the Mac, rows 111..113 and 166..168 within 5 levels.
+ * A view one point larger than the panel on every side, drawn above the glass; it takes no mouse */
 static void rimDraw(id self, SEL _cmd, CGRect dirty)
 {
 	(void)self; (void)_cmd; (void)dirty; CGRect b = CGRectMake(0, 0, W, gPanelH); CGFloat any = gPanelH > CAP + 1 ? 26 : CAP / 2.0;
 	CGRect o = CGRectMake(0.5, 0.5, b.size.width + 1, b.size.height + 1), i = CGRectMake(1.5, 1.5, b.size.width - 1, b.size.height - 1), i2 = CGRectMake(2.5, 2.5, b.size.width - 3, b.size.height - 3);
 	id po = MSG(id, Class, SEL, CGRect, CGFloat, CGFloat)(CLS("NSBezierPath"), SEL_("bezierPathWithRoundedRect:xRadius:yRadius:"), o, any + 0.5, any + 0.5), pi = MSG(id, Class, SEL, CGRect, CGFloat, CGFloat)(CLS("NSBezierPath"), SEL_("bezierPathWithRoundedRect:xRadius:yRadius:"), i, any - 0.5, any - 0.5), p2 = MSG(id, Class, SEL, CGRect, CGFloat, CGFloat)(CLS("NSBezierPath"), SEL_("bezierPathWithRoundedRect:xRadius:yRadius:"), i2, any - 1.5, any - 1.5);
 	MSG(void, id, SEL)(white(0, gDark ? 0.87 : 0.30), SEL_("setStroke")); MSG(void, id, SEL, CGFloat)(po, SEL_("setLineWidth:"), 1); MSG(void, id, SEL)(po, SEL_("stroke"));
-	MSG(void, id, SEL)(white(1, gDark ? 0.55 : 0.95), SEL_("setStroke")); MSG(void, id, SEL, CGFloat)(pi, SEL_("setLineWidth:"), 1); MSG(void, id, SEL)(pi, SEL_("stroke"));
-	MSG(void, id, SEL)(white(1, gDark ? 0.12 : 0.70), SEL_("setStroke")); MSG(void, id, SEL, CGFloat)(p2, SEL_("setLineWidth:"), 1); MSG(void, id, SEL)(p2, SEL_("stroke"));
+	MSG(void, id, SEL)(white(1, gDark ? 0.69 : 0.98), SEL_("setStroke")); MSG(void, id, SEL, CGFloat)(pi, SEL_("setLineWidth:"), 1); MSG(void, id, SEL)(pi, SEL_("stroke"));
+	MSG(void, id, SEL)(white(1, gDark ? 0.12 : 0.90), SEL_("setStroke")); MSG(void, id, SEL, CGFloat)(p2, SEL_("setLineWidth:"), 1); MSG(void, id, SEL)(p2, SEL_("stroke"));
 }
 
-/* The soft shadow under the capsule, in a view of its own BELOW the glass (a layer shadow on the panel's layer moved the capsule: an extension block layer in ca_scene.c).  Measured on the Mac (same
- * profile as the rings): the darkening below the capsule's edge is 0.15 of the picture at 1 pixel, 0.083 at 7, 0.035 at 12, 0.01 at 17, none at 22; above the top edge 0.06 at 1 pixel, 0.03 at 4: a
- * Gaussian of sigma 8 pixels, the capsule moved 4 pixels down, peak 0.25 in Light and 0.30 in Dark.  It is a bitmap made here (one per height and appearance) with the shape of the capsule cut out,
- * so the glass does not blur the shadow into its own colour. */
+/* The soft shadow under the capsule, in a view of its own BELOW the glass (a layer shadow on the panel's layer moved the capsule: an extension block layer in ca_scene.c).  Measured on the Mac (same profile as the rings):
+ * the darkening below the capsule's edge is 0.15 of the picture at 1 pixel, 0.083 at 7, 0.035 at 12, 0.01 at 17, none at 22; above the top edge 0.06 at 1 pixel, 0.03 at 4.  The window server's glass shader already
+ * gives a symmetrical shadow of about 0.08 (12 levels under and 11 above), so this bitmap adds what is missing: a Gaussian of sigma 7 pixels, the capsule moved 6 pixels down, peak 0.09 in Light and 0.17 in Dark.
+ * One bitmap per height and appearance, with the shape of the capsule cut out so that the glass does not blur the shadow into its own colour. */
 static CGImageRef gShadowImg[4]; static int gShadowW[4], gShadowH[4]; static BOOL gShadowDark[4];
 static CGImageRef shadowImage(int w, int h, BOOL dark)
 {
 	for (int k = 0; k < 4; k++) if (gShadowImg[k] && gShadowW[k] == w && gShadowH[k] == h && gShadowDark[k] == dark) return gShadowImg[k];
-	int ph = h - 2 * SM; double r = ph > CAP + 1 ? 26 : CAP / 2.0, A = dark ? 0.13 : 0.09, sig = 7, oy = 6, hw = W / 2.0, hh = ph / 2.0, cx = SM + hw, cy = SM + hh;
+	int ph = h - 2 * SM; double r = ph > CAP + 1 ? 26 : CAP / 2.0, A = dark ? 0.17 : 0.09, sig = 7, oy = 6, hw = W / 2.0, hh = ph / 2.0, cx = SM + hw, cy = SM + hh;
 	uint8_t *px = calloc((size_t)w * h, 4); if (!px) return NULL;
 	for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
 		double dx = fabs(x + 0.5 - cx) - (hw - r), dy = fabs(y + 0.5 - cy) - (hh - r), ex = fabs(x + 0.5 - cx) - (hw - r), ey = fabs(y + 0.5 - cy - oy) - (hh - r);
