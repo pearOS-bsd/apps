@@ -55,7 +55,8 @@ static void ApplyTile(id win, int pos, BOOL fromDrag)
 	((void (*)(id, SEL, WRC, BOOL, BOOL))objc_msgSend)(win, SEL_("setFrame:display:animate:"), r, YES, YES);
 }
 
-static IMP gOrigRequest, gOrigSupports, gOrigDrag;
+static IMP gOrigRequest, gOrigSupports, gOrigDrag, gOrigDragCH, gOrigDragP;
+@class WMDragTick; static WMDragTick *gActive;
 static void RequestTiling(id self, SEL _cmd, id win, unsigned long pos) { LOGF(@"requestTilingForWindow %p position %lu", (__bridge void *)win, pos); ApplyTile(win, (int)pos, NO); }
 static BOOL SupportsTiling(id self, SEL _cmd)
 {
@@ -99,8 +100,11 @@ static void PreviewShow(id below, WMRect tile)
 }
 
 /* ---- the drag of a window ---- */
-@interface WMDragTick : NSObject { @public id win; NSTimer *timer; BOOL edge, top, untiled; NSPoint p0; WRC f0; }
+static BOOL ButtonDown(void) { return (((unsigned long (*)(id, SEL))objc_msgSend)((id)objc_getClass("NSEvent"), SEL_("pressedMouseButtons")) & 1) != 0; }
+@interface WMDragTick : NSObject { @public id win; NSTimer *timer; BOOL edge, top, untiled; NSPoint p0; WRC f0; int polls; }
 - (void)tick:(NSTimer *)t;
+- (void)poll:(NSTimer *)t;
+- (void)finish;
 @end
 @implementation WMDragTick
 - (void)tick:(NSTimer *)t
@@ -118,19 +122,33 @@ static void PreviewShow(id below, WMRect tile)
 		WMRect out; if (wm_tile_frame(z, VisibleTop(), ToTop(RectOf(win, "frame")), 1, &out)) { LOGF(@"hot zone %d", z); PreviewShow(win, out); } else gZone = 0;
 	}
 }
+- (void)poll:(NSTimer *)t { if (!ButtonDown() && ++polls > 3) { [self finish]; return; } if (ButtonDown()) polls = 0; [self tick: t]; }
 @end
-static void PerformWindowDrag(id self, SEL _cmd, id event)
+/* AppKit 26 drags a window by asking the window server (SLSPackagesDragWindowRelativeToMouse: the server moves the window with the pointer until the button goes up): -[NSWindow _dragWindowRelativeToMouseDown:options:]
+ * (and the same with a completion handler) return at once.  So the watch is a timer that runs until the left button is up (the zone under the pointer is the tile) */
+@interface WMDragTick (End) - (void)finish; @end
+@implementation WMDragTick (End)
+- (void)finish
 {
+	[timer invalidate]; int z = gZone; PreviewHide();
+	LOGF(@"window drag ends in zone %d", z);
+	if (z) ApplyTile(win, z, YES);
+	gActive = nil;
+}
+@end
+static void BeginWatch(id self)
+{
+	if (gActive) return;
 	WMDragTick *d = [WMDragTick new]; d->win = self; d->edge = PrefBool("EnableTilingByEdgeDrag", YES); d->top = PrefBool("EnableTopTilingByEdgeDrag", YES);
 	NSPoint m = ((NSPoint (*)(id, SEL))objc_msgSend)((id)objc_getClass("NSEvent"), SEL_("mouseLocation")); WRC s = ScreenFrame(); d->p0 = NSMakePoint(m.x - s.x, s.y + s.h - m.y);
-	d->timer = [NSTimer timerWithTimeInterval: 0.03 target: d selector: @selector(tick:) userInfo: nil repeats: YES];
+	gActive = d; d->polls = 0;
+	d->timer = [NSTimer timerWithTimeInterval: 0.03 target: d selector: @selector(poll:) userInfo: nil repeats: YES];
 	for (NSString *mode in @[ NSDefaultRunLoopMode, @"NSEventTrackingRunLoopMode", @"NSModalPanelRunLoopMode" ]) [[NSRunLoop currentRunLoop] addTimer: d->timer forMode: mode];
 	LOGF(@"window drag begins");
-	((void (*)(id, SEL, id))gOrigDrag)(self, _cmd, event);        /* runs until the button goes up */
-	[d->timer invalidate]; int z = gZone; PreviewHide();
-	LOGF(@"window drag ends in zone %d", z);
-	if (z) ApplyTile(self, z, YES);
 }
+static void DragRelative(id self, SEL _cmd, id event, unsigned long opt) { BeginWatch(self); ((void (*)(id, SEL, id, unsigned long))gOrigDrag)(self, _cmd, event, opt); }
+static void DragRelativeCH(id self, SEL _cmd, id event, unsigned long opt, id ch) { BeginWatch(self); ((void (*)(id, SEL, id, unsigned long, id))gOrigDragCH)(self, _cmd, event, opt, ch); }
+static void PerformWindowDrag(id self, SEL _cmd, id event) { BeginWatch(self); ((void (*)(id, SEL, id))gOrigDragP)(self, _cmd, event); }
 
 __attribute__((constructor)) static void WMInProcessInstall(void)
 {
@@ -139,6 +157,8 @@ __attribute__((constructor)) static void WMInProcessInstall(void)
 	if (coord) { Method m = class_getInstanceMethod(coord, SEL_("requestTilingForWindow:tilingPosition:")); if (m) { gOrigRequest = method_setImplementation(m, (IMP)RequestTiling); LOGF(@"requestTiling hooked"); } }
 	if (win) {
 		Method m = class_getInstanceMethod(win, SEL_("_cgsWindowSaysSupportsTiling")); if (m) { gOrigSupports = method_setImplementation(m, (IMP)SupportsTiling); LOGF(@"supportsTiling hooked"); }
-		m = class_getInstanceMethod(win, SEL_("performWindowDragWithEvent:")); if (m) { gOrigDrag = method_setImplementation(m, (IMP)PerformWindowDrag); LOGF(@"window drag hooked"); }
+		m = class_getInstanceMethod(win, SEL_("_dragWindowRelativeToMouseDown:options:")); if (m) { gOrigDrag = method_setImplementation(m, (IMP)DragRelative); LOGF(@"_dragWindowRelativeToMouseDown:options: hooked"); }
+		m = class_getInstanceMethod(win, SEL_("_dragWindowRelativeToMouseDown:options:completionHandler:")); if (m) { gOrigDragCH = method_setImplementation(m, (IMP)DragRelativeCH); LOGF(@"..completionHandler: hooked"); }
+		m = class_getInstanceMethod(win, SEL_("performWindowDragWithEvent:")); if (m) { gOrigDragP = method_setImplementation(m, (IMP)PerformWindowDrag); LOGF(@"performWindowDragWithEvent: hooked"); }
 	}
 }
