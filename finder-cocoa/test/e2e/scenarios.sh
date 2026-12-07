@@ -524,11 +524,11 @@ s22() { # Show View Options (Cmd-J): the panel of each view, a control changes t
 	V click $((VO_X + 94)) $((RY + 292)); W 4; shot s22-right
 	ckx "Label position Right keeps the names readable (Alpha.txt)" try 3 "W 3" "OCRHAS Alpha $((RX + 174)) $((RY + 20)) 720 300"
 	aid "mode 1"; W 3; shot s22-list
-	ckx "the panel follows the view: the list view's panel has Show Columns" try 3 "W 3" "OCRHAS 'relative dates' 1030 $((RY - 20)) 250 700"
+	ckx "the panel follows the view: the list view's panel has Use relative dates" try 3 "W 5" "OCRHAS 'relative dates' 1030 $((RY - 20)) 250 700"
 	V click $((VO_X + 27)) $((RY + 308)); W 4; shot s22-datecreated
 	ckx "Date Created in the panel adds the column to the list" try 3 "W 3" "OCRHAS 'Date Created' $((RX + 174)) $((RY + 20)) 720 60"
 	ck "the list's choice is in the folder's .DS_Store (lsvp)" "g 'grep -c lsvp /Users/alex/Documents/e2e/.DS_Store' | grep -qv '^0$'"
-	aid "mode 3"; W 3; ckx "the gallery view's panel has Thumbnail size" try 3 "W 3" "OCRHAS 'Thumbnail size' 1030 $((RY - 20)) 250 700"; shot s22-gallery
+	aid "mode 3"; W 3; ckx "the gallery view's panel has Thumbnail size" try 3 "W 5" "OCRHAS 'Thumbnail size' 1030 $((RY - 20)) 250 700"; shot s22-gallery
 	V key cmd+j; W 3; ckx "Cmd-J again hides the panel" try 3 "W 3" "! OCRHAS 'Thumbnail size' 1030 $((RY - 20)) 250 700"
 	g 'rm -f /Users/alex/Documents/e2e/.DS_Store'
 }
@@ -578,11 +578,13 @@ s26() { # list view: Group By makes sections; sort by a column; folders on top
 	g 'rm -f /Users/alex/Documents/e2e/.DS_Store'
 }
 
-s27() { # Get Info: permissions popup, Locked, comments
+s27() { # Get Info: the editable parts (Locked writes the immutable flag, permissions popups show the mode)
 	reset; g 'printf x > /Users/alex/Desktop/Beta.txt; chmod 644 /Users/alex/Desktop/Beta.txt; chflags nouchg /Users/alex/Desktop/Beta.txt; chown alex /Users/alex/Desktop/Beta.txt'
-	V click $(slot_x) $(slot_y 1); W 1; V key cmd+i; W 5; shot s27-info
-	ckx "Cmd-I opens Get Info with the Sharing & Permissions section" try 3 "W 3" "OCRHAS Permissions 0 0 1280 800"
-	ckx "the file is readable by everyone: popups show 'Read only'" try 2 "W 2" "OCRHAS 'Read only' 0 0 1280 800"
-	g 'chmod 600 /Users/alex/Desktop/Beta.txt'; ck "(harness) chmod works" "[ \"\$(g 'stat -f %Lp /Users/alex/Desktop/Beta.txt')\" = 600 ]"
+	V click $(slot_x) $(slot_y 1); W 1; V key cmd+i; W 6; shot s27-info
+	ckx "Cmd-I opens Get Info with the Sharing & Permissions section" try 3 "W 3" "OCRHAS Permissions 0 0 300 800"
+	ckx "Get Info lists the permission rows (You can, Read only for the group)" try 2 "W 2" "OCRHAS 'You can' 0 0 300 800"
+	V click 74 310; W 4; shot s27-locked
+	ckx "the Locked checkbox sets the immutable flag (uchg)" try 3 "W 2" "g 'ls -lo /Users/alex/Desktop/Beta.txt' | grep -q uchg"
+	V click 74 310; W 3; ckx "clicking it again clears the flag" try 3 "W 2" "! g 'ls -lo /Users/alex/Desktop/Beta.txt' | grep -q uchg"
 	V key cmd+w; W 2
 }

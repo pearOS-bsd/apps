@@ -115,6 +115,8 @@ static NSArray *SortItems(BOOL icon, BOOL group)
 	}
 	[self rule]; BOOL differs = ![[self normalized: s] isEqual: [self normalized: FCDefaultViewSettings(mode)]];
 	NSButton *b = [NSButton buttonWithTitle: @"Use as Defaults" target: self action: @selector(useDefaults:)]; b.controlSize = NSControlSizeSmall; b.font = [NSFont systemFontOfSize: 11]; b.frame = NSMakeRect(40, y + 2, kW - 80, 22); b.enabled = differs; [root addSubview: b]; y += 36;
+	/* a panel that changes its size is made anew: the window server kept the old picture of a resized panel on the screen (the rest of the old window stayed drawn under the new one) */
+	if (self.panel && fabs(NSHeight([self.panel.contentView frame]) - y) > 0.5 && self.panel.isVisible) { [self.panel orderOut: nil]; self.panel = nil; }
 	NSString *t = browser.folder.lastPathComponent; if (!self.panel) { self.panel = [[NSPanel alloc] initWithContentRect: NSMakeRect(0, 0, kW, y) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskUtilityWindow backing: NSBackingStoreBuffered defer: NO]; self.panel.floatingPanel = YES; self.panel.becomesKeyOnlyIfNeeded = YES; self.panel.hidesOnDeactivate = NO; self.panel.releasedWhenClosed = NO; }
 	self.panel.title = t.length ? t : @"Macintosh HD"; root.frame = NSMakeRect(0, 0, kW, y); self.panel.contentView = root; [self.panel setContentSize: NSMakeSize(kW, y)];
 	if (NSIsEmptyRect(old)) { NSRect w = browser.window.frame, sf = NSScreen.mainScreen.frame; CGFloat x = NSMaxX(w) + 8; if (x + kW > NSMaxX(sf)) x = NSMaxX(sf) - kW - 8; [self.panel setFrameTopLeftPoint: NSMakePoint(x, NSMaxY(w) - 8)]; }

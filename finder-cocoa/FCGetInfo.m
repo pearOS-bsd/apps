@@ -1,5 +1,6 @@
 #import "FCGetInfo.h"
 #import "FCEntry.h"
+#import "FCDSStore.h"
 #import <ImageIO/ImageIO.h>
 #include <sys/stat.h>
 #include <pwd.h>
@@ -78,13 +79,13 @@ static NSString *const kCommentAttr = @"com.apple.metadata:kMDItemFinderComment"
 static NSString *ReadComment(NSString *path)
 {
 	ssize_t (*get)(const char *, const char *, void *, size_t, uint32_t, int) = dlsym(RTLD_DEFAULT, "getxattr"); if (!get) return @""; ssize_t n = get(path.fileSystemRepresentation, kCommentAttr.UTF8String, NULL, 0, 0, 0); if (n <= 0) return @"";
-	NSMutableData *d = [NSMutableData dataWithLength: (NSUInteger)n]; if (get(path.fileSystemRepresentation, kCommentAttr.UTF8String, d.mutableBytes, (size_t)n, 0, 0) != n) return @""; id o = [NSPropertyListSerialization propertyListWithData: d options: 0 format: NULL error: NULL]; return [o isKindOfClass: [NSString class]] ? o : @"";
+	NSMutableData *d = [NSMutableData dataWithLength: (NSUInteger)n]; if (get(path.fileSystemRepresentation, kCommentAttr.UTF8String, d.mutableBytes, (size_t)n, 0, 0) != n) return @""; id o = FCPlistFromData(d); return [o isKindOfClass: [NSString class]] ? o : @"";
 }
 static void WriteComment(NSString *path, NSString *c)
 {
 	int (*set)(const char *, const char *, const void *, size_t, uint32_t, int) = dlsym(RTLD_DEFAULT, "setxattr"); int (*rem)(const char *, const char *, int) = dlsym(RTLD_DEFAULT, "removexattr"); if (!set) return;
 	if (!c.length) { if (rem) rem(path.fileSystemRepresentation, kCommentAttr.UTF8String, 0); return; }
-	NSData *d = [NSPropertyListSerialization dataWithPropertyList: c format: NSPropertyListBinaryFormat_v1_0 options: 0 error: NULL]; if (d) set(path.fileSystemRepresentation, kCommentAttr.UTF8String, d.bytes, d.length, 0, 0);
+	NSData *d = FCPlistData(c); if (d) set(path.fileSystemRepresentation, kCommentAttr.UTF8String, d.bytes, d.length, 0, 0);
 }
 @implementation FCInfoController
 /* ---- editing: the name, the comments, the tags, Locked, Hide extension and the permissions (chmod) are written back as the real Get Info does ---- */
