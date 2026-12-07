@@ -132,6 +132,21 @@ void FCImgProbe(NSString *arg)
 	}
 	[o writeToFile: @"/tmp/imgprobe.txt" atomically: YES encoding: NSUTF8StringEncoding error: NULL];
 }
+/* test aid "viewtree CLASS": the controls (NSButton and the like) in the view tree of every window whose class name contains CLASS, with the cell, its image, the frame, hidden / alpha and the chain of superviews -> /tmp/viewtree.txt (the Quick Look panel: QLPreviewPanel) */
+static void FCTreeWalk(NSView *v, int depth, NSMutableString *o)
+{
+	BOOL ctl = [v isKindOfClass: [NSControl class]]; id cell = ctl ? ((id (*)(id, SEL))objc_msgSend)(v, NSSelectorFromString(@"cell")) : nil; id img = [v respondsToSelector: NSSelectorFromString(@"image")] ? ((id (*)(id, SEL))objc_msgSend)(v, NSSelectorFromString(@"image")) : nil;
+	[o appendFormat: @"%*s%@ frame %@ hidden %d alpha %.2f%@", depth * 2, "", NSStringFromClass([v class]), NSStringFromRect(v.frame), (int)v.isHidden, [[v valueForKey: @"alphaValue"] doubleValue], ctl ? [NSString stringWithFormat: @" cell %@ image %@ title '%@' enabled %d", NSStringFromClass([cell class]), img, [(NSControl *)v stringValue], (int)[(NSControl *)v isEnabled]] : @""];
+	if (ctl && [v isKindOfClass: [NSButton class]]) { NSButton *bt = (NSButton *)v; [o appendFormat: @" bezel %ld imagePosition %ld template %d alternate %@", (long)bt.bezelStyle, (long)bt.imagePosition, (int)[[img valueForKey: @"template"] boolValue], [bt valueForKey: @"alternateImage"]]; }
+	[o appendString: @"\n"]; if (depth < 12) for (NSView *c in v.subviews) FCTreeWalk(c, depth + 1, o);
+}
+void FCViewTree(NSString *cls)
+{
+	NSMutableString *o = [NSMutableString string];
+	for (NSWindow *w in NSApp.windows) { if (cls.length && [NSStringFromClass([w class]) rangeOfString: cls].location == NSNotFound) continue; [o appendFormat: @"=== window %@ frame %@ visible %d level %ld\n", NSStringFromClass([w class]), NSStringFromRect(w.frame), (int)w.isVisible, (long)w.level];
+		NSView *top = w.contentView.superview ?: w.contentView; FCTreeWalk(top, 0, o); }
+	[o writeToFile: @"/tmp/viewtree.txt" atomically: YES encoding: NSUTF8StringEncoding error: NULL];
+}
 NSString *FCSizeString(unsigned long long b)
 {
 	if (b < 1000) return [NSString stringWithFormat: @"%llu bytes", b]; double v = b; const char *u[] = { "KB", "MB", "GB", "TB" }; int i = -1; while (v >= 1000 && i < 3) { v /= 1000; i++; }
