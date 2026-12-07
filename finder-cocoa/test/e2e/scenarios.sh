@@ -135,7 +135,7 @@ s06() { # the four views, chosen in the toolbar's view pop-up (as Icons / as Lis
 	b=$(IT ocr "$E2E_OUT/s06-columns.png" $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 300); echo "columns: $b" >> "$E2E_OUT/notes.txt"
 	ckx "column view lists the names near the top" has Alpha "$b"
 	# the browser shows the whole path and scrolls to its last column, the folder's own contents: the right part of the content
-	b=$(IT ocr "$E2E_OUT/s06-columns.png" $((RX + 630)) $((RY + 20)) 260 300); echo "last column: $b" >> "$E2E_OUT/notes.txt"
+	b=$(IT ocr "$E2E_OUT/s06-columns.png" $((RX + $([ "$E2E_LAYOUT" = glass ] && echo 430 || echo 630))) $((RY + 20)) 260 300); echo "last column: $b" >> "$E2E_OUT/notes.txt"
 	ck "column view is sorted by name, ascending (last column: Alpha, Beta, Folder, Gamma, pic)" in_order "'$b'" Alpha Beta Folder Gamma pic
 	# the popup's menu is opened twice only (a menu that opens at the top of the screen, as the one over the popup does from the gallery view, was not drawn completely after many openings and kept the Finder in its tracking loop): the other switches are the View menu's shortcuts
 	ckx "Cmd-4 switches to the gallery view" try 3 "V key cmd+4" "gdiffers $E2E_OUT/s06-columns.png"; shot s06-gallery; b=$(IT ocr "$E2E_OUT/s06-gallery.png" $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 380); echo "gallery: $b" >> "$E2E_OUT/notes.txt"
