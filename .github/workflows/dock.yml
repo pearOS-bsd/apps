@@ -1,0 +1,26 @@
+name: dock
+# the Dock (dock-cocoa): the reader of CoreDock's serialization on a Mac runner, the layout test on linux
+on:
+  push:
+    paths: ['dock-cocoa/**', '.github/workflows/dock.yml']
+  pull_request:
+    paths: ['dock-cocoa/**', '.github/workflows/dock.yml']
+jobs:
+  layout:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: layout against the real Dock's numbers
+        run: |
+          cd dock-cocoa
+          cc -Wall -o /tmp/dock_layout_test test/dock_layout_test.c layout/dock_layout.c -lm
+          /tmp/dock_layout_test
+  alea:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: the items of a minimize request
+        run: |
+          cd dock-cocoa
+          clang -fobjc-arc -Wall -o /tmp/alea_test test/alea_test.m DockAlea.m -framework Foundation
+          /tmp/alea_test
