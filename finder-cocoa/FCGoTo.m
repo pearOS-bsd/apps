@@ -8,7 +8,7 @@
 #include <unistd.h>
 #include <sys/wait.h>
 
-extern void FCRememberRecentFolder(NSString *path);
+extern void FCRememberRecentFolder(NSString *path); extern NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey);
 static NSString *Abbrev(NSString *p) { NSString *h = NSHomeDirectory(); if ([p isEqualToString: h]) return @"~"; return [p hasPrefix: [h stringByAppendingString: @"/"]] ? [@"~" stringByAppendingString: [p substringFromIndex: h.length]] : p; }
 
 /* ---- Recent Folders ---- */
@@ -81,32 +81,102 @@ void FCFillRecentFoldersMenu(NSMenu *m, id target, SEL action)
 void FCShowGoToFolder(void) { static FCGoToController *c; if (!c) c = [FCGoToController new]; [c show]; }
 
 /* ---- Connect to Server ---- */
-@interface FCConnectController : NSObject <NSTextFieldDelegate, FCParityTextDelegate>
-@property (strong) NSWindow *window; @property (strong) NSTextField *address, *status; @property (strong) NSButton *connect;
+/* The lists of servers are Launch Services shared file lists, as the real Finder keeps them (Mac VM 26.7.2, ~/Library/Application Support/com.apple.sharedfilelist/): FavoriteServers.sfl4 (the "Favorite Servers" of the window, + and - buttons) and
+ * RecentServers.sfl4 (the address field's pop-up, "Clear Recent Servers…", at most 10).  An .sfl4 file is a keyed archive of { items: [ { visibility, CustomItemProperties, Name (the URL), Bookmark, uuid } ], properties }. */
+static NSString *SFLPath(NSString *name) { return [NSHomeDirectory() stringByAppendingPathComponent: [@"Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList." stringByAppendingString: name]]; }
+static NSMutableArray<NSDictionary *> *SFLRead(NSString *name)
+{
+	NSData *d = [NSData dataWithContentsOfFile: SFLPath(name)]; if (!d.length) return [NSMutableArray array]; id root = nil;
+	@try { root = [NSKeyedUnarchiver unarchiveObjectWithData: d]; } @catch (id e) { root = nil; }
+	if (![root isKindOfClass: [NSDictionary class]]) { root = CFBridgingRelease(CFPropertyListCreateWithData(NULL, (__bridge CFDataRef)d, 0, NULL, NULL)); }
+	NSArray *items = [root isKindOfClass: [NSDictionary class]] ? root[@"items"] : nil; NSMutableArray *out = [NSMutableArray array]; for (id i in [items isKindOfClass: [NSArray class]] ? items : @[]) if ([i isKindOfClass: [NSDictionary class]] && [i[@"Name"] length]) [out addObject: i]; return out;
+}
+static void SFLWrite(NSString *name, NSArray<NSDictionary *> *items, NSDictionary *props)
+{
+	NSDictionary *root = @{ @"items": items, @"properties": props ?: @{} }; NSData *d = nil; @try { d = [NSKeyedArchiver archivedDataWithRootObject: root requiringSecureCoding: NO error: NULL]; } @catch (id e) { d = nil; }
+	if (!d.length) { d = CFBridgingRelease(CFPropertyListCreateData(NULL, (__bridge CFPropertyListRef)root, kCFPropertyListBinaryFormat_v1_0, 0, NULL)); FCDebug(@"sfl: the keyed archive failed, plain property list for %@ (%lu bytes)", name, (unsigned long)d.length); }
+	NSString *p = SFLPath(name); [[NSFileManager defaultManager] createDirectoryAtPath: p.stringByDeletingLastPathComponent withIntermediateDirectories: YES attributes: nil error: NULL]; [d writeToFile: p atomically: YES];
+}
+static NSString *NewUUID(void) { CFUUIDRef u = CFUUIDCreate(NULL); NSString *r = CFBridgingRelease(CFUUIDCreateString(NULL, u)); CFRelease(u); return [NSString stringWithFormat: @"%@", r]; }
+static NSDictionary *SFLItem(NSString *url, BOOL recent)
+{
+	NSData *bm = nil; NSURL *u = [NSURL URLWithString: url]; if (u) bm = [u bookmarkDataWithOptions: 0 includingResourceValuesForKeys: nil relativeToURL: nil error: NULL];
+	return @{ @"visibility": @0, @"CustomItemProperties": recent ? @{ @"com.apple.LSSharedFileList.OverrideIcon.OSType": @"srvr" } : @{}, @"Name": url, @"Bookmark": bm ?: [NSData data], @"uuid": NewUUID() };
+}
+NSArray<NSString *> *FCFavoriteServers(void) { return [SFLRead(@"FavoriteServers.sfl4") valueForKey: @"Name"]; }
+NSArray<NSString *> *FCRecentServers(void) { return [SFLRead(@"RecentServers.sfl4") valueForKey: @"Name"]; }
+void FCAddFavoriteServer(NSString *url) { NSMutableArray *a = SFLRead(@"FavoriteServers.sfl4"); for (NSDictionary *d in a) if ([d[@"Name"] isEqualToString: url]) return; [a addObject: SFLItem(url, NO)]; SFLWrite(@"FavoriteServers.sfl4", a, @{ @"com.apple.LSSharedFileList.ForceTemplateIcons": @NO }); }
+void FCRemoveFavoriteServer(NSString *url) { NSMutableArray *a = SFLRead(@"FavoriteServers.sfl4"); for (NSDictionary *d in [a copy]) if ([d[@"Name"] isEqualToString: url]) [a removeObject: d]; SFLWrite(@"FavoriteServers.sfl4", a, @{ @"com.apple.LSSharedFileList.ForceTemplateIcons": @NO }); }
+static void RememberServer(NSString *url)
+{
+	NSMutableArray *a = SFLRead(@"RecentServers.sfl4"); for (NSDictionary *d in [a copy]) if ([d[@"Name"] isEqualToString: url]) [a removeObject: d]; [a insertObject: SFLItem(url, YES) atIndex: 0]; while (a.count > 10) [a removeLastObject];
+	SFLWrite(@"RecentServers.sfl4", a, @{ @"com.apple.LSSharedFileList.MaxAmount": @10 });
+}
+static void ClearRecentServers(void) { SFLWrite(@"RecentServers.sfl4", @[], @{ @"com.apple.LSSharedFileList.MaxAmount": @10 }); }
+
+/* the list of favorite servers: alternating rows 19 high with a server icon and the URL, one selected at most */
+@interface FCServerList : NSView { @public NSArray<NSString *> *urls; NSInteger selected; __weak id target; SEL action; } @end
+@implementation FCServerList
+- (BOOL)isFlipped { return YES; }
+- (void)drawRect:(NSRect)r
+{
+	[NSColor.textBackgroundColor setFill]; NSRectFill(self.bounds); NSInteger rows = (NSInteger)ceil(NSHeight(self.bounds) / 19);
+	for (NSInteger i = 0; i < rows; i++) {
+		NSRect rr = NSMakeRect(0, i * 19, NSWidth(self.bounds), 19); BOOL sel = i == selected && i < (NSInteger)urls.count;
+		if (sel) { [NSColor.selectedContentBackgroundColor setFill]; NSRectFill(rr); } else if (i % 2) { [[NSColor colorWithWhite: 0.5 alpha: 0.08] setFill]; NSRectFill(rr); }
+		if (i < (NSInteger)urls.count) [urls[i] drawAtPoint: NSMakePoint(36, i * 19 + 2) withAttributes: @{ NSFontAttributeName: [NSFont systemFontOfSize: 12], NSForegroundColorAttributeName: sel ? NSColor.alternateSelectedControlTextColor : NSColor.labelColor }];
+	}
+	[[NSColor colorWithWhite: 0.5 alpha: 0.5] setStroke]; NSFrameRect(self.bounds);
+}
+- (void)mouseDown:(NSEvent *)e { NSPoint p = [self convertPoint: e.locationInWindow fromView: nil]; NSInteger i = (NSInteger)(p.y / 19); selected = i < (NSInteger)urls.count ? i : -1; [self setNeedsDisplay: YES]; SEL a = e.clickCount == 2 && selected >= 0 ? @selector(serverDoubleClicked:) : action; if ([target respondsToSelector: a]) [target performSelector: a withObject: self]; }
+@end
+
+@interface FCConnectController : NSObject <NSTextFieldDelegate, FCParityTextDelegate, NSMenuDelegate>
+@property (strong) NSWindow *window; @property (strong) NSTextField *address, *status; @property (strong) NSButton *connect, *plus, *minus; @property (strong) FCServerList *list; 
 @end
 @implementation FCConnectController
 - (BOOL)control:(NSControl *)c textView:(NSTextView *)tv doCommandBySelector:(SEL)sel { if (sel == @selector(insertNewline:)) { [self connect: nil]; return YES; } if (sel == @selector(cancelOperation:)) { [self.window orderOut: nil]; return YES; } return NO; }
 - (void)show
 {
 	if (!self.window) {
-		NSWindow *w = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 486, 234) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable backing: NSBackingStoreBuffered defer: NO]; w.title = @"Connect to Server"; w.releasedWhenClosed = NO; self.window = w; NSView *v = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 486, 234)]; w.contentView = v;
-		NSTextField *l = [NSTextField labelWithString: @"Server Address:"]; l.font = [NSFont systemFontOfSize: 13]; l.frame = NSMakeRect(20, 198, 200, 18); [v addSubview: l];
-		self.address = [[NSTextField alloc] initWithFrame: NSMakeRect(20, 168, 446, 26)]; self.address.delegate = self; [self.address setValue: @"smb://server/share" forKey: @"placeholderString"]; [v addSubview: self.address];
-		NSTextField *f = [NSTextField labelWithString: @"Favorite Servers:"]; f.font = [NSFont systemFontOfSize: 11]; f.frame = NSMakeRect(20, 146, 200, 16); [v addSubview: f];
-		NSBox *box = [[NSBox alloc] initWithFrame: NSMakeRect(20, 52, 446, 90)]; box.boxType = NSBoxSeparator; box.frame = NSMakeRect(20, 51, 446, 1); [v addSubview: box];
-		self.status = [NSTextField labelWithString: @""]; self.status.font = [NSFont systemFontOfSize: 11]; self.status.textColor = NSColor.systemRedColor; self.status.frame = NSMakeRect(20, 100, 446, 40); [self.status setValue: @YES forKey: @"usesSingleLineMode"]; [v addSubview: self.status];
-		NSButton *browse = [NSButton buttonWithTitle: @"Browse" target: self action: @selector(browse:)]; browse.frame = NSMakeRect(302, 12, 82, 28); [v addSubview: browse];
-		self.connect = [NSButton buttonWithTitle: @"Connect" target: self action: @selector(connect:)]; self.connect.frame = NSMakeRect(388, 12, 82, 28); [v addSubview: self.connect];
+		/* 486 x 234 with the title bar (FXConnectToBounds): the content is 486 x 206; the places are those of the real window (Mac VM 26.7.2) */
+		NSWindow *w = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 486, 206) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable backing: NSBackingStoreBuffered defer: NO]; w.title = @"Connect to Server"; w.releasedWhenClosed = NO; self.window = w; NSView *v = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 486, 206)]; w.contentView = v;
+		self.address = [[NSTextField alloc] initWithFrame: NSMakeRect(20, 157, 446, 26)]; self.address.delegate = self; [self.address setValue: @"Server Address" forKey: @"placeholderString"]; [v addSubview: self.address];
+		NSPopUpButton *rp = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(436, 158, 28, 24) pullsDown: YES]; rp.bordered = NO; [rp addItemWithTitle: @""]; rp.menu.title = @"recents"; rp.menu.delegate = self; [v addSubview: rp];
+		NSTextField *f = [NSTextField labelWithString: @"Favorite Servers:"]; f.font = [NSFont systemFontOfSize: 11]; f.frame = NSMakeRect(20, 130, 200, 16); [v addSubview: f];
+		self.list = [[FCServerList alloc] initWithFrame: NSMakeRect(20, 53, 446, 72)]; self.list->target = self; self.list->action = @selector(serverClicked:); self.list->selected = -1; [v addSubview: self.list];
+		self.status = [NSTextField labelWithString: @""]; self.status.font = [NSFont systemFontOfSize: 11]; self.status.textColor = NSColor.systemRedColor; self.status.frame = NSMakeRect(20, 30, 446, 20); [self.status setValue: @YES forKey: @"usesSingleLineMode"]; [v addSubview: self.status];
+		extern NSButton *FCMakePlainButton(NSString *, id, SEL); self.plus = FCMakePlainButton(@"+", self, @selector(addFavorite:)); self.plus.frame = NSMakeRect(20, 20, 26, 24); [v addSubview: self.plus];
+		self.minus = FCMakePlainButton(@"−", self, @selector(removeFavorite:)); self.minus.frame = NSMakeRect(46, 20, 26, 24); [v addSubview: self.minus];
+		NSPopUpButton *gear = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(72, 20, 54, 24) pullsDown: YES]; [gear addItemWithTitle: @""]; { NSMenuItem *gi = gear.menu.itemArray.firstObject; gi.image = FCSymbol(@"ellipsis.circle", 14, 40); } NSMenuItem *ci = [gear.menu addItemWithTitle: @"Clear Recent Servers…" action: @selector(clearRecents:) keyEquivalent: @""]; ci.target = self; [v addSubview: gear];
+		NSButton *help = [NSButton buttonWithTitle: @"?" target: nil action: NULL]; help.frame = NSMakeRect(130, 20, 28, 24); [v addSubview: help];
+		NSButton *browse = [NSButton buttonWithTitle: @"Browse" target: self action: @selector(browse:)]; browse.frame = NSMakeRect(300, 20, 82, 28); [v addSubview: browse];
+		extern NSButton *FCMakeAccentButton(NSString *, id, SEL); self.connect = FCMakeAccentButton(@"Connect", self, @selector(connect:)); self.connect.frame = NSMakeRect(386, 20, 82, 28); [v addSubview: self.connect];
 	}
-	id last = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("FXConnectToLastURL"), CFSTR("com.apple.finder"))); self.address.stringValue = [last isKindOfClass: [NSString class]] ? last : @""; self.status.stringValue = @"";
+	id last = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("FXConnectToLastURL"), CFSTR("com.apple.finder"))); self.address.stringValue = [last isKindOfClass: [NSString class]] ? last : @""; self.status.stringValue = @""; [self reloadList];
 	[self.window center]; [NSApp activateIgnoringOtherApps: YES]; [self.window makeKeyAndOrderFront: nil]; [self.window makeFirstResponder: self.address];
 }
+- (void)reloadList { self.list->urls = FCFavoriteServers(); self.list->selected = -1; [self.list setNeedsDisplay: YES]; [self updateButtons]; }
+- (void)updateButtons { NSString *t = [self.address.stringValue stringByTrimmingCharactersInSet: NSCharacterSet.whitespaceAndNewlineCharacterSet]; self.plus.enabled = t.length && ![self.list->urls containsObject: t]; self.minus.enabled = self.list->selected >= 0; self.connect.enabled = t.length > 0; [self.plus setNeedsDisplay: YES]; [self.minus setNeedsDisplay: YES]; [self.connect setNeedsDisplay: YES]; }
+- (void)controlTextDidChange:(NSNotification *)n { [self updateButtons]; }
+- (void)serverClicked:(id)s { if (self.list->selected >= 0) self.address.stringValue = self.list->urls[self.list->selected]; [self updateButtons]; }
+- (void)serverDoubleClicked:(id)s { [self serverClicked: s]; [self connect: nil]; }
+- (void)addFavorite:(id)s { NSString *t = [self.address.stringValue stringByTrimmingCharactersInSet: NSCharacterSet.whitespaceAndNewlineCharacterSet]; if (!t.length) return; FCAddFavoriteServer(t); [self reloadList]; }
+- (void)removeFavorite:(id)s { if (self.list->selected < 0) return; FCRemoveFavoriteServer(self.list->urls[self.list->selected]); [self reloadList]; }
+- (void)clearRecents:(id)s { ClearRecentServers(); }
+- (BOOL)validateMenuItem:(NSMenuItem *)i { return i.action != @selector(clearRecents:) || FCRecentServers().count > 0; }
+/* the recents pop-up and the gear menu are pull-down buttons: their menus are filled when they open */
+- (void)menuNeedsUpdate:(NSMenu *)m
+{
+	if ([m.title isEqualToString: @"recents"]) { while (m.numberOfItems > 1) [m removeItem: m.itemArray.lastObject]; for (NSString *u in FCRecentServers()) { NSMenuItem *i = [m addItemWithTitle: u action: @selector(pickRecent:) keyEquivalent: @""]; i.target = self; } if (m.numberOfItems == 1) [m addItemWithTitle: @"No Recent Servers" action: NULL keyEquivalent: @""]; }
+}
+- (void)pickRecent:(NSMenuItem *)i { self.address.stringValue = i.title; [self updateButtons]; }
 - (void)browse:(id)s { [self.window orderOut: nil]; [[FCController shared] goToPath: FCPathNetwork selecting: nil]; }
 - (void)connect:(id)s
 {
 	NSString *t = [self.address.stringValue stringByTrimmingCharactersInSet: NSCharacterSet.whitespaceAndNewlineCharacterSet]; if (!t.length) return; if ([t rangeOfString: @"://"].location == NSNotFound) t = [@"smb://" stringByAppendingString: t];
 	NSURL *u = [NSURL URLWithString: t]; NSString *sc = u.scheme.lowercaseString; if (!u.host.length && ![sc isEqualToString: @"file"]) { self.status.stringValue = @"The server address is not valid."; return; }
-	CFPreferencesSetAppValue(CFSTR("FXConnectToLastURL"), (__bridge CFStringRef)t, CFSTR("com.apple.finder")); CFPreferencesAppSynchronize(CFSTR("com.apple.finder"));
+	CFPreferencesSetAppValue(CFSTR("FXConnectToLastURL"), (__bridge CFStringRef)t, CFSTR("com.apple.finder")); CFPreferencesAppSynchronize(CFSTR("com.apple.finder")); RememberServer(t);
 	if ([@[ @"smb", @"cifs", @"nfs" ] containsObject: sc]) {
 		/* the file systems are FreeBSD's: mount_smbfs / mount_nfs onto /Volumes/<share> (the real Finder uses NetFS and mounts under /Volumes the same way) */
 		NSString *share = u.path.length > 1 ? [u.path.lastPathComponent copy] : u.host, *mp = [@"/Volumes" stringByAppendingPathComponent: share]; [[NSFileManager defaultManager] createDirectoryAtPath: mp withIntermediateDirectories: YES attributes: nil error: NULL];

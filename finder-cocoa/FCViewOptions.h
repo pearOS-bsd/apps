@@ -15,3 +15,4 @@ NSArray<NSDictionary *> *FCListColumnDefaults(void);                            
 void FCToggleViewOptions(void);                                                          /* View > Show / Hide View Options for the front window */
 BOOL FCViewOptionsShowing(void);
 void FCViewOptionsRefresh(void);                                                         /* the front window, its folder or its view changed: the panel follows */
+void FCViewOptionsFollowDesktop(void);                                                /* a click on the desktop: the panel shows the desktop's options */

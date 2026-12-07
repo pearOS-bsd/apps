@@ -142,6 +142,14 @@ recover_ui() { local _try
 		if [ $PROBE = dead ] && [ $_try = 1 ]; then restart_finder "the Finder built no window"; else reboot_vm "the window server draws wrong or the Finder stays dead (probe: $PROBE)"; fi
 	done
 	return 1; }
+# the e2e folder alone, as the fixture makes it (a scenario that moves its files, s12, starts from it: the drop of an earlier run that left Alpha.txt in Folder1 shifted every icon and made the next run drag the wrong file)
+fixture_e2e() { gs <<'EOF4'
+D=/Users/alex/Documents/e2e; rm -rf $D; mkdir -p $D/Folder1/Sub $D/Folder2
+for f in Alpha.txt "Beta document.txt" Gamma.csv "A rather long file name that wraps.txt"; do echo x > "$D/$f"; done
+cp /tmp/fixture-photo.png $D/pic.png 2>/dev/null; echo y > $D/Folder1/inner.txt
+chown -R alex:wheel /Users/alex/Documents/e2e
+EOF4
+}
 # desktop fixture (5 known items in one column) and the folder fixtures
 fixture() { scp -q $SSHK -P "$E2E_SSHPORT" "$E2E_DIR/fixture-photo.png" root@localhost:/tmp/fixture-photo.png; gs <<'EOF2'
 cd /Users/alex/Desktop && rm -rf ./* ./.[!.]* 2>/dev/null; sleep 5; rm -rf ./.[!.]* 2>/dev/null

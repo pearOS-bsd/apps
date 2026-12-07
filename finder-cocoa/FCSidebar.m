@@ -13,13 +13,17 @@ extern NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey); extern voi
 /* the Settings > Sidebar entries: key, title, default */
 NSArray<NSDictionary *> *FCSidebarSettingsSections(void)
 {
+	/* the groups and rows of Finder Settings > Sidebar as the real window lists them (Mac VM 26.7.2): key, title, default, symbol */
 	return @[
-		@{ @"title": @"Favorites", @"items": @[ @[ @"Recents", @"Recents", @YES ], @[ @"AirDrop", @"AirDrop", @YES ], @[ @"Applications", @"Applications", @YES ], @[ @"Desktop", @"Desktop", @YES ], @[ @"Documents", @"Documents", @YES ],
-			@[ @"Downloads", @"Downloads", @YES ], @[ @"Movies", @"Movies", @NO ], @[ @"Music", @"Music", @NO ], @[ @"Pictures", @"Pictures", @NO ], @[ @"Home", NSUserName(), @YES ] ] },
-		@{ @"title": @"iCloud", @"items": @[ @[ @"iCloudDrive", @"iCloud Drive", @YES ], @[ @"Shared", @"Shared", @YES ] ] },
-		@{ @"title": @"Locations", @"items": @[ @[ @"Computer", @"Computer", @NO ], @[ @"HardDisks", @"Hard disks", @YES ], @[ @"ExternalDisks", @"External disks", @YES ], @[ @"Trash", @"Trash", @YES ] ] },
-		@{ @"title": @"Tags", @"items": @[ @[ @"RecentTags", @"Recent tags", @YES ] ] } ];
+		@{ @"title": @"", @"items": @[ @[ @"Recents", @"Recents", @YES, @"clock" ], @[ @"Shared", @"Shared", @YES, @"folder.badge.person.crop" ] ] },
+		@{ @"title": @"Favorites", @"items": @[ @[ @"Applications", @"Applications", @YES, @"appstore" ], @[ @"Desktop", @"Desktop", @YES, @"menubar.dock.rectangle" ], @[ @"Documents", @"Documents", @YES, @"doc" ], @[ @"Downloads", @"Downloads", @YES, @"arrow.down.circle" ],
+			@[ @"Movies", @"Movies", @NO, @"film" ], @[ @"Music", @"Music", @NO, @"music.note" ], @[ @"Pictures", @"Pictures", @NO, @"photo" ] ] },
+		@{ @"title": @"Locations", @"items": @[ @[ @"iCloudDrive", @"iCloud Drive", @YES, @"icloud" ], @[ @"CloudStorage", @"Cloud Storage", @YES, @"icloud" ], @[ @"Home", NSUserName(), @YES, @"house" ], @[ @"Computer", @"Computer", @NO, @"desktopcomputer" ],
+			@[ @"HardDisks", @"Hard disks", @YES, @"internaldrive" ], @[ @"ExternalDisks", @"External disks", @YES, @"externaldrive" ], @[ @"CDs", @"CDs, DVDs, and iOS Devices", @YES, @"opticaldisc" ], @[ @"AirDrop", @"AirDrop", @YES, @"airdrop" ],
+			@[ @"Bonjour", @"Bonjour computers", @YES, @"network" ], @[ @"ConnectedServers", @"Connected servers", @YES, @"display" ], @[ @"Trash", @"Trash", @YES, @"trash" ] ] },
+		@{ @"title": @"Tags", @"items": @[ @[ @"RecentTags", @"Recent Tags", @YES, @"tag" ] ] } ];
 }
+BOOL FCSidebarShowsTag(NSString *name) { id v = CFBridgingRelease(CFPreferencesCopyAppValue((__bridge CFStringRef)[@"SidebarTag" stringByAppendingString: name], CFSTR("com.apple.finder"))); return v ? [v boolValue] : YES; }
 static id PrefValue(NSString *key) { return CFBridgingRelease(CFPreferencesCopyAppValue((__bridge CFStringRef)[@"SidebarShow" stringByAppendingString: key], CFSTR("com.apple.finder"))); }
 BOOL FCSidebarShows(NSString *key)
 {
@@ -71,6 +75,8 @@ static FCSidebarNode *Group(NSString *title) { FCSidebarNode *n = [FCSidebarNode
 	for (NSArray *r in @[ @[ @"Applications", @"Applications", @"appstore", @"/Applications" ], @[ @"Desktop", @"Desktop", @"menubar.dock.rectangle", [home stringByAppendingPathComponent: @"Desktop"] ], @[ @"Documents", @"Documents", @"doc", [home stringByAppendingPathComponent: @"Documents"] ],
 		@[ @"Downloads", @"Downloads", @"arrow.down.circle", [home stringByAppendingPathComponent: @"Downloads"] ], @[ @"Movies", @"Movies", @"film", [home stringByAppendingPathComponent: @"Movies"] ], @[ @"Music", @"Music", @"music.note", [home stringByAppendingPathComponent: @"Music"] ],
 		@[ @"Pictures", @"Pictures", @"photo", [home stringByAppendingPathComponent: @"Pictures"] ] ]) if (FCSidebarShows(r[0])) [fav->children addObject: Item(r[1], r[2], r[3])];
+	/* the saved searches (~/Library/Saved Searches, "Add To Sidebar") follow the favorites, with the smart folder's gear */
+	for (NSString *n in [[fm contentsOfDirectoryAtPath: [home stringByAppendingPathComponent: @"Library/Saved Searches"] error: NULL] sortedArrayUsingSelector: @selector(localizedStandardCompare:)]) if ([n.pathExtension isEqualToString: @"savedSearch"]) [fav->children addObject: Item(n.stringByDeletingPathExtension, @"gearshape", [[home stringByAppendingPathComponent: @"Library/Saved Searches"] stringByAppendingPathComponent: n])];
 	if (fav->children.count) [roots addObject: fav];
 	FCSidebarNode *loc = Group(@"Locations");
 	if (FCSidebarShows(@"iCloudDrive")) { NSString *p = [home stringByAppendingPathComponent: @"Library/Mobile Documents/com~apple~CloudDocs"]; [loc->children addObject: Item(@"iCloud Drive", @"icloud", [fm fileExistsAtPath: p] ? p : nil)]; }
@@ -83,12 +89,14 @@ static FCSidebarNode *Group(NSString *title) { FCSidebarNode *n = [FCSidebarNode
 		[loc->children addObject: Item(n, @"externaldrive", p)];
 	}
 	if (FCSidebarShows(@"AirDrop")) [loc->children addObject: Item(@"AirDrop", @"airdrop", FCPathAirDrop)];
+	if (FCSidebarShows(@"Computer")) [loc->children addObject: Item(@"Computer", @"desktopcomputer", @"/")];
+	if (FCSidebarShows(@"Bonjour")) [loc->children addObject: Item(@"Bonjour computers", @"network", FCPathNetwork)];
 	if (FCSidebarShows(@"Trash")) [loc->children addObject: Item(@"Trash", @"trash", [home stringByAppendingPathComponent: @".Trash"])];
 	if (loc->children.count) [roots addObject: loc];
 	if (FCSidebarShows(@"RecentTags")) {
 		FCSidebarNode *tags = Group(@"Tags");
 		for (NSArray *t in @[ @[ @"Red", [NSColor systemRedColor] ], @[ @"Orange", [NSColor systemOrangeColor] ], @[ @"Yellow", [NSColor systemYellowColor] ], @[ @"Green", [NSColor systemGreenColor] ], @[ @"Blue", [NSColor systemBlueColor] ],
-			@[ @"Purple", [NSColor systemPurpleColor] ], @[ @"Gray", [NSColor systemGrayColor] ] ]) { FCSidebarNode *n = Item(t[0], @"circle.fill", FCTagPath(t[0])); n->tint = t[1]; [tags->children addObject: n]; }
+			@[ @"Purple", [NSColor systemPurpleColor] ], @[ @"Gray", [NSColor systemGrayColor] ] ]) { if (!FCSidebarShowsTag(t[0])) continue; FCSidebarNode *n = Item(t[0], @"circle.fill", FCTagPath(t[0])); n->tint = t[1]; [tags->children addObject: n]; }
 		[roots addObject: tags];
 	}
 }

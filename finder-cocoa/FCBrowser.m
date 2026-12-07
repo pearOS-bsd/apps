@@ -26,6 +26,40 @@ static NSArray *ViewLabels(void) { return @[ @"as Icons", @"as List", @"as Colum
 @interface FCBrowserContainer : NSView
 @property (weak) FCBrowser *owner;
 @end
+/* the bar of the search scope, its scope buttons and the suggestion list */
+@interface FCScopeBar : NSView @end
+@implementation FCScopeBar
+- (BOOL)isFlipped { return NO; }
+- (void)drawRect:(NSRect)r { [[NSColor.separatorColor colorWithAlphaComponent: 0.5] setFill]; NSRectFill(NSMakeRect(0, 0, NSWidth(self.bounds), 1)); }
+@end
+@interface FCScopeButton : NSButton { @public NSString *title; BOOL on; } @end
+@implementation FCScopeButton
+- (void)drawRect:(NSRect)r
+{
+	if (on) { [[NSColor colorWithWhite: 0.5 alpha: 0.28] setFill]; [[NSBezierPath bezierPathWithRoundedRect: self.bounds xRadius: 5 yRadius: 5] fill]; }
+	NSDictionary *at = @{ NSFontAttributeName: [NSFont systemFontOfSize: 12 weight: on ? NSFontWeightSemibold : NSFontWeightRegular], NSForegroundColorAttributeName: on ? NSColor.labelColor : NSColor.secondaryLabelColor }; NSSize z = [title sizeWithAttributes: at]; [title drawAtPoint: NSMakePoint(NSMidX(self.bounds) - z.width / 2, NSMidY(self.bounds) - z.height / 2) withAttributes: at];
+}
+- (void)mouseDown:(NSEvent *)e { [self.target performSelector: self.action withObject: self]; }
+@end
+@interface FCSuggestView : NSView { @public NSArray<NSArray *> *rows; __weak id target; } @end
+@implementation FCSuggestView
+- (BOOL)isFlipped { return YES; }
+- (void)drawRect:(NSRect)r
+{
+	NSBezierPath *bp = [NSBezierPath bezierPathWithRoundedRect: NSInsetRect(self.bounds, 0.5, 0.5) xRadius: 10 yRadius: 10]; [NSColor.windowBackgroundColor setFill]; [bp fill]; [[NSColor colorWithWhite: 0.5 alpha: 0.4] setStroke]; [bp stroke];
+	CGFloat y = 8; BOOL first = YES; for (NSArray *rw in rows) {
+		if ([rw[0] isEqual: @"h"]) { if (!first) { [[NSColor.separatorColor colorWithAlphaComponent: 0.6] setFill]; NSRectFill(NSMakeRect(16, y + 2, NSWidth(self.bounds) - 32, 1)); y += 6; } first = NO; [rw[1] drawAtPoint: NSMakePoint(16, y) withAttributes: @{ NSFontAttributeName: [NSFont systemFontOfSize: 11 weight: NSFontWeightSemibold], NSForegroundColorAttributeName: NSColor.secondaryLabelColor }]; }
+		else [rw[1] drawAtPoint: NSMakePoint(18, y + 1) withAttributes: @{ NSFontAttributeName: [NSFont systemFontOfSize: 13], NSForegroundColorAttributeName: NSColor.labelColor }];
+		y += 19;
+	}
+}
+- (void)mouseDown:(NSEvent *)e
+{
+	NSPoint p = [self convertPoint: e.locationInWindow fromView: nil]; CGFloat y = 8; BOOL first = YES;
+	for (NSArray *rw in rows) { if ([rw[0] isEqual: @"h"]) { if (!first) y += 6; first = NO; } else if (p.y >= y && p.y < y + 19) { if ([target respondsToSelector: @selector(suggestionChosen:)]) [target performSelector: @selector(suggestionChosen:) withObject: rw]; return; } y += 19; }
+}
+@end
+
 @implementation FCBrowserContainer
 - (void)resizeSubviewsWithOldSize:(NSSize)o { [super resizeSubviewsWithOldSize: o]; [(id)self.owner performSelector: @selector(relayout)]; }
 - (void)viewDidMoveToWindow { [super viewDidMoveToWindow]; [(id)self.owner performSelector: @selector(relayout)]; }
@@ -55,11 +89,13 @@ static void SetPref(NSString *k, BOOL on) { CFPreferencesSetAppValue((__bridge C
 @end
 
 @implementation FCBrowser
-{ NSString *searchOrigin; BOOL searchThisMac; NSView *scopeBar; NSMutableDictionary *vset; NSWindow *window; NSString *folder; NSMutableArray<NSString *> *back, *forward; NSToolbarItemGroup *navGroup, *viewGroup; NSToolbarItem *shareItem, *tagsItem; NSView<FCFolderContent> *content; FCStatusLabel *status; NSSlider *sizeSlider; NSSearchField *searchField; NSView *pathBar; BOOL statusShown, pathShown; FCBrowserContainer *container; FCSidebarController *sidebarVC; NSSplitViewItem *sidebarItem; FCPreviewPane *pane; NSView *manualRoot, *manualSide; NSInteger viewMode; dispatch_source_t watch; }
+{ NSString *searchOrigin, *searchToken, *searchKind, *searchQuery; BOOL searchThisMac; NSView *scopeBar; NSPanel *suggestPanel, *savePanel; NSTextField *saveName; NSPopUpButton *saveWhere; NSButton *saveSidebar; NSMutableDictionary *vset; NSWindow *window; NSString *folder; NSMutableArray<NSString *> *back, *forward; NSToolbarItemGroup *navGroup, *viewGroup; NSToolbarItem *shareItem, *tagsItem; NSView<FCFolderContent> *content; FCStatusLabel *status; NSSlider *sizeSlider; NSSearchField *searchField; NSView *pathBar; BOOL statusShown, pathShown; FCBrowserContainer *container; FCSidebarController *sidebarVC; NSSplitViewItem *sidebarItem; FCPreviewPane *pane; NSView *manualRoot, *manualSide; NSInteger viewMode; dispatch_source_t watch; }
 @synthesize window = window, folder = folder;
 
 /* a test aid like /tmp/finder-open: /tmp/finder-do holds one command per line for the front window: "select NAME", "info NAME" (Get Info), "settings", "statusbar", "pathbar", "sidebar", "mode N", "size N" (icon size), "frame X Y W H" (top left origin), "dark" */
-extern void FCAGState(void); extern void FCLayerDump(void); extern void FCViewShot(NSWindow *w, NSString *cls); extern void FCSolProbe(NSWindow *w); extern void FCShowGetInfo(NSString *path); extern void FCShowSettings(void);
+extern void FCSettingsSelectPane(NSString *name); extern void FCInfoAddACL(NSString *path, NSString *spec); extern void FCInfoUnlock(NSString *path, NSString *pw); extern void FCInfoCollapse(NSString *path); extern void FCLayerDump(void); extern void FCSolProbe(NSWindow *w); extern void FCShowGetInfo(NSString *path); extern void FCShowSettings(void);
+static void FCTestAid(void);
+void FCStartTestAid(void) { static dispatch_once_t once; dispatch_once(&once, ^{ [NSTimer scheduledTimerWithTimeInterval: 1 repeats: YES block: ^(NSTimer *t) { FCTestAid(); }]; }); }       /* started with the application: a Finder that was restarted has no window yet and must still answer the aids */
 static void FCTestAid(void)
 {
 	NSString *p = [NSString stringWithContentsOfFile: @"/tmp/finder-do" encoding: NSUTF8StringEncoding error: NULL]; if (!p.length) return; [[NSFileManager defaultManager] removeItemAtPath: @"/tmp/finder-do" error: NULL]; FCBrowser *b = [FCBrowser frontBrowser];
@@ -84,6 +120,16 @@ static void FCTestAid(void)
 		else if ([cmd isEqualToString: @"wallpaper"]) { CFPreferencesSetAppValue(CFSTR("DesktopPicture"), (__bridge CFStringRef)arg, CFSTR("com.apple.finder")); CFPreferencesAppSynchronize(CFSTR("com.apple.finder")); [[NSDistributedNotificationCenter defaultCenter] postNotificationName: @"com.wsbsd.wallpaper.changed" object: nil userInfo: nil deliverImmediately: YES]; FCDebug(@"wallpaper aid: %@", arg); }      /* "wallpaper PATH": what Change Desktop Background... does after the panel (cmdChangeBackground), without the panel: the menu bar scenes use grey pictures */
 		else if ([cmd isEqualToString: @"vset"]) {      /* "vset KEY int|bool|str VALUE": a view setting of the front window (what the View Options panel does) */
 			NSArray *a = [arg componentsSeparatedByString: @" "]; if (a.count >= 3) [b changeViewSetting: [a[1] isEqualToString: @"str"] ? (id)a[2] : [a[1] isEqualToString: @"bool"] ? (id)@([a[2] boolValue]) : (id)@([a[2] integerValue]) forKey: a[0]]; }
+		else if ([cmd isEqualToString: @"dset"]) {      /* "dset KEY int|bool|str VALUE": a setting of the desktop's View Options (stackBy, arrangeBy, iconSize, ...) */
+			NSArray *a = [arg componentsSeparatedByString: @" "]; if (a.count >= 3) [FCTheDesktopView() setViewSetting: [a[1] isEqualToString: @"str"] ? (id)a[2] : [a[1] isEqualToString: @"bool"] ? (id)@([a[2] boolValue]) : (id)@([a[2] integerValue]) forKey: a[0]]; }
+		else if ([cmd isEqualToString: @"search"]) { b->searchField.stringValue = arg; [b searchChanged: b->searchField]; }      /* "search TEXT": types into the toolbar field */
+		else if ([cmd isEqualToString: @"stoken"]) { NSArray *a = [arg componentsSeparatedByString: @" "]; if (a.count >= 2) [b suggestionChosen: @[ a[0], a[0], [[a subarrayWithRange: NSMakeRange(1, a.count - 1)] componentsJoinedByString: @" "] ]]; }      /* "stoken name|content|kind VALUE" */
+		else if ([cmd isEqualToString: @"savesearch"]) [b saveSearchNamed: arg inFolder: [NSHomeDirectory() stringByAppendingPathComponent: @"Library/Saved Searches"]];
+		else if ([cmd isEqualToString: @"pane"]) FCSettingsSelectPane(arg);
+		else if ([cmd isEqualToString: @"infopath"]) FCShowGetInfo(arg);
+		else if ([cmd isEqualToString: @"infocollapse"]) FCInfoCollapse(arg);
+		else if ([cmd isEqualToString: @"infoacl"]) { NSRange r = [arg rangeOfString: @" "]; if (r.length) FCInfoAddACL([arg substringToIndex: r.location], [arg substringFromIndex: NSMaxRange(r)]); }
+		else if ([cmd isEqualToString: @"infounlock"]) { NSRange r = [arg rangeOfString: @" "]; if (r.length) FCInfoUnlock([arg substringToIndex: r.location], [arg substringFromIndex: NSMaxRange(r)]); }
 		else if ([cmd isEqualToString: @"goto"]) [b navigateTo: arg history: YES];
 		else if ([cmd isEqualToString: @"viewoptions"]) FCToggleViewOptions();
 		else if ([cmd isEqualToString: @"tags"]) FCShowTags([b selectedPaths]);
@@ -94,7 +140,7 @@ static void FCTestAid(void)
 + (FCBrowser *)browserForFolder:(NSString *)path
 {
 	if (!gBrowsers) gBrowsers = [NSMutableArray array];
-	static dispatch_once_t once; dispatch_once(&once, ^{ [NSTimer scheduledTimerWithTimeInterval: 1 repeats: YES block: ^(NSTimer *t) { FCTestAid(); }]; });
+	FCStartTestAid();
 	FCBrowser *b = [FCBrowser new]; [gBrowsers addObject: b]; [b buildWindow]; [b navigateTo: path history: NO]; [b restoreFolderBounds]; [b.window makeKeyAndOrderFront: nil]; [b relayout]; if (access("/tmp/finder-debug", F_OK) == 0) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [b dumpLayers]; }); return b;
 }
 /* a new tab in the window of `b` (File > New Tab, Open in New Tab): a window of its own, added to the tab group of the first as AppKit does for NSWindow tabbing */
@@ -189,23 +235,83 @@ static NSArray *ViewCodes(void) { return @[ @"icnv", @"Nlsv", @"clmv", @"glyv" ]
 - (void)resetViewSettingsToDefaults { vset = FCDefaultViewSettings(viewMode); FCSaveFolderViewSettings(folder, viewMode, vset); [self applyViewSettings]; }
 - (void)focusSearch { if (searchField) [window makeFirstResponder: searchField]; }
 /* Search: the text in the toolbar field finds files and folders by name below the scope: "This Mac" (the home folder and /Applications) or the folder the search started in; which one comes first is Finder Settings > Advanced > When performing a search (FXDefaultSearchScope: SCev This Mac, SCcf the current folder, SCsp the previous one).  The results are shown by the same views, as a virtual folder (FCVirtual.m). */
+/* the text of the field without the token's attachment character */
+- (NSString *)searchText { NSString *t = [searchField.stringValue stringByReplacingOccurrencesOfString: @"￼" withString: @""]; return searchKind ? @"" : [t stringByTrimmingCharactersInSet: NSCharacterSet.whitespaceAndNewlineCharacterSet]; }
 - (void)searchChanged:(NSSearchField *)f
 {
-	NSString *q = f.stringValue; if (!q.length) { [self endSearch]; return; }
+	if ((searchToken || searchKind) && [f.stringValue rangeOfString: @"￼"].location == NSNotFound) { searchToken = nil; searchKind = nil; }       /* the token was deleted */
+	NSString *q = [self searchText]; if (!q.length && !searchKind) { [self hideSuggestions]; [self endSearch]; return; }
 	if (!searchOrigin) { searchOrigin = FCIsVirtualPath(folder) ? NSHomeDirectory() : folder; NSString *sc = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("FXDefaultSearchScope"), CFSTR("com.apple.finder"))); if ([sc isEqual: @"SCsp"]) sc = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("FXLastSearchScope"), CFSTR("com.apple.finder"))); searchThisMac = ![sc isEqual: @"SCcf"]; }
-	[self runSearch: q];
+	[self runSearch: q]; if (!searchToken && !searchKind) [self showSuggestions: q]; else [self hideSuggestions];
 }
 - (void)runSearch:(NSString *)q
 {
-	folder = FCSearchPath(searchThisMac ? @"*" : searchOrigin, q); window.title = FCVirtualTitle(folder); window.representedFilename = @""; [content setFolder: folder]; [self applyViewSettings]; [self showScopeBar]; [self updateStatus]; [sidebarVC setCurrent: nil];
+	NSMutableString *full = [NSMutableString stringWithString: q ?: @""]; if (searchKind) [full appendFormat: @"\x1e" "kind=%@", searchKind]; if ([searchToken isEqual: @"content"]) [full appendString: @"\x1e" "content=1"]; searchQuery = full;
+	folder = FCSearchPath(searchThisMac ? @"*" : searchOrigin, full); window.title = FCVirtualTitle(folder); window.representedFilename = @""; [content setFolder: folder]; [self applyViewSettings]; [self showScopeBar]; [self updateStatus]; [sidebarVC setCurrent: nil];
 }
-- (void)endSearch { if (!searchOrigin) return; NSString *o = searchOrigin; searchOrigin = nil; [scopeBar removeFromSuperview]; scopeBar = nil; [self navigateTo: o history: NO]; [self relayout]; }
-- (void)scopeChosen:(NSButton *)b { searchThisMac = b.tag == 0; CFPreferencesSetAppValue(CFSTR("FXLastSearchScope"), searchThisMac ? CFSTR("SCev") : CFSTR("SCcf"), CFSTR("com.apple.finder")); CFPreferencesAppSynchronize(CFSTR("com.apple.finder")); [self runSearch: searchField.stringValue]; }
+- (void)endSearch { [self hideSuggestions]; if (!searchOrigin) return; NSString *o = searchOrigin; searchOrigin = nil; searchToken = nil; searchKind = nil; [scopeBar removeFromSuperview]; scopeBar = nil; [self navigateTo: o history: NO]; [self relayout]; }
+- (void)scopeChosen:(NSButton *)b { searchThisMac = b.tag == 0; CFPreferencesSetAppValue(CFSTR("FXLastSearchScope"), searchThisMac ? CFSTR("SCev") : CFSTR("SCcf"), CFSTR("com.apple.finder")); CFPreferencesAppSynchronize(CFSTR("com.apple.finder")); [self runSearch: [self searchText]]; }
+/* the bar under the toolbar (Mac VM 26.7.2): "Search:", the scopes "This Mac" and the folder (the chosen one has a grey pill), and at the right the Save button */
 - (void)showScopeBar
 {
-	[scopeBar removeFromSuperview]; scopeBar = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 720, 30)]; scopeBar.autoresizingMask = NSViewWidthSizable; CGFloat x = 12;
-	for (int i = 0; i < 2; i++) { NSString *t = i == 0 ? @"This Mac" : (searchOrigin.lastPathComponent.length ? searchOrigin.lastPathComponent : @"Macintosh HD"); BOOL on = (i == 0) == searchThisMac; NSButton *b = [NSButton buttonWithTitle: on ? [@"● " stringByAppendingString: t] : t target: self action: @selector(scopeChosen:)]; b.tag = i; b.frame = NSMakeRect(x, 3, 40 + t.length * 7, 24); [scopeBar addSubview: b]; x += NSWidth(b.frame) + 8; }
+	[scopeBar removeFromSuperview]; scopeBar = [[FCScopeBar alloc] initWithFrame: NSMakeRect(0, 0, 720, 30)]; scopeBar.autoresizingMask = NSViewWidthSizable; CGFloat x = 12;
+	NSTextField *lb = [NSTextField labelWithString: @"Search:"]; lb.font = [NSFont systemFontOfSize: 12 weight: NSFontWeightSemibold]; lb.textColor = NSColor.secondaryLabelColor; lb.frame = NSMakeRect(x, 6, 52, 16); [scopeBar addSubview: lb]; x += 52;
+	for (int i = 0; i < 2; i++) { NSString *t = i == 0 ? @"This Mac" : [NSString stringWithFormat: @"“%@”", searchOrigin.lastPathComponent.length ? searchOrigin.lastPathComponent : @"Macintosh HD"]; BOOL on = (i == 0) == searchThisMac;
+		FCScopeButton *b = [[FCScopeButton alloc] initWithFrame: NSMakeRect(x, 5, 16 + t.length * 7, 20)]; b->title = t; b->on = on; b.target = self; b.action = @selector(scopeChosen:); b.tag = i; [scopeBar addSubview: b]; x += NSWidth(b.frame) + 4; }
+	NSButton *save = [NSButton buttonWithTitle: @"Save" target: self action: @selector(showSavePanel:)]; save.controlSize = NSControlSizeSmall; save.font = [NSFont systemFontOfSize: 11]; save.frame = NSMakeRect(640, 4, 56, 22); save.autoresizingMask = NSViewMinXMargin; save.accessibilityLabel = @"Save"; [scopeBar addSubview: save];
 	[container addSubview: scopeBar]; [self relayout];
+}
+/* ---- the suggestions under the field: Filenames > Name Contains, Content > Contains, Kinds (a panel of our own: the real one is a private popover) ---- */
+- (void)hideSuggestions { if (suggestPanel) { [window removeChildWindow: suggestPanel]; [suggestPanel orderOut: nil]; suggestPanel = nil; } }
+- (void)showSuggestions:(NSString *)q
+{
+	[self hideSuggestions]; if (!q.length || !searchField.window) return;
+	NSMutableArray *rows = [NSMutableArray array]; [rows addObject: @[ @"h", @"Filenames" ]]; [rows addObject: @[ @"name", [NSString stringWithFormat: @"Name Contains “%@”", q], q ]]; [rows addObject: @[ @"h", @"Content" ]]; [rows addObject: @[ @"content", [NSString stringWithFormat: @"Contains “%@”", q], q ]];
+	NSMutableArray *kinds = [NSMutableArray array]; NSDictionary *syn = @{ @"Folder": @"folder dir", @"Image": @"image picture photo png jpg jpeg gif tif bmp heic", @"Document": @"document doc docx pages", @"Text": @"text txt rtf md log csv", @"PDF": @"pdf", @"Movie": @"movie video mov mp4 m4v avi", @"Music": @"music audio mp3 m4a wav aac", @"Application": @"application app program", @"Archive": @"archive zip tar gz dmg" };
+	for (NSString *k in FCSearchKinds()) for (NSString *w in [syn[k] componentsSeparatedByString: @" "]) if ([w hasPrefix: q.lowercaseString]) { [kinds addObject: k]; break; }
+	if (kinds.count) { [rows addObject: @[ @"h", @"Kinds" ]]; for (NSString *k in kinds) [rows addObject: @[ @"kind", k, k ]]; }
+	FCSuggestView *v = [[FCSuggestView alloc] initWithFrame: NSMakeRect(0, 0, 240, 8 + 19 * (CGFloat)rows.count + 6 * (CGFloat)(kinds.count ? 2 : 1))]; v->rows = rows; v->target = self;
+	NSRect fr = [window convertRectToScreen: [searchField convertRect: searchField.bounds toView: nil]]; NSRect pr = NSMakeRect(NSMaxX(fr) - 240, NSMinY(fr) - NSHeight(v.frame) - 2, 240, NSHeight(v.frame));
+	suggestPanel = [[NSPanel alloc] initWithContentRect: pr styleMask: (NSWindowStyleMask)(1 << 7) backing: NSBackingStoreBuffered defer: NO]; suggestPanel.releasedWhenClosed = NO; suggestPanel.level = 101; suggestPanel.opaque = NO; suggestPanel.backgroundColor = NSColor.clearColor; suggestPanel.hasShadow = YES; suggestPanel.contentView = v;
+	[window addChildWindow: suggestPanel ordered: NSWindowAbove]; [suggestPanel orderFront: nil];
+}
+/* a suggestion was clicked: the token is put in the field (a pill "NAME" or "KIND", then the text) and the search runs with it */
+- (void)suggestionChosen:(NSArray *)row
+{
+	NSString *type = row[0]; NSString *text = row[2]; [self hideSuggestions];
+	if ([type isEqual: @"kind"]) { searchKind = text; searchToken = @"kind"; } else { searchToken = type; searchKind = nil; }
+	NSString *label = [type isEqual: @"kind"] ? @"KIND" : [type isEqual: @"content"] ? @"CONTENTS" : @"NAME"; NSImage *pill = [NSImage imageWithSize: NSMakeSize(14 + label.length * 7 + 10, 16) flipped: NO drawingHandler: ^BOOL(NSRect r) {
+		[[NSColor colorWithWhite: 0.5 alpha: 0.35] setFill]; [[NSBezierPath bezierPathWithRoundedRect: NSInsetRect(r, 0.5, 0.5) xRadius: 4 yRadius: 4] fill];
+		[[label stringByAppendingString: @" ⌄"] drawAtPoint: NSMakePoint(5, 2) withAttributes: @{ NSFontAttributeName: [NSFont systemFontOfSize: 9 weight: NSFontWeightSemibold], NSForegroundColorAttributeName: NSColor.secondaryLabelColor }]; return YES; }];
+	NSTextAttachment *att = [NSTextAttachment new]; att.image = pill; NSMutableAttributedString *as = [[NSAttributedString attributedStringWithAttachment: att] mutableCopy]; [as appendAttributedString: [[NSAttributedString alloc] initWithString: [@" " stringByAppendingString: text] attributes: @{ NSFontAttributeName: [NSFont systemFontOfSize: 13] }]];
+	searchField.attributedStringValue = as; [self runSearch: [self searchText]];
+}
+/* ---- Save (the smart folder): "Specify a name and location for your Smart Folder": Save As, Tags, Where (Saved Searches), Add To Sidebar ---- */
+- (void)showSavePanel:(id)s
+{
+	if (savePanel) { [savePanel makeKeyAndOrderFront: nil]; return; }
+	NSPanel *p = [[NSPanel alloc] initWithContentRect: NSMakeRect(0, 0, 370, 180) styleMask: NSWindowStyleMaskTitled backing: NSBackingStoreBuffered defer: NO]; p.title = @""; p.releasedWhenClosed = NO; NSView *v = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 370, 180)]; p.contentView = v; savePanel = p;
+	NSTextField *t = [NSTextField labelWithString: @"Specify a name and location for your Smart Folder"]; t.font = [NSFont systemFontOfSize: 13]; t.frame = NSMakeRect(20, 150, 340, 18); [v addSubview: t];
+	NSTextField *l1 = [NSTextField labelWithString: @"Save As:"]; l1.textColor = NSColor.secondaryLabelColor; l1.frame = NSMakeRect(20, 118, 60, 16); l1.alignment = NSTextAlignmentRight; [v addSubview: l1];
+	saveName = [[NSTextField alloc] initWithFrame: NSMakeRect(86, 114, 240, 24)]; saveName.stringValue = window.title ?: @"Searching “This Mac”"; [v addSubview: saveName];
+	NSTextField *l2 = [NSTextField labelWithString: @"Tags:"]; l2.textColor = NSColor.secondaryLabelColor; l2.frame = NSMakeRect(20, 86, 60, 16); l2.alignment = NSTextAlignmentRight; [v addSubview: l2]; NSTextField *tg = [[NSTextField alloc] initWithFrame: NSMakeRect(86, 82, 240, 24)]; [v addSubview: tg];
+	NSTextField *l3 = [NSTextField labelWithString: @"Where:"]; l3.textColor = NSColor.secondaryLabelColor; l3.frame = NSMakeRect(20, 54, 60, 16); l3.alignment = NSTextAlignmentRight; [v addSubview: l3];
+	saveWhere = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(86, 50, 200, 24) pullsDown: NO]; for (NSString *w in @[ @"Saved Searches", @"Desktop", @"Documents" ]) [saveWhere addItemWithTitle: w]; [v addSubview: saveWhere];
+	saveSidebar = [NSButton checkboxWithTitle: @"Add To Sidebar" target: nil action: NULL]; saveSidebar.state = NSControlStateValueOn; saveSidebar.frame = NSMakeRect(110, 22, 160, 20); [v addSubview: saveSidebar];
+	NSButton *c = [NSButton buttonWithTitle: @"Cancel" target: self action: @selector(saveCancel:)]; c.frame = NSMakeRect(190, 4, 80, 26); [v addSubview: c]; NSButton *ok = [NSButton buttonWithTitle: @"Save" target: self action: @selector(saveDo:)]; ok.frame = NSMakeRect(276, 4, 80, 26); [v addSubview: ok];
+	NSRect f = window.frame; [p setFrameTopLeftPoint: NSMakePoint(NSMidX(f) - 185, NSMaxY(f) - 100)]; [p makeKeyAndOrderFront: nil]; [p makeFirstResponder: saveName];
+}
+- (void)saveCancel:(id)s { [savePanel orderOut: nil]; savePanel = nil; }
+- (void)saveDo:(id)s
+{
+	NSString *name = [saveName.stringValue stringByTrimmingCharactersInSet: NSCharacterSet.whitespaceCharacterSet]; if (!name.length) return; name = [name stringByReplacingOccurrencesOfString: @"/" withString: @":"]; NSString *home = NSHomeDirectory(), *where = saveWhere.titleOfSelectedItem, *dir = [where isEqual: @"Saved Searches"] ? [home stringByAppendingPathComponent: @"Library/Saved Searches"] : [home stringByAppendingPathComponent: where];
+	[self saveSearchNamed: name inFolder: dir]; [savePanel orderOut: nil]; savePanel = nil;
+}
+/* the file is written, the sidebar shows it (Saved Searches), and the window shows the saved search */
+- (void)saveSearchNamed:(NSString *)name inFolder:(NSString *)dir
+{
+	NSString *scope = searchThisMac ? @"*" : searchOrigin; NSString *file = FCWriteSavedSearch(name, scope, searchQuery ?: @"", dir); FCDebug(@"saved search %@ -> %@", name, file); if (!file) return;
+	[[NSNotificationCenter defaultCenter] postNotificationName: FCSidebarChanged object: nil]; [scopeBar removeFromSuperview]; scopeBar = nil; searchOrigin = nil; searchToken = nil; searchKind = nil; searchField.stringValue = @""; [self navigateTo: FCSavedSearchPath(file) history: YES]; [self relayout];
 }
 - (NSInteger)viewMode { return viewMode; }
 /* new views every time the bar is shown: a status bar or slider that was removed and added again stayed blank on pearOS (a view that was not drawn at its first commit is not drawn later) */
@@ -307,7 +413,7 @@ static void DumpLayer(id layer, int depth)
 	if ([ident isEqualToString: kShare]) { it.label = @"Share"; it.toolTip = @"Share"; it.image = [self symbol: @"square.and.arrow.up" size: 15]; it.target = [FCController shared]; it.action = @selector(cmdShare:); shareItem = it; it.enabled = [content selectedPaths].count > 0; }
 	else if ([ident isEqualToString: kTags]) { it.label = @"Edit Tags"; it.toolTip = @"Add tags to the selected items"; it.image = [self symbol: @"tag" size: 15]; it.target = [FCController shared]; it.action = @selector(cmdTags:); tagsItem = it; it.enabled = [content selectedPaths].count > 0; }
 	else if ([ident isEqualToString: kSearch]) {
-		NSSearchToolbarItem *si = [[NSSearchToolbarItem alloc] initWithItemIdentifier: ident]; si.label = @"Search"; searchField = si.searchField; searchField.target = self; searchField.action = @selector(searchChanged:); return si;
+		NSSearchToolbarItem *si = [[NSSearchToolbarItem alloc] initWithItemIdentifier: ident]; si.label = @"Search"; searchField = si.searchField; searchField.target = self; searchField.action = @selector(searchChanged:); searchField.delegate = (id)self; si.preferredWidthForSearchField = 160; return si;
 	}
 	return it;
 }

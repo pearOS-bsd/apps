@@ -215,3 +215,12 @@ typedef NS_OPTIONS(unsigned long long, NSEventMask) { NSEventMaskKeyDown = 1ULL 
 @interface NSView (FCQuickLookGeometry) - (NSRect)convertRect:(NSRect)r fromView:(NSView *)v; @property (readonly) NSRect visibleRect; @end
 @interface NSTableView (FCQuickLook) - (NSRect)frameOfCellAtColumn:(NSInteger)c row:(NSInteger)r; - (NSRect)rectOfRow:(NSInteger)r; @end
 @interface NSBrowser (FCQuickLook) - (NSRect)frameOfRow:(NSInteger)row inColumn:(NSInteger)col; @end
+/* the desktop's stacks (FCDesktop.m): a turned, shadowed pile of icons and a chevron badge */
+typedef NS_ENUM(NSUInteger, NSLineCapStyle) { NSLineCapStyleButt = 0, NSLineCapStyleRound = 1, NSLineCapStyleSquare = 2 };
+typedef NS_ENUM(NSUInteger, NSLineJoinStyle) { NSLineJoinStyleMiter = 0, NSLineJoinStyleRound = 1, NSLineJoinStyleBevel = 2 };
+@interface NSBezierPath (FCPath) + (NSBezierPath *)bezierPath; - (void)moveToPoint:(NSPoint)p; - (void)lineToPoint:(NSPoint)p; @property NSLineCapStyle lineCapStyle; @property NSLineJoinStyle lineJoinStyle; @end
+@interface NSGraphicsContext : NSObject + (NSGraphicsContext *)currentContext; - (void)saveGraphicsState; - (void)restoreGraphicsState; @end
+@interface NSAffineTransform (FCApp) - (void)concat; @end
+@interface NSShadow (FCSet) - (void)set; @end
+@interface NSMutableParagraphStyle (FCIndent) @property CGFloat firstLineHeadIndent; @end
+@interface NSBrowser (FCParent) - (id)parentForItemsInColumn:(NSInteger)c; @end

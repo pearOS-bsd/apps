@@ -22,3 +22,4 @@ NSString *FCSortKeyName(NSString *k);                          /* "modified" -> 
 NSArray<NSDictionary *> *FCGroupEntries(NSArray<FCEntry *> *entries, NSString *key);     /* Group By: @[ @{ title, entries } ] in the Finder's order; nil for "none" */
 NSString *FCListDateStringRelative(NSDate *d, BOOL relative);        /* the list's dates with "Use relative dates" on or off */
 BOOL FCFoldersFirst(void);                                     /* Keep folders on top in windows when sorting by name */
+NSString *FCKindGroupTitle(NSString *path, NSInteger *rank);          /* "Folders", "Documents", "Images" ...: the titles of Group By Kind and of the desktop's stacks */

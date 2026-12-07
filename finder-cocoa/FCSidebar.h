@@ -12,5 +12,6 @@
 /* the settings of the sidebar: (key, title, default) per section; the keys live in com.apple.finder */
 NSArray<NSDictionary *> *FCSidebarSettingsSections(void);
 BOOL FCSidebarShows(NSString *key);
+BOOL FCSidebarShowsTag(NSString *name);          /* Finder Settings > Tags: "Show these tags in the sidebar" (SidebarTag<Name>) */
 void FCSidebarSetShows(NSString *key, BOOL on);
 extern NSString *const FCSidebarChanged;      /* posted (NSNotificationCenter) when a sidebar setting changes */

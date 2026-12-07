@@ -5,17 +5,20 @@
 
 @interface FCColumnContent () <NSBrowserDelegate, NSMenuDelegate>
 @end
+/* Group By in the column view (Mac VM 26.7.2, 2026-12-07): every column gets a small grey title row above each group ("Folders", "Documents", "Images"), a gap before each later group; the title rows cannot be selected */
+@interface FCColumnHeader : NSObject { @public NSString *title; BOOL spacer; } @end
+@implementation FCColumnHeader @end
 
 /* the Finder's column view shows the columns that have a folder selected in the one before and nothing after them; NSBrowser shows empty columns to fill its width, so the browser is as wide as its filled columns (a default column width, no resizing) and the rest of the view stays the window's white */
 static const CGFloat kColumnW = 232;       /* the real column pitch: 221 wide and an 11 pt resize handle */
 @implementation FCColumnContent
-{ NSBrowser *browser; NSString *folder; NSIndexPath *chain; NSUInteger chainCols; NSMutableDictionary<NSString *, NSArray *> *kids; NSMutableDictionary<NSString *, NSImage *> *icons; }
+{ NSString *groupKey, *sortKeyC; NSBrowser *browser; NSString *folder; NSIndexPath *chain; NSUInteger chainCols; NSMutableDictionary<NSString *, NSArray *> *kids; NSMutableDictionary<NSString *, NSImage *> *icons; }
 @synthesize owner;
 - (instancetype)initWithFrame:(NSRect)f
 {
 	if ((self = [super initWithFrame: f])) {
 		kids = [NSMutableDictionary dictionary]; icons = [NSMutableDictionary dictionary];
-		browser = [[NSBrowser alloc] initWithFrame: NSMakeRect(0, 0, f.size.width, f.size.height)]; browser.autoresizingMask = NSViewHeightSizable; browser.columnResizingType = NSBrowserNoColumnResizing; browser.defaultColumnWidth = kColumnW; browser.delegate = self; browser.allowsMultipleSelection = YES; browser.hasHorizontalScroller = YES;
+		browser = [[NSBrowser alloc] initWithFrame: NSMakeRect(0, 0, f.size.width, f.size.height)]; browser.autoresizingMask = NSViewHeightSizable; browser.titled = NO; browser.columnResizingType = NSBrowserNoColumnResizing; browser.defaultColumnWidth = kColumnW; browser.delegate = self; browser.allowsMultipleSelection = YES; browser.hasHorizontalScroller = YES;
 		browser.target = self; browser.doubleAction = @selector(doubleClicked:); [self addSubview: browser]; self.menu = [NSMenu new]; self.menu.delegate = self; self.accessibilityLabel = @"column view";
 	}
 	return self;
@@ -61,11 +64,19 @@ static const CGFloat kColumnW = 232;       /* the real column pitch: 221 wide an
 }
 - (void)setFolder:(NSString *)path { folder = [path copy]; [kids removeAllObjects]; [browser loadColumnZero]; [self buildChain]; if (chain) browser.selectionIndexPaths = @[ chain ]; [self fitBrowser]; [self showLastColumn: @"setFolder"]; dispatch_async(dispatch_get_main_queue(), ^{ [self showLastColumn: @"next runloop"]; }); }
 - (void)viewDidMoveToWindow { [super viewDidMoveToWindow]; if (self.window) [self showLastColumn: @"in window"]; }
-- (void)reload { NSArray *sel = [self selectedPaths]; [kids removeAllObjects]; [browser reloadColumn: 0]; if (chain) browser.selectionIndexPaths = @[ chain ]; if (sel.count) [self selectPaths: sel]; }
-- (NSUInteger)itemCount { return [self childrenOf: folder].count; }
+
+- (void)reload { NSArray *sel = [self selectedPaths]; [kids removeAllObjects]; [self buildChain]; [browser reloadColumn: 0]; for (NSInteger c = 1; c <= browser.lastColumn; c++) [browser reloadColumn: c]; if (chain) browser.selectionIndexPaths = @[ chain ]; if (sel.count) [self selectPaths: sel]; }
+- (NSUInteger)itemCount { NSUInteger n = 0; for (id i in [self childrenOf: folder]) if ([i isKindOfClass: [NSString class]]) n++; return n; }
 - (NSArray *)childrenOf:(NSString *)dir
 {
 	NSArray *c = kids[dir]; if (c) return c; NSMutableArray *a = [NSMutableArray array];
+	BOOL grouped = groupKey.length && ![groupKey isEqualToString: @"none"], sorted = sortKeyC.length && ![@[ @"none", @"grid", @"name" ] containsObject: sortKeyC];
+	if (grouped || sorted) {       /* the entries carry the attributes the groups and the sort order need */
+		NSMutableArray<FCEntry *> *es = [[FCEntry entriesOfFolder: dir showHidden: NO] mutableCopy]; if (sorted) [FCEntry sortEntries: es byKey: sortKeyC];
+		if (grouped) { BOOL first = YES; for (NSDictionary *g in FCGroupEntries(es, groupKey)) { if (!first) { FCColumnHeader *sp = [FCColumnHeader new]; sp->spacer = YES; [a addObject: sp]; } first = NO; FCColumnHeader *h = [FCColumnHeader new]; h->title = g[@"title"]; [a addObject: h]; for (FCEntry *e in g[@"entries"]) [a addObject: e->path]; } }
+		else for (FCEntry *e in es) [a addObject: e->path];
+		kids[dir] = a; return a;
+	}
 	for (NSString *n in [[[NSFileManager defaultManager] contentsOfDirectoryAtPath: dir error: NULL] sortedArrayUsingSelector: @selector(localizedStandardCompare:)]) if (![n hasPrefix: @"."]) [a addObject: [dir stringByAppendingPathComponent: n]];
 	kids[dir] = a; return a;
 }
@@ -92,7 +103,7 @@ static const CGFloat kColumnW = 232;       /* the real column pitch: 221 wide an
 }
 - (NSImage *)quickLookImageForPath:(NSString *)p { return icons[p]; }
 - (void)beginRename { NSArray *sel = [self selectedPaths]; if (sel.count != 1) return; __weak FCColumnContent *w = self; FCShowRenamePanel(sel[0], ^(NSString *to) { FCColumnContent *x = w; if (!x || !to) return; [x reload]; [x selectPaths: @[ to ]]; [x->owner selectionChanged]; }); }
-- (void)selectAll { if (!chain) return; NSMutableArray *ips = [NSMutableArray array]; NSUInteger n = [self childrenOf: folder].count; for (NSUInteger i = 0; i < n; i++) [ips addObject: [chain indexPathByAddingIndex: i]]; browser.selectionIndexPaths = ips; [self fitBrowser]; }
+- (void)selectAll { if (!chain) return; NSMutableArray *ips = [NSMutableArray array]; NSArray *ch = [self childrenOf: folder]; for (NSUInteger i = 0; i < ch.count; i++) if ([ch[i] isKindOfClass: [NSString class]]) [ips addObject: [chain indexPathByAddingIndex: i]]; browser.selectionIndexPaths = ips; [self fitBrowser]; }
 - (void)deselectAll { browser.selectionIndexPaths = chain ? @[ chain ] : @[]; [self fitBrowser]; }
 /* the context menu (FCMenu.m): the item under the pointer, or the window background */
 - (void)menuNeedsUpdate:(NSMenu *)m { NSInteger c = browser.clickedColumn, r = browser.clickedRow; id it = c >= 0 && r >= 0 ? [browser itemAtRow: r inColumn: c] : nil; FCFillContextMenu(m, [it isKindOfClass: [NSString class]] ? it : nil); }
@@ -101,7 +112,25 @@ static const CGFloat kColumnW = 232;       /* the real column pitch: 221 wide an
 - (id)rootItemForBrowser:(NSBrowser *)b { return @"/"; }
 - (NSInteger)browser:(NSBrowser *)b numberOfChildrenOfItem:(id)item { return (NSInteger)[self childrenOf: item].count; }
 - (id)browser:(NSBrowser *)b child:(NSInteger)index ofItem:(id)item { return [self childrenOf: item][index]; }
-- (BOOL)browser:(NSBrowser *)b isLeafItem:(id)item { return !FCPathIsFolderLike(item); }
-- (id)browser:(NSBrowser *)b objectValueForItem:(id)item { return [item lastPathComponent]; }
+- (BOOL)browser:(NSBrowser *)b isLeafItem:(id)item { return ![item isKindOfClass: [NSString class]] || !FCPathIsFolderLike(item); }
+- (id)browser:(NSBrowser *)b objectValueForItem:(id)item
+{
+	if ([item isKindOfClass: [FCColumnHeader class]]) {
+		FCColumnHeader *h = item; NSMutableParagraphStyle *ps = [NSMutableParagraphStyle new]; ps.firstLineHeadIndent = 21;
+		return [[NSAttributedString alloc] initWithString: h->spacer ? @" " : h->title attributes: @{ NSFontAttributeName: [NSFont systemFontOfSize: 11 weight: NSFontWeightSemibold], NSForegroundColorAttributeName: NSColor.secondaryLabelColor, NSParagraphStyleAttributeName: ps }];
+	}
+	return [item lastPathComponent];
+}
+/* a title row takes no selection */
+- (NSIndexSet *)browser:(NSBrowser *)b selectionIndexesForProposedSelection:(NSIndexSet *)proposed inColumn:(NSInteger)col
+{
+	NSMutableIndexSet *ok = [NSMutableIndexSet indexSet]; id parent = [b parentForItemsInColumn: col]; NSArray *ch = [parent isKindOfClass: [NSString class]] ? [self childrenOf: parent] : @[]; [proposed enumerateIndexesUsingBlock: ^(NSUInteger i, BOOL *stop) { if (i < ch.count && [ch[i] isKindOfClass: [NSString class]]) [ok addIndex: i]; }]; return ok;
+}
+/* Group By and Sort By of the view's options */
+- (void)applyViewSettings:(NSDictionary *)s
+{
+	NSString *g = s[@"groupBy"], *a = FCSortKeyName(s[@"arrangeBy"]); NSString *ng = !g || [g isEqual: @"none"] ? nil : g; if ([ng ?: @"" isEqual: groupKey ?: @""] && [a ?: @"" isEqual: sortKeyC ?: @""]) return;
+	groupKey = ng; sortKeyC = a; if (folder) { NSArray *sel = [self selectedPaths]; [self reload]; [self selectPaths: sel]; }
+}
 - (void)browserSelectionDidChange:(NSBrowser *)b { [self fitBrowser]; [self showLastColumn: @"selection"]; [owner selectionChanged]; }
 @end

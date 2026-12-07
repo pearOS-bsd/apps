@@ -72,7 +72,7 @@ static FCViewOptionsController *gVO;
 static const CGFloat kW = 236;
 
 @implementation FCViewOptionsController
-{ NSView *root; CGFloat y; FCBrowser *browser; NSInteger mode; NSMutableDictionary *s; }
+{ NSView *root; CGFloat y; FCBrowser *browser; NSInteger mode; NSMutableDictionary *s; @public BOOL deskMode; }
 static NSArray *SortItems(BOOL icon, BOOL group)
 {
 	NSMutableArray *a = [NSMutableArray array]; if (icon && !group) { [a addObject: @[ @"None", @"none" ]]; [a addObject: @[ @"Snap to Grid", @"grid" ]]; } else if (group) [a addObject: @[ @"None", @"none" ]];
@@ -82,13 +82,15 @@ static NSArray *SortItems(BOOL icon, BOOL group)
 - (NSString *)modeName { return @[ @"icon", @"list", @"column", @"gallery" ][mode]; }
 - (void)rebuild
 {
-	browser = [FCBrowser frontBrowser]; if (!browser) { [self.panel orderOut: nil]; return; }
-	mode = [browser viewMode]; s = [browser viewSettings];
+	browser = [FCBrowser frontBrowser]; if (!browser) deskMode = YES;
+	mode = deskMode ? FCModeIcon : [browser viewMode]; s = deskMode ? [FCTheDesktopView() viewSettings] : [browser viewSettings];
 	NSRect old = self.panel ? self.panel.frame : NSZeroRect;
 	root = [[FCVOFlipped alloc] initWithFrame: NSMakeRect(0, 0, kW, 600)]; y = 8;
+	if (deskMode) { [self popupLabel: @"Stack By:" key: @"stackBy" items: @[ @[ @"None", @"none" ], @[ @"-" ], @[ @"Kind", @"kind" ], @[ @"Date Last Opened", @"dateLastOpened" ], @[ @"Date Added", @"dateAdded" ], @[ @"Date Modified", @"dateModified" ], @[ @"Date Created", @"dateCreated" ], @[ @"Tags", @"label" ] ] x: 20]; }
+	else {
 	[self check: [NSString stringWithFormat: @"Always open in %@ view", [self modeName]] key: @"alwaysOpen" enabled: YES x: 20];
 	[self check: [NSString stringWithFormat: @"Browse in %@ view", [self modeName]] key: @"browseInView" enabled: [s[@"alwaysOpen"] boolValue] x: 36]; y += 4; [self rule];
-	if (mode != FCModeGallery) [self popupLabel: @"Group By:" key: @"groupBy" items: SortItems(mode == FCModeIcon, YES) x: 20];
+	if (mode != FCModeGallery) [self popupLabel: @"Group By:" key: @"groupBy" items: SortItems(mode == FCModeIcon, YES) x: 20]; }
 	if (mode == FCModeList) [self popupLabel: @"Sort By:" key: @"sortColumn" items: SortItems(NO, NO) x: 20]; else [self popupLabel: @"Sort By:" key: @"arrangeBy" items: SortItems(mode == FCModeIcon, NO) x: 20];
 	[self rule];
 	if (mode == FCModeIcon) {
@@ -97,8 +99,8 @@ static NSArray *SortItems(BOOL icon, BOOL group)
 		[self popupLabel: @"Text size:" key: @"textSize" items: [self sizeItems] x: 20];
 		[self label: @"Label position:" x: 20]; [self radios: @[ @"Bottom", @"Right" ] key: @"labelOnBottom" selected: [s[@"labelOnBottom"] boolValue] ? 0 : 1 values: @[ @YES, @NO ]];
 		[self check: @"Show item info" key: @"showItemInfo" enabled: YES x: 20]; [self check: @"Show icon preview" key: @"showIconPreview" enabled: YES x: 20]; y += 6; [self rule];
-		[self label: @"Background:" x: 20]; [self radios: @[ @"Default", @"Color", @"Picture" ] key: @"backgroundType" selected: [s[@"backgroundType"] intValue] values: @[ @0, @1, @2 ] vertical: YES];
-		if ([s[@"backgroundType"] intValue] == 1) { NSColorWell *w = [[NSColorWell alloc] initWithFrame: NSMakeRect(100, y - 38, 44, 22)]; w.color = [NSColor colorWithSRGBRed: [s[@"backgroundColorRed"] doubleValue] green: [s[@"backgroundColorGreen"] doubleValue] blue: [s[@"backgroundColorBlue"] doubleValue] alpha: 1]; w.target = self; w.action = @selector(colorChanged:); [root addSubview: w]; }
+		if (!deskMode) { [self label: @"Background:" x: 20]; [self radios: @[ @"Default", @"Color", @"Picture" ] key: @"backgroundType" selected: [s[@"backgroundType"] intValue] values: @[ @0, @1, @2 ] vertical: YES]; }
+		if (!deskMode && [s[@"backgroundType"] intValue] == 1) { NSColorWell *w = [[NSColorWell alloc] initWithFrame: NSMakeRect(100, y - 38, 44, 22)]; w.color = [NSColor colorWithSRGBRed: [s[@"backgroundColorRed"] doubleValue] green: [s[@"backgroundColorGreen"] doubleValue] blue: [s[@"backgroundColorBlue"] doubleValue] alpha: 1]; w.target = self; w.action = @selector(colorChanged:); [root addSubview: w]; }
 		y += 4;
 	} else if (mode == FCModeList) {
 		[self label: @"Icon size:" x: 20]; [self radios: @[ @"Small", @"Large" ] key: @"iconSize" selected: [s[@"iconSize"] intValue] >= 32 ? 1 : 0 values: @[ @16, @32 ]];
@@ -113,13 +115,14 @@ static NSArray *SortItems(BOOL icon, BOOL group)
 		[self label: @"Thumbnail size:" x: 20]; [self thumbnailRadios]; [self rule];
 		[self check: @"Show preview column" key: @"showPreviewColumn" enabled: YES x: 20]; [self check: @"Show icon preview" key: @"showIconPreview" enabled: YES x: 20]; [self check: @"Show filename" key: @"showFilename" enabled: YES x: 20]; y += 4;
 	}
+	if (deskMode) y += 8; else {
 	[self rule]; BOOL differs = ![[self normalized: s] isEqual: [self normalized: FCDefaultViewSettings(mode)]];
-	NSButton *b = [NSButton buttonWithTitle: @"Use as Defaults" target: self action: @selector(useDefaults:)]; b.controlSize = NSControlSizeSmall; b.font = [NSFont systemFontOfSize: 11]; b.frame = NSMakeRect(40, y + 2, kW - 80, 22); b.enabled = differs; [root addSubview: b]; y += 36;
+	NSButton *b = [NSButton buttonWithTitle: @"Use as Defaults" target: self action: @selector(useDefaults:)]; b.controlSize = NSControlSizeSmall; b.font = [NSFont systemFontOfSize: 11]; b.frame = NSMakeRect(40, y + 2, kW - 80, 22); b.enabled = differs; [root addSubview: b]; y += 36; }
 	/* a panel that changes its size is made anew: the window server kept the old picture of a resized panel on the screen (the rest of the old window stayed drawn under the new one) */
 	if (self.panel && fabs(NSHeight([self.panel.contentView frame]) - y) > 0.5 && self.panel.isVisible) { [self.panel orderOut: nil]; self.panel = nil; }
-	NSString *t = browser.folder.lastPathComponent; if (!self.panel) { self.panel = [[NSPanel alloc] initWithContentRect: NSMakeRect(0, 0, kW, y) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskUtilityWindow backing: NSBackingStoreBuffered defer: NO]; self.panel.floatingPanel = YES; self.panel.becomesKeyOnlyIfNeeded = YES; self.panel.hidesOnDeactivate = NO; self.panel.releasedWhenClosed = NO; }
+	NSString *t = deskMode ? @"Desktop" : browser.folder.lastPathComponent; if (!self.panel) { self.panel = [[NSPanel alloc] initWithContentRect: NSMakeRect(0, 0, kW, y) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskUtilityWindow backing: NSBackingStoreBuffered defer: NO]; self.panel.floatingPanel = YES; self.panel.becomesKeyOnlyIfNeeded = YES; self.panel.hidesOnDeactivate = NO; self.panel.releasedWhenClosed = NO; }
 	self.panel.title = t.length ? t : @"Macintosh HD"; root.frame = NSMakeRect(0, 0, kW, y); self.panel.contentView = root; [self.panel setContentSize: NSMakeSize(kW, y)];
-	if (NSIsEmptyRect(old)) { NSRect w = browser.window.frame, sf = NSScreen.mainScreen.frame; CGFloat x = NSMaxX(w) + 8; if (x + kW > NSMaxX(sf)) x = NSMaxX(sf) - kW - 8; [self.panel setFrameTopLeftPoint: NSMakePoint(x, NSMaxY(w) - 8)]; }
+	if (NSIsEmptyRect(old)) { NSRect w = deskMode ? NSScreen.mainScreen.frame : browser.window.frame, sf = NSScreen.mainScreen.frame; CGFloat x = NSMaxX(w) + 8; if (x + kW > NSMaxX(sf)) x = NSMaxX(sf) - kW - 8; [self.panel setFrameTopLeftPoint: NSMakePoint(x, NSMaxY(w) - 8)]; }
 	else [self.panel setFrameTopLeftPoint: NSMakePoint(NSMinX(old), NSMaxY(old))];
 	if (!self.panel.isVisible) [self.panel orderFront: nil];
 }
@@ -145,7 +148,7 @@ static NSArray *SortItems(BOOL icon, BOOL group)
 	NSTextField *l = [NSTextField labelWithString: t]; l.font = [NSFont systemFontOfSize: 11]; l.frame = NSMakeRect(x, y + 3, 64, 16); [root addSubview: l];
 	NSPopUpButton *p = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(x + 62, y, kW - x - 62 - 20, 22) pullsDown: NO]; p.controlSize = NSControlSizeSmall; p.font = [NSFont systemFontOfSize: 11]; p.identifier = k; p.target = self; p.action = @selector(popupChanged:);
 	id cur = s[k]; BOOL gb = [k isEqualToString: @"groupBy"]; if (!cur && gb) cur = @"none"; NSInteger sel = 0, i = 0;
-	for (NSArray *it in items) { [p addItemWithTitle: it[0]]; p.lastItem.representedObject = it[1]; if ([it[1] isEqual: cur] || [FCSortKeyName(it[1]) isEqual: FCSortKeyName(cur)]) sel = i; i++; }
+	for (NSArray *it in items) { if (it.count == 1) { [p.menu addItem: [NSMenuItem separatorItem]]; i++; continue; } [p addItemWithTitle: it[0]]; p.lastItem.representedObject = it[1]; if ([it[1] isEqual: cur] || [FCSortKeyName(it[1]) isEqual: FCSortKeyName(cur)]) sel = i; i++; }
 	[p selectItemAtIndex: sel]; [root addSubview: p]; y += 28;
 }
 - (void)slider:(NSString *)t key:(NSString *)k min:(double)lo max:(double)hi ticks:(int)n
@@ -168,14 +171,15 @@ static NSArray *SortItems(BOOL icon, BOOL group)
 	y += 24; objc_setAssociatedObject(root, (__bridge const void *)@"iconSize", vals, OBJC_ASSOCIATION_RETAIN);
 }
 /* ---- actions: every change goes through the browser: it keeps, applies and saves the view settings ---- */
-- (void)checkChanged:(NSButton *)b { [browser changeViewSetting: @(b.state == NSControlStateValueOn) forKey: b.identifier]; if ([b.identifier isEqualToString: @"alwaysOpen"]) { if (b.state == NSControlStateValueOn) [browser saveViewStyle]; [self rebuild]; } else [self rebuild]; }
+- (void)setSetting:(id)v forKey:(NSString *)k { if (deskMode) [FCTheDesktopView() setViewSetting: v forKey: k]; else [browser changeViewSetting: v forKey: k]; }
+- (void)checkChanged:(NSButton *)b { if (deskMode) { [self setSetting: @(b.state == NSControlStateValueOn) forKey: b.identifier]; [self rebuild]; return; } [browser changeViewSetting: @(b.state == NSControlStateValueOn) forKey: b.identifier]; if ([b.identifier isEqualToString: @"alwaysOpen"]) { if (b.state == NSControlStateValueOn) [browser saveViewStyle]; [self rebuild]; } else [self rebuild]; }
 - (void)columnChanged:(NSButton *)b
 {
 	NSMutableDictionary *cols = [s[@"columns"] mutableCopy]; NSMutableDictionary *c = [cols[b.identifier] mutableCopy]; c[@"visible"] = @(b.state == NSControlStateValueOn); cols[b.identifier] = c; [browser changeViewSetting: cols forKey: @"columns"]; [self rebuild];
 }
-- (void)popupChanged:(NSPopUpButton *)p { [browser changeViewSetting: p.selectedItem.representedObject forKey: p.identifier]; [self rebuild]; }
-- (void)sliderChanged:(NSSlider *)sl { id v = @((int)round(sl.doubleValue)); [browser changeViewSetting: v forKey: sl.identifier]; [self rebuild]; }
-- (void)radioChanged:(NSButton *)b { NSArray *vals = objc_getAssociatedObject(root, (__bridge const void *)b.identifier); [browser changeViewSetting: vals[b.tag] forKey: b.identifier]; [self rebuild]; }
+- (void)popupChanged:(NSPopUpButton *)p { [self setSetting: p.selectedItem.representedObject forKey: p.identifier]; [self rebuild]; }
+- (void)sliderChanged:(NSSlider *)sl { id v = @((int)round(sl.doubleValue)); [self setSetting: v forKey: sl.identifier]; [self rebuild]; }
+- (void)radioChanged:(NSButton *)b { NSArray *vals = objc_getAssociatedObject(root, (__bridge const void *)b.identifier); [self setSetting: vals[b.tag] forKey: b.identifier]; [self rebuild]; }
 - (void)colorChanged:(NSColorWell *)w { NSColor *c = [w.color colorUsingColorSpace: NSColorSpace.sRGBColorSpace]; [browser changeViewSettings: @{ @"backgroundColorRed": @(c.redComponent), @"backgroundColorGreen": @(c.greenComponent), @"backgroundColorBlue": @(c.blueComponent) }]; }
 - (void)useDefaults:(id)b { FCSaveDefaultViewSettings(mode, [self normalized: s]); [self rebuild]; }
 @end
@@ -183,7 +187,9 @@ static NSArray *SortItems(BOOL icon, BOOL group)
 void FCToggleViewOptions(void)
 {
 	if (!gVO) gVO = [FCViewOptionsController new];
-	if (gVO.panel.isVisible) { [gVO.panel orderOut: nil]; return; } [gVO rebuild];
+	if (gVO.panel.isVisible) { [gVO.panel orderOut: nil]; return; }
+	gVO->deskMode = [FCController shared].activeContext == FCTheDesktopView() || ![FCBrowser frontBrowser]; [gVO rebuild];
 }
+void FCViewOptionsFollowDesktop(void) { if (gVO.panel.isVisible && !gVO->deskMode) { gVO->deskMode = YES; [gVO rebuild]; } }
 BOOL FCViewOptionsShowing(void) { return gVO.panel.isVisible; }
-void FCViewOptionsRefresh(void) { if (gVO.panel.isVisible) [gVO rebuild]; }
+void FCViewOptionsRefresh(void) { if (gVO.panel.isVisible) { if ([FCBrowser frontBrowser]) gVO->deskMode = NO; [gVO rebuild]; } }
