@@ -12,6 +12,14 @@ static void reply(mach_msg_header_t *req, int32_t retcode, int hasValue, int32_t
 	r.h.msgh_size = (mach_msg_size_t)(hasValue ? sizeof r : sizeof r - 4); r.ndr = NDR_record; r.ret = retcode; r.val = value;
 	mach_msg(&r.h, MACH_SEND_MSG, r.h.msgh_size, 0, MACH_PORT_NULL, MACH_MSG_TIMEOUT_NONE, MACH_PORT_NULL);
 }
+/* the debug log of the Dock: while /tmp/dock-server.debug exists, one line per event goes to the file named on its first line (default: NSLog) */
+void DockDebugLog(NSString *line)
+{
+	if (access("/tmp/dock-server.debug", F_OK) != 0 && !getenv("DOCK_LOG")) return;
+	FILE *f = fopen("/tmp/dock-server.debug", "r"); char path[256] = ""; if (f) { if (fgets(path, sizeof path, f)) path[strcspn(path, "\n")] = 0; fclose(f); }
+	if (path[0] == '/') { FILE *o = fopen(path, "a"); if (o) { fprintf(o, "%s\n", line.UTF8String); fclose(o); return; } }
+	NSLog(@"%@", line);
+}
 static void logMessage(const char *service, mach_msg_header_t *h, size_t total)
 {
 	if (access("/tmp/dock-server.debug", F_OK) != 0) return;               /* logging only while the file /tmp/dock-server.debug exists */
@@ -30,7 +38,7 @@ void DockServerSendSelectWindow(mach_port_t client, uint32_t windowID)
 	struct { mach_msg_header_t h; NDR_record_t ndr; int32_t window; } m; memset(&m, 0, sizeof m);
 	m.h.msgh_bits = MACH_MSGH_BITS(MACH_MSG_TYPE_COPY_SEND, 0); m.h.msgh_remote_port = client; m.h.msgh_id = 97000; m.h.msgh_size = sizeof m; m.ndr = NDR_record; m.window = (int32_t)windowID;
 	kern_return_t k = mach_msg(&m.h, MACH_SEND_MSG | MACH_SEND_TIMEOUT, m.h.msgh_size, 0, MACH_PORT_NULL, 1000, MACH_PORT_NULL);
-	if (getenv("DOCK_LOG") || access("/tmp/dock-server.debug", F_OK) == 0) NSLog(@"dock: SelectWindow (97000) window %u to port %u: %s", windowID, client, mach_error_string(k));
+	DockDebugLog([NSString stringWithFormat: @"dock: SelectWindow (97000) window %u to port %u: %s", windowID, client, mach_error_string(k)]);
 }
 static NSMutableDictionary<NSNumber *, NSNumber *> *clients;        /* psn (u64) -> send right */
 static void sendTransactionComplete(mach_port_t client, uint32_t item, uint32_t transaction, int32_t result)
@@ -39,7 +47,7 @@ static void sendTransactionComplete(mach_port_t client, uint32_t item, uint32_t 
 	m.h.msgh_bits = MACH_MSGH_BITS(MACH_MSG_TYPE_COPY_SEND, 0); m.h.msgh_remote_port = client; m.h.msgh_id = 97003; m.h.msgh_size = sizeof m;
 	m.ndr = NDR_record; m.item = (int32_t)item; m.transaction = (int32_t)transaction; m.result = result;
 	kern_return_t k = mach_msg(&m.h, MACH_SEND_MSG | MACH_SEND_TIMEOUT, m.h.msgh_size, 0, MACH_PORT_NULL, 1000, MACH_PORT_NULL);
-	if (getenv("DOCK_LOG") || access("/tmp/dock-server.debug", F_OK) == 0) NSLog(@"dock: TransactionComplete (97003) item %u transaction %u result %d to port %u: %s", item, transaction, result, client, mach_error_string(k));
+	DockDebugLog([NSString stringWithFormat: @"dock: TransactionComplete (97003) item %u transaction %u result %d to port %u: %s", item, transaction, result, client, mach_error_string(k)]);
 }
 void DockServerStart(const char *name)
 {
@@ -56,7 +64,7 @@ void DockServerStart(const char *name)
 			mach_msg_port_descriptor_t *pd = (mach_msg_port_descriptor_t *)((char *)&m + 28); uint32_t psn[2]; memcpy(psn, (char *)&m + 48, 8);
 			if (!clients) clients = [NSMutableDictionary dictionary];
 			uint64_t key = ((uint64_t)psn[0] << 32) | psn[1]; clients[@(key)] = @(pd->name);
-			if (getenv("DOCK_LOG") || access("/tmp/dock-server.debug", F_OK) == 0) NSLog(@"dock: client registered: psn %u/%u, port %u", psn[0], psn[1], pd->name);
+			DockDebugLog([NSString stringWithFormat: @"dock: client registered: psn %u/%u, port %u", psn[0], psn[1], pd->name]);
 		}
 		if ((m.h.msgh_bits & MACH_MSGH_BITS_COMPLEX) && m.h.msgh_size >= 24 + 4 + 16) {       /* an out-of-line descriptor: keep the data for reading (/tmp/dock-ool-<id>-<n>.bin) */
 			mach_msg_body_t *body = (mach_msg_body_t *)(&m.h + 1); mach_msg_ool_descriptor_t *d = (mach_msg_ool_descriptor_t *)(body + 1);
@@ -64,7 +72,7 @@ void DockServerStart(const char *name)
 				uint32_t psn[2], trans; memcpy(psn, (char *)&m + 52, 8); memcpy(&trans, (char *)&m + 64, 4);
 				NSData *nd = [NSData dataWithBytes: d->address length: MIN(d->size, 8192)]; NSArray *items = DockParseMinimizeAll(nd);
 				mach_port_t client = clients[@(((uint64_t)psn[0] << 32) | psn[1])].unsignedIntValue;
-				if (getenv("DOCK_LOG") || access("/tmp/dock-server.debug", F_OK) == 0) NSLog(@"dock: minimize request: %lu item(s), psn %u/%u, transaction %u, client port %u", (unsigned long)items.count, psn[0], psn[1], trans, client);
+				DockDebugLog([NSString stringWithFormat: @"dock: minimize request: %lu item(s), psn %u/%u, transaction %u, client port %u", (unsigned long)items.count, psn[0], psn[1], trans, client]);
 				for (NSDictionary *it in items) {
 					BOOL ok = minimizeHandler ? minimizeHandler([it[@"window"] unsignedIntValue], it[@"title"], [it[@"animate"] boolValue], client) : NO;
 					if (client) sendTransactionComplete(client, [it[@"window"] unsignedIntValue], trans, ok ? 0 : -1);

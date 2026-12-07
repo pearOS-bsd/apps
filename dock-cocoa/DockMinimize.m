@@ -9,7 +9,7 @@ static NSMutableArray<DockMinimized *> *list;
 static void (^changed)(void);
 NSArray<DockMinimized *> *DockMinimizedWindows(void) { return list ?: @[]; }
 void DockMinimizedSetChangedHandler(void (^h)(void)) { changed = [h copy]; }
-static BOOL logging(void) { return getenv("DOCK_LOG") || access("/tmp/dock-server.debug", F_OK) == 0; }
+
 /* the application that owns a window: SLSGetWindowOwner (the owner's connection) and SLSConnectionGetPID, then the running list of LaunchServices */
 static NSString *OwnerPath(SLCid cid, uint32_t wid)
 {
@@ -31,7 +31,7 @@ BOOL DockMinimizeWindow(uint32_t wid, NSString *title, BOOL animate, uint32_t cl
 		CFTypeRef tx = sl->TransactionCreate(cid);
 		if (tx) { sl->TransactionOrderWindow(tx, wid, 0, 0); e = sl->TransactionCommit(tx, 1); CFRelease(tx); }
 	}
-	if (logging()) NSLog(@"dock: minimize window %u \"%@\" of %@ frame %@: order out error %d", wid, m.title, m.appPath, NSStringFromRect(NSRectFromCGRect(b)), (int)e);
+	DockDebugLog([NSString stringWithFormat: @"dock: minimize window %u \"%@\" of %@ frame %@ client %u: order out error %d", wid, m.title, m.appPath, NSStringFromRect(NSRectFromCGRect(b)), client, (int)e]);
 	if (e != 0) return NO;
 	if (!list) list = [NSMutableArray array];
 	[list addObject: m]; if (changed) changed();
@@ -44,7 +44,7 @@ void DockRestoreMinimized(DockMinimized *m)
 	 * minimized state.  When there is no client port (the application registered with another Dock) or the message does not go, the window is ordered in here. */
 	if (m.client) DockServerSendSelectWindow(m.client, m.windowID);
 	else {
-		const SkyLightAPI *sl = SkyLightLoad(); if (sl && sl->OrderWindow) { SLCid cid = sl->MainConnectionID(); CGError e = sl->OrderWindow(cid, m.windowID, 1 /* above */, 0); if (logging()) NSLog(@"dock: restore window %u without a client port: order in error %d", m.windowID, (int)e); }
+		const SkyLightAPI *sl = SkyLightLoad(); if (sl && sl->OrderWindow) { SLCid cid = sl->MainConnectionID(); CGError e = sl->OrderWindow(cid, m.windowID, 1 /* above */, 0); DockDebugLog([NSString stringWithFormat: @"dock: restore window %u without a client port: order in error %d", m.windowID, (int)e]); }
 	}
 	[list removeObject: m]; if (changed) changed();
 }

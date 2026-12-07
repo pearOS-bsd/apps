@@ -3,13 +3,14 @@
 #import <dlfcn.h>
 #import "DockFullScreen.h"
 #import "SkyLightAPI.h"
+#import "DockServer.h"
 /* The requests (AppKit 26 _NSFullScreenDockConnectionSend*, opcode = the constant stored under "message"; keys and reply keys read from the functions and their reply blocks, AppKit.dis):
  *   1 enter  : wid, spaceName, oldtransition, displayUUID, dawindows (array of window numbers taking part), backgroundWindows        -> success, duration, spid, subspid, reduced
  *   2 exit   : wid, exitForClose, oldtransition, gotospace, (dawindows, backgroundWindows)                                           -> success, duration, reduced, spid
  *   5 create : spaceName, uuid, placementAnchorSpaceUUID, placementDirection, switch, displayUUID                                    -> success, spid, subspid
  *   7 remove : uuid;  4 title: name;  0xc update space: spid;  0xe update subspace;  0x10 can add tile: wid, spid -> add, switching;  0x11 add tile: wid, spid, left -> success, spid;  0x12 / 0x13 / 0x14 tiles
  * What the real Dock does inside (spaces, the transitions) is not known; this makes the space for real (SLSSpaceCreate type 4, SLSMoveWindowsToManagedSpace, SLSManagedDisplaySetCurrentSpace) and answers the rest with success. */
-static BOOL logging(void) { return getenv("DOCK_LOG") || access("/tmp/dock-server.debug", F_OK) == 0; }
+
 static uint64_t (*fCreate)(int, int, CFDictionaryRef); static int (*fDestroy)(int, uint64_t), (*fMove)(int, CFArrayRef, uint64_t), (*fCurrent)(int, CFStringRef, uint64_t), (*fShow)(int, CFArrayRef), (*fHide)(int, CFArrayRef), (*fSetName)(int, uint64_t, const char *);
 static CFStringRef (*fActiveDisplay)(int);
 static int cid;
@@ -45,7 +46,7 @@ static void handle(xpc_object_t m)
 	load(); int64_t op = xpc_dictionary_get_int64(m, "message"); xpc_object_t r = xpc_dictionary_create_reply(m); if (!r) return;
 	NSString *name = xpc_dictionary_get_string(m, "spaceName") ? @(xpc_dictionary_get_string(m, "spaceName")) : nil, *uuid = xpc_dictionary_get_string(m, "uuid") ? @(xpc_dictionary_get_string(m, "uuid")) : nil;
 	int64_t wid = xpc_dictionary_get_int64(m, "wid"); uint64_t sid = 0;
-	if (logging()) { char *d = xpc_copy_description(m); NSLog(@"dock: fullscreen request %lld: %s", (long long)op, d); free(d); }
+	{ char *d = xpc_copy_description(m); DockDebugLog([NSString stringWithFormat: @"dock: fullscreen request %lld: %s", (long long)op, d]); free(d); }
 	switch (op) {
 	case 5: sid = makeSpace(name, uuid); xpc_dictionary_set_bool(r, "success", sid != 0); xpc_dictionary_set_int64(r, "spid", (int64_t)sid); xpc_dictionary_set_int64(r, "subspid", 0); break;
 	case 1: {
@@ -66,7 +67,7 @@ static void handle(xpc_object_t m)
 	case 0x10: xpc_dictionary_set_bool(r, "add", false); xpc_dictionary_set_bool(r, "switching", false); break;
 	default: xpc_dictionary_set_bool(r, "success", true); xpc_dictionary_set_int64(r, "spid", xpc_dictionary_get_int64(m, "spid")); break;
 	}
-	if (logging()) NSLog(@"dock: fullscreen request %lld -> space %llu", (long long)op, (unsigned long long)sid);
+	DockDebugLog([NSString stringWithFormat: @"dock: fullscreen request %lld -> space %llu (create %p destroy %p move %p current %p show %p)", (long long)op, (unsigned long long)sid, fCreate, fDestroy, fMove, fCurrent, fShow]);
 	xpc_connection_send_message(xpc_dictionary_get_remote_connection(m), r);
 }
 void DockFullScreenStart(void)
