@@ -614,7 +614,8 @@ s28() { # the desktop: Use Stacks by Kind makes stacks, a click opens one, the d
 	aid "dset stackBy str kind"; W 5; shot s28-stacks
 	# the stacks follow the sort order (Date Added once stacks are on: FCDesktop.m layoutStacks, as the Mac VM 26.7.2) and a group of ONE item stays the item itself: the fixture's files are all of the same second, so the
 	# tie goes by name: slot 0 is Alpha Folder (a group of one, the folder itself), slot 1 the Documents stack (Beta, Epsilon, Gamma), slot 2 Delta.png.  The scenario expected the Documents stack in slot 0 (older layout).
-	ST=1
+	# the slot of the Documents stack depends on the date added of the fixture files (all of one second: by name, Alpha Folder first; a fixture that was touched later: the stack first): found by its label
+	ST=1; for k in 0 1 2; do cur; has Documents "$(IT ocr "$E2E_OUT/cur.png" 1160 $(( $(slot_y $k) + 28 )) 120 28)" && { ST=$k; break; }; done
 	ckx "Use Stacks by Kind: a stack is titled Documents (second slot, after the single folder)" try 3 "W 3" "OCRHAS Documents 1100 60 180 640"
 	ckx "the desktop's settings hold GroupBy = Kind (DesktopViewSettings)" try 2 "W 2" "g 'strings -a /Users/alex/Library/Preferences/com.apple.finder.plist | grep -q GroupBy'"
 	V click $(slot_x) $(slot_y $ST); W 4; shot s28-open
