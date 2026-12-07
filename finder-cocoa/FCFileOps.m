@@ -83,10 +83,17 @@ NSString *FCKindOfPath(NSString *path)
 	if ([path.pathExtension isEqualToString: @"app"]) return @"Application";
 	if (dir.boolValue) return @"Folder";
 	/* the Kind of Get Info and of the list: Launch Services' localized description ("Plain Text Document", "CSV Document"); UTTypeCopyDescription alone says "text" and "comma-separated values" (measured on the Mac VM, where the real Finder shows the former) */
-	NSString *loc = nil; [u getResourceValue: &loc forKey: @"NSURLLocalizedTypeDescriptionKey" error: NULL]; if ([loc isKindOfClass: [NSString class]] && loc.length) return loc;
+	NSString *loc = nil; [u getResourceValue: &loc forKey: @"NSURLLocalizedTypeDescriptionKey" error: NULL]; if (![loc isKindOfClass: [NSString class]]) loc = nil;
 	NSString *uti = nil; [u getResourceValue: &uti forKey: NSURLTypeIdentifierKey error: NULL];
 	if (!uti.length && path.pathExtension.length) { CFStringRef (*pref)(CFStringRef, CFStringRef, CFStringRef) = dlsym(RTLD_DEFAULT, "UTTypeCreatePreferredIdentifierForTag"); if (pref) uti = CFBridgingRelease(pref(CFSTR("public.filename-extension"), (__bridge CFStringRef)path.pathExtension, CFSTR("public.data"))); }
 	CFStringRef (*desc)(CFStringRef) = dlsym(RTLD_DEFAULT, "UTTypeCopyDescription"); NSString *d = uti.length && desc ? CFBridgingRelease(desc((__bridge CFStringRef)uti)) : nil;
+	/* a system whose Launch Services database has no kind string for the type gives nothing, or the type's bare description ("text", "comma-separated values"): the Mac VM's kinds of the same files (Finder's `kind of`, 2026-12-07: txt md json sh py swift c = "Plain Text Document", csv = "CSV Document") */
+	Boolean (*conforms)(CFStringRef, CFStringRef) = dlsym(RTLD_DEFAULT, "UTTypeConformsTo");
+	if ((!loc.length || (d.length && [loc isEqualToString: d])) && uti.length && conforms) {
+		if (conforms((__bridge CFStringRef)uti, CFSTR("public.comma-separated-values-text"))) return @"CSV Document";
+		if (conforms((__bridge CFStringRef)uti, CFSTR("public.plain-text"))) return @"Plain Text Document";
+	}
+	if (loc.length) return loc;
 	if (d.length) return d; return path.pathExtension.length ? [NSString stringWithFormat: @"%@ document", path.pathExtension.uppercaseString] : @"Document";
 }
 /* test aid "kinds": the sources of a kind string for each path (space separated, no spaces in names) -> /tmp/kinds.txt */
