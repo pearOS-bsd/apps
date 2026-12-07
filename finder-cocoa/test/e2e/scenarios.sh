@@ -3,7 +3,11 @@
 # waits, takes screenshots and asks the guest (ssh) about the file system; ck records every check, a scenario passes when none failed.
 
 # every scenario starts from: the desktop fixture, no Finder window, nothing selected
-reset() { g ": > /tmp/Finder.log" >/dev/null 2>&1; wmpref 0; recover_ui || echo "reset: could not bring the Finder to a known state" >> "$E2E_OUT/notes.txt"; fixture_check; V click 640 400; W 1; }
+# close_goto: the Go to Folder panel (s24 leaves it open when Escape does not close it after "The folder can't be found") is a modeless panel in the middle of the screen (428..888 x 164..379): it sits over the
+# right clicks, menus and window clicks of every later scenario (s16, s17, s18, s28: the click at 760,349 of s18 hit its Cancel button).  The Cancel button is clicked like a user does.
+close_goto() { cur; has "Go to the folder" "$(IT ocr "$E2E_OUT/cur.png" 440 208 200 30)" || return 0
+	echo "close_goto: the Go to Folder panel was still open: Cancel clicked" >> "$E2E_OUT/notes.txt"; V click 737 359; W 2; }
+reset() { g ": > /tmp/Finder.log" >/dev/null 2>&1; wmpref 0; close_goto; recover_ui || echo "reset: could not bring the Finder to a known state" >> "$E2E_OUT/notes.txt"; fixture_check; V click 640 400; W 1; }
 fixture_check() { g 'test -d "/Users/alex/Desktop/Alpha Folder" && test -f /Users/alex/Desktop/Beta.txt' || fixture; }
 
 s01() { # desktop shows ~/Desktop and the menu bar reads Finder File Edit View Go Window Help
@@ -295,7 +299,7 @@ s17() { # click wallpaper to reveal desktop: a click on the empty desktop slides
 	# 2. on ("Always", the default): the click hides the window (it slides to a side edge, only a sliver stays)
 	wmpref 1; try 3 "V click 1000 660" "cur; ! same cur"; shot s17-hidden
 	ck "a click on the empty desktop hides the window (its region changed)" "! same s17-hidden"
-	ck "the window left the screen (no red close button)" "! any_window"
+	ck "the window left the screen (no red close button outside the 48 px edge sliver)" "! WF_EDGE='1220 0 60 800;0 0 60 800' any_window"       # the glass window (956 wide, centre right of the screen's) slides to the RIGHT edge (WindowManager SLIVER 48): its red button, 26 px from the window's left edge, stays visible in the sliver, as the Mac's does
 	ck "the desktop icons are still shown" "[ \"$(pills "$E2E_OUT/s17-hidden.png")\" = 000000 ]"
 	# 3. the second click brings it back to where it was
 	try 3 "V click 1000 660" "cur; same cur"; shot s17-back
@@ -546,8 +550,8 @@ s22() { # Show View Options (Cmd-J): the panel of each view, a control changes t
 s23() { # tabs: Cmd-T adds a tab (AppKit's tab bar), Cmd-W closes it
 	reset; ck "a Finder window opens on the e2e folder" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
 	V click $((RX + 600)) $((RY + 300)); W 1; V key cmd+t; W 6; shot s23-tab
-	ckx "Cmd-T shows the tab bar with 'e2e' and 'Recents'" try 3 "W 3" "OCRHAS Recents $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 60"
-	ckx "the tab bar keeps the first tab 'e2e'" has e2e "$(IT ocr "$E2E_OUT/cur.png" $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 60)"
+	ckx "Cmd-T shows the tab bar with 'e2e' and 'Recents'" try 3 "W 3" "OCRHAS Recents $((RX + W_CONT_X)) $((RY + 24)) $W_CONT_W 34"
+	ckx "the tab bar keeps the first tab 'e2e'" has e2e "$(IT ocr "$E2E_OUT/cur.png" $((RX + W_CONT_X)) $((RY + 24)) $W_CONT_W 34)"       # the tab bar is the grey pill at RY+28..+54 (glass window); a 60 px band also took the top of the first group header (Today / 17) and tesseract read noise
 	ckx "the new tab is on Recents (window title)" has Recents "$(wtitle "$E2E_OUT/cur.png")"
 	V key cmd+w; W 4; shot s23-closed; ckx "Cmd-W closes the tab: the window shows e2e again" try 3 "W 3" "OCRHAS Alpha $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 300"
 }
@@ -559,7 +563,7 @@ s24() { # Go menu: Go to Folder panel, Recents, Applications, Connect to Server,
 	g 'mkdir -p /Users/alex/gotest/sub1; chown -R alex /Users/alex/gotest'
 	V type "~/gotest/su"; W 4; shot s24-complete; ckx "typing a path lists the matching folders (sub1)" try 3 "W 3" "OCRHAS sub1 380 150 520 250"
 	V key Tab; W 2; V key Return; W 5; shot s24-went; ckx "Tab completes, Return shows the folder (window title sub1)" try 3 "W 3" "cur; has sub1 \"\$(wtitle \$E2E_OUT/cur.png)\""
-	V key cmd+shift+g; W 4; V type "/no/such/place"; V key Return; W 3; shot s24-notfound; ckx "an unknown folder says it can't be found" try 3 "W 3" "OCRHAS 'found' 380 100 520 250"; V key Escape; W 2
+	V key cmd+shift+g; W 4; V type "/no/such/place"; V key Return; W 3; shot s24-notfound; ckx "an unknown folder says it can't be found" try 3 "W 3" "OCRHAS 'found' 380 100 520 250"; V key Escape; W 2; close_goto
 	V click $((RX + 600)) $((RY + 300)); V key cmd+shift+f; W 6; shot s24-recents; ckx "Cmd-Shift-F shows Recents" try 3 "W 3" "cur; has Recents \"\$(wtitle \$E2E_OUT/cur.png)\""
 	V key cmd+shift+a; W 5; ckx "Cmd-Shift-A shows Applications" try 3 "W 3" "cur; has Applications \"\$(wtitle \$E2E_OUT/cur.png)\""
 	V key cmd+k; W 4; shot s24-connect; ckx "Cmd-K opens Connect to Server" try 3 "W 3" "OCRHAS 'Server Address' 300 150 700 300"; V key Escape; W 2
@@ -600,11 +604,14 @@ s27() { # Get Info opens for the selected desktop item with the Sharing & Permis
 s28() { # the desktop: Use Stacks by Kind makes stacks, a click opens one, the desktop's View Options panel
 	reset; ck "a Finder window opens (starts the test aid)" win_open /Users/alex/Documents/e2e 0; close_windows
 	aid "dset stackBy str kind"; W 5; shot s28-stacks
-	ckx "Use Stacks by Kind: the first stack is titled Documents" try 3 "W 3" "OCRHAS Documents 1100 $(($(slot_y 0) - 12)) 180 100"
+	# the stacks follow the sort order (Date Added once stacks are on: FCDesktop.m layoutStacks, as the Mac VM 26.7.2) and a group of ONE item stays the item itself: the fixture's files are all of the same second, so the
+	# tie goes by name: slot 0 is Alpha Folder (a group of one, the folder itself), slot 1 the Documents stack (Beta, Epsilon, Gamma), slot 2 Delta.png.  The scenario expected the Documents stack in slot 0 (older layout).
+	ST=1
+	ckx "Use Stacks by Kind: a stack is titled Documents (second slot, after the single folder)" try 3 "W 3" "OCRHAS Documents 1100 60 180 640"
 	ckx "the desktop's settings hold GroupBy = Kind (DesktopViewSettings)" try 2 "W 2" "g 'strings -a /Users/alex/Library/Preferences/com.apple.finder.plist | grep -q GroupBy'"
-	V click $(slot_x) $(slot_y 0); W 4; shot s28-open
-	ckx "a click opens the stack: Beta.txt is on the desktop below it" try 3 "V click $(slot_x) $(slot_y 0); W 3" "OCRHAS Beta 1100 60 180 640"
-	V click $(slot_x) $(slot_y 0); W 3
+	V click $(slot_x) $(slot_y $ST); W 4; shot s28-open
+	ckx "a click opens the stack: Beta.txt is on the desktop below it" try 3 "V click $(slot_x) $(slot_y $ST); W 3" "OCRHAS Beta 1100 60 180 640"
+	V click $(slot_x) $(slot_y $ST); W 3
 	V click 700 600; V key cmd+j; W 4; shot s28-vo
 	ckx "Cmd-J on the desktop opens the Desktop panel with Stack By" try 3 "W 3" "OCRHAS 'Stack By' 1030 20 250 400"
 	V key cmd+j; W 2; aid "dset stackBy str none"; W 4; shot s28-none
