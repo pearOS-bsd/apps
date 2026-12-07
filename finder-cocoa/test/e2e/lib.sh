@@ -136,10 +136,12 @@ restart_finder() { echo "restart_finder: $*" >> "$E2E_OUT/notes.txt"; g 'kill -T
 reboot_vm() { echo "reboot_vm: $*" >> "$E2E_OUT/notes.txt"; FINDER="${E2E_MINE:-$E2E_FINDER}" bash "$E2E_DIR/vmboot.sh" >> "$E2E_OUT/vmboot.log" 2>&1; g "pkill -x NotificationCenter" || true; g 'touch /tmp/finder-debug; chmod 666 /tmp/finder-debug'; wait_boot_reports; fixture; P_START=$(finder_pid); }
 # recover_ui: no popup, no window, the Finder alive and drawing its windows right; the fixture folders' remembered window state removed.  Escalation: close through the Finder; a Finder that does
 # not answer is restarted (SIGTERM, once); a window server that draws wrong or does not draw (PROBE degraded) gets the VM rebooted.
+# desk_reset: the Desktop's .DS_Store is gone (recover_ui removed it) but the running Finder still holds the places of the icons an earlier scenario moved, stacked or dragged (s03 then found Gamma.csv before Delta.png): its test aid "deskreset" forgets them, the icons fill the column in name order again as on a fresh Desktop (the Mac's first free cell)
+desk_reset() { g "printf 'deskreset\\n' > /tmp/finder-do.tmp; chown alex /tmp/finder-do.tmp; mv /tmp/finder-do.tmp /tmp/finder-do"; sleep 3; }
 recover_ui() { local _try
 	for _try in 1 2; do
 		close_windows
-		if probe_window; then close_windows; g 'rm -f /Users/alex/Documents/e2e/.DS_Store /Users/alex/Desktop/.DS_Store /Users/alex/.DS_Store /Users/alex/Documents/.DS_Store /Users/alex/Documents/e2e-dst/.DS_Store'; any_window || return 0; fi
+		if probe_window; then close_windows; g 'rm -f /Users/alex/Documents/e2e/.DS_Store /Users/alex/Desktop/.DS_Store /Users/alex/.DS_Store /Users/alex/Documents/.DS_Store /Users/alex/Documents/e2e-dst/.DS_Store'; any_window || { desk_reset; return 0; }; fi
 		if [ $PROBE = dead ] && [ $_try = 1 ]; then restart_finder "the Finder built no window"; else reboot_vm "the window server draws wrong or the Finder stays dead (probe: $PROBE)"; fi
 	done
 	return 1; }

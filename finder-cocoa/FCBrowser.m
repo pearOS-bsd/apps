@@ -103,7 +103,7 @@ static NSString *FCFreeString(unsigned long long b) { if (b < 1000) return [NSSt
 @synthesize window = window, folder = folder;
 
 /* a test aid like /tmp/finder-open: /tmp/finder-do holds one command per line for the front window: "select NAME", "info NAME" (Get Info), "settings", "statusbar", "pathbar", "sidebar", "mode N", "size N" (icon size), "frame X Y W H" (top left origin), "dark" */
-extern void FCAGState(void); extern void FCViewShot(NSWindow *w, NSString *cls); extern void FCSettingsSelectPane(NSString *name); extern void FCInfoAddACL(NSString *path, NSString *spec); extern void FCInfoUnlock(NSString *path, NSString *pw); extern void FCInfoCollapse(NSString *path); extern void FCLayerDump(void); extern void FCToolbarProbe(void); extern void FCSymHookInstall(void); extern void FCSymExp(void); extern void FCPopExp(void); extern void FCPopFix(void); extern void FCSolProbe(NSWindow *w); extern void FCShowGetInfo(NSString *path); extern void FCShowSettings(void);
+extern void FCAGState(void); extern void FCViewShot(NSWindow *w, NSString *cls); extern void FCSettingsSelectPane(NSString *name); extern void FCInfoAddACL(NSString *path, NSString *spec); extern void FCInfoUnlock(NSString *path, NSString *pw); extern void FCInfoCollapse(NSString *path); extern void FCLayerDump(void); extern void FCToolbarProbe(void); extern void FCKindsProbe(NSString *paths); extern void FCSymHookInstall(void); extern void FCSymExp(void); extern void FCPopExp(void); extern void FCPopFix(void); extern void FCSolProbe(NSWindow *w); extern void FCShowGetInfo(NSString *path); extern void FCShowSettings(void);
 static void FCTestAid(void);
 void FCStartTestAid(void) { static dispatch_once_t once; dispatch_once(&once, ^{ [NSTimer scheduledTimerWithTimeInterval: 1 repeats: YES block: ^(NSTimer *t) { FCTestAid(); }]; }); }       /* started with the application: a Finder that was restarted has no window yet and must still answer the aids */
 static void FCTestAid(void)
@@ -129,6 +129,8 @@ static void FCTestAid(void)
 		else if ([cmd isEqualToString: @"popfix"]) FCPopFix();
 		else if ([cmd isEqualToString: @"popexp"]) FCPopExp();      /* pop-up size with the indicator replaced (FCToolbarProbe.m) */
 		else if ([cmd isEqualToString: @"symexp"]) FCSymExp();      /* the chevron symbol of a pop-up by hand (FCToolbarProbe.m) */
+		else if ([cmd isEqualToString: @"deskreset"]) [FCTheDesktopView() forgetPlaces];      /* the harness removed ~/Desktop/.DS_Store: the icons go back to the first free cells in name order, as a fresh Desktop */
+		else if ([cmd isEqualToString: @"kinds"]) FCKindsProbe(arg);      /* test aid "kinds PATH...": every source of a kind string for the files to /tmp/kinds.txt (gallery inspector "Plain Text - 2 bytes") */
 		else if ([cmd isEqualToString: @"tbprobe"]) FCToolbarProbe();      /* the toolbar of every window (items, views, cells, symbols) to /tmp/tbprobe-PID.txt (FCToolbarProbe.m) */
 		else if ([cmd isEqualToString: @"scroll"]) {      /* test aid "scroll Y": the content scroll view of the front window is scrolled to Y points below the top of its content (the toolbar inset is not counted), as a wheel would; the scroll pocket scenario (s35) sets exact offsets with it */
 			NSScrollView *best = nil; NSMutableArray *q = [NSMutableArray arrayWithObject: b.window.contentView];

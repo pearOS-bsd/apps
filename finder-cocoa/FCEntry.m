@@ -12,6 +12,17 @@ NSString *FCSortKeyName(NSString *k)
 {
 	static NSDictionary *m; if (!m) m = @{ @"modified": @"dateModified", @"created": @"dateCreated", @"opened": @"dateLastOpened", @"added": @"dateAdded", @"tags": @"label" }; return m[k] ?: k;
 }
+/* the thumbnail of a text file: a page 3:4 (42 x 56 at the 64 pt icon), white, corner radius 5/42 of the width, the text from 36 pt in at the scale 42/612 (the speck of "x" the Mac shows at the top left) */
+static NSImage *FCTextPageImage(NSString *text, CGFloat points)
+{
+	CGFloat h = points * 0.875, w = h * 0.75; NSString *t = text ?: @"";
+	return [NSImage imageWithSize: NSMakeSize(w, h) flipped: YES drawingHandler: ^BOOL(NSRect r) {
+		NSBezierPath *page = [NSBezierPath bezierPathWithRoundedRect: r xRadius: w * 5 / 42 yRadius: w * 5 / 42]; [[NSColor whiteColor] setFill]; [page fill];
+		[[NSColor colorWithWhite: 0 alpha: 0.08] setStroke]; page.lineWidth = 0.5; [page stroke];
+		[NSGraphicsContext saveGraphicsState]; [page performSelector: @selector(addClip)]; CGFloat k = NSWidth(r) / 612; NSAffineTransform *tf = [NSAffineTransform transform]; [tf translateXBy: NSMinX(r) yBy: NSMinY(r)]; [tf scaleBy: k]; [tf concat];
+		[t drawWithRect: NSMakeRect(36, 36, 540, 744) options: NSStringDrawingUsesLineFragmentOrigin attributes: @{ NSFontAttributeName: [NSFont systemFontOfSize: 10], NSForegroundColorAttributeName: [NSColor colorWithWhite: 0 alpha: 0.9] }];
+		[NSGraphicsContext restoreGraphicsState]; return YES; }];
+}
 @implementation FCEntry
 + (NSArray<FCEntry *> *)entriesOfFolder:(NSString *)dir showHidden:(BOOL)hidden
 {
@@ -61,6 +72,15 @@ NSString *FCSortKeyName(NSString *k)
 			dispatch_async(dispatch_get_main_queue(), ^{ FCEntry *s = w; if (s) { s->icon = [[NSImage alloc] initWithCGImage: t size: NSMakeSize(CGImageGetWidth(t) / scale, CGImageGetHeight(t) / scale)]; s->thumb = YES; if (changed) changed(); } CGImageRelease(t); });
 		});
 	}
+	/* a plain text document: its icon is a thumbnail of the text (Quick Look's), a white rounded page with the beginning of the text at the scale of a letter page (612 pt wide) in the page's size, so a two byte file is a white page with a speck (measured on the Mac VM 26.7.2: 42 x 56 pt at 64, corner radius 5, soft shadow; the type icon with the lines of text is what Get Info shows) */
+	BOOL plain = !app && !image && uti.length && conforms && conforms((__bridge CFStringRef)uti, CFSTR("public.plain-text")) && !(size > 4 * 1024 * 1024);
+	if (plain) {
+		__weak FCEntry *wt = self; NSString *p = path;
+		dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+			NSFileHandle *fh = [NSFileHandle fileHandleForReadingAtPath: p]; NSData *d = [fh readDataOfLength: 3000]; [fh closeFile]; NSString *txt = d.length ? [[NSString alloc] initWithData: d encoding: NSUTF8StringEncoding] ?: [[NSString alloc] initWithData: d encoding: NSISOLatin1StringEncoding] : @"";
+			dispatch_async(dispatch_get_main_queue(), ^{ FCEntry *s = wt; if (s) { s->icon = FCTextPageImage(txt, points); s->thumb = YES; if (changed) changed(); } });
+		});
+	}
 	__weak FCEntry *w = self;
 	DockIconCompletion done = ^(CGImageRef im) {
 		FCEntry *s0 = w; if (!im) { if (s0 && ++s0->tries < 30) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 4 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ FCEntry *s1 = w; if (s1) [s1 loadIconPixels: points changed: changed]; }); return; }
@@ -85,8 +105,9 @@ NSString *FCListDateStringRelative(NSDate *d, BOOL relative) { static NSDateForm
 NSString *FCLongDateString(NSDate *d) { static NSDateFormatter *f; if (!f) f = Formatter(NSDateFormatterLongStyle, NSDateFormatterShortStyle, NO); return d ? [f stringFromDate: d] : @"--"; }
 NSString *FCRelativeDateString(NSDate *d)
 {
-	static NSDateFormatter *day, *time; if (!day) { day = Formatter(NSDateFormatterMediumStyle, NSDateFormatterNoStyle, YES); time = Formatter(NSDateFormatterNoStyle, NSDateFormatterShortStyle, NO); }
-	return d ? [NSString stringWithFormat: @"%@, %@", [day stringFromDate: d], [time stringFromDate: d]] : @"--";
+	/* Get Info's "Modified:" and the gallery inspector's Created / Modified: the long date and the short time, relative ("Today at 08:53", "4 December 2026 at 08:53" on the Mac VM 26.7.2; the medium style with a comma was ours) */
+	static NSDateFormatter *f; if (!f) f = Formatter(NSDateFormatterLongStyle, NSDateFormatterShortStyle, YES);
+	return d ? [f stringFromDate: d] : @"--";
 }
 NSString *FCListKindString(NSString *path) { NSString *k = FCKindOfPath(path); return [k isEqualToString: @"Plain Text Document"] ? @"Plain Text" : k; }
 

@@ -1,5 +1,6 @@
 /* File operations of the Finder: names that do not collide, new folder, duplicate, alias, trash, rename, copy and move, kind and size strings. */
 #import "FCCommon.h"
+#import "FCEntry.h"
 #include <dlfcn.h>
 #include <sys/stat.h>
 
@@ -87,6 +88,19 @@ NSString *FCKindOfPath(NSString *path)
 	if (!uti.length && path.pathExtension.length) { CFStringRef (*pref)(CFStringRef, CFStringRef, CFStringRef) = dlsym(RTLD_DEFAULT, "UTTypeCreatePreferredIdentifierForTag"); if (pref) uti = CFBridgingRelease(pref(CFSTR("public.filename-extension"), (__bridge CFStringRef)path.pathExtension, CFSTR("public.data"))); }
 	CFStringRef (*desc)(CFStringRef) = dlsym(RTLD_DEFAULT, "UTTypeCopyDescription"); NSString *d = uti.length && desc ? CFBridgingRelease(desc((__bridge CFStringRef)uti)) : nil;
 	if (d.length) return d; return path.pathExtension.length ? [NSString stringWithFormat: @"%@ document", path.pathExtension.uppercaseString] : @"Document";
+}
+/* test aid "kinds": the sources of a kind string for each path (space separated, no spaces in names) -> /tmp/kinds.txt */
+void FCKindsProbe(NSString *paths)
+{
+	NSMutableString *o = [NSMutableString string];
+	for (NSString *path in [paths componentsSeparatedByString: @" "]) {
+		if (!path.length) continue; NSURL *u = [NSURL fileURLWithPath: path]; NSString *loc = nil, *uti = nil; [u getResourceValue: &loc forKey: @"NSURLLocalizedTypeDescriptionKey" error: NULL]; [u getResourceValue: &uti forKey: NSURLTypeIdentifierKey error: NULL];
+		CFStringRef (*desc)(CFStringRef) = dlsym(RTLD_DEFAULT, "UTTypeCopyDescription"); NSString *d = uti.length && desc ? CFBridgingRelease(desc((__bridge CFStringRef)uti)) : nil;
+		int (*lsk)(CFURLRef, CFStringRef *) = dlsym(RTLD_DEFAULT, "LSCopyKindStringForURL"); CFStringRef ks = NULL; int kr = lsk ? lsk((__bridge CFURLRef)u, &ks) : -1; NSString *k = CFBridgingRelease(ks);
+		id ut = uti.length ? [NSClassFromString(@"UTType") performSelector: NSSelectorFromString(@"typeWithIdentifier:") withObject: uti] : nil; NSString *ld = [ut respondsToSelector: NSSelectorFromString(@"localizedDescription")] ? [ut valueForKey: @"localizedDescription"] : nil;
+		[o appendFormat: @"%@\n  uti=%@\n  NSURLLocalizedTypeDescriptionKey=%@\n  UTTypeCopyDescription=%@\n  UTType.localizedDescription=%@\n  LSCopyKindStringForURL(%@)=%@\n  FCKindOfPath=%@ FCListKindString=%@\n", path, uti, loc, d, ld, lsk ? @"found" : @"missing", k, FCKindOfPath(path), FCListKindString(path)];
+	}
+	[o writeToFile: @"/tmp/kinds.txt" atomically: YES encoding: NSUTF8StringEncoding error: NULL];
 }
 NSString *FCSizeString(unsigned long long b)
 {
