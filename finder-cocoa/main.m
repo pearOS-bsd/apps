@@ -24,6 +24,24 @@ static FCController *gShared;
 	return FCTheDesktopView();
 }
 - (void)contextChanged { FCQuickLookUpdate(); }
+/* Services (NSServicesMenuRequestor): the Services menu of a program that has a selection of files offers the services whose NSSendTypes the Finder can write (NSFilenamesPboardType, public.file-url, public.url, a string of the
+ * paths); AppKit asks the responder chain and then the application delegate which object stands for the selection, and calls writeSelectionToPasteboard:types: on it when a service is chosen.  The list of services itself comes from
+ * pbs (XPC com.apple.pbs.fetch_services), see FINDER-PARITY.md: pearOS has no pbs yet, the menu then reads "No Services Apply". */
+- (id)validRequestorForSendType:(NSString *)sendType returnType:(NSString *)returnType
+{
+	if (returnType.length) return nil; NSArray *ok = @[ @"NSFilenamesPboardType", @"public.file-url", @"public.url", @"NSStringPboardType", @"public.utf8-plain-text", @"NSURLPboardType" ];
+	if (sendType.length && ![ok containsObject: sendType]) return nil; return [self.activeContext selectedPaths].count ? self : nil;
+}
+- (BOOL)writeSelectionToPasteboard:(NSPasteboard *)pb types:(NSArray *)types
+{
+	NSArray *paths = [self.activeContext selectedPaths]; if (!paths.count) return NO; BOOL wrote = NO; [pb declareTypes: types owner: nil];
+	for (NSString *t in types) {
+		if ([t isEqualToString: @"NSFilenamesPboardType"]) wrote |= [pb setPropertyList: paths forType: t];
+		else if ([t isEqualToString: @"public.file-url"] && paths.count == 1) wrote |= [pb setString: [[NSURL fileURLWithPath: paths[0]] absoluteString] forType: t];
+		else if ([t isEqualToString: @"public.utf8-plain-text"] || [t isEqualToString: @"NSStringPboardType"]) wrote |= [pb setString: [paths componentsJoinedByString: @"\n"] forType: t];
+	}
+	return wrote;
+}
 /* the responder chain's answer for QLPreviewPanel (the real Finder: FIFinderView; it hands begin and end to its one TQLPreviewWindowController) */
 - (BOOL)acceptsPreviewPanelControl:(id)panel { return YES; }
 - (void)beginPreviewPanelControl:(id)panel { FCQuickLookBegin(panel); }

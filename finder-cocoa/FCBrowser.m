@@ -88,7 +88,7 @@ static void SetPref(NSString *k, BOOL on) { CFPreferencesSetAppValue((__bridge C
 @synthesize window = window, folder = folder;
 
 /* a test aid like /tmp/finder-open: /tmp/finder-do holds one command per line for the front window: "select NAME", "info NAME" (Get Info), "settings", "statusbar", "pathbar", "sidebar", "mode N", "size N" (icon size), "frame X Y W H" (top left origin), "dark" */
-extern void FCSettingsSelectPane(NSString *name); extern void FCLayerDump(void); extern void FCSolProbe(NSWindow *w); extern void FCShowGetInfo(NSString *path); extern void FCShowSettings(void);
+extern void FCSettingsSelectPane(NSString *name); extern void FCInfoAddACL(NSString *path, NSString *spec); extern void FCInfoUnlock(NSString *path, NSString *pw); extern void FCInfoCollapse(NSString *path); extern void FCLayerDump(void); extern void FCSolProbe(NSWindow *w); extern void FCShowGetInfo(NSString *path); extern void FCShowSettings(void);
 static void FCTestAid(void)
 {
 	NSString *p = [NSString stringWithContentsOfFile: @"/tmp/finder-do" encoding: NSUTF8StringEncoding error: NULL]; if (!p.length) return; [[NSFileManager defaultManager] removeItemAtPath: @"/tmp/finder-do" error: NULL]; FCBrowser *b = [FCBrowser frontBrowser];
@@ -117,6 +117,10 @@ static void FCTestAid(void)
 		else if ([cmd isEqualToString: @"stoken"]) { NSArray *a = [arg componentsSeparatedByString: @" "]; if (a.count >= 2) [b suggestionChosen: @[ a[0], a[0], [[a subarrayWithRange: NSMakeRange(1, a.count - 1)] componentsJoinedByString: @" "] ]]; }      /* "stoken name|content|kind VALUE" */
 		else if ([cmd isEqualToString: @"savesearch"]) [b saveSearchNamed: arg inFolder: [NSHomeDirectory() stringByAppendingPathComponent: @"Library/Saved Searches"]];
 		else if ([cmd isEqualToString: @"pane"]) FCSettingsSelectPane(arg);
+		else if ([cmd isEqualToString: @"infopath"]) FCShowGetInfo(arg);
+		else if ([cmd isEqualToString: @"infocollapse"]) FCInfoCollapse(arg);
+		else if ([cmd isEqualToString: @"infoacl"]) { NSRange r = [arg rangeOfString: @" "]; if (r.length) FCInfoAddACL([arg substringToIndex: r.location], [arg substringFromIndex: NSMaxRange(r)]); }
+		else if ([cmd isEqualToString: @"infounlock"]) { NSRange r = [arg rangeOfString: @" "]; if (r.length) FCInfoUnlock([arg substringToIndex: r.location], [arg substringFromIndex: NSMaxRange(r)]); }
 		else if ([cmd isEqualToString: @"goto"]) [b navigateTo: arg history: YES];
 		else if ([cmd isEqualToString: @"viewoptions"]) FCToggleViewOptions();
 		else if ([cmd isEqualToString: @"tags"]) FCShowTags([b selectedPaths]);

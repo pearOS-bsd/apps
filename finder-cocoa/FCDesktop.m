@@ -180,14 +180,14 @@ static NSString *StackTitle(NSString *key) { return !key ? @"None" : @{ @"kind":
 /* ---- drawing ---- */
 - (NSDictionary *)labelAttributes:(BOOL)selected
 {
-	NSMutableParagraphStyle *ps = [NSMutableParagraphStyle new]; ps.alignment = NSTextAlignmentCenter; ps.lineBreakMode = NSLineBreakByWordWrapping;
+	NSMutableParagraphStyle *ps = [NSMutableParagraphStyle new]; ps.alignment = labelRight ? NSTextAlignmentLeft : NSTextAlignmentCenter; ps.lineBreakMode = NSLineBreakByWordWrapping;
 	NSShadow *sh = nil; if (!selected) { sh = [NSShadow new]; sh.shadowOffset = NSMakeSize(0, -1); sh.shadowBlurRadius = 2; sh.shadowColor = [NSColor colorWithWhite: 0 alpha: 0.7]; }
 	NSMutableDictionary *d = [@{ NSFontAttributeName: [NSFont systemFontOfSize: tsz weight: NSFontWeightMedium], NSForegroundColorAttributeName: NSColor.whiteColor, NSParagraphStyleAttributeName: ps } mutableCopy]; if (sh) d[NSShadowAttributeName] = sh; return d;
 }
 - (NSRect)labelRect:(FCItem *)it
 {
 	NSRect ir = [self iconRect: it]; NSRect tb = [it->name boundingRectWithSize: NSMakeSize(kLabelWrap, 200) options: NSStringDrawingUsesLineFragmentOrigin attributes: [self labelAttributes: it->selected]];
-	CGFloat w = ceil(NSWidth(tb)), h = ceil(NSHeight(tb)); return NSMakeRect(NSMidX(ir) - w / 2, NSMaxY(ir) + kLabelGap, w, MAX(h, 15));
+	CGFloat w = ceil(NSWidth(tb)), h = ceil(NSHeight(tb)); if (labelRight) return NSMakeRect(NSMaxX(ir) + kLabelGap, NSMidY(ir) - MAX(h, 15) / 2, w, MAX(h, 15)); return NSMakeRect(NSMidX(ir) - w / 2, NSMaxY(ir) + kLabelGap, w, MAX(h, 15));
 }
 /* a stack's icon: the first icons of its items piled up, a little turned; an open stack has a chevron badge */
 - (void)drawStack:(FCItem *)st inRect:(NSRect)ir
@@ -222,6 +222,9 @@ static NSString *StackTitle(NSString *key) { return !key ? @"None" : @{ @"kind":
 		NSDictionary *at = [self labelAttributes: it->selected];
 		if (it->selected) { NSRect pill = NSMakeRect(NSMinX(lr) - 6, NSMinY(lr) - 1, NSWidth(lr) + 12, MAX(kLabelH, NSHeight(lr) + 2)); [[NSColor colorWithSRGBRed: 0 green: 89 / 255.0 blue: 209 / 255.0 alpha: 1] setFill]; [[NSBezierPath bezierPathWithRoundedRect: pill xRadius: 5 yRadius: 5] fill]; }
 		[it->name drawWithRect: lr options: NSStringDrawingUsesLineFragmentOrigin attributes: at];
+		if (showInfo && !it->isStack && FCPathIsFolderLike(it->path)) {       /* Show item info: a folder tells how many items it holds */
+			NSUInteger n = [[[NSFileManager defaultManager] contentsOfDirectoryAtPath: it->path error: NULL] count]; NSMutableParagraphStyle *ps = [NSMutableParagraphStyle new]; ps.alignment = labelRight ? NSTextAlignmentLeft : NSTextAlignmentCenter;
+			[[NSString stringWithFormat: @"%lu item%@", (unsigned long)n, n == 1 ? @"" : @"s"] drawWithRect: NSMakeRect(NSMinX(lr) - 20, NSMaxY(lr) + 1, NSWidth(lr) + 40, 14) options: NSStringDrawingUsesLineFragmentOrigin attributes: @{ NSFontAttributeName: [NSFont systemFontOfSize: MAX(9, tsz - 2)], NSForegroundColorAttributeName: [NSColor colorWithWhite: 1 alpha: 0.75], NSParagraphStyleAttributeName: ps }]; }
 	}
 	if (rubbering) { [[NSColor colorWithWhite: 1 alpha: 0.12] setFill]; NSRectFillUsingOperation(rubber, NSCompositingOperationSourceOver); [[NSColor colorWithWhite: 1 alpha: 0.5] setStroke]; NSFrameRect(rubber); }
 }

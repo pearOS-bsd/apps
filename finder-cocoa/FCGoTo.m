@@ -97,7 +97,7 @@ static void SFLWrite(NSString *name, NSArray<NSDictionary *> *items, NSDictionar
 	if (!d.length) { d = CFBridgingRelease(CFPropertyListCreateData(NULL, (__bridge CFPropertyListRef)root, kCFPropertyListBinaryFormat_v1_0, 0, NULL)); FCDebug(@"sfl: the keyed archive failed, plain property list for %@ (%lu bytes)", name, (unsigned long)d.length); }
 	NSString *p = SFLPath(name); [[NSFileManager defaultManager] createDirectoryAtPath: p.stringByDeletingLastPathComponent withIntermediateDirectories: YES attributes: nil error: NULL]; [d writeToFile: p atomically: YES];
 }
-static NSString *NewUUID(void) { CFUUIDRef u = CFUUIDCreate(NULL); NSString *r = CFBridgingRelease(CFUUIDCreateString(NULL, u)); CFRelease(u); return r; }
+static NSString *NewUUID(void) { CFUUIDRef u = CFUUIDCreate(NULL); NSString *r = CFBridgingRelease(CFUUIDCreateString(NULL, u)); CFRelease(u); return [NSString stringWithFormat: @"%@", r]; }
 static NSDictionary *SFLItem(NSString *url, BOOL recent)
 {
 	NSData *bm = nil; NSURL *u = [NSURL URLWithString: url]; if (u) bm = [u bookmarkDataWithOptions: 0 includingResourceValuesForKeys: nil relativeToURL: nil error: NULL];
@@ -151,13 +151,13 @@ static void ClearRecentServers(void) { SFLWrite(@"RecentServers.sfl4", @[], @{ @
 		NSPopUpButton *gear = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(72, 20, 54, 24) pullsDown: YES]; [gear addItemWithTitle: @""]; { NSMenuItem *gi = gear.menu.itemArray.firstObject; gi.image = FCSymbol(@"ellipsis.circle", 14, 40); } NSMenuItem *ci = [gear.menu addItemWithTitle: @"Clear Recent Servers…" action: @selector(clearRecents:) keyEquivalent: @""]; ci.target = self; [v addSubview: gear];
 		NSButton *help = [NSButton buttonWithTitle: @"?" target: nil action: NULL]; help.frame = NSMakeRect(130, 20, 28, 24); [v addSubview: help];
 		NSButton *browse = [NSButton buttonWithTitle: @"Browse" target: self action: @selector(browse:)]; browse.frame = NSMakeRect(300, 20, 82, 28); [v addSubview: browse];
-		self.connect = [NSButton buttonWithTitle: @"Connect" target: self action: @selector(connect:)]; self.connect.frame = NSMakeRect(386, 20, 82, 28); [v addSubview: self.connect];
+		extern NSButton *FCMakeAccentButton(NSString *, id, SEL); self.connect = FCMakeAccentButton(@"Connect", self, @selector(connect:)); self.connect.frame = NSMakeRect(386, 20, 82, 28); [v addSubview: self.connect];
 	}
 	id last = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("FXConnectToLastURL"), CFSTR("com.apple.finder"))); self.address.stringValue = [last isKindOfClass: [NSString class]] ? last : @""; self.status.stringValue = @""; [self reloadList];
 	[self.window center]; [NSApp activateIgnoringOtherApps: YES]; [self.window makeKeyAndOrderFront: nil]; [self.window makeFirstResponder: self.address];
 }
 - (void)reloadList { self.list->urls = FCFavoriteServers(); self.list->selected = -1; [self.list setNeedsDisplay: YES]; [self updateButtons]; }
-- (void)updateButtons { FCDebug(@"connect: updateButtons \"%@\"", self.address.stringValue); NSString *t = [self.address.stringValue stringByTrimmingCharactersInSet: NSCharacterSet.whitespaceAndNewlineCharacterSet]; self.plus.enabled = t.length && ![self.list->urls containsObject: t]; self.minus.enabled = self.list->selected >= 0; self.connect.enabled = t.length > 0; }
+- (void)updateButtons { NSString *t = [self.address.stringValue stringByTrimmingCharactersInSet: NSCharacterSet.whitespaceAndNewlineCharacterSet]; self.plus.enabled = t.length && ![self.list->urls containsObject: t]; self.minus.enabled = self.list->selected >= 0; self.connect.enabled = t.length > 0; [self.plus setNeedsDisplay: YES]; [self.minus setNeedsDisplay: YES]; [self.connect setNeedsDisplay: YES]; }
 - (void)controlTextDidChange:(NSNotification *)n { [self updateButtons]; }
 - (void)serverClicked:(id)s { if (self.list->selected >= 0) self.address.stringValue = self.list->urls[self.list->selected]; [self updateButtons]; }
 - (void)serverDoubleClicked:(id)s { [self serverClicked: s]; [self connect: nil]; }

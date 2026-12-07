@@ -114,3 +114,4 @@ typedef NS_ENUM(NSInteger, NSTabViewControllerTabStyle) { NSTabViewControllerTab
 @interface NSImage (FCDraw) + (NSImage *)imageWithSize:(NSSize)s flipped:(BOOL)f drawingHandler:(BOOL (^)(NSRect))h; @end
 @interface NSControl (FCAttrValue) @property (copy) NSAttributedString *attributedStringValue; @end
 @interface NSWindow (FCChild) - (void)addChildWindow:(NSWindow *)w ordered:(NSInteger)o; - (void)removeChildWindow:(NSWindow *)w; @end
+@interface NSPasteboard (FCServices) - (NSInteger)declareTypes:(NSArray *)t owner:(id)o; - (BOOL)setString:(NSString *)s forType:(NSString *)t; - (BOOL)setPropertyList:(id)p forType:(NSString *)t; @end

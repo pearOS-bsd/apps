@@ -32,18 +32,18 @@ void FCShowQuickLook(NSString *path)
 - (void)drawRect:(NSRect)r
 {
 	BOOL on = self.state == NSControlStateValueOn; NSRect b = NSMakeRect(1, floor((NSHeight(self.bounds) - 14) / 2), 14, 14); NSBezierPath *p = [NSBezierPath bezierPathWithRoundedRect: b xRadius: 4 yRadius: 4];
-	if (on) { [[NSColor colorWithSRGBRed: 0 green: 0.478 blue: 1 alpha: 1] setFill]; [p fill]; NSBezierPath *c = [NSBezierPath bezierPath]; [c moveToPoint: NSMakePoint(NSMinX(b) + 3.5, NSMidY(b))]; [c lineToPoint: NSMakePoint(NSMinX(b) + 6, NSMidY(b) - 2.6)]; [c lineToPoint: NSMakePoint(NSMaxX(b) - 3, NSMidY(b) + 3.4)]; c.lineWidth = 1.8; c.lineCapStyle = NSLineCapStyleRound; c.lineJoinStyle = NSLineJoinStyleRound; [NSColor.whiteColor setStroke]; [c stroke]; }
+	if (on) { [[NSColor colorWithSRGBRed: 0 green: 0.478 blue: 1 alpha: 1] setFill]; [p fill]; CGFloat f = self.isFlipped ? -1 : 1; NSBezierPath *c = [NSBezierPath bezierPath]; [c moveToPoint: NSMakePoint(NSMinX(b) + 3.5, NSMidY(b))]; [c lineToPoint: NSMakePoint(NSMinX(b) + 6, NSMidY(b) - 2.6 * f)]; [c lineToPoint: NSMakePoint(NSMaxX(b) - 3, NSMidY(b) + 3.4 * f)]; c.lineWidth = 1.8; c.lineCapStyle = NSLineCapStyleRound; c.lineJoinStyle = NSLineJoinStyleRound; [NSColor.whiteColor setStroke]; [c stroke]; }
 	else { [NSColor.controlBackgroundColor setFill]; [p fill]; [[NSColor colorWithWhite: 0.5 alpha: 0.55] setStroke]; p.lineWidth = 1; [[NSBezierPath bezierPathWithRoundedRect: NSInsetRect(b, 0.5, 0.5) xRadius: 4 yRadius: 4] stroke]; }
 	NSDictionary *at = @{ NSFontAttributeName: [NSFont systemFontOfSize: 13], NSForegroundColorAttributeName: NSColor.labelColor }; NSSize z = [self.title sizeWithAttributes: at]; [self.title drawAtPoint: NSMakePoint(24, floor((NSHeight(self.bounds) - z.height) / 2)) withAttributes: at];
 }
 - (void)mouseDown:(NSEvent *)e { self.state = self.state == NSControlStateValueOn ? NSControlStateValueOff : NSControlStateValueOn; [self setNeedsDisplay: YES]; [self.target performSelector: self.action withObject: self]; }
 @end
-@interface FCSPlainButton : NSButton @end
+@interface FCSPlainButton : NSButton { @public BOOL accent; } @end
 @implementation FCSPlainButton
 - (void)drawRect:(NSRect)r
 {
-	[[NSColor colorWithWhite: 0.5 alpha: self.enabled ? 0.2 : 0.1] setFill]; [[NSBezierPath bezierPathWithRoundedRect: NSInsetRect(self.bounds, 1, 1) xRadius: 5 yRadius: 5] fill];
-	NSDictionary *at = @{ NSFontAttributeName: [NSFont systemFontOfSize: 14], NSForegroundColorAttributeName: self.enabled ? NSColor.labelColor : NSColor.tertiaryLabelColor }; NSSize z = [self.title sizeWithAttributes: at]; [self.title drawAtPoint: NSMakePoint(NSMidX(self.bounds) - z.width / 2, NSMidY(self.bounds) - z.height / 2) withAttributes: at];
+	if (accent && self.enabled) [[NSColor colorWithSRGBRed: 0 green: 0.478 blue: 1 alpha: 1] setFill]; else [[NSColor colorWithWhite: 0.5 alpha: self.enabled ? 0.2 : 0.1] setFill]; [[NSBezierPath bezierPathWithRoundedRect: NSInsetRect(self.bounds, 1, 1) xRadius: 5 yRadius: 5] fill];
+	NSDictionary *at = @{ NSFontAttributeName: [NSFont systemFontOfSize: 14], NSForegroundColorAttributeName: accent && self.enabled ? NSColor.whiteColor : self.enabled ? NSColor.labelColor : NSColor.tertiaryLabelColor }; NSSize z = [self.title sizeWithAttributes: at]; [self.title drawAtPoint: NSMakePoint(NSMidX(self.bounds) - z.width / 2, NSMidY(self.bounds) - z.height / 2) withAttributes: at];
 }
 - (void)mouseDown:(NSEvent *)e { if (self.enabled) [self.target performSelector: self.action withObject: self]; }
 @end
@@ -58,6 +58,7 @@ void FCShowQuickLook(NSString *path)
 @end
 NSButton *FCMakeCheckbox(NSString *title, id target, SEL action) { FCSCheck *b = [[FCSCheck alloc] initWithFrame: NSMakeRect(0, 0, 200, 22)]; b.title = title; b.target = target; b.action = action; return b; }
 NSButton *FCMakePlainButton(NSString *title, id target, SEL action) { FCSPlainButton *b = [[FCSPlainButton alloc] initWithFrame: NSMakeRect(0, 0, 26, 22)]; b.title = title; b.target = target; b.action = action; return b; }
+NSButton *FCMakeAccentButton(NSString *title, id target, SEL action) { FCSPlainButton *b = (FCSPlainButton *)FCMakePlainButton(title, target, action); b->accent = YES; b.frame = NSMakeRect(0, 0, 82, 28); return b; }
 NSPopUpButton *FCMakePopup(NSRect f) { return [[FCSPopup alloc] initWithFrame: f pullsDown: NO]; }
 
 /* ---- Finder Settings (Mac VM 26.7.2, 2026-12-07: the window is 377 wide, a toolbar of four panes General, Tags, Sidebar, Advanced, each pane its own height).  It is an NSTabViewController with the toolbar tab style, which is what AppKit does

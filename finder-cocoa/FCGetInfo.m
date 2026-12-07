@@ -113,7 +113,7 @@ static NSInteger PrivIndex(NSString *bits) { BOOL r = [bits hasPrefix: @"r"], w 
 - (BOOL)isFlipped { return YES; }
 - (instancetype)initForPath:(NSString *)p
 {
-	if ((self = [super initWithFrame: NSMakeRect(0, 0, kWidth, 190)])) { path = p; struct stat sb; stat(p.fileSystemRepresentation, &sb); origMode = sb.st_mode & 07777; folder = S_ISDIR(sb.st_mode); NSString *o = nil; origACL = RunTool(@[ @"/bin/getfacl", @"-q", p ], nil, &o) == 0 ? o : nil; [self reload]; }
+	if ((self = [super initWithFrame: NSMakeRect(0, 0, kWidth, 190)])) { path = p; sel = -1; struct stat sb; stat(p.fileSystemRepresentation, &sb); origMode = sb.st_mode & 07777; folder = S_ISDIR(sb.st_mode); NSString *o = nil; origACL = RunTool(@[ @"/bin/getfacl", @"-q", p ], nil, &o) == 0 ? o : nil; [self reload]; }
 	return self;
 }
 /* the ACL entries of the file: "user:NAME:rwx" and "group:NAME:rwx" lines of getfacl (POSIX.1e; a file system without ACLs, or NFSv4 ACLs, gives none and a disabled + button) */
@@ -341,3 +341,8 @@ void FCShowGetInfo(NSString *path)
 	if (!gInfo) gInfo = [NSMutableDictionary dictionary]; FCInfoController *c = gInfo[path]; if (c) { [c->window makeKeyAndOrderFront: nil]; return; }
 	c = [FCInfoController new]; c->path = path; [c build]; gInfo[path] = c; [c->window makeKeyAndOrderFront: nil]; [c->window makeFirstResponder: nil];
 }
+
+/* test aids (FCBrowser.m FCTestAid): "infoacl PATH SPEC" adds an access control entry (u:name / g:name), "infounlock PATH PASSWORD" opens the lock as the password panel does */
+void FCInfoAddACL(NSString *path, NSString *spec) { FCInfoController *c = gInfo[path]; if (!c) return; FCPermView *v = c->permView; [v run: @[ @"/bin/setfacl", @"-m", [NSString stringWithFormat: @"%@:%@", spec, AclBits(1, v->folder)], path ]]; [v reload]; }
+void FCInfoUnlock(NSString *path, NSString *pw) { FCInfoController *c = gInfo[path]; if (!c) return; FCPermView *v = c->permView; [v lockClicked: nil]; v->pwField.stringValue = pw; [v authOK: nil]; }
+void FCInfoCollapse(NSString *path) { FCInfoController *c = gInfo[path]; if (!c) return; for (FCInfoSection *x in c->sections) x->open = [x->key isEqualToString: @"Privileges"]; [c relayout]; }

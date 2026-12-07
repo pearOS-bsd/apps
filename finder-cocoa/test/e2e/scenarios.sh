@@ -585,3 +585,74 @@ s27() { # Get Info opens for the selected desktop item with the Sharing & Permis
 	ckx "Get Info has the Locked checkbox" try 2 "W 2" "OCRHAS Locked 0 0 300 800"
 	V key cmd+w; W 2
 }
+
+# ---- parity scenarios s28 to s34 (2026-12-07, parity2: desktop stacks, column groups, Connect to Server favorites, search tokens and saved searches, Finder Settings panes, Get Info permissions) ----
+s28() { # the desktop: Use Stacks by Kind makes stacks, a click opens one, the desktop's View Options panel
+	reset; ck "a Finder window opens (starts the test aid)" win_open /Users/alex/Documents/e2e 0; close_windows
+	aid "dset stackBy str kind"; W 5; shot s28-stacks
+	ckx "Use Stacks by Kind: the first stack is titled Documents" try 3 "W 3" "OCRHAS Documents 1100 $(($(slot_y 0) - 12)) 180 100"
+	ckx "the desktop's settings hold GroupBy = Kind (DesktopViewSettings)" try 2 "W 2" "g 'strings -a /Users/alex/Library/Preferences/com.apple.finder.plist | grep -q GroupBy'"
+	V click $(slot_x) $(slot_y 0); W 4; shot s28-open
+	ckx "a click opens the stack: Beta.txt is on the desktop below it" try 3 "V click $(slot_x) $(slot_y 0); W 3" "OCRHAS Beta 1100 60 180 640"
+	V click $(slot_x) $(slot_y 0); W 3
+	V click 700 600; V key cmd+j; W 4; shot s28-vo
+	ckx "Cmd-J on the desktop opens the Desktop panel with Stack By" try 3 "W 3" "OCRHAS 'Stack By' 1030 20 250 400"
+	V key cmd+j; W 2; aid "dset stackBy str none"; W 4; shot s28-none
+	ckx "Stack By None: Alpha Folder is back on the desktop" try 3 "W 3" "OCRHAS 'Alpha Folder' 1100 60 180 640"
+}
+s29() { # Group By in the column view: title rows (Folders, Documents, Images) in the columns
+	reset; g 'rm -f /Users/alex/Documents/e2e/.DS_Store'; ck "a Finder window opens in the column view" win_open /Users/alex/Documents/e2e 2; [ -z "$RX" ] && return
+	aid "vset groupBy str kind"; W 6; shot s29-column-group
+	ckx "the column shows the title row Folders" try 3 "W 3" "OCRHAS Folders $((RX + 174)) $((RY + 20)) 720 400"
+	ckx "and the title row Documents" try 2 "W 2" "OCRHAS Documents $((RX + 174)) $((RY + 20)) 720 400"
+	ckx "and the title row Images" try 2 "W 2" "OCRHAS Images $((RX + 174)) $((RY + 20)) 720 400"
+	aid "vset groupBy str none"; W 3; g 'rm -f /Users/alex/Documents/e2e/.DS_Store'
+}
+s30() { # Connect to Server: + puts the address into the favorites (FavoriteServers.sfl4), a connect remembers it (RecentServers.sfl4)
+	reset; g 'rm -f "/Users/alex/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.FavoriteServers.sfl4" "/Users/alex/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.RecentServers.sfl4"'
+	V click 700 600; V key cmd+k; W 4; shot s30-connect0; ckx "Cmd-K opens Connect to Server with Favorite Servers" try 3 "W 3" "OCRHAS 'Favorite Servers' 390 130 500 300"
+	V type "smb://nas.local/files"; W 2; V click 430 346; W 3; shot s30-favorite
+	ckx "the + button writes FavoriteServers.sfl4" GWAIT -s "/Users/alex/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.FavoriteServers.sfl4"
+	ck "the file holds the address" "g 'strings -a \"/Users/alex/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.FavoriteServers.sfl4\" | grep -q nas.local'"
+	ckx "the address is listed under Favorite Servers" try 2 "W 2" "OCRHAS 'nas.local' 400 250 500 90"
+	V key cmd+w; W 2; g 'rm -f "/Users/alex/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.FavoriteServers.sfl4"'
+}
+s31() { # search: a token and the Save button write a .savedSearch file; the window and the sidebar show it
+	reset; g 'rm -rf "/Users/alex/Library/Saved Searches"'; ck "a Finder window opens" win_open /Users/alex/Documents 0; [ -z "$RX" ] && return
+	aid "search txt"; W 6; shot s31-search
+	ckx "the bar under the toolbar reads Search: This Mac" try 3 "W 3" "OCRHAS 'This Mac' $((RX + 174)) $((RY + 20)) 720 60"
+	ckx "and has the Save button" try 2 "W 2" "OCRHAS Save $((RX + 174)) $((RY + 20)) 720 60"
+	aid "stoken name txt"; W 5; aid "savesearch s31saved"; W 6; shot s31-saved
+	ckx "Save writes ~/Library/Saved Searches/s31saved.savedSearch" GWAIT -f "/Users/alex/Library/Saved Searches/s31saved.savedSearch"
+	ck "the file has the name criterion of the real format" "g 'grep -q kMDItemDisplayName \"/Users/alex/Library/Saved Searches/s31saved.savedSearch\" && grep -q FXCriteriaSlices \"/Users/alex/Library/Saved Searches/s31saved.savedSearch\"'"
+	ckx "the window is titled with the saved search" try 3 "W 3" "OCRHAS s31saved $((RX + 174)) $((RY - 20)) 700 40"
+	ckx "the sidebar has the saved search" try 2 "W 2" "OCRHAS s31saved $((RX + 8)) $((RY + 20)) 160 400"
+	g 'rm -rf "/Users/alex/Library/Saved Searches"'
+}
+s32() { # Finder Settings: the toolbar-tab window with its four panes (General, Tags, Sidebar, Advanced) draws and changes size
+	reset; ck "a Finder window opens (starts the test aid)" win_open /Users/alex/Documents/e2e 0; close_windows
+	aid "settings"; W 7; shot s32-general; ckx "General: Show these items on the desktop" try 3 "W 3" "OCRHAS 'Show these items' 300 60 600 400"
+	ckx "General: New Finder windows show" try 2 "W 2" "OCRHAS 'New Finder windows' 300 60 600 400"
+	aid "pane Tags"; W 7; shot s32-tags; ckx "Tags: Show these tags in the sidebar" try 3 "W 3" "OCRHAS 'these tags' 300 60 600 600"
+	ckx "Tags: Tint folders based on tags" try 2 "W 2" "OCRHAS 'Tint folders' 300 60 600 700"
+	aid "pane Sidebar"; W 7; shot s32-sidebar; ckx "Sidebar: Show these items in the sidebar" try 3 "W 3" "OCRHAS 'items in the sidebar' 300 40 600 700"
+	ckx "Sidebar: the groups Favorites and Locations" try 2 "W 2" "OCRHAS Locations 300 40 600 760"
+	aid "pane Advanced"; W 7; shot s32-advanced; ckx "Advanced: Keep folders on top" try 3 "W 3" "OCRHAS 'Keep folders' 300 40 600 760"
+	ckx "Advanced: When performing a search" try 2 "W 2" "OCRHAS 'performing a search' 300 40 600 760"
+	V key cmd+w; W 2
+}
+s33() { # Get Info, Sharing & Permissions: the Name / Privilege table with the lock, + and -; an access control entry on a file system that has ACLs
+	reset; ck "a Finder window opens" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
+	aid "info Alpha.txt"; W 5; aid "infocollapse /Users/alex/Documents/e2e/Alpha.txt"; W 4; shot s33-info
+	ckx "Get Info has the Sharing & Permissions table (Name, Privilege)" try 3 "W 3" "OCRHAS Privilege 0 0 300 800"
+	ckx "the table lists everyone" try 2 "W 2" "OCRHAS everyone 0 0 300 800"
+	ckx "the table lists the owner as (Me)" try 2 "W 2" "OCRHAS '(Me)' 0 0 300 800"
+	V key cmd+w; W 2
+	if g 'truncate -s 6m /tmp/big/aclfs.img && MD=$(mdconfig -a -t vnode -f /tmp/big/aclfs.img) && newfs -O2 /dev/$MD >/dev/null 2>&1 && mkdir -p /Users/alex/Documents/aclfs && mount -o acls /dev/$MD /Users/alex/Documents/aclfs && chown alex:wheel /Users/alex/Documents/aclfs && su alex -c "echo x > /Users/alex/Documents/aclfs/acl.txt" && echo $MD > /tmp/aclfs.md'; then
+		aid "infopath /Users/alex/Documents/aclfs/acl.txt"; W 5; aid "infocollapse /Users/alex/Documents/aclfs/acl.txt"; W 3; aid "infounlock /Users/alex/Documents/aclfs/acl.txt pear"; W 5; aid "infoacl /Users/alex/Documents/aclfs/acl.txt u:nobody"; W 6; shot s33-acl
+		ck "the + picker's command adds an ACL entry for nobody (getfacl)" "g 'getfacl /Users/alex/Documents/aclfs/acl.txt | grep -q user:nobody'"
+		ckx "the entry is listed in the table" try 3 "W 3" "OCRHAS nobody 0 0 300 800"
+		V key cmd+w; W 2
+		g 'umount /Users/alex/Documents/aclfs; mdconfig -d -u $(cat /tmp/aclfs.md | tr -d md); rmdir /Users/alex/Documents/aclfs; rm -f /tmp/big/aclfs.img'
+	else echo "s33: no UFS image with ACLs on this VM" >> "$E2E_OUT/notes.txt"; g 'rm -f /tmp/big/aclfs.img'; fi
+}
