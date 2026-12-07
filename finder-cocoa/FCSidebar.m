@@ -57,6 +57,19 @@ void FCSidebarSetShows(NSString *key, BOOL on)
 }
 @end
 
+/* The selected row of the sidebar is never emphasized: the Finder's sidebar shows a light (Dark: lighter grey) rounded pill with the normal text and glyph colours, also while the sidebar has the key focus.
+ * An emphasized row (the table is the first responder after a click) takes the accent material of the selection (a backdrop with a colorMonochrome filter, a softLight tint and a fill) with white text, which
+ * pearOS painted as a SOLID BLACK pill (the dark glyph on it was invisible): the glass e2e shots s07-documents and s23-tab.  The grey, unemphasized material is a fill with a plus-lighter layer. */
+@interface NSTableRowView : NSView      /* not in the open AppKit headers the Finder is built with: the class is AppKit's own, found at run time */
+@property (getter=isEmphasized) BOOL emphasized;
+@end
+@interface FCSidebarRow : NSTableRowView
+@end
+@implementation FCSidebarRow
+- (BOOL)isEmphasized { return NO; }
+- (void)setEmphasized:(BOOL)e { [super setEmphasized: NO]; }
+@end
+
 @interface FCSidebarController () <NSOutlineViewDataSource, NSOutlineViewDelegate>
 @end
 @implementation FCSidebarController
@@ -129,6 +142,7 @@ static FCSidebarNode *Group(NSString *title) { FCSidebarNode *n = [FCSidebarNode
 - (id)outlineView:(NSOutlineView *)o child:(NSInteger)i ofItem:(id)item { return item ? ((FCSidebarNode *)item)->children[i] : roots[i]; }
 - (BOOL)outlineView:(NSOutlineView *)o isItemExpandable:(id)item { return ((FCSidebarNode *)item)->group; }
 - (BOOL)outlineView:(NSOutlineView *)o isGroupItem:(id)item { return ((FCSidebarNode *)item)->group; }
+- (id)outlineView:(NSOutlineView *)o rowViewForItem:(id)item { return ((FCSidebarNode *)item)->group ? nil : [FCSidebarRow new]; }
 - (BOOL)outlineView:(NSOutlineView *)o shouldSelectItem:(id)item { FCSidebarNode *n = item; return !n->group && n->path.length; }
 - (BOOL)outlineView:(NSOutlineView *)o shouldShowOutlineCellForItem:(id)item { return NO; }
 - (NSView *)outlineView:(NSOutlineView *)o viewForTableColumn:(NSTableColumn *)c item:(id)item
