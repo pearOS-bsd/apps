@@ -14,6 +14,9 @@
 NSView *FCTagsRowView(void); void FCShowGetInfo(NSString *path); void FCShowQuickLook(NSString *path); void FCShowSettings(void);
 
 static FCController *gShared;
+@interface NSApplication (FCServices)
+- (void)registerServicesMenuSendTypes:(NSArray *)sendTypes returnTypes:(NSArray *)returnTypes;       /* public AppKit API, missing from the open header tree */
+@end
 
 @implementation FCController
 { NSMutableArray<NSWindow *> *browsers; }
@@ -25,23 +28,22 @@ static FCController *gShared;
 	return FCTheDesktopView();
 }
 - (void)contextChanged { FCQuickLookUpdate(); }
-/* Services (NSServicesMenuRequestor): the Services menu of a program that has a selection of files offers the services whose NSSendTypes the Finder can write (NSFilenamesPboardType, public.file-url, public.url, a string of the
- * paths); AppKit asks the responder chain and then the application delegate which object stands for the selection, and calls writeSelectionToPasteboard:types: on it when a service is chosen.  The list of services itself comes from
- * pbs (XPC com.apple.pbs.fetch_services), see FINDER-PARITY.md: pearOS has no pbs yet, the menu then reads "No Services Apply". */
+/* Services (NSServicesMenuRequestor), as the real Finder (decompiled TBaseBrowserViewController validRequestorForSendType:returnType: / writeSelectionToPasteboard:types:, Finder 26.x): the Finder is the
+ * requestor ONLY for the send types NSFilenamesPboardType and public.file-url (whatever the return type) and only while something is selected; a string type (Make Sticky, Open man Page in Terminal, Look Up in
+ * Dictionary ...) is refused, so the menu offers just the services that take files (NSSendFileTypes services are matched by AppKit against the file URLs written here).  The write clears the pasteboard and
+ * writes an NSURL for each selected item (writeObjects:), which also provides NSFilenamesPboardType.  (The Import-from-device case of the real one, no send type and an image / PDF return type, is not built.)
+ * The list of services itself comes from pbs (XPC com.apple.pbs.fetch_services, d/darwin/pbs). */
 - (id)validRequestorForSendType:(NSString *)sendType returnType:(NSString *)returnType
 {
-	if (returnType.length) return nil; NSArray *ok = @[ @"NSFilenamesPboardType", @"public.file-url", @"public.url", @"NSStringPboardType", @"public.utf8-plain-text", @"NSURLPboardType" ];
-	if (sendType.length && ![ok containsObject: sendType]) return nil; return [self.activeContext selectedPaths].count ? self : nil;
+	BOOL file = [sendType isEqualToString: @"NSFilenamesPboardType"] || [sendType isEqualToString: @"public.file-url"]; id r = file && [self.activeContext selectedPaths].count ? self : nil;
+	FCDebug(@"Services: validRequestor send %@ return %@ -> %@", sendType, returnType, r ? @"Finder" : @"nil"); return r;
 }
 - (BOOL)writeSelectionToPasteboard:(NSPasteboard *)pb types:(NSArray *)types
 {
-	NSArray *paths = [self.activeContext selectedPaths]; if (!paths.count) return NO; BOOL wrote = NO; [pb declareTypes: types owner: nil];
-	for (NSString *t in types) {
-		if ([t isEqualToString: @"NSFilenamesPboardType"]) wrote |= [pb setPropertyList: paths forType: t];
-		else if ([t isEqualToString: @"public.file-url"] && paths.count == 1) wrote |= [pb setString: [[NSURL fileURLWithPath: paths[0]] absoluteString] forType: t];
-		else if ([t isEqualToString: @"public.utf8-plain-text"] || [t isEqualToString: @"NSStringPboardType"]) wrote |= [pb setString: [paths componentsJoinedByString: @"\n"] forType: t];
-	}
-	return wrote;
+	if (![types containsObject: @"NSFilenamesPboardType"] && ![types containsObject: @"public.file-url"]) return NO;
+	FCDebug(@"Services: writeSelection types %@ paths %@", types, [self.activeContext selectedPaths]); [pb clearContents]; NSMutableArray *urls = [NSMutableArray array];
+	for (NSString *p in [self.activeContext selectedPaths]) [urls addObject: [NSURL fileURLWithPath: p]];
+	return urls.count && [pb writeObjects: urls];
 }
 /* the responder chain's answer for QLPreviewPanel (the real Finder: FIFinderView; it hands begin and end to its one TQLPreviewWindowController) */
 - (BOOL)acceptsPreviewPanelControl:(id)panel { return YES; }
@@ -49,6 +51,9 @@ static FCController *gShared;
 - (void)endPreviewPanelControl:(id)panel { FCQuickLookEnd(panel); }
 - (void)applicationDidFinishLaunching:(NSNotification *)n
 {
+	/* the Services menu asks the responder chain only for the send types an application registered (AppKit: _sRegisteredSendTypesToReturnTypeSets; a text view registers the string types by itself): the Finder registers the file types, as the
+	 * real one does, and without them no service that takes files (NSSendFileTypes: New Terminal at Folder, Set Desktop Picture ...) is ever offered */
+	[NSApp registerServicesMenuSendTypes: @[ @"NSFilenamesPboardType", @"public.file-url" ] returnTypes: @[]];
 	gShared = self; NSApp.mainMenu = FCBuildMainMenu(self); FCCreateDesktopWindows(); FCQuickLookInstallSpaceKey();
 	/* what the Dock and the other programs of pearOS send to the Finder (the GNUstep Finder listened to the same names) */
 	NSDistributedNotificationCenter *dc = [NSDistributedNotificationCenter defaultCenter];
