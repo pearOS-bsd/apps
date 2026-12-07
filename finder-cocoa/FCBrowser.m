@@ -222,7 +222,7 @@ static NSArray *ViewCodes(void) { return @[ @"icnv", @"Nlsv", @"clmv", @"glyv" ]
 - (void)setViewMode:(NSInteger)m
 {
 	if (m == viewMode && content) return; BOOL fresh = folder != nil; viewMode = m; vset = nil;       /* the settings of the old view must not be taken for the new one's (a column resize of the new list view stored the icon view's dictionary under lsvp) */ if (viewGroup) [self updateViewSwitcher]; NSArray *sel = [content selectedPaths]; NSRect fr = content.frame; NSUInteger mask = content.autoresizingMask; [content removeFromSuperview];
-	if (pane) { [pane removeFromSuperview]; pane = nil; } content = [self makeContent: m]; content.frame = fr; content.autoresizingMask = mask; [container addSubview: content]; [self reloadViewSettings]; [content setFolder: folder]; [self applyViewSettings]; [content selectPaths: sel]; [self updateStatus]; [self relayout]; [window makeFirstResponder: content]; if (fresh) [self saveFolderState];
+	if (pane) { [pane removeFromSuperview]; pane = nil; } content = [self makeContent: m]; content.frame = fr; content.autoresizingMask = mask; [container addSubview: content]; [self reloadViewSettings]; [content setFolder: folder]; [self applyViewSettings]; [content selectPaths: sel]; [self updateStatus]; [self relayout]; [window makeFirstResponder: content]; if ([content respondsToSelector: NSSelectorFromString(@"focusInner")]) [content performSelector: NSSelectorFromString(@"focusInner")]; if (fresh) [self saveFolderState];
 }
 - (void)sliderMoved:(NSSlider *)s { [self setIconSize: s.doubleValue]; }
 - (void)setIconSize:(CGFloat)s { if (viewMode == FCModeIcon) [self changeViewSetting: @((int)round(MAX(16, MIN(128, s)))) forKey: @"iconSize"]; else if ([content respondsToSelector: @selector(setIconSize:)]) [content setIconSize: s]; }
@@ -343,14 +343,16 @@ static NSArray *ViewCodes(void) { return @[ @"icnv", @"Nlsv", @"clmv", @"glyv" ]
 	if (!container.window) return; NSRect b = container.bounds; CGFloat top = 0, cw = NSHeight(window.contentView.bounds);
 	if (cw > 0) { top = cw - NSMaxY(window.contentLayoutRect); if (top < 0 || top > 120) top = 0; }       /* the toolbar and title bar: the content starts under them */
 	CGFloat W = NSWidth(b), H = NSHeight(b) - top, bottom = 0, pw = [self paneWidth];
-	if (pathShown) { pathBar.frame = NSMakeRect(0, 0, W, 24); bottom += 24; } if (statusShown) { status.frame = NSMakeRect(0, bottom, pw ? W - pw : W, 28); sizeSlider.frame = NSMakeRect(W - pw - 98, bottom + 6, 82, 16); bottom += 28; }
+	if (pathShown) { pathBar.frame = NSMakeRect(0, 0, W, 24); bottom += 24; } if (statusShown) { status.frame = NSMakeRect(0, bottom, pw ? W - pw : W, 28); sizeSlider.frame = NSMakeRect(W - pw - 98, bottom + 6, 82, 16); sizeSlider.hidden = viewMode != 0;       /* the zoom slider is the icon view's only */ bottom += 28; }
 	CGFloat sb = scopeBar ? 30 : 0; if (scopeBar) scopeBar.frame = NSMakeRect(0, bottom + H - bottom - 30, W - pw, 30);
 	content.frame = NSMakeRect(0, bottom, W - pw, H - bottom - sb);
-	if (pw) { if (!pane) { pane = [[FCPreviewPane alloc] initWithFrame: NSZeroRect gallery: viewMode == 3]; [container addSubview: pane]; [pane setPaths: [content selectedPaths]]; } pane.frame = NSMakeRect(W - pw, bottom, pw, H - bottom); pane.hidden = NO; }
+	if (pw) { if (!pane) { pane = [[FCPreviewPane alloc] initWithFrame: NSZeroRect gallery: viewMode == 3]; [container addSubview: pane]; [pane setPaths: [content selectedPaths]]; } CGFloat pb = viewMode == 3 ? (pathShown ? 24 : 0) : bottom; pane.frame = NSMakeRect(W - pw, pb, pw, H - pb); pane.hidden = NO; }       /* the gallery's inspector runs down to the window's bottom edge, past the status bar */
 	else if (pane) { [pane removeFromSuperview]; pane = nil; }       /* removed, not hidden: see toggleStatusBar */
 }
 - (void)dumpNav { NSString *t = [NSString stringWithFormat: @"back %@ forward %@ subitems %lu enabled %d %d group %@\n", back, forward, (unsigned long)navGroup.subitems.count, navGroup.subitems.count > 1 ? (int)navGroup.subitems[0].enabled : -1, navGroup.subitems.count > 1 ? (int)navGroup.subitems[1].enabled : -1, navGroup]; [t writeToFile: @"/tmp/finder-nav.txt" atomically: YES encoding: NSUTF8StringEncoding error: NULL]; }
-- (void)updateNav { if (navGroup.subitems.count == 2) { navGroup.subitems[0].enabled = back.count > 0; navGroup.subitems[1].enabled = forward.count > 0; } }
+- (void)updateNav { if (navGroup.subitems.count == 2) { for (NSToolbarItem *it in navGroup.subitems) it.autovalidates = NO; navGroup.subitems[0].enabled = back.count > 0; navGroup.subitems[1].enabled = forward.count > 0; } }
+/* Back and Forward are dimmed with no history (a new window on the Mac has both disabled): the toolbar validates its items, so the answer is given here too */
+- (BOOL)validateToolbarItem:(NSToolbarItem *)item { NSUInteger i = [navGroup.subitems indexOfObject: item]; if (i == 0) return back.count > 0; if (i == 1) return forward.count > 0; if (item == navGroup) return back.count > 0 || forward.count > 0; return YES; }
 - (void)goBack { if (!back.count) return; NSString *p = back.lastObject; [back removeLastObject]; [forward addObject: folder]; [self navigateTo: p history: NO]; }
 - (void)goForward { if (!forward.count) return; NSString *p = forward.lastObject; [forward removeLastObject]; [back addObject: folder]; [self navigateTo: p history: NO]; }
 - (void)goEnclosing { if (FCIsVirtualPath(folder)) return; NSString *up = folder.stringByDeletingLastPathComponent; if (up.length && ![up isEqualToString: folder]) [self navigateTo: up history: YES]; }

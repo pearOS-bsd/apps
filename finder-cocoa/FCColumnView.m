@@ -18,7 +18,7 @@ static const CGFloat kColumnW = 245;       /* the real column pitch on macOS 26.
 {
 	if ((self = [super initWithFrame: f])) {
 		kids = [NSMutableDictionary dictionary]; icons = [NSMutableDictionary dictionary];
-		browser = [[NSBrowser alloc] initWithFrame: NSMakeRect(0, 0, f.size.width, f.size.height)]; browser.autoresizingMask = NSViewHeightSizable; browser.titled = NO; browser.columnResizingType = NSBrowserNoColumnResizing; browser.defaultColumnWidth = kColumnW; browser.delegate = self; browser.allowsMultipleSelection = YES; browser.hasHorizontalScroller = YES; ((void (*)(id, SEL, CGFloat))objc_msgSend)(browser, NSSelectorFromString(@"setRowHeight:"), 26);
+		browser = [[NSBrowser alloc] initWithFrame: NSMakeRect(0, 0, f.size.width, f.size.height)]; browser.autoresizingMask = NSViewHeightSizable; browser.titled = NO; browser.columnResizingType = NSBrowserUserColumnResizing; browser.defaultColumnWidth = kColumnW; browser.delegate = self; browser.allowsMultipleSelection = YES; browser.hasHorizontalScroller = NO; ((void (*)(id, SEL, CGFloat))objc_msgSend)(browser, NSSelectorFromString(@"setRowHeight:"), 26);
 		browser.target = self; browser.doubleAction = @selector(doubleClicked:); [self addSubview: browser]; self.menu = [NSMenu new]; self.menu.delegate = self; self.accessibilityLabel = @"column view";
 	}
 	return self;
@@ -29,6 +29,7 @@ static const CGFloat kColumnW = 245;       /* the real column pitch on macOS 26.
 	if (fabs(NSWidth(browser.frame) - w) > 0.5 || NSHeight(browser.frame) != NSHeight(self.bounds)) browser.frame = NSMakeRect(0, 0, w, NSHeight(self.bounds));
 }
 - (void)resizeSubviewsWithOldSize:(NSSize)o { [super resizeSubviewsWithOldSize: o]; [self fitBrowser]; }
+- (void)focusInner { [self.window makeFirstResponder: browser]; }
 /* the real Finder's column view shows the whole path: the columns from the root to the window's folder, the last one the folder's own contents (the browser scrolls to the right end); the index path of the folder in the tree is `chain` */
 - (void)buildChain
 {

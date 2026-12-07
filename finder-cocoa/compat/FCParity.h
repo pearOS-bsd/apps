@@ -36,3 +36,5 @@ extern NSString *const NSURLHasHiddenExtensionKey;
 typedef NS_ENUM(NSInteger, NSScrollerStyle) { NSScrollerStyleLegacy = 0, NSScrollerStyleOverlay = 1 };
 @interface NSScrollView (FCPixelScroller) @property NSScrollerStyle scrollerStyle; @end
 @interface NSTableCellView (FCPixelCell) @property NSInteger backgroundStyle; @end
+@interface NSToolbarItem (FCPixelValidate) @property BOOL autovalidates; @end
+enum { NSBrowserUserColumnResizing = 2 };

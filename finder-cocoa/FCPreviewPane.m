@@ -1,6 +1,7 @@
 #import "FCPreviewPane.h"
 #import "FCEntry.h"
 #import <ImageIO/ImageIO.h>
+extern BOOL FCDarkAppearance(void);
 
 @implementation FCPreviewPane
 { BOOL gallery; NSString *path; FCEntry *entry; NSString *textPreview; NSString *kindLine; NSArray<NSArray<NSString *> *> *rows; NSUInteger count; NSRect moreRect; }
@@ -41,6 +42,14 @@ static NSDictionary *Attr(CGFloat size, NSFontWeight w, NSColor *c, NSLineBreakM
 - (void)drawRect:(NSRect)dirty
 {
 	CGFloat W = NSWidth(self.bounds), x0 = gallery ? 9 : 10, top = gallery ? 24 : 9, y = top; moreRect = NSZeroRect;
+	if (gallery) {      /* the inspector's glass on the Mac, sampled from the Mac VM (26.7.2): a vertical tint, light blue at the top to neutral, down to the rule above More..., and a 1 px highlight at its left edge */
+		BOOL dk = FCDarkAppearance(); static const CGFloat ky[7] = { 0, 4, 34, 84, 184, 284, 384 };
+		static const CGFloat lc[7][3] = { { 226, 241, 250 }, { 228, 242, 251 }, { 233, 246, 255 }, { 237, 246, 255 }, { 242, 246, 252 }, { 245, 246, 249 }, { 247, 245, 247 } };
+		static const CGFloat dc[7][3] = { { 31, 40, 52 }, { 32, 41, 52 }, { 33, 41, 51 }, { 36, 42, 49 }, { 40, 42, 47 }, { 43, 44, 46 }, { 47, 45, 47 } };
+		CGFloat endY = MAX(NSHeight(self.bounds) - 52, 100); for (CGFloat yy = 0; yy < endY; yy += 2) { int k = 0; while (k < 5 && yy >= ky[k + 1]) k++; CGFloat t = MIN(1, MAX(0, (yy - ky[k]) / (ky[k + 1] - ky[k]))); const CGFloat (*c)[3] = dk ? dc : lc;
+			[[NSColor colorWithSRGBRed: (c[k][0] + (c[k + 1][0] - c[k][0]) * t) / 255 green: (c[k][1] + (c[k + 1][1] - c[k][1]) * t) / 255 blue: (c[k][2] + (c[k + 1][2] - c[k][2]) * t) / 255 alpha: 1] setFill]; NSRectFill(NSMakeRect(0, yy, W, 2)); }
+		[[NSColor colorWithWhite: 1 alpha: 0.15] setFill]; NSRectFill(NSMakeRect(1, 0, 1, endY));
+	}
 	if (!path) { if (kindLine.length) [kindLine drawWithRect: NSMakeRect(x0, y + 40, W - 2 * x0, 18) options: NSStringDrawingUsesLineFragmentOrigin attributes: Attr(13, NSFontWeightRegular, NSColor.secondaryLabelColor, NSLineBreakByWordWrapping, NSTextAlignmentCenter)]; return; }
 	NSString *name = entry->name; NSColor *sec = NSColor.secondaryLabelColor;
 	if (gallery) {
@@ -69,7 +78,7 @@ static NSDictionary *Attr(CGFloat size, NSFontWeight w, NSColor *c, NSLineBreakM
 		y += 20; [@"Add Tags..." drawWithRect: NSMakeRect(x0, y, W - 2 * x0, 18) options: NSStringDrawingUsesLineFragmentOrigin attributes: Attr(13, NSFontWeightRegular, NSColor.tertiaryLabelColor, NSLineBreakByTruncatingTail, NSTextAlignmentLeft)];
 	}
 	/* More... (a circle with an ellipsis over the label), at the bottom */
-	CGFloat my = MAX(y + 30, NSHeight(self.bounds) - 76); [[NSColor.separatorColor colorWithAlphaComponent: 0.6] setFill]; NSRectFill(NSMakeRect(0, my - 17, W, 1)); NSRect c = NSMakeRect(W / 2 - 8, my, 16, 16); moreRect = NSMakeRect(W / 2 - 34, my - 4, 68, 46);
+	CGFloat my = MAX(y + 30, NSHeight(self.bounds) - (gallery ? 52 : 76)); [[NSColor.separatorColor colorWithAlphaComponent: 0.6] setFill]; NSRectFill(NSMakeRect(0, my - 17, W, 1)); NSRect c = NSMakeRect(W / 2 - 8, my, 16, 16); moreRect = NSMakeRect(W / 2 - 34, my - 4, 68, 46);
 	[sec setStroke]; NSBezierPath *o = [NSBezierPath bezierPathWithOvalInRect: c]; o.lineWidth = 1; [o stroke]; [sec setFill];
 	for (int i = -1; i <= 1; i++) [[NSBezierPath bezierPathWithOvalInRect: NSMakeRect(NSMidX(c) - 1 + i * 4, NSMidY(c) - 1, 2, 2)] fill];
 	[@"More..." drawWithRect: NSMakeRect(0, my + 22, W, 16) options: NSStringDrawingUsesLineFragmentOrigin attributes: Attr(11, NSFontWeightRegular, sec, NSLineBreakByTruncatingTail, NSTextAlignmentCenter)];

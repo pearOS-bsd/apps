@@ -90,7 +90,7 @@ static FCSidebarNode *Group(NSString *title) { FCSidebarNode *n = [FCSidebarNode
 	}
 	if (FCSidebarShows(@"AirDrop")) [loc->children addObject: Item(@"AirDrop", @"airdrop", FCPathAirDrop)];
 	if (FCSidebarShows(@"Computer")) [loc->children addObject: Item(@"Computer", @"desktopcomputer", @"/")];
-	if (FCSidebarShows(@"Bonjour")) [loc->children addObject: Item(@"Bonjour computers", @"network", FCPathNetwork)];
+	if (FCSidebarShows(@"Bonjour") && PrefValue(@"Bonjour")) [loc->children addObject: Item(@"Bonjour computers", @"network", FCPathNetwork)];
 	if (FCSidebarShows(@"Trash")) [loc->children addObject: Item(@"Trash", @"trash", [home stringByAppendingPathComponent: @".Trash"])];
 	if (loc->children.count) [roots addObject: loc];
 	if (FCSidebarShows(@"RecentTags")) {
