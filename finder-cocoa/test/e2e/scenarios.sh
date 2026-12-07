@@ -364,6 +364,13 @@ cc_dark_toggle() {
 	done
 	V key Escape; W 2; V click 640 650; W 3
 }
+# ghost_diag WHEN LUMA: the window content of s19 neither light nor dark (luma 100..190: the picture shows through, the "transparent window" seen once in a full run, 20261206-114235: the outline of the window drawn,
+# its content moved to x 1232): keep what is needed to find the cause - the window server's windows, the tail of its log, the Finder's layer dump
+ghost_diag() { local when="$1" l="${2%.*}"; [ "$l" -ge 100 ] && [ "$l" -le 190 ] || return 0
+	echo "s19 ghost window ($when, luma $2): wswins, WindowServer log tail and layer dump saved (s19-ghost-*.txt)" >> "$E2E_OUT/notes.txt"
+	g 'WS_SOCKET=/var/run/WindowServer.sock wswins' > "$E2E_OUT/s19-ghost-wswins.txt" 2>&1; g 'tail -n 80 /var/log/WindowServer.log' > "$E2E_OUT/s19-ghost-wslog.txt" 2>&1
+	g 'su alex -c "printf \"layerdump\n\" > /tmp/finder-do.tmp; mv /tmp/finder-do.tmp /tmp/finder-do"'; W 3; g 'cat /tmp/layerdump-$(pgrep -x Finder | head -1).txt' > "$E2E_OUT/s19-ghost-layerdump.txt" 2>&1
+	shot s19-ghost; }
 s19() { # Dark / Light through the Control Center: window, menu, menu bar text colour left = right, picture-driven ink, no restart
 	reset; local pid0; pid0=$(finder_pid)
 	IT grey "$E2E_OUT/s19-grey.png" 220; scp -q $SSHK -P "$E2E_SSHPORT" "$E2E_OUT/s19-grey.png" root@localhost:/tmp/s19-grey.png; g 'chmod 644 /tmp/s19-grey.png'
@@ -384,6 +391,7 @@ s19() { # Dark / Light through the Control Center: window, menu, menu bar text c
 	ck "Dark, clouds: the menu bar text is white on the left" "[ $BAR_LEFT = light ]"; ck "Dark, clouds: the menu bar text is white on the right" "[ $BAR_RIGHT = light ]"
 	local cd sd td; cd=$(IT lum "$E2E_OUT/s19-dark.png" 520 330 400 200); sd=$(IT lum "$E2E_OUT/s19-dark.png" 195 150 170 150); td=$(IT lum "$E2E_OUT/s19-dark.png" 400 72 400 30)
 	echo "dark window: content $cd sidebar $sd toolbar $td" >> "$E2E_OUT/notes.txt"
+	ghost_diag "dark" "$cd"
 	ck "Dark: the window content became dark without a restart (luma $cl -> $cd)" "[ ${cd%.*} -lt 100 ]"
 	ck "Dark: the sidebar changed (luma $sl -> $sd)" "[ $(( ${sl%.*} - ${sd%.*} )) -gt 25 ]"; ck "Dark: the toolbar changed (luma $tl -> $td)" "[ $(( ${tl%.*} - ${td%.*} )) -gt 15 ]"
 	ck "the Finder is the same process (no restart for the appearance)" "[ $(finder_pid) = $pid0 ]"
@@ -396,7 +404,7 @@ s19() { # Dark / Light through the Control Center: window, menu, menu bar text c
 	# and back to Light by the Control Center: still black on the bright picture (same as the Mac in Light), white again over the clouds
 	cc_dark_toggle; shot s19-light-grey220; bar_ink "light, grey 220"
 	ck "Light, bright picture: the menu bar text is black on the left" "[ $BAR_LEFT = dark ]"; ck "Light, bright picture: the menu bar text is black on the right" "[ $BAR_RIGHT = dark ]"
-	local c3; c3=$(IT lum "$E2E_OUT/s19-light-grey220.png" 520 330 400 200); ck "Light again: the window content is light (luma $c3)" "[ ${c3%.*} -gt 190 ]"
+	local c3; c3=$(IT lum "$E2E_OUT/s19-light-grey220.png" 520 330 400 200); ghost_diag "light again" "$c3"; ck "Light again: the window content is light (luma $c3)" "[ ${c3%.*} -gt 190 ]"
 	wall ""; shot s19-light-clouds; bar_ink "light, clouds again"
 	ck "Light, clouds again: white text on both sides" "[ $BAR_LEFT = light ] && [ $BAR_RIGHT = light ]"
 	close_all; W 2
