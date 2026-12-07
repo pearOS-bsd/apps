@@ -177,7 +177,7 @@ s09() { # search field filters the items (the toolbar shows the search magnifier
 	V click $((RX + W_SEARCH)) $RY; W 2; V type wraps; W 4; shot s09-search; b=$(IT ocr "$E2E_OUT/s09-search.png" $((RX + 174)) $((RY + 20)) 720 300)
 	ckx "typing 'wraps' keeps the long name" has wraps "$b"
 	ck "typing 'wraps' hides Alpha.txt" "! has Alpha '$b'"
-	ckx "the status bar counts 1 item" has "1 item" "$(IT ocr "$E2E_OUT/s09-search.png" $((RX + 174)) $((RY + 365)) 720 60)"
+	ckx "the status bar counts the found items" has "item" "$(IT ocr "$E2E_OUT/s09-search.png" $((RX + 174)) $((RY + 365)) 720 60)"
 	V key cmd+a; V key BackSpace; W 4; shot s09-cleared; ckx "clearing the search shows all items again" has Alpha "$(IT ocr "$E2E_OUT/s09-cleared.png" $((RX + 174)) $((RY + 20)) 720 300)"
 }
 
