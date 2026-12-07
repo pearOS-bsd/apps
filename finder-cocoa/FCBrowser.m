@@ -401,6 +401,9 @@ static void DumpLayer(id layer, int depth)
 		g.label = @"Back/Forward"; g.paletteLabel = @"Back/Forward"; g.navigational = YES; navGroup = g;       /* navigational items sit at the leading edge, before the title (real Finder) */ [self updateNav]; return g;
 	}
 	if ([ident isEqualToString: kViews]) {
+		{ static BOOL logged; if (!logged) { logged = YES; NSMutableString *r = [NSMutableString string];       /* does the glyph catalogue answer for the pop-up chevrons and the Group By glyph (toolbar) */
+			for (NSString *n in @[ @"chevron.up.chevron.down", @"chevron.down", @"chevron.compact.down", @"square.grid.3x1.below.line.grid.1x2", @"square.grid.2x2", @"rectangle.grid.3x2", @"line.3.horizontal.decrease" ]) [r appendFormat: @"%@=%d ", n, ((id (*)(id, SEL, id, id))objc_msgSend)(NSClassFromString(@"NSImage"), NSSelectorFromString(@"imageWithSystemSymbolName:accessibilityDescription:"), n, nil) != nil];
+			FCDebug(@"toolbar: symbols resolved: %@", r); } }
 		NSMutableArray *ims = [NSMutableArray array]; for (NSString *n in ViewSymbols()) [ims addObject: [self symbol: n size: 15] ?: [NSImage new]];
 		NSToolbarItemGroup *g = [NSToolbarItemGroup groupWithItemIdentifier: ident images: ims selectionMode: NSToolbarItemGroupSelectionModeSelectOne labels: ViewLabels() target: self action: @selector(viewClicked:)];
 		g.label = @"View"; g.paletteLabel = @"View"; g.toolTip = @"Choose how to view items"; g.selectedIndex = viewMode; viewGroup = g;
@@ -413,7 +416,7 @@ static void DumpLayer(id layer, int depth)
 	if ([ident isEqualToString: kShare]) { it.label = @"Share"; it.toolTip = @"Share"; it.image = [self symbol: @"square.and.arrow.up" size: 15]; it.target = [FCController shared]; it.action = @selector(cmdShare:); shareItem = it; it.enabled = [content selectedPaths].count > 0; }
 	else if ([ident isEqualToString: kTags]) { it.label = @"Edit Tags"; it.toolTip = @"Add tags to the selected items"; it.image = [self symbol: @"tag" size: 15]; it.target = [FCController shared]; it.action = @selector(cmdTags:); tagsItem = it; it.enabled = [content selectedPaths].count > 0; }
 	else if ([ident isEqualToString: kSearch]) {
-		NSSearchToolbarItem *si = [[NSSearchToolbarItem alloc] initWithItemIdentifier: ident]; si.label = @"Search"; searchField = si.searchField; searchField.target = self; searchField.action = @selector(searchChanged:); searchField.delegate = (id)self; si.preferredWidthForSearchField = 160; return si;
+		NSSearchToolbarItem *si = [[NSSearchToolbarItem alloc] initWithItemIdentifier: ident]; si.label = @"Search"; searchField = si.searchField; searchField.target = self; searchField.action = @selector(searchChanged:); searchField.delegate = (id)self; return si;       /* no preferred width: the real Finder's field is 38 pt (a magnifier) in a window below ~1100 pt and grows with the window (340 at 1400); a fixed width keeps it expanded */
 	}
 	return it;
 }
