@@ -105,9 +105,10 @@ NSString *FCListDateStringRelative(NSDate *d, BOOL relative) { static NSDateForm
 NSString *FCLongDateString(NSDate *d) { static NSDateFormatter *f; if (!f) f = Formatter(NSDateFormatterLongStyle, NSDateFormatterShortStyle, NO); return d ? [f stringFromDate: d] : @"--"; }
 NSString *FCRelativeDateString(NSDate *d)
 {
-	/* Get Info's "Modified:" and the gallery inspector's Created / Modified: the long date and the short time, relative ("Today at 08:53", "4 December 2026 at 08:53" on the Mac VM 26.7.2; the medium style with a comma was ours) */
-	static NSDateFormatter *f; if (!f) f = Formatter(NSDateFormatterLongStyle, NSDateFormatterShortStyle, YES);
-	return d ? [f stringFromDate: d] : @"--";
+	/* Get Info's "Modified:" and the gallery inspector's Created / Modified (measured on the Mac VM 26.7.2, locale en_US@rg=gb): "Today, 12:16" and "Yesterday, 12:16" (relative, date style SHORT: "Today at 12:16" is what the medium and long styles give), every other day the long date: "4 December 2026 at 08:53" */
+	static NSDateFormatter *dayRel, *dayLong, *shortRel, *longShort; if (!dayRel) { dayRel = Formatter(NSDateFormatterLongStyle, NSDateFormatterNoStyle, YES); dayLong = Formatter(NSDateFormatterLongStyle, NSDateFormatterNoStyle, NO); shortRel = Formatter(NSDateFormatterShortStyle, NSDateFormatterShortStyle, YES); longShort = Formatter(NSDateFormatterLongStyle, NSDateFormatterShortStyle, NO); }
+	if (!d) return @"--";
+	return [[dayRel stringFromDate: d] isEqualToString: [dayLong stringFromDate: d]] ? [longShort stringFromDate: d] : [shortRel stringFromDate: d];
 }
 NSString *FCListKindString(NSString *path) { NSString *k = FCKindOfPath(path); return [k isEqualToString: @"Plain Text Document"] ? @"Plain Text" : k; }
 
