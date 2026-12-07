@@ -171,7 +171,7 @@ static const CGFloat kPad = 10;
 - (void)springOpen:(NSString *)path { if (![path isEqualToString: springPath]) return; springPath = nil; [content.owner navigateTo: path history: YES]; }
 - (void)draggingExited:(id<NSDraggingInfo>)info { [NSObject cancelPreviousPerformRequestsWithTarget: self selector: @selector(springOpen:) object: springPath]; springPath = nil; }
 - (void)draggingEnded:(id<NSDraggingInfo>)info { [NSObject cancelPreviousPerformRequestsWithTarget: self selector: @selector(springOpen:) object: springPath]; springPath = nil; }
-- (BOOL)performDragOperation:(id<NSDraggingInfo>)info { FCHeapWatchStart(); FCHeapPhase("perform begins"); BOOL ok = FCPerformDrop(info, [self dropTargetAt: [self convertPoint: info.draggingLocation fromView: nil]]); FCHeapPhase("perform dropped"); [self reload]; FCHeapPhase("perform reloaded"); return ok; }
+- (BOOL)performDragOperation:(id<NSDraggingInfo>)info { { NSPoint dl = info.draggingLocation; NSPoint vp = [self convertPoint: dl fromView: nil]; FCDebug(@"drag: perform draggingLocation %@ window frame %@ view point %@ target %@", NSStringFromPoint(dl), NSStringFromRect(self.window.frame), NSStringFromPoint(vp), [self dropTargetAt: vp]); } FCHeapWatchStart(); FCHeapPhase("perform begins"); BOOL ok = FCPerformDrop(info, [self dropTargetAt: [self convertPoint: info.draggingLocation fromView: nil]]); FCHeapPhase("perform dropped"); [self reload]; FCHeapPhase("perform reloaded"); return ok; }
 - (void)mouseDragged:(NSEvent *)ev
 {
 	if (dragCandidate >= 0 && !rubbering) {

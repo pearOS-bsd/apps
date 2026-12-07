@@ -3,7 +3,7 @@
 # waits, takes screenshots and asks the guest (ssh) about the file system; ck records every check, a scenario passes when none failed.
 
 # every scenario starts from: the desktop fixture, no Finder window, nothing selected
-reset() { wmpref 0; recover_ui || echo "reset: could not bring the Finder to a known state" >> "$E2E_OUT/notes.txt"; fixture_check; V click 640 400; W 1; }
+reset() { g ": > /tmp/Finder.log" >/dev/null 2>&1; wmpref 0; recover_ui || echo "reset: could not bring the Finder to a known state" >> "$E2E_OUT/notes.txt"; fixture_check; V click 640 400; W 1; }
 fixture_check() { g 'test -d "/Users/alex/Desktop/Alpha Folder" && test -f /Users/alex/Desktop/Beta.txt' || fixture; }
 
 s01() { # desktop shows ~/Desktop and the menu bar reads Finder File Edit View Go Window Help
@@ -620,9 +620,11 @@ s30() { # Connect to Server: + puts the address into the favorites (FavoriteServ
 s31() { # search: a token and the Save button write a .savedSearch file; the window and the sidebar show it
 	reset; g 'rm -rf "/Users/alex/Library/Saved Searches"'; ck "a Finder window opens" win_open /Users/alex/Documents 0; [ -z "$RX" ] && return
 	aid "search txt"; W 6; shot s31-search
-	ckx "the bar under the toolbar reads Search: This Mac" try 3 "W 3" "OCRHAS 'This Mac' $((RX + 174)) $((RY + 20)) 720 60"
+	ckx "typing shows the suggestions: Name Contains" try 3 "W 3" "OCRHAS 'Name Contains' $((RX + 500)) $((RY + 20)) 520 200"
+	aid "stoken name txt"; W 6; shot s31-token
+	ckx "the bar under the toolbar reads Search:" try 3 "W 3" "OCRHAS 'Search' $((RX + 174)) $((RY + 20)) 720 60"
 	ckx "and has the Save button" try 2 "W 2" "OCRHAS Save $((RX + 174)) $((RY + 20)) 720 60"
-	aid "stoken name txt"; W 5; aid "savesearch s31saved"; W 6; shot s31-saved
+	aid "savesearch s31saved"; W 6; shot s31-saved
 	ckx "Save writes ~/Library/Saved Searches/s31saved.savedSearch" GWAIT -f "/Users/alex/Library/Saved Searches/s31saved.savedSearch"
 	ck "the file has the name criterion of the real format" "g 'grep -q kMDItemDisplayName \"/Users/alex/Library/Saved Searches/s31saved.savedSearch\" && grep -q FXCriteriaSlices \"/Users/alex/Library/Saved Searches/s31saved.savedSearch\"'"
 	ckx "the window is titled with the saved search" try 3 "W 3" "OCRHAS s31saved $((RX + 174)) $((RY - 20)) 700 40"

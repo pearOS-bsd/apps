@@ -39,7 +39,7 @@ static const CGFloat kColumnW = 232;       /* the real column pitch: 221 wide an
 	chain = ip;
 }
 - (void)setFolder:(NSString *)path { folder = [path copy]; [kids removeAllObjects]; [browser loadColumnZero]; [self buildChain]; if (chain) browser.selectionIndexPaths = @[ chain ]; [self fitBrowser]; [browser scrollColumnToVisible: browser.lastColumn]; }
-- (void)reload { NSArray *sel = [self selectedPaths]; [kids removeAllObjects]; [self buildChain]; [browser reloadColumn: 0]; if (chain) browser.selectionIndexPaths = @[ chain ]; if (sel.count) [self selectPaths: sel]; }
+- (void)reload { NSArray *sel = [self selectedPaths]; [kids removeAllObjects]; [self buildChain]; [browser reloadColumn: 0]; for (NSInteger c = 1; c <= browser.lastColumn; c++) [browser reloadColumn: c]; if (chain) browser.selectionIndexPaths = @[ chain ]; if (sel.count) [self selectPaths: sel]; }
 - (NSUInteger)itemCount { NSUInteger n = 0; for (id i in [self childrenOf: folder]) if ([i isKindOfClass: [NSString class]]) n++; return n; }
 - (NSArray *)childrenOf:(NSString *)dir
 {
@@ -91,7 +91,7 @@ static const CGFloat kColumnW = 232;       /* the real column pitch: 221 wide an
 {
 	if ([item isKindOfClass: [FCColumnHeader class]]) {
 		FCColumnHeader *h = item; NSMutableParagraphStyle *ps = [NSMutableParagraphStyle new]; ps.firstLineHeadIndent = 21;
-		return [[NSAttributedString alloc] initWithString: h->spacer ? @" " : h->title attributes: @{ NSFontAttributeName: [NSFont systemFontOfSize: 11 weight: NSFontWeightSemibold], NSForegroundColorAttributeName: NSColor.tertiaryLabelColor, NSParagraphStyleAttributeName: ps }];
+		return [[NSAttributedString alloc] initWithString: h->spacer ? @" " : h->title attributes: @{ NSFontAttributeName: [NSFont systemFontOfSize: 11 weight: NSFontWeightSemibold], NSForegroundColorAttributeName: NSColor.secondaryLabelColor, NSParagraphStyleAttributeName: ps }];
 	}
 	return [item lastPathComponent];
 }
