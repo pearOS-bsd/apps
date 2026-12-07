@@ -613,9 +613,9 @@ s28() { # the desktop: Use Stacks by Kind makes stacks, a click opens one, the d
 s29() { # Group By in the column view: title rows (Folders, Documents, Images) in the columns
 	reset; g 'rm -f /Users/alex/Documents/e2e/.DS_Store'; ck "a Finder window opens in the column view" win_open /Users/alex/Documents/e2e 2; [ -z "$RX" ] && return
 	aid "vset groupBy str kind"; W 6; shot s29-column-group
-	ckx "the column shows the title row Folders" try 3 "W 3" "OCRHAS Folders $((RX + 174)) $((RY + 20)) 720 400"
-	ckx "and the title row Documents" try 2 "W 2" "OCRHAS Documents $((RX + 174)) $((RY + 20)) 720 400"
-	ckx "and the title row Images" try 2 "W 2" "OCRHAS Images $((RX + 174)) $((RY + 20)) 720 400"
+	ckx "the column shows the title row Folders" try 3 "W 3" "OCRHAS Folders $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 400"
+	ckx "and the title row Documents" try 2 "W 2" "OCRHAS Documents $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 400"
+	ckx "and the title row Images" try 2 "W 2" "OCRHAS Images $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 400"
 	aid "vset groupBy str none"; W 3; g 'rm -f /Users/alex/Documents/e2e/.DS_Store'
 }
 s30() { # Connect to Server: + puts the address into the favorites (FavoriteServers.sfl4), a connect remembers it (RecentServers.sfl4)
@@ -632,12 +632,12 @@ s31() { # search: a token and the Save button write a .savedSearch file; the win
 	aid "search txt"; W 6; shot s31-search
 	ckx "typing shows the suggestions: Name Contains" try 3 "W 3" "OCRHAS 'Name Contains' $((RX + 500)) $((RY + 20)) 520 200"
 	aid "stoken name txt"; W 6; shot s31-token
-	ckx "the bar under the toolbar reads Search:" try 3 "W 3" "OCRHAS 'Search' $((RX + 174)) $((RY + 20)) 720 60"
-	ckx "and has the Save button" try 2 "W 2" "OCRHAS Save $((RX + 174)) $((RY + 20)) 720 60"
+	ckx "the bar under the toolbar reads Search:" try 3 "W 3" "OCRHAS 'Search' $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 60"
+	ckx "and has the Save button" try 2 "W 2" "OCRHAS Save $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 60"
 	aid "savesearch s31saved"; W 6; shot s31-saved
 	ckx "Save writes ~/Library/Saved Searches/s31saved.savedSearch" GWAIT -f "/Users/alex/Library/Saved Searches/s31saved.savedSearch"
 	ck "the file has the name criterion of the real format" "g 'grep -q kMDItemDisplayName \"/Users/alex/Library/Saved Searches/s31saved.savedSearch\" && grep -q FXCriteriaSlices \"/Users/alex/Library/Saved Searches/s31saved.savedSearch\"'"
-	ckx "the window is titled with the saved search" try 3 "W 3" "OCRHAS s31saved $((RX + 174)) $((RY - 20)) 700 40"
+	ckx "the window is titled with the saved search" try 3 "W 3" "OCRHAS s31saved $((RX + W_CONT_X)) $((RY - 20)) $W_CONT_W 40"
 	ckx "the sidebar has the saved search" try 2 "W 2" "OCRHAS s31saved $((RX + 8)) $((RY + 20)) 160 400"
 	g 'rm -rf "/Users/alex/Library/Saved Searches"'
 }
