@@ -1,6 +1,7 @@
 /* File operations of the Finder: names that do not collide, new folder, duplicate, alias, trash, rename, copy and move, kind and size strings. */
 #import "FCCommon.h"
 #import "FCEntry.h"
+#import <objc/message.h>
 #include <dlfcn.h>
 #include <sys/stat.h>
 
@@ -108,6 +109,24 @@ void FCKindsProbe(NSString *paths)
 		[o appendFormat: @"%@\n  uti=%@\n  NSURLLocalizedTypeDescriptionKey=%@\n  UTTypeCopyDescription=%@\n  UTType.localizedDescription=%@\n  LSCopyKindStringForURL(%@)=%@\n  FCKindOfPath=%@ FCListKindString=%@\n", path, uti, loc, d, ld, lsk ? @"found" : @"missing", k, FCKindOfPath(path), FCListKindString(path)];
 	}
 	[o writeToFile: @"/tmp/kinds.txt" atomically: YES encoding: NSUTF8StringEncoding error: NULL];
+}
+/* test aid "imgprobe BUNDLE NAME...": what a bundle's asset catalogue gives for the names (size, representations, pixels with alpha when drawn) -> /tmp/imgprobe.txt (the Quick Look panel's close and full screen buttons: QuickLookUI's Assets.car) */
+void FCImgProbe(NSString *arg)
+{
+	NSArray *a = [arg componentsSeparatedByString: @" "]; NSMutableString *o = [NSMutableString string]; if (a.count < 2) return; NSBundle *b = [NSBundle bundleWithPath: a[0]]; [o appendFormat: @"bundle %@ -> %@\n", a[0], b];
+	for (NSUInteger i = 1; i < a.count; i++) {
+		NSString *n = a[i]; if (!n.length) continue; id im = ((id (*)(id, SEL, id))objc_msgSend)(b, NSSelectorFromString(@"imageForResource:"), n);
+		if (!im) im = ((id (*)(id, SEL, id))objc_msgSend)(NSClassFromString(@"NSImage"), NSSelectorFromString(@"imageNamed:"), n);
+		[o appendFormat: @"%@: image %@", n, im]; if (!im) { [o appendString: @"\n"]; continue; }
+		NSSize s = ((NSSize (*)(id, SEL))objc_msgSend)(im, NSSelectorFromString(@"size")); [o appendFormat: @" size %gx%g template %d reps %lu", s.width, s.height, (int)[[im valueForKey: @"template"] boolValue], (unsigned long)[[im valueForKey: @"representations"] count]];
+		CGImageRef cg = ((CGImageRef (*)(id, SEL, NSRect *, id, id))objc_msgSend)(im, NSSelectorFromString(@"CGImageForProposedRect:context:hints:"), NULL, nil, nil);
+		if (!cg) { [o appendString: @" no CGImage\n"]; continue; }
+		size_t w = CGImageGetWidth(cg), h = CGImageGetHeight(cg); CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB(); unsigned char *px = calloc(w * h, 4);
+		CGContextRef cx = CGBitmapContextCreate(px, w, h, 8, w * 4, cs, kCGImageAlphaPremultipliedLast); CGContextDrawImage(cx, CGRectMake(0, 0, w, h), cg); CGContextRelease(cx); CGColorSpaceRelease(cs);
+		long cnt = 0, dark = 0; for (size_t k = 0; k < w * h; k++) { unsigned char *q = px + k * 4; if (q[3] > 16) { cnt++; if (q[0] + q[1] + q[2] < 300) dark++; } } free(px);
+		[o appendFormat: @" CGImage %zux%zu: %ld pixels with alpha, %ld dark\n", w, h, cnt, dark];
+	}
+	[o writeToFile: @"/tmp/imgprobe.txt" atomically: YES encoding: NSUTF8StringEncoding error: NULL];
 }
 NSString *FCSizeString(unsigned long long b)
 {
