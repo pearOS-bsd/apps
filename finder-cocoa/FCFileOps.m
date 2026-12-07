@@ -115,7 +115,11 @@ void FCImgProbe(NSString *arg)
 {
 	NSArray *a = [arg componentsSeparatedByString: @" "]; NSMutableString *o = [NSMutableString string]; if (a.count < 2) return; NSBundle *b = [NSBundle bundleWithPath: a[0]]; [o appendFormat: @"bundle %@ -> %@\n", a[0], b];
 	for (NSUInteger i = 1; i < a.count; i++) {
-		NSString *n = a[i]; if (!n.length) continue; id im = ((id (*)(id, SEL, id))objc_msgSend)(b, NSSelectorFromString(@"imageForResource:"), n);
+		NSString *n = a[i]; if (!n.length) continue;
+		if ([n hasPrefix: @"+"]) {       /* "+Class.selector": a class method that returns an image (QuickLookUI's QLPreviewWindowCloseButtonCell buttonImage) */
+			NSArray *cs = [[n substringFromIndex: 1] componentsSeparatedByString: @"."]; Class C = cs.count == 2 ? NSClassFromString(cs[0]) : nil; SEL sl = cs.count == 2 ? NSSelectorFromString(cs[1]) : NULL;
+			id r = C && sl && [C respondsToSelector: sl] ? ((id (*)(id, SEL))objc_msgSend)(C, sl) : nil; [o appendFormat: @"%@: class %@ -> %@ (%@)\n", n, C, r, r ? [r class] : nil]; continue; }
+		id im = ((id (*)(id, SEL, id))objc_msgSend)(b, NSSelectorFromString(@"imageForResource:"), n);
 		if (!im) im = ((id (*)(id, SEL, id))objc_msgSend)(NSClassFromString(@"NSImage"), NSSelectorFromString(@"imageNamed:"), n);
 		[o appendFormat: @"%@: image %@", n, im]; if (!im) { [o appendString: @"\n"]; continue; }
 		NSSize s = ((NSSize (*)(id, SEL))objc_msgSend)(im, NSSelectorFromString(@"size")); [o appendFormat: @" size %gx%g template %d reps %lu", s.width, s.height, (int)[[im valueForKey: @"template"] boolValue], (unsigned long)[[im valueForKey: @"representations"] count]];

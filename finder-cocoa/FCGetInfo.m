@@ -295,7 +295,7 @@ static void WriteComment(NSString *path, NSString *c)
 	doc = [[FCFlipped alloc] initWithFrame: NSMakeRect(0, 0, kWidth, 700)]; doc.autoresizingMask = NSViewWidthSizable; scroll.documentView = doc; window.contentView = scroll;
 	/* header: icon, name, "Modified: Today, 04:03", size at the right, then the tags field */
 	header = [[FCFlipped alloc] initWithFrame: NSMakeRect(0, 0, kWidth, 86)]; icon = [[NSImageView alloc] initWithFrame: NSMakeRect(kMargin + 2, 10, 24, 32)]; [header addSubview: icon];
-	__weak FCInfoController *w = self; [entry loadIconPixels: 64 changed: ^{ FCInfoController *s = w; if (s) { s->icon.image = s->entry->icon; s->previewBox->image = s->entry->icon; [s->previewBox setNeedsDisplay: YES]; } }];
+	__weak FCInfoController *w = self; entry->skipThumb = YES; [entry loadIconPixels: 64 changed: ^{ FCInfoController *s = w; if (s) { s->icon.image = s->entry->icon; s->previewBox->image = s->entry->icon; [s->previewBox setNeedsDisplay: YES]; } }];
 	NSTextField *nm = Text(path.lastPathComponent, 13, NSFontWeightSemibold, nil, NSTextAlignmentLeft); nm.lineBreakMode = NSLineBreakByTruncatingMiddle; nm.frame = NSMakeRect(49, 10, kWidth - kMargin * 2 - 40 - 60, 17); [header addSubview: nm];
 	NSTextField *sz = Text(FCByteString(size), 13, NSFontWeightMedium, nil, NSTextAlignmentRight); sz.frame = NSMakeRect(kWidth - kMargin - 70, 10, 70, 17); [header addSubview: sz];
 	NSTextField *md = Text([NSString stringWithFormat: @"Modified: %@", FCRelativeDateString(entry->modified)], 11, NSFontWeightRegular, NSColor.secondaryLabelColor, NSTextAlignmentLeft); md.frame = NSMakeRect(49, 29, kWidth - 49 - kMargin, 15); [header addSubview: md];

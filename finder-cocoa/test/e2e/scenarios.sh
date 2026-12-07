@@ -230,6 +230,9 @@ s12() { # drag and drop: onto a folder inside a window, from a window to the des
 	ckx "no crash report /tmp/finder-crash.txt after the drag" gnot -e /tmp/finder-crash.txt
 	ckx "dragging Alpha.txt onto Folder1 moves it into the folder" GWAIT -f "/Users/alex/Documents/e2e/Folder1/Alpha.txt"
 	ckx "Alpha.txt left the window's folder" gnot -e "/Users/alex/Documents/e2e/Alpha.txt"
+	# the pointer rested on Folder1 for the spring-loading delay, so the window went INTO Folder1 (spring-loaded folders, FCBrowserViews.m springOpen: the window stays there after the drop, as the Mac's does): Back brings the e2e folder
+	# again, else the second drag took inner.txt of Folder1 to the Desktop (glass run 2026-12-08: s12-to-desktop.png) and the check looked for Beta document.txt
+	cur; case "$(wtitle "$E2E_OUT/cur.png")" in *Folder1*) V click $((RX + W_BACK)) $RY; W 4;; esac
 	# the icons of the window close up when Alpha.txt has gone into Folder1: "Beta document.txt" is the second slot then, the third before
 	if g 'test ! -e /Users/alex/Documents/e2e/Alpha.txt'; then bx=$((RX + 353)); else bx=$((RX + 464)); fi
 	V drag $bx $((RY + 71)) 640 680; W 3; shot s12-to-desktop
@@ -813,3 +816,15 @@ s35() { # scroll pocket (docs/development/FINDER-PIXEL-DIFF.md "Scroll pocket"):
 	ckx "content below the pocket is untouched (rows 80..96 above 0.95)" test "$(IT pocketmin "$curve" 80 96 | awk '{ print ($1 > 0.95) ? 1 : 0 }')" = 1       # the digits after the point were compared before: a minimum of 1.00 failed
 }
 
+s38() { # gaps against the Mac (docs FINDER-PIXEL-DIFF.md 'Gaps against the Mac'): a text file's icon is a white page (no lines of text), the gallery inspector says "Plain Text - 2 bytes" and "Today, 12:16", the kind strings of the list
+	reset; fixture_e2e; cur; shot s38-desktop
+	# the page of Beta.txt (slot 1): the Mac's thumbnail of a two byte file is white, the type icon had grey lines of text on a grey gradient
+	ckx "the desktop's Beta.txt icon is a white page (mean luminance of its body above 245)" test "$(IT lum "$E2E_OUT/s38-desktop.png" 1200 166 28 40 | cut -d. -f1)" -gt 245
+	ckx "and it has almost no ink (under 12 dark pixels in the body)" test "$(IT count "$E2E_OUT/s38-desktop.png" 90 90 90 90 1200 166 28 40)" -lt 12
+	ck "a Finder window opens on the e2e folder" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
+	aid "mode 3"; W 5; aid "select Alpha.txt"; W 4; shot s38-gallery
+	t=$(IT ocr "$E2E_OUT/s38-gallery.png" $((RX + 660)) $((RY + 50)) 260 180); echo "inspector: $t" >> "$E2E_OUT/notes.txt"
+	ckx "the inspector's kind line is 'Plain Text - 2 bytes' (it said 'text - 2 bytes')" has "Plain Text - 2 bytes" "$t"
+	ckx "the inspector's dates are relative, 'Today, hh:mm' (it said 'Today, 12:51 AM')" has "Today," "$t"
+	aid "mode 0"; W 3
+}
