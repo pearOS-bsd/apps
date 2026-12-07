@@ -19,7 +19,14 @@
 static NSMutableArray *gBrowsers;
 /* the identifiers of the real Finder (26.4): TToolbarController builds them as "com.apple.finder.%c%c%c%c" from four-character codes (BACK, SWCH view switcher, ARNG arrange / group by, SHAR, LABL edit tags, ACTN, SRCH; found as the immediates of the item table of the x86_64 slice) */
 static NSString *const kBack = @"com.apple.finder.BACK", *const kViews = @"com.apple.finder.SWCH", *const kGroup = @"com.apple.finder.ARNG", *const kShare = @"com.apple.finder.SHAR", *const kTags = @"com.apple.finder.LABL", *const kAction = @"com.apple.finder.ACTN", *const kSearch = @"com.apple.finder.SRCH";
-static NSArray *ViewSymbols(void) { return @[ @"square.grid.2x2", @"list.bullet", @"rectangle.split.3x1", @"square.grid.3x1.below.line.grid.1x2" ]; }
+static NSArray *ViewSymbols(void) { return @[ @"square.grid.2x2", @"list.bullet", @"rectangle.split.3x1", @"squares.below.rectangle" ]; }       /* the symbols of the real Finder's view switcher (toolbar probe, Finder 26.4: icons, list, columns, gallery) */
+/* /tmp/fc-tb: words that put one piece of the toolbar back to the old build, to find out which piece makes a difference (test aid, no file = the real Finder's build):
+ * oldback oldswch oldarng oldact oldshare oldsearch flex pref0 collapsed */
+static BOOL TBOld(NSString *w) { NSString *f = [NSString stringWithContentsOfFile: @"/tmp/fc-tb" encoding: NSUTF8StringEncoding error: NULL] ?: @""; return [[f componentsSeparatedByCharactersInSet: NSCharacterSet.whitespaceAndNewlineCharacterSet] containsObject: w]; }
+/* a real system symbol image with the default configuration, as the real Finder's items have (NSImageSymbolRepProvider; 18 x 16 for the Group glyph); a name AppKit does not know falls back to the baked glyph */
+/* the real Finder's toolbar buttons and pop-ups: bezel style 11, bordered, image only (1), image scaling none (2), control size 4 (extra large) */
+static void TBStyle(NSButton *b) { ((void (*)(id, SEL, NSInteger))objc_msgSend)(b, NSSelectorFromString(@"setBezelStyle:"), 11); [b setBordered: YES]; ((void (*)(id, SEL, NSInteger))objc_msgSend)(b, NSSelectorFromString(@"setImagePosition:"), 1); ((void (*)(id, SEL, NSInteger))objc_msgSend)(b, NSSelectorFromString(@"setImageScaling:"), 2); ((void (*)(id, SEL, NSInteger))objc_msgSend)(b, NSSelectorFromString(@"setControlSize:"), 4); }
+static NSImage *TBSymbol(NSString *n) { return ((id (*)(id, SEL, id, id))objc_msgSend)(NSClassFromString(@"NSImage"), NSSelectorFromString(@"imageWithSystemSymbolName:accessibilityDescription:"), n, nil); }
 static NSArray *ViewLabels(void) { return @[ @"as Icons", @"as List", @"as Columns", @"as Gallery" ]; }
 
 /* the content column of the split view: it lays its children out itself (below the toolbar, above the bars) */
@@ -92,11 +99,11 @@ static NSString *FCFreeString(unsigned long long b) { if (b < 1000) return [NSSt
 @end
 
 @implementation FCBrowser
-{ NSString *searchOrigin, *searchToken, *searchKind, *searchQuery; BOOL searchThisMac; NSView *scopeBar; NSPanel *suggestPanel, *savePanel; NSTextField *saveName; NSPopUpButton *saveWhere; NSButton *saveSidebar; NSMutableDictionary *vset; NSWindow *window; NSString *folder; NSMutableArray<NSString *> *back, *forward; NSToolbarItemGroup *navGroup, *viewGroup; NSToolbarItem *shareItem, *tagsItem; NSView<FCFolderContent> *content; FCStatusLabel *status; NSSlider *sizeSlider; NSSearchField *searchField; NSView *pathBar; BOOL statusShown, pathShown; FCBrowserContainer *container; FCSidebarController *sidebarVC; NSSplitViewItem *sidebarItem; FCPreviewPane *pane; NSView *manualRoot, *manualSide; NSInteger viewMode; dispatch_source_t watch; }
+{ NSString *searchOrigin, *searchToken, *searchKind, *searchQuery; BOOL searchThisMac; NSView *scopeBar; NSPanel *suggestPanel, *savePanel; NSTextField *saveName; NSPopUpButton *saveWhere; NSButton *saveSidebar; NSMutableDictionary *vset; NSWindow *window; NSString *folder; NSMutableArray<NSString *> *back, *forward; NSToolbarItemGroup *navGroup, *viewGroup; NSSegmentedControl *navSeg; NSButton *shareButton, *tagsButton; NSToolbarItem *shareItem, *tagsItem; NSView<FCFolderContent> *content; FCStatusLabel *status; NSSlider *sizeSlider; NSSearchField *searchField; NSView *pathBar; BOOL statusShown, pathShown; FCBrowserContainer *container; FCSidebarController *sidebarVC; NSSplitViewItem *sidebarItem; FCPreviewPane *pane; NSView *manualRoot, *manualSide; NSInteger viewMode; dispatch_source_t watch; }
 @synthesize window = window, folder = folder;
 
 /* a test aid like /tmp/finder-open: /tmp/finder-do holds one command per line for the front window: "select NAME", "info NAME" (Get Info), "settings", "statusbar", "pathbar", "sidebar", "mode N", "size N" (icon size), "frame X Y W H" (top left origin), "dark" */
-extern void FCAGState(void); extern void FCViewShot(NSWindow *w, NSString *cls); extern void FCSettingsSelectPane(NSString *name); extern void FCInfoAddACL(NSString *path, NSString *spec); extern void FCInfoUnlock(NSString *path, NSString *pw); extern void FCInfoCollapse(NSString *path); extern void FCLayerDump(void); extern void FCSolProbe(NSWindow *w); extern void FCShowGetInfo(NSString *path); extern void FCShowSettings(void);
+extern void FCAGState(void); extern void FCViewShot(NSWindow *w, NSString *cls); extern void FCSettingsSelectPane(NSString *name); extern void FCInfoAddACL(NSString *path, NSString *spec); extern void FCInfoUnlock(NSString *path, NSString *pw); extern void FCInfoCollapse(NSString *path); extern void FCLayerDump(void); extern void FCToolbarProbe(void); extern void FCSymHookInstall(void); extern void FCSymExp(void); extern void FCPopExp(void); extern void FCPopFix(void); extern void FCSolProbe(NSWindow *w); extern void FCShowGetInfo(NSString *path); extern void FCShowSettings(void);
 static void FCTestAid(void);
 void FCStartTestAid(void) { static dispatch_once_t once; dispatch_once(&once, ^{ [NSTimer scheduledTimerWithTimeInterval: 1 repeats: YES block: ^(NSTimer *t) { FCTestAid(); }]; }); }       /* started with the application: a Finder that was restarted has no window yet and must still answer the aids */
 static void FCTestAid(void)
@@ -118,6 +125,10 @@ static void FCTestAid(void)
 			}       /* the menus too: the system draws a menu with its own appearance, not the application's */
 		else if ([cmd isEqualToString: @"solprobe"]) FCSolProbe(b.window);
 		else if ([cmd isEqualToString: @"agstate"]) FCAGState();
+		else if ([cmd isEqualToString: @"popfix"]) FCPopFix();
+		else if ([cmd isEqualToString: @"popexp"]) FCPopExp();      /* pop-up size with the indicator replaced (FCToolbarProbe.m) */
+		else if ([cmd isEqualToString: @"symexp"]) FCSymExp();      /* the chevron symbol of a pop-up by hand (FCToolbarProbe.m) */
+		else if ([cmd isEqualToString: @"tbprobe"]) FCToolbarProbe();      /* the toolbar of every window (items, views, cells, symbols) to /tmp/tbprobe-PID.txt (FCToolbarProbe.m) */
 		else if ([cmd isEqualToString: @"layerdump"]) FCLayerDump();      /* the view and layer tree of every window to /tmp/layerdump-PID.txt (FCLayerDump.m) */
 		else if ([cmd isEqualToString: @"viewshot"]) FCViewShot(b.window, arg);      /* a view of the front window drawn to /tmp/viewshot-CLASS.png (FCLayerDump.m) */
 		else if ([cmd isEqualToString: @"theme"]) { void *sl = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY); void (*set)(int) = sl ? dlsym(sl, "SLSSetAppearanceThemeLegacy") : NULL; if (set) set([arg isEqualToString: @"dark"] ? 1 : 0); FCDebug(@"theme aid: system appearance %@ (SLSSetAppearanceThemeLegacy %p)", arg, set); }      /* the SYSTEM appearance (what Control Center's Dark Mode toggle does): menus and the bar follow it, the "dark" aid above is only this application's */
@@ -165,7 +176,7 @@ extern NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey); extern voi
 	window = [[NSWindow alloc] initWithContentRect: fr styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing: NSBackingStoreBuffered defer: NO];
 	window.delegate = self; window.releasedWhenClosed = NO; window.minSize = NSMakeSize(300, 200); window.tabbingMode = NSWindowTabbingModePreferred; window.tabbingIdentifier = @"com.apple.finder.browser";       /* AppKit's own tabs: Cmd-T, the tab bar, dragging a tab out, Merge All Windows */
 	back = [NSMutableArray array]; forward = [NSMutableArray array];
-	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"FinderBrowser"]; tb.delegate = self; tb.displayMode = NSToolbarDisplayModeIconOnly; window.toolbar = tb;
+	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"Browser"]; tb.delegate = self; tb.displayMode = NSToolbarDisplayModeIconOnly; tb.allowsUserCustomization = YES; window.toolbar = tb;
 	/* the contents: the folder's view with the optional bars and the preview pane */
 	statusShown = Pref(@"ShowStatusBar", NO); pathShown = Pref(@"ShowPathbar", NO);     /* both off in the real Finder until View > Show Status Bar / Show Path Bar */
 	container = [[FCBrowserContainer alloc] initWithFrame: NSMakeRect(0, 0, 720, 436)]; container.owner = self; container.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
@@ -350,7 +361,7 @@ static NSArray *ViewCodes(void) { return @[ @"icnv", @"Nlsv", @"clmv", @"glyv" ]
 	else if (pane) { [pane removeFromSuperview]; pane = nil; }       /* removed, not hidden: see toggleStatusBar */
 }
 - (void)dumpNav { NSString *t = [NSString stringWithFormat: @"back %@ forward %@ subitems %lu enabled %d %d group %@\n", back, forward, (unsigned long)navGroup.subitems.count, navGroup.subitems.count > 1 ? (int)navGroup.subitems[0].enabled : -1, navGroup.subitems.count > 1 ? (int)navGroup.subitems[1].enabled : -1, navGroup]; [t writeToFile: @"/tmp/finder-nav.txt" atomically: YES encoding: NSUTF8StringEncoding error: NULL]; }
-- (void)updateNav { if (navGroup.subitems.count == 2) { for (NSToolbarItem *it in navGroup.subitems) it.autovalidates = NO; navGroup.subitems[0].enabled = back.count > 0; navGroup.subitems[1].enabled = forward.count > 0; } }
+- (void)updateNav { if (navSeg) { [navSeg setEnabled: back.count > 0 forSegment: 0]; [navSeg setEnabled: forward.count > 0 forSegment: 1]; } else if (navGroup.subitems.count == 2) { for (NSToolbarItem *it in navGroup.subitems) it.autovalidates = NO; navGroup.subitems[0].enabled = back.count > 0; navGroup.subitems[1].enabled = forward.count > 0; } }
 /* Back and Forward are dimmed with no history (a new window on the Mac has both disabled): the toolbar validates its items, so the answer is given here too */
 - (BOOL)validateToolbarItem:(NSToolbarItem *)item { NSUInteger i = [navGroup.subitems indexOfObject: item]; if (i == 0) return back.count > 0; if (i == 1) return forward.count > 0; if (item == navGroup) return back.count > 0 || forward.count > 0; return YES; }
 - (void)goBack { if (!back.count) return; NSString *p = back.lastObject; [back removeLastObject]; [forward addObject: folder]; [self navigateTo: p history: NO]; }
@@ -363,7 +374,7 @@ static NSArray *ViewCodes(void) { return @[ @"icnv", @"Nlsv", @"clmv", @"glyv" ]
 	status.stringValue = sel ? (FCIsVirtualPath(folder) ? [NSString stringWithFormat: @"%lu of %lu selected", (unsigned long)sel, (unsigned long)n] : [NSString stringWithFormat: @"%lu of %lu selected, %@ available", (unsigned long)sel, (unsigned long)n, FCFreeString(free)]) :       /* the real Finder: "1 of 7 selected, 233.91 GB available" */ FCIsVirtualPath(folder) ? [NSString stringWithFormat: @"%lu item%@", (unsigned long)n, n == 1 ? @"" : @"s"] : [NSString stringWithFormat: @"%lu item%@, %@ available", (unsigned long)n, n == 1 ? @"" : @"s", FCFreeString(free)];
 	FCDebug(@"updateStatus: '%@' status frame %@ superview %@ container %@ slider %@", status.stringValue, NSStringFromRect(status.frame), status.superview, NSStringFromRect(container.frame), NSStringFromRect(sizeSlider.frame));
 }
-- (void)selectionChanged { [self updateStatus]; { BOOL on = [content selectedPaths].count > 0; shareItem.enabled = on; tagsItem.enabled = on; }       /* Share and Edit Tags are dimmed with nothing selected (the real Finder) */  [[FCController shared] contextChanged]; if (viewMode >= 2) { [self relayout]; [pane setPaths: [content selectedPaths]]; } }
+- (void)selectionChanged { [self updateStatus]; { BOOL on = [content selectedPaths].count > 0; shareItem.enabled = on; tagsItem.enabled = on; shareButton.enabled = on; tagsButton.enabled = on; }       /* Share and Edit Tags are dimmed with nothing selected (the real Finder) */  [[FCController shared] contextChanged]; if (viewMode >= 2) { [self relayout]; [pane setPaths: [content selectedPaths]]; } }
 - (void)watchFolder
 {
 	if (watch) { dispatch_source_cancel(watch); watch = nil; } int fd = open(folder.fileSystemRepresentation, O_EVTONLY); if (fd < 0) return;
@@ -385,7 +396,7 @@ static void DumpLayer(id layer, int depth)
 - (void)windowDidBecomeKey:(NSNotification *)n { [[FCController shared] contextChanged]; FCViewOptionsRefresh(); }
 
 /* ---- the toolbar: the items of the real Finder window, in its order (measured: back/forward, the title, the view modes, Group By, Share, Edit Tags, Action, Search; adjacent items share one glass capsule) ---- */
-- (NSArray *)toolbarDefaultItemIdentifiers:(NSToolbar *)t { return @[ kBack, NSToolbarFlexibleSpaceItemIdentifier, kViews, kGroup, NSToolbarSpaceItemIdentifier, kShare, kTags, kAction, NSToolbarSpaceItemIdentifier, kSearch ]; }
+- (NSArray *)toolbarDefaultItemIdentifiers:(NSToolbar *)t { return TBOld(@"flex") ? @[ kBack, NSToolbarFlexibleSpaceItemIdentifier, kViews, kGroup, NSToolbarSpaceItemIdentifier, kShare, kTags, kAction, NSToolbarSpaceItemIdentifier, kSearch ] : @[ kBack, kViews, NSToolbarSpaceItemIdentifier, kGroup, NSToolbarSpaceItemIdentifier, kShare, kTags, kAction, NSToolbarSpaceItemIdentifier, kSearch ]; }       /* the real Finder's item list (toolbar probe): no flexible space, a space before Group By */
 - (NSArray *)toolbarAllowedItemIdentifiers:(NSToolbar *)t { return [self toolbarDefaultItemIdentifiers: t]; }
 - (NSMenu *)actionMenu
 {
@@ -403,30 +414,70 @@ static void DumpLayer(id layer, int depth)
 - (void)groupChosen:(NSMenuItem *)i { [self changeViewSetting: i.representedObject forKey: @"groupBy"]; }
 - (NSToolbarItem *)toolbar:(NSToolbar *)t itemForItemIdentifier:(NSString *)ident willBeInsertedIntoToolbar:(BOOL)flag
 {
+	FCSymHookInstall();
+	/* The items are built the way the real Finder 26.4 builds them (probe of the live toolbar on the Mac, Solarium/docs/FINDER-GLASS.md section 5b): Back/Forward is a view item with an NSSegmentedControl (style 8, momentary,
+	 * extra large), the view switcher an NSToolbarItemGroup (select one, automatic representation: AppKit collapses it to a pop-up when the window is narrow), Group By and Action pull-down NSPopUpButtons of bezel style 11
+	 * whose first menu item carries the glyph (Group By: arrow position 2 = the chevron; Action: none), Share and Edit Tags NSButtons of bezel style 11 (image only, no scaling, extra large), Search an NSSearchToolbarItem with a
+	 * preferred width of 240.  AppKit sizes and groups the items from those views; the old build (NSToolbarItemGroup / NSMenuToolbarItem / image items) is kept behind the words of /tmp/fc-tb. */
+	if ([ident isEqualToString: kBack] && !TBOld(@"oldback")) {
+		NSSegmentedControl *sc = [NSSegmentedControl segmentedControlWithImages: @[ TBSymbol(@"chevron.backward") ?: [NSImage new], TBSymbol(@"chevron.forward") ?: [NSImage new] ] trackingMode: NSSegmentSwitchTrackingMomentary target: self action: @selector(navSegClicked:)];
+		((void (*)(id, SEL, NSInteger))objc_msgSend)(sc, NSSelectorFromString(@"setSegmentStyle:"), 8); sc.controlSize = (NSControlSize)4; navSeg = sc; navGroup = nil;
+		NSToolbarItem *it = [[NSToolbarItem alloc] initWithItemIdentifier: ident]; it.view = sc; it.label = @"Back/Forward"; it.paletteLabel = @"Back/Forward"; it.toolTip = @"See folders you viewed previously"; it.bordered = YES; [it setValue: @NO forKey: @"autovalidates"]; if (!TBOld(@"nonav")) [it setValue: @YES forKey: @"navigational"];       /* the title sits after it, as in the real Finder (its viewer is first in _layoutViews) */
+		[self updateNav]; return it;
+	}
 	if ([ident isEqualToString: kBack]) {
 		NSToolbarItemGroup *g = [NSToolbarItemGroup groupWithItemIdentifier: ident images: @[ [self symbol: @"chevron.left" size: 15] ?: [NSImage new], [self symbol: @"chevron.right" size: 15] ?: [NSImage new] ] selectionMode: NSToolbarItemGroupSelectionModeMomentary labels: @[ @"Back", @"Forward" ] target: self action: @selector(navClicked:)];
-		g.label = @"Back/Forward"; g.paletteLabel = @"Back/Forward"; g.navigational = YES; navGroup = g;       /* navigational items sit at the leading edge, before the title (real Finder) */ [self updateNav]; return g;
+		g.label = @"Back/Forward"; g.paletteLabel = @"Back/Forward"; g.navigational = YES; navGroup = g; navSeg = nil;       /* navigational items sit at the leading edge, before the title (real Finder) */ [self updateNav]; return g;
 	}
 	if ([ident isEqualToString: kViews]) {
-		{ static BOOL logged; if (!logged) { logged = YES; NSMutableString *r = [NSMutableString string];       /* does the glyph catalogue answer for the pop-up chevrons and the Group By glyph (toolbar) */
-			for (NSString *n in @[ @"chevron.up.chevron.down", @"chevron.down", @"chevron.compact.down", @"square.grid.3x1.below.line.grid.1x2", @"square.grid.2x2", @"rectangle.grid.3x2", @"line.3.horizontal.decrease" ]) [r appendFormat: @"%@=%d ", n, ((id (*)(id, SEL, id, id))objc_msgSend)(NSClassFromString(@"NSImage"), NSSelectorFromString(@"imageWithSystemSymbolName:accessibilityDescription:"), n, nil) != nil];
-			FCDebug(@"toolbar: symbols resolved: %@", r); } }
-		NSMutableArray *ims = [NSMutableArray array]; for (NSString *n in ViewSymbols()) [ims addObject: [self symbol: n size: 15] ?: [NSImage new]];
+		BOOL old = TBOld(@"oldswch");
+		NSMutableArray *ims = [NSMutableArray array]; for (NSString *n in ViewSymbols()) [ims addObject: (old ? [self symbol: n size: 15] : TBSymbol(n)) ?: [self symbol: n size: 15] ?: [NSImage new]];
 		NSToolbarItemGroup *g = [NSToolbarItemGroup groupWithItemIdentifier: ident images: ims selectionMode: NSToolbarItemGroupSelectionModeSelectOne labels: ViewLabels() target: self action: @selector(viewClicked:)];
-		g.label = @"View"; g.paletteLabel = @"View"; g.toolTip = @"Choose how to view items"; g.selectedIndex = viewMode; viewGroup = g;
-		/* the real Finder (TViewSwitcherToolbarItemGroup initWithItemIdentifier:...): setBordered:YES, setSelectionMode: SelectOne, setControlRepresentation:, setMenuFormRepresentation:, and it shows ONE pop-up button with the current view's glyph and its up/down chevrons (AX: AXPopUpButton "icon view" in a group) */
-		[g setBordered: YES]; g.controlRepresentation = NSToolbarItemGroupControlRepresentationCollapsed; [self updateViewSwitcher]; return g;
+		g.label = @"View"; g.paletteLabel = @"View"; g.toolTip = @"Show items as icons, in a list, in columns, or in a gallery"; g.selectedIndex = viewMode; viewGroup = g;
+		/* the real Finder (TViewSwitcherToolbarItemGroup): bordered, select one, controlRepresentation 0 (automatic); AppKit shows the pop-up with the current view's glyph and its chevrons when the window is narrow */
+		[g setBordered: YES]; if (old || TBOld(@"collapsed")) g.controlRepresentation = NSToolbarItemGroupControlRepresentationCollapsed; [self updateViewSwitcher]; return g;
+	}
+	if ([ident isEqualToString: kGroup] && !TBOld(@"oldarng")) {
+		NSMenu *m = [self groupMenu]; NSImage *gl = TBSymbol(@"square.grid.3x1.below.line.grid.1x2") ?: [self symbol: @"square.grid.3x1.below.line.grid.1x2" size: 15];
+		NSMenuItem *ti = [m addItemWithTitle: @"" action: NULL keyEquivalent: @""]; [m removeItem: ti]; [m insertItem: ti atIndex: 0]; ti.image = gl; ti.hidden = YES;       /* the pull-down's title item carries the glyph */
+		NSPopUpButton *p = [self toolbarPopUp: m arrow: 2];
+		NSToolbarItem *it = [[NSToolbarItem alloc] initWithItemIdentifier: ident]; it.view = p; it.label = @"Group"; it.paletteLabel = @"Group"; it.toolTip = @"Change the item grouping (hold down Option to change the sort)"; it.bordered = YES;
+		NSMenuItem *mf = [NSMenuItem new]; mf.title = @"Group By"; mf.submenu = [self groupMenu]; [it setValue: mf forKey: @"menuFormRepresentation"]; return it;
 	}
 	if ([ident isEqualToString: kGroup]) { NSMenuToolbarItem *it = [[NSMenuToolbarItem alloc] initWithItemIdentifier: ident]; it.label = @"Group By"; it.toolTip = @"Choose how to group items"; it.image = [self symbol: @"square.grid.3x1.below.line.grid.1x2" size: 15]; it.menu = [self groupMenu]; it.showsIndicator = YES; return it; }
+	if ([ident isEqualToString: kAction] && !TBOld(@"oldact")) {
+		NSMenu *m = [self actionMenu]; NSMenuItem *ti = [m addItemWithTitle: @"" action: NULL keyEquivalent: @""]; [m removeItem: ti]; [m insertItem: ti atIndex: 0]; ti.image = TBSymbol(@"ellipsis") ?: [self symbol: @"ellipsis" size: 15];
+		NSPopUpButton *p = [self toolbarPopUp: m arrow: 0];
+		NSToolbarItem *it = [[NSToolbarItem alloc] initWithItemIdentifier: ident]; it.view = p; it.label = @"Action"; it.paletteLabel = @"Action"; it.toolTip = @"Perform tasks with the selected items"; it.bordered = YES;
+		NSMenuItem *mf = [NSMenuItem new]; mf.title = @"Action"; mf.submenu = [self actionMenu]; [it setValue: mf forKey: @"menuFormRepresentation"]; return it;
+	}
 	if ([ident isEqualToString: kAction]) { NSMenuToolbarItem *it = [[NSMenuToolbarItem alloc] initWithItemIdentifier: ident]; it.label = @"Action"; it.toolTip = @"Show actions for the selected items"; it.image = [self symbol: @"ellipsis" size: 15]; it.menu = [self actionMenu]; it.showsIndicator = NO; return it; }
+	if (([ident isEqualToString: kShare] && !TBOld(@"oldshare")) || ([ident isEqualToString: kTags] && !TBOld(@"oldshare"))) {
+		BOOL share = [ident isEqualToString: kShare];
+		NSButton *b = [[NSButton alloc] initWithFrame: NSMakeRect(0, 0, 36, 36)]; TBStyle(b);
+		b.image = TBSymbol(share ? @"square.and.arrow.up" : @"tag") ?: [self symbol: share ? @"square.and.arrow.up" : @"tag" size: 15]; b.target = [FCController shared]; b.action = share ? @selector(cmdShare:) : @selector(cmdTags:);
+		NSToolbarItem *it = [[NSToolbarItem alloc] initWithItemIdentifier: ident]; it.view = b; it.bordered = YES; BOOL on = [content selectedPaths].count > 0; b.enabled = on; [it setValue: @NO forKey: @"autovalidates"];       /* dimmed with nothing selected: the toolbar must not validate it enabled again */
+		if (share) { it.label = @"Share"; it.paletteLabel = @"Share"; it.toolTip = @"Share the selected items"; shareItem = it; shareButton = b; } else { it.label = @"Add Tags"; it.paletteLabel = @"Add Tags"; it.toolTip = @"Edit Tags"; tagsItem = it; tagsButton = b; }
+		return it;
+	}
 	NSToolbarItem *it = [[NSToolbarItem alloc] initWithItemIdentifier: ident];
-	if ([ident isEqualToString: kShare]) { it.label = @"Share"; it.toolTip = @"Share"; it.image = [self symbol: @"square.and.arrow.up" size: 15]; it.target = [FCController shared]; it.action = @selector(cmdShare:); shareItem = it; it.enabled = [content selectedPaths].count > 0; }
-	else if ([ident isEqualToString: kTags]) { it.label = @"Edit Tags"; it.toolTip = @"Add tags to the selected items"; it.image = [self symbol: @"tag" size: 15]; it.target = [FCController shared]; it.action = @selector(cmdTags:); tagsItem = it; it.enabled = [content selectedPaths].count > 0; }
+	if ([ident isEqualToString: kShare]) { it.label = @"Share"; it.toolTip = @"Share"; it.image = [self symbol: @"square.and.arrow.up" size: 15]; it.target = [FCController shared]; it.action = @selector(cmdShare:); shareItem = it; shareButton = nil; it.enabled = [content selectedPaths].count > 0; }
+	else if ([ident isEqualToString: kTags]) { it.label = @"Edit Tags"; it.toolTip = @"Add tags to the selected items"; it.image = [self symbol: @"tag" size: 15]; it.target = [FCController shared]; it.action = @selector(cmdTags:); tagsItem = it; tagsButton = nil; it.enabled = [content selectedPaths].count > 0; }
 	else if ([ident isEqualToString: kSearch]) {
-		NSSearchToolbarItem *si = [[NSSearchToolbarItem alloc] initWithItemIdentifier: ident]; si.label = @"Search"; searchField = si.searchField; searchField.target = self; searchField.action = @selector(searchChanged:); searchField.delegate = (id)self; return si;       /* no preferred width, as the real Finder (TSearchToolbarItem initWithItemIdentifier:... decompiled: plain NSSearchToolbarItem + setSearchField: + setMenuFormRepresentation:, no width); on the Mac the field is a 38 pt magnifier below ~1100 pt of window width, here AppKit still expands it at 920 pt (open, Solarium/docs/FINDER-GLASS.md section 5) */
+		NSSearchToolbarItem *si = [[NSSearchToolbarItem alloc] initWithItemIdentifier: ident]; si.label = @"Search"; si.paletteLabel = @"Search"; searchField = si.searchField; searchField.target = self; searchField.action = @selector(searchChanged:); searchField.delegate = (id)self;
+		/* the real Finder (TSearchToolbarItem, probe): preferredWidthForSearchFieldRepresentation 240 (the cancel-resign flag is on by default); the item's range is 37 to 325 and AppKit keeps the field collapsed to the magnifier until the window leaves room (about 1100 pt) */
+		if (!TBOld(@"oldsearch")) { if (!TBOld(@"pref0")) si.preferredWidthForSearchField = 240; }
+		return si;
 	}
 	return it;
 }
+/* the pull-down pop-up of a toolbar item (the real Finder's TArrangeByPopUp / the Action button: NSPopUpButton, pulls down, bezel 11, image only, extra large; arrow 2 = chevron beside the glyph, 0 = none) */
+- (NSPopUpButton *)toolbarPopUp:(NSMenu *)m arrow:(NSInteger)arrow
+{
+	NSPopUpButton *p = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(0, 0, 36, 36) pullsDown: YES]; p.menu = m; TBStyle(p);
+	((void (*)(id, SEL, NSInteger))objc_msgSend)(((id (*)(id, SEL))objc_msgSend)(p, NSSelectorFromString(@"cell")), NSSelectorFromString(@"setArrowPosition:"), arrow); return p;
+}
+- (void)navSegClicked:(NSSegmentedControl *)sc { if (sc.selectedSegment == 0) [self goBack]; else [self goForward]; }
 - (void)noop:(id)s { }
 - (void)navClicked:(NSToolbarItemGroup *)g { if (g.selectedIndex == 0) [self goBack]; else [self goForward]; }
 - (void)viewClicked:(NSToolbarItemGroup *)g { [self setViewMode: g.selectedIndex]; }
