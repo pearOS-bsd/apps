@@ -61,6 +61,7 @@ static void DockDisplayReconfigured(CGDirectDisplayID display, CGDisplayChangeSu
 	_root = DockBuildLayers(_model, _display.size); [win setRootLayer: _root];
 	[win setEventRect: CGRectInset(_model.hitRect, 0, -2)];
 	[hover modelChanged]; [magnify modelChanged];
+	for (DockTile *t in _model.tiles) if (t.minimized) DockDebugLog([NSString stringWithFormat: @"dock: minimized tile \"%@\" at %.0f,%.0f (art %.0f)", t.label, CGRectGetMidX(t.frame), CGRectGetMinY(_model.barRect) + _model.barRect.size.height / 2, t.art]);
 }
 - (void)displayChanged
 {

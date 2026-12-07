@@ -71,6 +71,7 @@ static void ShowPreview(int pos, WMRect frame, uint32_t below)
 			cand[ncand] = ids[i]; candBox[ncand++] = r;
 		}
 		WMLog(@"button down: %d candidate windows of %d", ncand, n);
+		for (int i = 0; i < ncand; i++) WMLog(@"  candidate %u at %g,%g %gx%g level %d owner %d%@", cand[i], candBox[i].x, candBox[i].y, candBox[i].w, candBox[i].h, WMSkyLevel(cand[i]), WMSkyOwner(cand[i]), WMWindowForCGID(cand[i]) ? @" (known to the server)" : @"");
 		edge = PrefBool(@"EnableTilingByEdgeDrag", YES); top = PrefBool(@"EnableTopTilingByEdgeDrag", YES);
 		return;
 	}
