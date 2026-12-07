@@ -104,7 +104,7 @@ static void FollowDivider(WMWindow *a, NSRect newFrame)
 @property (weak) WMConn *conn;
 @end
 @implementation WMTarget
-- (void)handleXPCWindowTransaction:(id)t completionHandler:(void (^)(void))h
+- (void)handleXPCWindowTransaction:(id)t completionHandler:(void (^)(NSError *))h
 {
 	for (id a in [t performSelector: NSSelectorFromString(@"actions")]) {
 		long type = (long)WM_MSG(NSInteger)(a, NSSelectorFromString(@"actionType"));
@@ -139,15 +139,16 @@ static void FollowDivider(WMWindow *a, NSRect newFrame)
 		for (id f in [a performSelector: NSSelectorFromString(@"fences")])        /* the fence of the client's commit: nothing here waits for it */
 			if ([f respondsToSelector: NSSelectorFromString(@"invalidate")]) [f performSelector: NSSelectorFromString(@"invalidate")];
 	}
-	/* h, the completion handler, is NOT called: BoardServices encodes a block argument through the NSXPC listener 'ClientCallsAuxiliary' ("an error occurred while attempting to obtain endpoint for listener 'ClientCallsAuxiliary': Connection invalid"),
-	 * and invoking the block traps (signal 5 in BSXPC, found on the GPU VM).  AppKit does not wait for it: the transactions go on.  WM_CALL_REPLY=1 calls it (to look at the trap again). */
-	if (h && getenv("WM_CALL_REPLY")) h();
+	/* The completion handler is the reply block of the BSXPC message.  Its signature is (NSError *): BoardServices builds the reply from the protocol's block type (@?<v@?@"NSError">), encodes the arguments the block is called
+	 * with and checks their classes.  Calling it as h() (no argument) hands the encoder whatever is in the register: it takes it for an NSError, raises "Expected NSError, but received ..." and traps ("Error encoding reply block");
+	 * that was the 'BoardServices traps at every reply' of the first tests.  With the right call the reply goes out like any other. */
+	if (h) h(nil);
 }
-- (void)retrieveStagesWithReply:(void (^)(id, id))h { WMLog(@"retrieveStagesWithReply (no reply: BoardServices traps on an encoded reply block)"); }
+- (void)retrieveStagesWithReply:(void (^)(NSDictionary *, NSError *))h { WMLog(@"retrieveStagesWithReply"); if (h) h(@{ }, nil); }
 - (void)performAsynchronousBridgedWindowManagementOperation:(id)op { WMLog(@"async bridged op %@", op); }
-- (void)performSynchronousBridgedWindowManagementOperation:(id)op replyHandler:(void (^)(id))h { WMLog(@"sync bridged op %@", op); if (h) h(nil); }
-- (void)proposeKeyWindowWithInfo:(id)i reply:(void (^)(id))h { if (h) h(nil); }
-- (void)proposeMainWindowWithInfo:(id)i reply:(void (^)(id))h { if (h) h(nil); }
+- (void)performSynchronousBridgedWindowManagementOperation:(id)op replyHandler:(void (^)(id, NSError *))h { WMLog(@"sync bridged op %@", op); if (h) h(nil, nil); }
+- (void)proposeKeyWindowWithInfo:(id)i reply:(void (^)(NSString *, NSError *))h { id to = [i valueForKey: @"toWindowIdentifier"]; WMLog(@"propose key window %@", to); if (h) h(to, nil); }
+- (void)proposeMainWindowWithInfo:(id)i reply:(void (^)(NSString *, NSError *))h { id to = [i valueForKey: @"toWindowIdentifier"]; WMLog(@"propose main window %@", to); if (h) h(to, nil); }
 - (void)notifyClickDidEndOnDesktopBackgroundWindow:(id)i { WMLog(@"click on the desktop %@ (the desktop reveal is the WindowManager daemon's)", i); }
 @end
 @implementation WMConn @end

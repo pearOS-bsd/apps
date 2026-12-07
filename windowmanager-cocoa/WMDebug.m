@@ -50,8 +50,24 @@ static void WMHookThrow(void)
 	WMLog(@"hooked objc_exception_throw at %p", f);
 }
 static void WMRaise(id self, SEL _cmd) { fprintf(stderr, "exception raised: %s: %s\n  %s\n", [[self name] UTF8String], [[self reason] UTF8String], [[[self callStackSymbols] description] UTF8String]); fflush(stderr); gRaiseOrig(self, _cmd); }
+/* what BoardServices knows about the protocol: the method with the reply block, its last argument, the block's arguments (the reply block it builds is made from these) */
+static void WMProbeProtocol(void)
+{
+	dlopen("/System/Library/PrivateFrameworks/WindowManagement.framework/WindowManagement", RTLD_NOW); dlopen("/System/Library/PrivateFrameworks/BoardServices.framework/BoardServices", RTLD_NOW);
+	Class P = NSClassFromString(@"BSObjCProtocol"); void *pr = (__bridge void *)objc_getProtocol("WMXPCServerInterface"); if (!P || !pr) { WMLog(@"probe: BSObjCProtocol %p protocol %p", P, pr); return; }
+	@try {
+		id bp = [P performSelector: NSSelectorFromString(@"protocolForProtocol:") withObject: (__bridge id)pr];
+		id m = [bp performSelector: NSSelectorFromString(@"methodForSelector:") withObject: nil];
+		(void)m;
+		for (id mm in [bp performSelector: NSSelectorFromString(@"methods")]) {
+			id last = [mm performSelector: NSSelectorFromString(@"lastArgument")]; WMLog(@"probe: %@ encoding %@ last %@", [mm performSelector: NSSelectorFromString(@"name")], [mm performSelector: NSSelectorFromString(@"encoding")], last);
+			if (last && [last respondsToSelector: NSSelectorFromString(@"isBlock")] && ((BOOL (*)(id, SEL))objc_msgSend)(last, NSSelectorFromString(@"isBlock"))) { id ba = [last performSelector: NSSelectorFromString(@"blockArguments")]; uintptr_t *w = (uintptr_t *)(__bridge void *)last; WMLog(@"probe:   block value %p words: %lx %lx %lx %lx %lx %lx %lx %lx %lx %lx; blockArguments %p %@", w, w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8], w[9], (__bridge void *)ba, ba ? NSStringFromClass([ba class]) : @"nil"); }
+		}
+	} @catch (id e) { WMLog(@"probe: exception %@", e); }
+}
 void WMDebugStart(void)
 {
+	if (getenv("WM_PROBE")) WMProbeProtocol();
 	if (getenv("WM_LOG")) { int (*mc)(void) = dlsym(RTLD_DEFAULT, "SLSMainConnectionID"); int (*gm)(int) = dlsym(RTLD_DEFAULT, "SLSGetSpaceManagementMode"); WMLog(@"SLSGetSpaceManagementMode(main) = %d", mc && gm ? gm(mc()) : -99); }
 	if (getenv("WM_LOG")) { SEL sp = NSSelectorFromString(@"_spacePerDisplay"); WMLog(@"+[NSScreen _spacePerDisplay] = %d", [NSScreen respondsToSelector: sp] ? (int)((BOOL (*)(id, SEL))objc_msgSend)([NSScreen class], sp) : -1); }
 	if (!getenv("WM_OSLOG")) return;

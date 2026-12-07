@@ -123,7 +123,7 @@ close_windows() { local _i _p
 	! any_window; }
 restart_finder() { echo "restart_finder: $*" >> "$E2E_OUT/notes.txt"; g 'kill -TERM $(pgrep -x Finder)' ; sleep 6; ensure_finder; g 'touch /tmp/finder-debug; chmod 666 /tmp/finder-debug'; P_START=$(finder_pid); V click 640 400; W 2; }       # P_START: s10 / s14 compare the Finder's pid with the one of the start; a restart made here is not a crash
 # reboot_vm: the window server of the VM is degraded or wedged: reboot (vmboot.sh, about 3 min), wait out the guest's report copying, put the fixtures back
-reboot_vm() { echo "reboot_vm: $*" >> "$E2E_OUT/notes.txt"; FINDER="${E2E_MINE:-$E2E_FINDER}" bash "$E2E_DIR/vmboot.sh" >> "$E2E_OUT/vmboot.log" 2>&1; g "pkill -x NotificationCenter" || true; g 'touch /tmp/finder-debug; chmod 666 /tmp/finder-debug'; wait_boot_reports; fixture; P_START=$(finder_pid); }
+reboot_vm() { echo "reboot_vm: $*" >> "$E2E_OUT/notes.txt"; [ -n "$E2E_NO_REBOOT" ] && { echo "reboot_vm suppressed (E2E_NO_REBOOT: the VM is shared with other workers and a hand-deployed glass Finder is not recognised by recover_ui)" >> "$E2E_OUT/notes.txt"; return 1; }; FINDER="${E2E_MINE:-$E2E_FINDER}" bash "$E2E_DIR/vmboot.sh" >> "$E2E_OUT/vmboot.log" 2>&1; g "pkill -x NotificationCenter" || true; g 'touch /tmp/finder-debug; chmod 666 /tmp/finder-debug'; wait_boot_reports; fixture; P_START=$(finder_pid); }
 # recover_ui: no popup, no window, the Finder alive and drawing its windows right; the fixture folders' remembered window state removed.  Escalation: close through the Finder; a Finder that does
 # not answer is restarted (SIGTERM, once); a window server that draws wrong or does not draw (PROBE degraded) gets the VM rebooted.
 recover_ui() { local _try
