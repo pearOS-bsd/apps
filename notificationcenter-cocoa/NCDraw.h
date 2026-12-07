@@ -4,6 +4,7 @@
 
 void NCDrawWidget(NCKind *info, NSString *extension, NCSize size, NSRect card, BOOL color, NSDate *now);
 NSString *NCLocalCity(void);                 /* "Los Angeles" for the zone America/Los_Angeles */
-void NCSetDarkAppearance(BOOL dark);        /* the appearance the glass is in: light ink on dark glass, dark ink on light glass */
+void NCSetDarkAppearance(BOOL dark);        /* the appearance the glass is in: light ink on the card of Dark and on the monochrome glass */
 BOOL NCIsDark(void);
 void NCFillCard(NCKind *info, NSRect card, CGFloat radius);        /* the opaque card of the colour style */
+void NCFillGlassTint(NSRect card, CGFloat radius);        /* the tint and rim over the window server's glass in the monochrome style */

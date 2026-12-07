@@ -3,7 +3,8 @@
 static BOOL gDark = YES;
 void NCSetDarkAppearance(BOOL dark) { gDark = dark; }
 /* the ink of a widget: light on the dark glass of the dark appearance, dark on the light glass of the light one */
-static NSColor *White(CGFloat a) { return [NSColor colorWithWhite: gDark ? 1 : 0.05 alpha: gDark ? a : MIN(1, a + 0.1)]; }
+static BOOL gLight = YES;       /* light ink: on the dark card / glass of Dark, and on the glass of the monochrome style in both appearances (the Mac's mono glass has white ink in Light too over this wallpaper) */
+static NSColor *White(CGFloat a) { return [NSColor colorWithWhite: gLight ? 1 : 0.05 alpha: gLight ? a : MIN(1, a + 0.1)]; }
 static NSColor *Red(void) { return [NSColor colorWithSRGBRed: 1.0 green: 0.27 blue: 0.23 alpha: 1]; }
 static NSDictionary *Attr(CGFloat size, NSFontWeight w, NSColor *c) { return @{ NSFontAttributeName: [NSFont systemFontOfSize: size weight: w], NSForegroundColorAttributeName: c }; }
 /* text with its centre (or left / right end) at a point */
@@ -42,7 +43,7 @@ static void DrawMonthGrid(NSRect r, CGFloat s, NSDate *now, BOOL color)
 		NSInteger idx = lead + d - 1, col = idx % 7, row = idx / 7; NSInteger wd = (first - 1 + col) % 7; BOOL weekend = wd == 0 || wd == 6, today = d == c.day;
 		CGFloat cx = NSMinX(r) + (21 + 19.75 * col) * s, cy = NSMinY(r) + (61.3 + 19.2 * row) * s;
 		if (today) { [(color ? Red() : White(0.7)) setFill]; [[NSBezierPath bezierPathWithOvalInRect: NSMakeRect(cx - 9 * s, cy - 9 * s, 18 * s, 18 * s)] fill]; }
-		Text([NSString stringWithFormat: @"%ld", (long)d], cx, cy, 1, 11 * s, today ? NSFontWeightBold : NSFontWeightSemibold, today ? (color ? [NSColor colorWithWhite: 1 alpha: 1] : [NSColor colorWithWhite: gDark ? 0.12 : 0.95 alpha: 1]) : White(weekend ? 0.5 : 0.88));
+		Text([NSString stringWithFormat: @"%ld", (long)d], cx, cy, 1, 11 * s, today ? NSFontWeightBold : NSFontWeightSemibold, today ? (color ? [NSColor colorWithWhite: 1 alpha: 1] : [NSColor colorWithWhite: gLight ? 0.12 : 0.95 alpha: 1]) : White(weekend ? 0.5 : 0.88));
 	}
 }
 static void DrawDateBlock(NSRect r, CGFloat s, NSDate *now, BOOL color)
@@ -90,6 +91,27 @@ static void DrawWorldClock(NSRect r, NCSize size, NSDate *now, BOOL color)
 	}
 }
 
+/* The dark variant of an application icon.  macOS 26 icons have one (Icon Composer layers: a dark tile with the glyph on it; the Photos widget of the Dark appearance shows it, measured on the Mac VM).  The layered renderer is Apple's and not here, so the variant is made from the light picture: the white tile becomes the dark one (a vertical gradient 40 -> 22 with a faint light rim), the petals keep their colours, the white centre turns black. */
+static NSImage *NCDarkVariant(NSImage *src, CGFloat pts)
+{
+	int n = 256; CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB(); CGContextRef c = CGBitmapContextCreate(NULL, n, n, 8, n * 4, cs, kCGImageAlphaPremultipliedLast); CGColorSpaceRelease(cs); if (!c) return nil;
+	Class GC = NSClassFromString(@"NSGraphicsContext"); id gc = NC_MSG(id, CGContextRef, BOOL)(GC, sel_registerName("graphicsContextWithCGContext:flipped:"), c, NO); [NSGraphicsContext saveGraphicsState]; NC_MSG(void, id)(GC, sel_registerName("setCurrentContext:"), gc);
+	[src drawInRect: NSMakeRect(0, 0, n, n) fromRect: NSZeroRect operation: NSCompositingOperationSourceOver fraction: 1 respectFlipped: NO hints: nil]; [NSGraphicsContext restoreGraphicsState];
+	uint8_t *px = CGBitmapContextGetData(c); if (!px) { CGContextRelease(c); return nil; }
+	for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) {
+		uint8_t *p = px + ((size_t)y * n + x) * 4; double a = p[3] / 255.0; if (a <= 0) continue;
+		double r = p[0] / 255.0 / a, g = p[1] / 255.0 / a, b = p[2] / 255.0 / a, m = fmin(r, fmin(g, b)), t = (double)y / n;       /* y counts from the bottom: t 0 = bottom edge */
+		double w = (m - 0.80) / 0.17; w = w < 0 ? 0 : w > 1 ? 1 : w; w = w * w * (3 - 2 * w);                 /* 1 = the neutral white of the tile or of the centre */
+		double dx = (x + 0.5) / n - 0.5, dy = (y + 0.5) / n - 0.5, hole = hypot(dx, dy) < 0.075 ? 1 : 0;      /* the centre of the flower */
+		double bg = (22 + 18 * t) / 255.0; if (hole) bg = 0;
+		double edge = fmin(1, fmax(0, (a < 0.99 ? 0 : 1)));
+		double o[3] = { r * (1 - w) + bg * w, g * (1 - w) + bg * w, b * (1 - w) + bg * w };
+		for (int k = 0; k < 3; k++) { double v = o[k]; if (a >= 0.99 && w > 0.9 && !hole) v += 0.0 * edge; p[k] = (uint8_t)lround(fmin(1, fmax(0, v)) * a * 255); }
+	}
+	CGImageRef im = CGBitmapContextCreateImage(c); CGContextRelease(c); if (!im) return nil;
+	NSImage *out = [[NSImage alloc] initWithCGImage: im size: NSMakeSize(pts, pts)]; CGImageRelease(im); return out;
+}
+
 /* ---- the placeholders: the Mac's own wording for what it shows when it has nothing to show */
 static void DrawPhotosGlyph(NSRect tile)
 {
@@ -103,7 +125,11 @@ static void DrawPlaceholder(NSRect card, NSString *drawer, NSString *extension, 
 	if ([drawer isEqual: @"photos"]) {
 		CGFloat cx = NSMidX(card), top = NSMinY(card); NSRect tile = NSMakeRect(cx - 32, top + 34 * NSHeight(card) / 164.0, 64, 64);
 		NSImage *ic = color ? [[NSWorkspace sharedWorkspace] iconForFile: @"/System/Applications/Photos.app"] : nil;	/* colour style: the application's own icon, as the Mac's widget shows it */
-		if (ic) { [ic drawInRect: tile fromRect: NSZeroRect operation: NSCompositingOperationSourceOver fraction: 1 respectFlipped: YES hints: nil]; } else DrawPhotosGlyph(tile);
+		if (ic && gDark) { static NSImage *dk; if (!dk) dk = NCDarkVariant(ic, 64); if (dk) ic = dk; }
+		if (ic) {       /* the icon's squircle fills 78 % of its picture (the icon grid); the Mac's widget shows the squircle 63 points wide, so the picture is drawn 81 wide */
+			NSRect big = NSInsetRect(tile, -8.5, -8.5); [ic drawInRect: big fromRect: NSZeroRect operation: NSCompositingOperationSourceOver fraction: 1 respectFlipped: YES hints: nil];
+			if (gDark) { [[NSColor colorWithWhite: 1 alpha: 0.13] setStroke]; NSBezierPath *rim = [NSBezierPath bezierPathWithRoundedRect: NSInsetRect(tile, 0.5, 0.5) xRadius: 14 yRadius: 14]; rim.lineWidth = 1; [rim stroke]; }      /* the dark variant's light rim */
+		} else DrawPhotosGlyph(tile);
 		Text(@"Photos will appear here when they are", cx, top + 109 * NSHeight(card) / 164.0, 1, 11, NSFontWeightSemibold, White(0.5)); Text(@"finished processing", cx, top + 122 * NSHeight(card) / 164.0, 1, 11, NSFontWeightSemibold, White(0.5)); return;
 	}
 	NSString *name = [[extension componentsSeparatedByString: @"."] objectAtIndex: MIN(2, [extension componentsSeparatedByString: @"."].count - 1)]; Lines(@[ name.length ? name : @"Widget" ], card, 15, NSFontWeightSemibold, White(0.45));
@@ -128,9 +154,21 @@ void NCFillCard(NCKind *info, NSRect card, CGFloat radius)
 	[[NSColor colorWithWhite: 1 alpha: gDark ? 0.14 : 0.35] setStroke]; NSBezierPath *r = [NSBezierPath bezierPathWithRoundedRect: NSInsetRect(card, 0.5, 0.5) xRadius: radius - 0.5 yRadius: radius - 0.5]; r.lineWidth = 1; [r stroke];
 }
 
+/* The tint and the rim of a widget in the monochrome style, over the glass (measured on the Mac VM 26.7.2 over the wallpaper without the widgets: Light adds about 12 levels to every channel, Dark turns (46, 92, 141) into (16, 44, 78); a one pixel rim lighter than the fill: Light (98, 149, 198), Dark (82, 114, 150)).  The glass of the window server under it is the "clear" variant with the blur. */
+void NCFillGlassTint(NSRect card, CGFloat radius)
+{
+	if (access("/tmp/nc-notint", F_OK) == 0) return;       /* test aid: the bare glass of the window server */
+	NSBezierPath *p = [NSBezierPath bezierPathWithRoundedRect: card xRadius: radius yRadius: radius];
+	NSColor *fill = gDark ? [NSColor colorWithSRGBRed: 3 / 255.0 green: 23 / 255.0 blue: 51 / 255.0 alpha: 0.7] : [NSColor colorWithSRGBRed: 190 / 255.0 green: 230 / 255.0 blue: 1 alpha: 0.1];
+	{ FILE *f = fopen("/tmp/nc-ov", "r"); if (f) { double r, g, b, a; if (fscanf(f, "%lf %lf %lf %lf", &r, &g, &b, &a) == 4) fill = [NSColor colorWithSRGBRed: r / 255 green: g / 255 blue: b / 255 alpha: a]; fclose(f); } }       /* test aid: /tmp/nc-ov "r g b a" (0..255, alpha 0..1) replaces the fill */
+	[fill setFill]; [p fill];
+	[(gDark ? [NSColor colorWithSRGBRed: 130 / 255.0 green: 160 / 255.0 blue: 200 / 255.0 alpha: 0.58] : [NSColor colorWithSRGBRed: 170 / 255.0 green: 215 / 255.0 blue: 1 alpha: 0.4]) setStroke];
+	NSBezierPath *r = [NSBezierPath bezierPathWithRoundedRect: NSInsetRect(card, 0.5, 0.5) xRadius: radius - 0.5 yRadius: radius - 0.5]; r.lineWidth = 1; [r stroke];
+}
+
 void NCDrawWidget(NCKind *info, NSString *extension, NCSize size, NSRect card, BOOL color, NSDate *now)
 {
-	NSString *d = info.drawer;
+	NSString *d = info.drawer; gLight = gDark || !color;
 	if ([d isEqual: @"month"]) {
 		if (size == NCSizeMedium) { DrawDateBlock(NSMakeRect(NSMinX(card), NSMinY(card), 164, 164), 1, now, color); DrawMonthGrid(NSMakeRect(NSMaxX(card) - 164, NSMinY(card), 164, 164), 1, now, color); }
 		else DrawMonthGrid(card, MIN(NSWidth(card), NSHeight(card)) / 164.0, now, color);
