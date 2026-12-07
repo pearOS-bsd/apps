@@ -695,7 +695,7 @@ s34() { # the selected row of the sidebar in Light and Dark: the screenshot and 
 }
 
 s35() { # scroll pocket (docs/development/FINDER-PIXEL-DIFF.md "Scroll pocket"): content scrolled under the toolbar fades out and blurs as on the Mac.  36 items, icon view, window 920 x 520;
-	# the fade is the largest deviation of the luma from the row's median in the strip x 400..600 of the window over a sweep of scroll offsets (the test aid "scroll Y"), against pocket-mac.txt (Mac, Dark)
+	# the fade is the largest deviation of the luma from the row's median in the strip x 380..520 of the window over a sweep of scroll offsets (the test aid "scroll Y"), against pocket-mac.txt (Mac, Dark)
 	reset; g 'sh -s' < "$E2E_DIR/fixture-scroll.sh" >/dev/null; ck "a Finder window opens on the 36 item folder" win_open /Users/alex/Documents/scrolltest 0; [ -z "$RX" ] && return
 	local wx=$((RX - 26)) wy=$((RY - 26)) off pics=""
 	aid "dark"; aid "theme dark"; W 3

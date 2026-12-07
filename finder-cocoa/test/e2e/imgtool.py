@@ -9,7 +9,7 @@
   mean IMG X Y W H             mean "R G B" of the region
   ink IMG X Y W H              "light" or "dark": the colour of the text in the region (menu bar: white or black text over the picture), by whichever extreme lies farther from the median
   lum IMG X Y W H              mean luma (0..255) of the region
-  pocket WX WY IMG...          fade of the scroll pocket under the toolbar (Mac: pocket-mac.txt): per row y of the window (4 row steps, 0..96) the largest deviation of the luma from the row's median in the strip x 400..600
+  pocket WX WY IMG...          fade of the scroll pocket under the toolbar (Mac: pocket-mac.txt): per row y of the window (4 row steps, 0..96) the largest deviation of the luma from the row's median in the strip x 380..520
                                over all the pictures (a sweep of scroll positions), divided by the same at rows 100..130 (macOS 26.7.2 Finder icon view)
   pocketcmp REFFILE CURVE TOL  number of rows of a curve (as printed by pocket) that are more than TOL away from the reference file's
   pocketmax|pocketmin CURVE Y0 Y1  largest / smallest value of the curve in the rows
@@ -73,7 +73,7 @@ def main(v):
     elif c == "pocket":
         wx, wy = int(v[1]), int(v[2]); dev = np.zeros(140)
         for pth in v[3:]:
-            a = np.asarray(Image.open(pth).convert("L")).astype(float)[wy:wy + 140, wx + 400:wx + 600]
+            a = np.asarray(Image.open(pth).convert("L")).astype(float)[wy:wy + 140, wx + 380:wx + 520]
             dev = np.maximum(dev, np.abs(a - np.median(a, axis=1, keepdims=True)).max(axis=1))
         ref = dev[100:130].max(); c_ = dev / ref if ref > 0 else dev
         print(" ".join("%d:%.2f" % (y, c_[y]) for y in range(0, 100, 4)))

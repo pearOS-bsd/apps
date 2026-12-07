@@ -243,7 +243,7 @@ static const CGFloat kGridX = 6, kGridY = 20;
 @end
 
 @implementation FCIconContent
-{ FCIconGrid *grid; NSScrollView *scroll; }
+{ FCIconGrid *grid; NSScrollView *scroll; CGFloat topInset; }
 @synthesize owner;
 - (instancetype)initWithFrame:(NSRect)f
 {
@@ -254,7 +254,17 @@ static const CGFloat kGridX = 6, kGridY = 20;
 	}
 	return self;
 }
-- (void)setFolder:(NSString *)path { grid->folder = [path copy]; grid->entries = nil; grid->all = nil; [grid reload]; [grid scrollPoint: NSZeroPoint]; }
+/* the toolbar's height as the scroll view's top content inset (the view runs under the toolbar, FCBrowser relayout); the first row stays where it was, scrolled content passes under the toolbar */
+- (void)setTopInset:(CGFloat)t
+{
+	if (!scroll || t == topInset) return;
+	CGFloat was = topInset; topInset = t; struct { CGFloat t, l, b, r; } ei = { t, 0, 0, 0 };
+	NSValue *v = [NSValue valueWithBytes: &ei objCType: "{NSEdgeInsets=dddd}"];
+	[scroll setValue: @NO forKey: @"automaticallyAdjustsContentInsets"]; [scroll setValue: v forKey: @"contentInsets"]; [scroll setValue: v forKey: @"scrollerInsets"];
+	NSView *cv = [scroll valueForKey: @"contentView"]; NSPoint o = cv.bounds.origin;
+	if (o.y <= -was + 0.5) { ((void (*)(id, SEL, NSPoint))objc_msgSend)(cv, NSSelectorFromString(@"scrollToPoint:"), NSMakePoint(o.x, -t)); [scroll performSelector: NSSelectorFromString(@"reflectScrolledClipView:") withObject: cv]; }
+}
+- (void)setFolder:(NSString *)path { grid->folder = [path copy]; grid->entries = nil; grid->all = nil; [grid reload]; [grid scrollPoint: NSMakePoint(0, -topInset)]; }
 - (void)setFilter:(NSString *)t { grid->filter = [t copy]; [grid applyFilter]; [grid layoutSize]; [grid setNeedsDisplay: YES]; [owner selectionChanged]; }
 - (void)setSortKey:(NSString *)k { grid->sortKey = [k copy]; [grid applyFilter]; [grid setNeedsDisplay: YES]; }
 - (void)setIconSize:(CGFloat)s { grid->isize = MAX(16, MIN(128, s)); [grid layoutSize]; [grid setNeedsDisplay: YES]; }
