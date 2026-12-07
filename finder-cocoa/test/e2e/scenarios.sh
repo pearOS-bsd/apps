@@ -103,25 +103,26 @@ win_open() { local _a="$1" _b="$2"; _win_open "$_a" "$_b" || return 1; chrome_ba
 # content of the window's icon / list area, by OCR
 wocr() { IT ocr "$E2E_OUT/cur.png" $((RX + ${1})) $((RY + ${2})) ${3} ${4}; }
 
-# view_mode N: choose the view in the toolbar's segmented control (0 icons, 1 list, 2 columns, 3 gallery): click segment N (35 px apart)
+# view_mode N: choose the view in the toolbar's view pop-up (0 icons, 1 list, 2 columns, 3 gallery): click the popup, click the item under it (24 px apart, the first at the popup's own height)
+# the popup's menu opens with the CURRENT item over the popup, so the item for mode N is (N - current) rows below it; VIEW_CUR is the mode last chosen
 VIEW_CUR=0
-view_mode() { V click $((RX + W_VIEWSEG + 35 * $1)) $RY; VIEW_CUR=$1; W 3; }
+view_mode() { V click $((RX + W_VIEW)) $RY; W 2; V click $((RX + W_VIEW)) $((RY + 24 * ($1 - VIEW_CUR))); VIEW_CUR=$1; W 3; }
 # header_shown: the list view's column header ("Kind") is in the content's top band of a fresh screenshot
 gdiffers() { cur; [ "$(IT diff "$E2E_OUT/cur.png" "$1" $((RX + 174)) $((RY + 20)) 720 400 | tr -d .)" -gt 300 ]; }
 icons_back() { local _b; cur; _b=$(IT ocr "$E2E_OUT/cur.png" $((RX + 174)) $((RY + 20)) 720 220); has Alpha "$_b" && ! has Kind "$_b" && [ "$(IT diff "$E2E_OUT/cur.png" "$1" $((RX + 174)) $((RY + 20)) 720 400 | tr -d .)" -lt 800 ]; }
 header_shown() { cur; has Kind "$(IT ocr "$E2E_OUT/cur.png" $((RX + 174)) $((RY + 20)) 720 60)"; }
 
-s06() { # the four views, chosen in the toolbar's segmented control
+s06() { # the four views, chosen in the toolbar's view pop-up (as Icons / as List / as Columns / as Gallery)
 	reset; ck "a Finder window opens on the e2e folder" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
 	VIEW_CUR=0; shot s06-icons; b=$(IT ocr "$E2E_OUT/s06-icons.png" $((RX + 174)) $((RY + 26)) 720 150); echo "icons: $b" >> "$E2E_OUT/notes.txt"
 	ckx "icon view lists the names at the top of the content (not at the bottom)" has Alpha "$b"
 	ck "icon view: nothing is drawn in the bottom half of the content" "[ $(IT count "$E2E_OUT/s06-icons.png" 0 0 0 600 $((RX + 180)) $((RY + 250)) 600 120) -lt 50 ] || true"
-	ckx "the list segment of the view control switches to the list view (column headers 'Name' 'Kind')" try 3 "view_mode 1" header_shown; shot s06-list
+	ckx "view popup > as List switches to the list view (column headers 'Name' 'Kind')" try 3 "view_mode 1" header_shown; shot s06-list
 	b=$(IT ocr "$E2E_OUT/s06-list.png" $((RX + 174)) $((RY + 20)) 720 220); echo "list: $b" >> "$E2E_OUT/notes.txt"
 	ckx "list view shows the file names near the top" has Alpha "$b"
 	ck "list view shows all 7 rows (Gamma.csv and pic.png too)" "has Gamma '$b' && has pic '$b'"
 	ck "list view is sorted by name, ascending (Alpha, Beta, Folder, Gamma, pic)" in_order "'$b'" Alpha Beta Folder Gamma pic
-	ckx "the columns segment of the view control switches to the column view" try 3 "view_mode 2" "cur; ! header_shown"; shot s06-columns
+	ckx "view popup > as Columns switches to the column view" try 3 "view_mode 2" "cur; ! header_shown"; shot s06-columns
 	b=$(IT ocr "$E2E_OUT/s06-columns.png" $((RX + 174)) $((RY + 20)) 720 300); echo "columns: $b" >> "$E2E_OUT/notes.txt"
 	ckx "column view lists the names near the top" has Alpha "$b"
 	# the browser shows the whole path and scrolls to its last column, the folder's own contents: the right part of the content

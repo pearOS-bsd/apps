@@ -70,9 +70,10 @@ PY
 # winfind SHOT: position of the active Finder window as "RX RY" (centre of its red close button), empty if none (x < 120 is skipped, and the calendar widget's rectangle 10 40 180 175: its red "today" dot (76,107 one day, 135,107 on a Saturday) is not a window button; the Photos widget card 10 220 360 175 has a red petal in its coloured icon since 2026-12-06; 2026-12-05 it made recover_ui reboot the VM in a loop)
 winfind() { b=$(IT_IGNORE="${E2E_FOREIGN_WIN:-470 262 340 250};10 40 180 175;10 220 360 175" IT bbox "$1" 255 95 87 20 120 40 1160 560); [ "$b" = none ] && return 1; set -- $b; echo $((($1 + $3) / 2)) $((($2 + $4) / 2)); }
 # window-relative offsets from the red button (measured on the pearOS ISO, 2026-12-02, window 920 x 436 with the full-height sidebar and the toolbar of FCBrowser.m):
-# the toolbar shows Back, Forward, the view popup ("as Icons / as List / as Columns / as Gallery": its menu items are 24 px apart, the first one under the popup), Group By, Share, Edit Tags, Action and the search
-# magnifier (a click on it opens the search field); the sidebar rows are 32 px apart (changed 2026-12-04: Custom 32 pt rows, back and forward navigational at the leading edge, the title after them: its OCR box starts at RX + 255)
-W_BACK=206; W_FWD=247; W_VIEWSEG=542; W_SEARCH=866; W_SIDE=57; W_SLIDER=833
+# the Liquid Glass toolbar (SDK 26, as the Mac's: measured on macOS 26.7.2, window 920 wide, red button at 206,90): the Back / Forward capsule, the title, ONE view pop-up button (the current view's glyph and up/down
+# chevrons; its menu "as Icons / as List / as Columns / as Gallery" has items 24 px apart, the current one over the popup), the Group By pop-up, the capsule of Share / Edit Tags / Action, and the search magnifier
+# (a click on it opens the search field); the sidebar rows are 32 px apart (changed 2026-12-04: Custom 32 pt rows, back and forward navigational at the leading edge, the title after them: its OCR box starts at RX + 255)
+W_BACK=201; W_FWD=235; W_VIEW=613; W_GROUP=671; W_SHARE=739; W_TAGS=776; W_ACTION=813; W_SEARCH=867; W_SIDE=57; W_SLIDER=833
 W_Y_RECENTS=42; W_Y_APPS=138; W_Y_DESK=170; W_Y_DOCS=202; W_Y_DOWN=234; W_Y_HOME=330; W_CONT_X=174; W_CONT_Y=26
 # click on a window-relative point (needs RX RY)
 wclick() { V click $((RX + $1)) $((RY + $2)); }
