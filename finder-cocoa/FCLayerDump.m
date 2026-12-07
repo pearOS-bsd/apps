@@ -6,6 +6,8 @@
 // Build on the Mac: clang -fobjc-arc -dynamiclib -o layerdump.dylib layerdump.m -framework Cocoa -framework QuartzCore
 #import "FCCommon.h"
 #import <QuartzCore/QuartzCore.h>
+#import <ImageIO/ImageIO.h>
+extern CFTypeID CGImageGetTypeID(void);
 @interface NSView (FCLD) @property (readonly, copy) NSArray<NSView *> *subviews; @end
 @interface NSWindow (FCLD) @property (readonly) NSInteger windowNumber; @end
 @interface NSValue (FCLD) - (void)getValue:(void *)v size:(NSUInteger)s; @end
@@ -110,4 +112,19 @@ void FCSolProbe(NSWindow *w)
 	[s appendFormat: @"window %@: _hasSolariumAppearance %d _prefersSolariumAppearance %d\n", w, (int)FCSendB(w, "_hasSolariumAppearance"), (int)FCSendB(w, "_prefersSolariumAppearance")];
 	id ap = [w valueForKey: @"effectiveAppearance"]; [s appendFormat: @"effective appearance %@: _wantsSolarium %d\n", ap, (int)FCSendB(ap, "_wantsSolarium")];
 	NSString *old = [NSString stringWithContentsOfFile: @"/tmp/solprobe.txt" encoding: NSUTF8StringEncoding error: NULL] ?: @""; [[old stringByAppendingString: s] writeToFile: @"/tmp/solprobe.txt" atomically: YES encoding: NSUTF8StringEncoding error: NULL];
+}
+
+/* test aid "viewshot CLASS": the first view of the front window whose class name contains CLASS is drawn (cacheDisplayInRect: AppKit's own drawRect, no layer tree) into /tmp/viewshot-CLASS.png, and the image of its
+ * layer (and of its first content sublayer) when it is a CGImage into /tmp/viewshot-CLASS-layer.png: what AppKit really painted, to tell an empty view from a layer WindowServer does not paint */
+static NSView *FCFindView(NSView *v, NSString *cls) { if ([NSStringFromClass([v class]) containsString: cls]) return v; for (NSView *c in v.subviews) { NSView *r = FCFindView(c, cls); if (r) return r; } return nil; }
+static void FCWritePNG(CGImageRef im, NSString *path) { if (!im) return; CGImageDestinationRef d = CGImageDestinationCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath: path], CFSTR("public.png"), 1, NULL); if (!d) return; CGImageDestinationAddImage(d, im, NULL); CGImageDestinationFinalize(d); CFRelease(d); }
+void FCViewShot(NSWindow *w, NSString *cls)
+{
+	NSView *v = FCFindView(w.contentView.superview ?: w.contentView, cls); if (!v) { FCDebug(@"viewshot: no view %@", cls); return; }
+	CALayer *l = v.layer; NSMutableString *s = [NSMutableString stringWithFormat: @"%@ layer %@ contents %@\n", v, l, l.contents];
+	if (l.contents && CFGetTypeID((__bridge CFTypeRef)l.contents) == CGImageGetTypeID()) FCWritePNG((__bridge CGImageRef)l.contents, [NSString stringWithFormat: @"/tmp/viewshot-%@-layer.png", cls]);
+	int i = 0; for (CALayer *c in l.sublayers) { [s appendFormat: @"  sub %d %@ frame %@ contents %@ filter %@\n", i, c, NSStringFromRect(c.frame), c.contents, c.compositingFilter]; if (c.contents && CFGetTypeID((__bridge CFTypeRef)c.contents) == CGImageGetTypeID()) FCWritePNG((__bridge CGImageRef)c.contents, [NSString stringWithFormat: @"/tmp/viewshot-%@-sub%d.png", cls, i]); i++; }
+	[s writeToFile: [NSString stringWithFormat: @"/tmp/viewshot-%@.txt", cls] atomically: YES encoding: NSUTF8StringEncoding error: NULL];
+	if (!getenv("FC_NO_DRAW") && access("/tmp/viewshot-nodraw", F_OK) != 0) { id rep = ((id (*)(id, SEL, NSRect))objc_msgSend)(v, NSSelectorFromString(@"bitmapImageRepForCachingDisplayInRect:"), v.bounds); ((void (*)(id, SEL, NSRect, id))objc_msgSend)(v, NSSelectorFromString(@"cacheDisplayInRect:toBitmapImageRep:"), v.bounds, rep);
+	  CGImageRef ci = (__bridge CGImageRef)((id (*)(id, SEL))objc_msgSend)(rep, NSSelectorFromString(@"CGImage")); if (ci) FCWritePNG(ci, [NSString stringWithFormat: @"/tmp/viewshot-%@.png", cls]); }
 }
