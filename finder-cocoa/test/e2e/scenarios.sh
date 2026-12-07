@@ -684,3 +684,11 @@ s33() { # Get Info, Sharing & Permissions: the Name / Privilege table with the l
 		g 'umount /Users/alex/Documents/aclfs; mdconfig -d -u $(cat /tmp/aclfs.md | tr -d md); rmdir /Users/alex/Documents/aclfs; rm -f /tmp/big/aclfs.img'
 	else echo "s33: no UFS image with ACLs on this VM" >> "$E2E_OUT/notes.txt"; g 'rm -f /tmp/big/aclfs.img'; fi
 }
+
+s34() { # the selected row of the sidebar in Light and Dark: the screenshot and the layer dump (the material of the pill: FCSidebar.m FCSidebarRow), the lightness of the pill
+	reset; ck "a Finder window opens" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
+	V click $((RX + W_SIDE)) $((RY + W_Y_DOCS)); W 3; shot s34-light; ldump s34-light
+	ckx "the selected row is a light pill in Light (the strip right of the title)" test "$(IT lum "$E2E_OUT/s34-light.png" $((RX + 150)) $((RY + W_Y_DOCS - 8)) 20 16 | cut -d. -f1)" -gt 150
+	aid "theme dark"; W 4; aid dark; W 4; shot s34-dark; ldump s34-dark
+	aid "theme light"; W 3
+}
