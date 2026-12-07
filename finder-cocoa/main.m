@@ -284,6 +284,15 @@ extern void FCRefreshMenuIcons(NSMenu *m);
 - (void)cmdGoUtilities:(id)s { [self goTo: @"/Applications/Utilities"]; }
 @end
 
+/* AttributeGraph's node table (macOS 26.7.2 build, offsets from its disassembly): its size and how many old regions it keeps after growing (a bigger region is mapped and the old pages remapped into its start) */
+int FCAGTableInfo(char *buf, size_t n)
+{
+	void *f = dlsym(RTLD_DEFAULT, "AGGraphCreate"); if (!f) return snprintf(buf, n, "ag: not loaded");
+	char *base = (char *)f - 0x2b3c3, *t = base + 0x2b73d5c0;
+	return snprintf(buf, n, "ag: table bytes %p region %p size %#x regions kept %u", *(void **)t, *(void **)(base + 0x2b73d5b8), *(unsigned *)(t + 0x14), *(unsigned *)(t + 0x40));
+}
+void FCAGState(void) { char b[200]; FCAGTableInfo(b, sizeof b); NSLog(@"%s", b); }
+
 /* a test aid: a fatal signal writes the call stack (frame pointers from the interrupted context, symbols by dladdr) to /tmp/finder-crash.txt (the kernel log only has the faulting address) */
 static void FCCrashHandler(int sig, siginfo_t *si, void *ctx)
 {
@@ -301,6 +310,7 @@ static void FCCrashHandler(int sig, siginfo_t *si, void *ctx)
 		if (f) {
 			char *base = (char *)f - 0x2b3c3; unsigned long key = *(unsigned long *)(base + 0x2b73d580);
 			l = snprintf(b, sizeof b, "ag: base %p key %lu now %llu\n", base, key, (unsigned long long)mach_absolute_time()); write(fd, b, l);
+			{ char *t = base + 0x2b73d5c0; l = snprintf(b, sizeof b, "ag: table bytes %p region %p size %#x regions kept %u\n", *(void **)t, *(void **)(base + 0x2b73d5b8), *(unsigned *)(t + 0x14), *(unsigned *)(t + 0x40)); write(fd, b, l); }
 			if (key < 600) {
 				unsigned long cur = (unsigned long)pthread_getspecific((pthread_key_t)key);
 				for (int i = 0; i < 8 && (cur & ~1UL) > 0x10000; i++) {

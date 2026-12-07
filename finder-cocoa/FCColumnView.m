@@ -1,5 +1,6 @@
 /* The column view: AppKit's NSBrowser (item based: the items are paths), a column per folder and a preview of the file at the end. */
 #import "FCBrowser.h"
+#import <objc/message.h>
 #import "FCEntry.h"
 
 @interface FCColumnContent () <NSBrowserDelegate, NSMenuDelegate>
@@ -35,7 +36,34 @@ static const CGFloat kColumnW = 232;       /* the real column pitch: 221 wide an
 	}
 	chain = ip;
 }
-- (void)setFolder:(NSString *)path { folder = [path copy]; [kids removeAllObjects]; [browser loadColumnZero]; [self buildChain]; if (chain) browser.selectionIndexPaths = @[ chain ]; [self fitBrowser]; [browser scrollColumnToVisible: browser.lastColumn]; }
+/* the browser shows the last column: scrollColumnToVisible: and what the browser's own scroll view then holds (the glass AppKit has a scroll view of its own around the columns) */
+- (id)browserScrollView { id sv = nil; for (id v in [(id)browser valueForKey: @"subviews"]) if ([v isKindOfClass: NSClassFromString(@"NSScrollView")]) sv = v; return sv; }
+- (void)logScroll:(NSString *)why
+{
+	{
+		id sv = [self browserScrollView];
+		id clip = [sv valueForKey: @"contentView"], doc = [sv valueForKey: @"documentView"];
+		FCDebug(@"column view (%@): lastColumn %ld, browser frame %@, scroll view %@ clip bounds %@ document frame %@ visible %@", why, (long)browser.lastColumn, NSStringFromRect(browser.frame), [sv class], NSStringFromRect([[clip valueForKey: @"bounds"] rectValue]), NSStringFromRect([[doc valueForKey: @"frame"] rectValue]), NSStringFromRect([[sv valueForKey: @"documentVisibleRect"] rectValue]));
+	}
+}
+- (void)showLastColumn:(NSString *)why
+{
+	[browser scrollColumnToVisible: browser.lastColumn];
+	if (access("/tmp/finder-debug", F_OK) == 0) {
+		[self logScroll: why];
+		for (NSNumber *t in @[ @0.3, @1.5 ]) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(t.doubleValue * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self logScroll: [NSString stringWithFormat: @"%@ +%.1fs", why, t.doubleValue]]; });
+	}
+}
+/* test aid "colscroll": the browser's own scroll view moved by hand to its right end */
+- (void)colScrollByHand
+{
+	id sv = [self browserScrollView], clip = [sv valueForKey: @"contentView"], doc = [sv valueForKey: @"documentView"];
+	CGFloat x = MAX(0, NSWidth([[doc valueForKey: @"frame"] rectValue]) - NSWidth([[clip valueForKey: @"bounds"] rectValue]));
+	((void (*)(id, SEL, NSPoint))objc_msgSend)(clip, NSSelectorFromString(@"scrollToPoint:"), NSMakePoint(x, 0)); ((void (*)(id, SEL, id))objc_msgSend)(sv, NSSelectorFromString(@"reflectScrolledClipView:"), clip);
+	[self logScroll: @"by hand"];
+}
+- (void)setFolder:(NSString *)path { folder = [path copy]; [kids removeAllObjects]; [browser loadColumnZero]; [self buildChain]; if (chain) browser.selectionIndexPaths = @[ chain ]; [self fitBrowser]; [self showLastColumn: @"setFolder"]; dispatch_async(dispatch_get_main_queue(), ^{ [self showLastColumn: @"next runloop"]; }); }
+- (void)viewDidMoveToWindow { [super viewDidMoveToWindow]; if (self.window) [self showLastColumn: @"in window"]; }
 - (void)reload { NSArray *sel = [self selectedPaths]; [kids removeAllObjects]; [browser reloadColumn: 0]; if (chain) browser.selectionIndexPaths = @[ chain ]; if (sel.count) [self selectPaths: sel]; }
 - (NSUInteger)itemCount { return [self childrenOf: folder].count; }
 - (NSArray *)childrenOf:(NSString *)dir
@@ -78,5 +106,5 @@ static const CGFloat kColumnW = 232;       /* the real column pitch: 221 wide an
 - (id)browser:(NSBrowser *)b child:(NSInteger)index ofItem:(id)item { return [self childrenOf: item][index]; }
 - (BOOL)browser:(NSBrowser *)b isLeafItem:(id)item { return !FCPathIsFolderLike(item); }
 - (id)browser:(NSBrowser *)b objectValueForItem:(id)item { return [item lastPathComponent]; }
-- (void)browserSelectionDidChange:(NSBrowser *)b { [self fitBrowser]; [browser scrollColumnToVisible: browser.lastColumn]; [owner selectionChanged]; }
+- (void)browserSelectionDidChange:(NSBrowser *)b { [self fitBrowser]; [self showLastColumn: @"selection"]; [owner selectionChanged]; }
 @end
