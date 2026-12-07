@@ -40,7 +40,7 @@ NSImage *FCSymbolForAppearance(NSString *name, CGFloat size, CGFloat grey, BOOL 
 
 static const CGFloat kPad = 10;
 /* the icon view's grid as the Mac draws it (measured on 26.7.2, 64 pt icons, 720 wide): a cell is 118 x 116 (gridSpacing 54 + the icon), the first cell starts 5 pt in and 20 pt down, the icon is 24 pt below the top, the label 7 pt below the icon */
-static const CGFloat kGridX = 5, kGridY = 20;
+static const CGFloat kGridX = 6, kGridY = 20;
 
 @interface FCIconGrid : NSView <NSTextFieldDelegate, NSDraggingSource, NSDraggingDestination>
 { @public NSMutableArray<FCEntry *> *entries, *all; NSString *folder, *filter, *sortKey; CGFloat isize, gridExtra, tsize; BOOL labelRight, showInfo; NSColor *bgColor; NSMutableDictionary *infoCache; NSMutableString *typed; NSTimeInterval typedAt; NSString *springPath, *groupKey; NSMutableArray *cellRects, *headers; __weak FCIconContent *content; NSTextField *editor; FCEntry *editing; BOOL startingEdit; NSPoint dragStart; NSRect rubber; BOOL rubbering; NSInteger dragCandidate; }
@@ -135,9 +135,10 @@ static const CGFloat kGridX = 5, kGridY = 20;
 		NSString *n = [NSString stringWithFormat: @"%@", g[@"count"]]; NSSize z = [n sizeWithAttributes: @{ NSFontAttributeName: [NSFont systemFontOfSize: 11] }]; [n drawAtPoint: NSMakePoint(NSWidth(self.bounds) - kPad - z.width - 4, y + 5) withAttributes: @{ NSFontAttributeName: [NSFont systemFontOfSize: 11], NSForegroundColorAttributeName: NSColor.secondaryLabelColor }]; [[NSColor.separatorColor colorWithAlphaComponent: 0.6] setFill]; NSRectFill(NSMakeRect(kPad, y + 23, NSWidth(self.bounds) - 2 * kPad, 1)); }
 	for (NSUInteger i = 0; i < entries.count; i++) {
 		FCEntry *e = entries[i]; NSRect cr = [self cellRect: i]; if (!NSIntersectsRect(cr, dirty)) continue; NSRect ir = [self iconRect: i];
-		if (e->selected) { NSBezierPath *box = [NSBezierPath bezierPathWithRoundedRect: NSInsetRect(ir, -4, -4) xRadius: 8 yRadius: 8]; [[NSColor.labelColor colorWithAlphaComponent: 0.1] setFill]; [box fill]; }       /* the selected icon's tile: (230,230,230) over white, (63,62,63) over the Dark window on the Mac = the label colour at 10 % */
+		if (e->selected) { NSBezierPath *box = [NSBezierPath bezierPathWithRoundedRect: NSInsetRect(ir, -4, -4) xRadius: 8 yRadius: 8]; [[NSColor colorWithWhite: FCDarkAppearance() ? 1 : 0 alpha: 0.1] setFill]; [box fill]; }       /* the selected icon's tile: (230,230,230) over white, (63,62,63) over the Dark window on the Mac = the label colour at 10 % */
 		if (e->icon) { NSSize s = e->icon.size; if (e->thumb && MAX(s.width, s.height) > 0) { CGFloat f = isize * 0.875 / MAX(s.width, s.height); s = NSMakeSize(s.width * f, s.height * f); }       /* a picture's thumbnail: its long side is 7/8 of the icon (56 of 64 on the Mac) */
-		NSRect dr = e->thumb ? NSMakeRect(NSMidX(ir) - s.width / 2, NSMidY(ir) - s.height / 2, s.width, s.height) : ir; [e->icon drawInRect: dr fromRect: NSZeroRect operation: NSCompositingOperationSourceOver fraction: 1 respectFlipped: YES hints: nil]; }
+		NSRect dr = e->thumb ? NSMakeRect(NSMidX(ir) - s.width / 2, NSMidY(ir) - s.height / 2, s.width, s.height) : ir; NSGraphicsContext *gcx = NSGraphicsContext.currentContext; if (e->thumb) { [gcx saveGraphicsState]; NSShadow *shd = [NSShadow new]; shd.shadowOffset = NSMakeSize(0, -1); shd.shadowBlurRadius = 3; shd.shadowColor = [NSColor colorWithWhite: 0 alpha: 0.3]; [shd set]; }       /* a picture's thumbnail carries a soft shadow */
+		[e->icon drawInRect: dr fromRect: NSZeroRect operation: NSCompositingOperationSourceOver fraction: 1 respectFlipped: YES hints: nil]; if (e->thumb) [gcx restoreGraphicsState]; }
 		if (e == editing) continue;
 		NSDictionary *at = [self labelAttributes: e->selected && key]; NSRect lr = [self labelRect: i]; NSArray<NSString *> *lines = [self labelLines: e->name attributes: at];
 		CGFloat lh = ceil([@"A\nA" boundingRectWithSize: NSMakeSize(100, 100) options: NSStringDrawingUsesLineFragmentOrigin attributes: at].size.height - [@"A" boundingRectWithSize: NSMakeSize(100, 100) options: NSStringDrawingUsesLineFragmentOrigin attributes: at].size.height); if (lh < 1) lh = 16;
