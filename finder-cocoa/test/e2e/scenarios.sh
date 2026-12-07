@@ -159,7 +159,7 @@ s07() { # sidebar navigation, Back / Forward, Cmd-Up
 	# the selected row of the sidebar is a light rounded pill with the normal (dark) text, as on the Mac, not the solid black pill of an emphasized row (FCSidebar.m FCSidebarRow): the strip to the right of the title
 	# (RX + 130 .. + 150: the pill spans RX - 7 .. RX + 158, RX is the red button; Documents is the row at W_Y_DOCS) is light, and the text on it is dark
 	ckx "the selected sidebar row is a light pill (not black)" test "$(IT lum "$E2E_OUT/s07-documents.png" $((RX + 130)) $((RY + W_Y_DOCS - 8)) 20 16 | cut -d. -f1)" -gt 150
-	ckx "the text of the selected sidebar row is dark" test "$(IT count "$E2E_OUT/s07-documents.png" 40 40 40 70 $((RX + 28)) $((RY + W_Y_DOCS - 9)) 110 18)" -gt 30
+	ckx "the text of the selected sidebar row is dark or the accent blue (Tahoe: grey pill, accent glyph and title: FINDER-PIXEL-DIFF.md, glass/bugs)" test "$(( $(IT count "$E2E_OUT/s07-documents.png" 40 40 40 70 $((RX + 28)) $((RY + W_Y_DOCS - 9)) 110 18) + $(IT count "$E2E_OUT/s07-documents.png" 10 95 215 90 $((RX + 28)) $((RY + W_Y_DOCS - 9)) 110 18) ))" -gt 30
 }
 
 # the bottom band of the window's content (path bar and status bar): OCR of a fresh screenshot
