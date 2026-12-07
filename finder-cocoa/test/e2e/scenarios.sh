@@ -157,8 +157,8 @@ s07() { # sidebar navigation, Back / Forward, Cmd-Up
 	ckx "sidebar click on Documents navigates there" try 3 "V click $((RX + W_SIDE)) $((RY + W_Y_DOCS))" "cur; has Documents \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 255)) $((RY - 14)) 300 28)\""; shot s07-documents
 	ckx "Documents lists the e2e folder" has e2e "$(IT ocr "$E2E_OUT/s07-documents.png" $((RX + W_CONT_X)) $((RY + 20)) $((W_CONT_W - 20)) 300)"
 	# the selected row of the sidebar is a light rounded pill with the normal (dark) text, as on the Mac, not the solid black pill of an emphasized row (FCSidebar.m FCSidebarRow): the strip to the right of the title
-	# (x 160..180 of the sidebar, rows 32 high: Documents is the row at W_Y_DOCS) is light, and the text on it is dark
-	ckx "the selected sidebar row is a light pill (not black)" test "$(IT lum "$E2E_OUT/s07-documents.png" $((RX + 160)) $((RY + W_Y_DOCS - 8)) 20 16 | cut -d. -f1)" -gt 150
+	# (RX + 130 .. + 150: the pill spans RX - 7 .. RX + 158, RX is the red button; Documents is the row at W_Y_DOCS) is light, and the text on it is dark
+	ckx "the selected sidebar row is a light pill (not black)" test "$(IT lum "$E2E_OUT/s07-documents.png" $((RX + 130)) $((RY + W_Y_DOCS - 8)) 20 16 | cut -d. -f1)" -gt 150
 	ckx "the text of the selected sidebar row is dark" test "$(IT count "$E2E_OUT/s07-documents.png" 40 40 40 70 $((RX + 28)) $((RY + W_Y_DOCS - 9)) 110 18)" -gt 30
 }
 
@@ -688,7 +688,7 @@ s33() { # Get Info, Sharing & Permissions: the Name / Privilege table with the l
 s34() { # the selected row of the sidebar in Light and Dark: the screenshot and the layer dump (the material of the pill: FCSidebar.m FCSidebarRow), the lightness of the pill
 	reset; ck "a Finder window opens" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
 	V click $((RX + W_SIDE)) $((RY + W_Y_DOCS)); W 3; shot s34-light; ldump s34-light
-	ckx "the selected row is a light pill in Light (the strip right of the title)" test "$(IT lum "$E2E_OUT/s34-light.png" $((RX + 150)) $((RY + W_Y_DOCS - 8)) 20 16 | cut -d. -f1)" -gt 150
+	ckx "the selected row is a light pill in Light (the strip right of the title)" test "$(IT lum "$E2E_OUT/s34-light.png" $((RX + 130)) $((RY + W_Y_DOCS - 8)) 20 16 | cut -d. -f1)" -gt 150
 	aid "theme dark"; W 4; aid dark; W 4; shot s34-dark; ldump s34-dark
 	aid "theme light"; W 3
 }
