@@ -18,6 +18,7 @@
 @property BOOL magnified;                            /* the magnification code positions the icon (it includes the bounce) */
 @property CGRect baseFrame;                          /* the slot at rest (frame follows the magnified slot while the pointer is over the Dock) */
 @property CGRect baseIcon;                           /* the icon layer at rest (set by DockView) */
+@property (strong) id minimized;                       /* a DockMinimized (DockMinimize.h): the tile of a window that an application minimized into the Dock */
 @property int kind;                                  /* DOCK_APP, DOCK_SEPARATOR, DOCK_OTHER, DOCK_TRASH (dock_layout.h) */
 @end
 @interface DockModel : NSObject

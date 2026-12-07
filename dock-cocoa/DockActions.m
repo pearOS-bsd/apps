@@ -2,10 +2,12 @@
 #import "layout/dock_layout.h"
 #import "DockBounce.h"
 #import "DockRunning.h"
+#import "DockMinimize.h"
 #import <CoreServices/CoreServices.h>
 #import <ApplicationServices/ApplicationServices.h>
 void DockOpenTile(DockTile *t)
 {
+	if (t.minimized) { DockRestoreMinimized(t.minimized); return; }        /* a minimized window: it comes back */
 	NSString *path = t.kind == DOCK_TRASH ? [NSHomeDirectory() stringByAppendingPathComponent: @".Trash"] : t.path; if (!path.length) return;
 	NSLog(@"dock: open tile %@ kind %d", path, (int)t.kind);
 	DockBounceStart(t);

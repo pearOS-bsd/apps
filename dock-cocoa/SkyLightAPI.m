@@ -26,5 +26,6 @@ const SkyLightAPI *SkyLightLoad(void)
 	api.EnableWindowModificationNotifications = dlsym(h, "SLSPackagesEnableConnectionWindowModificationNotifications");
 	api.EnableOcclusionNotifications = dlsym(h, "SLSPackagesEnableConnectionOcclusionNotifications");
 	api.SetWindowEventShape = dlsym(h, "SLSSetWindowEventShape");
+	api.GetWindowBounds = dlsym(h, "SLSGetWindowBounds");
 	return api.MainConnectionID ? &api : NULL;
 }

@@ -87,6 +87,7 @@ CALayer *DockBuildLayers(DockModel *model, CGSize display)
 			/* a request that never answers (an agent that wedged with it) is made again after 8 s */
 			dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 8 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ if (!got && load && ++tries <= 30) load(); });
 			if (tkind == DOCK_TRASH) DockLoadTypeIcon(@"com.apple.trash-empty", a, scale, done);
+			else if (t.minimized) { if (tpath.length) DockLoadBundleIcon(tpath, a, scale, done); else DockLoadTypeIcon(@"public.data", a, scale, done); }          /* a minimized window: its application's icon (the real Dock shows the window's image with the icon in a corner) */
 			else if (tkind == DOCK_OTHER && [tpath.lastPathComponent isEqualToString: @"Downloads"]) DockLoadTypeIcon(@"com.apple.downloads-folder", a, scale, done);
 			else if (tkind == DOCK_OTHER) DockLoadTypeIcon(@"public.folder", a, scale, done);
 			else DockLoadBundleIcon(tpath, a, scale, done);

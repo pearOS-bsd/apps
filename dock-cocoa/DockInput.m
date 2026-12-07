@@ -45,7 +45,7 @@ static CGEventRef onEvent(CGEventTapProxy proxy, CGEventType type, CGEventRef ev
 	if (t.kind == DOCK_SEPARATOR) return;
 	[[ctl valueForKey: @"hoverObject"] hideLabel];
 	NSMutableArray *items = [NSMutableArray array]; __weak DockController *wc = ctl;
-	if (t.kind == DOCK_TRASH) { [items addObject: [DockMenuItem item: @"Open" action: ^{ DockOpenTile(t); }]]; }
+	if (t.kind == DOCK_TRASH || t.minimized) { [items addObject: [DockMenuItem item: @"Open" action: ^{ DockOpenTile(t); }]]; }
 	else {
 		DockMenuItem *title = [DockMenuItem item: t.label ?: @"" action: nil]; title.isTitle = YES; title.enabled = NO; if (t.kind == DOCK_APP) [items addObject: title];
 		BOOL kept = t.dict != nil && t.section == 0; BOOL isFinder = [t.path hasSuffix: @"/Finder.app"];

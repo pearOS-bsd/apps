@@ -3,5 +3,5 @@
  * Dock to minimize a window); no reply is sent yet. */
 #import <Foundation/Foundation.h>
 void DockServerStart(const char *serviceName);
-typedef void (^DockMinimizeHandler)(uint32_t windowID, NSString *title, BOOL animate);
-void DockServerSetMinimizeHandler(DockMinimizeHandler h);       /* called on the main queue for message 96508 */
+typedef BOOL (^DockMinimizeHandler)(uint32_t windowID, NSString *title, BOOL animate);
+void DockServerSetMinimizeHandler(DockMinimizeHandler h);       /* called on the main queue for every window of message 96508; YES: the window is minimized (the answer to the application is TransactionComplete with result 0) */
