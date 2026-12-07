@@ -700,7 +700,7 @@ s35() { # scroll pocket (docs/development/FINDER-PIXEL-DIFF.md "Scroll pocket"):
 	local wx=$((RX - 26)) wy=$((RY - 26)) off pics=""
 	aid "dark"; aid "theme dark"; W 3
 	for off in $(seq 60 6 200); do aid "scroll $off"; W 1; shot s35-$off; pics="$pics $E2E_OUT/s35-$off.png"; done
-	aid "scroll 0"; aid "theme light"
+	aid "scroll 0"; aid "theme light"; aid light       # "dark" forces the application dark: undone
 	local curve; curve=$(IT pocket $wx $wy $pics); echo "s35: pocket curve $curve" >> "$E2E_OUT/notes.txt"
 	ckx "the fade under the toolbar follows the Mac's curve (at most 3 of 25 rows more than 0.25 away)" test "$(IT pocketcmp "$E2E_DIR/pocket-mac.txt" "$curve" 0.25)" -le 3
 	ckx "content at the top of the pocket is mostly faded (rows 4..12 below 0.55, the Mac's 0.33)" test "$(IT pocketmax "$curve" 4 12 | cut -d. -f2 | cut -c1-2)" -lt 55
