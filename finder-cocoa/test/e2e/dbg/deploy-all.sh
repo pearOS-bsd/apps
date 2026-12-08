@@ -26,13 +26,16 @@ PBSJOB=${PBSJOB:-$(ls "$JOBS/../d/darwin/pbs/launchd/com.apple.pbs.plist" "$HOME
 echo "guest /tmp before: $(G 'df -k /tmp | tail -1')"
 G 'rm -rf /root/mg4; mkdir -p /root/mg4/res /root/mg4/WindowManager.app/Contents/MacOS'
 for f in Finder NotificationCenter Spotlight WindowServer wsbridge pbs dyld CoreGlyphs.car darwinator.ko; do scp -q $K -P 2224 "$ART/$f" root@localhost:/root/mg4/$f || exit 1; done
+# bisecting: FINDER_BIN / WS_BIN replace the artefact of that name; NO_WM=1 leaves the tiling agent's job out (the Finder's in-process tiling is then the only one)
+[ -n "$FINDER_BIN" ] && scp -q $K -P 2224 "$FINDER_BIN" root@localhost:/root/mg4/Finder
+[ -n "$WS_BIN" ] && scp -q $K -P 2224 "$WS_BIN" root@localhost:/root/mg4/WindowServer
 scp -q $K -P 2224 "$ART/WindowManager.app/Contents/MacOS/WindowManager" root@localhost:/root/mg4/WindowManager.app/Contents/MacOS/WindowManager
 scp -q $K -P 2224 "$ART/WindowManager.app/Contents/Info.plist" root@localhost:/root/mg4/WindowManager.app/Contents/Info.plist
 for f in DL.Assets.car Services.loctable QLUI.Assets.car com.apple.NSServicesRestrictions.plist; do scp -q $K -P 2224 "$RES/$f" root@localhost:/root/mg4/res/$f || exit 1; done
 ( cd "$RES/svc" && tar cf - . ) | G 'mkdir -p /root/mg4/res/svc && tar xf - -C /root/mg4/res/svc'
 sed 's,/usr/libexec/pearos/pbs,/tmp/big/pbs,' "$PBSJOB" | G 'cat > /root/mg4/com.apple.pbs.plist'
 sed 's,/usr/libexec/pearos/WindowManager.app/,/tmp/big/WindowManager.app/,' "$TILING" | G 'cat > /root/mg4/com.apple.WindowManager.tiling.plist'
-G 'sh -s' <<'EOT'
+G "NO_WM=$NO_WM sh -s" <<'EOT'
 M=/root/mg4
 service macdesktop onestop >/dev/null 2>&1; service wsbsd_macstack onestop >/dev/null 2>&1
 pkill -9 -f 'rc.d/macdesktop' 2>/dev/null; pkill -9 -f 'rc.d/wsbsd_macstack' 2>/dev/null
@@ -65,7 +68,7 @@ rm -rf /tmp/big/WindowManager.app; cp -R $M/WindowManager.app /tmp/big/WindowMan
 cp $M/res/com.apple.NSServicesRestrictions.plist /System/Library/CoreServices/com.apple.NSServicesRestrictions.plist
 mkdir -p /System/Library/Services; ( cd $M/res/svc && tar cf - . ) | tar xf - -C /System/Library/Services
 J=/usr/libexec/pearos/jobs; while mount | grep -q " on $J "; do umount -f $J 2>/dev/null || break; done
-rm -rf /root/jobs4; mkdir -p /root/jobs4 && cp $J/*.plist /root/jobs4/ && cp $M/com.apple.pbs.plist $M/com.apple.WindowManager.tiling.plist /root/jobs4/ && mount -t nullfs /root/jobs4 $J && ls $J | wc -l
+rm -rf /root/jobs4; mkdir -p /root/jobs4 && cp $J/*.plist /root/jobs4/ && cp $M/com.apple.pbs.plist /root/jobs4/ && { [ -n "$NO_WM" ] || cp $M/com.apple.WindowManager.tiling.plist /root/jobs4/; } && mount -t nullfs /root/jobs4 $J && ls $J | wc -l
 # 5. window server and its Mach front, the programs of the Cocoa side, the glyph catalogue
 W=/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/Resources/WindowServer
 rm -f $W; cp $M/WindowServer $W; chmod 755 $W; md5 -q $W
