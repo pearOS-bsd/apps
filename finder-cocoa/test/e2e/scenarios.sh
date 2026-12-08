@@ -192,7 +192,7 @@ s09() { # search field filters the items (the toolbar shows the search magnifier
 	reset; ck "a Finder window opens" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
 	V click $((RX + 600)) $((RY + 300)); W 1; try 3 "set_status on" status_on
 	V click $((RX + W_SEARCH)) $RY; W 2; V type wraps; W 4; shot s09-search; b=$(IT ocr "$E2E_OUT/s09-search.png" $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 300)
-	ckx "typing 'wraps' keeps the long name" has wraps "$b"
+	ckx "typing 'wraps' keeps the long name (the icon label is cut in the middle, 'A rather long file name th...raps.txt', as on the Mac: the tail is read)" has raps.txt "$b"
 	ck "typing 'wraps' hides Alpha.txt" "! has Alpha '$b'"
 	ckx "the status bar counts the found items" has "item" "$(IT ocr "$E2E_OUT/s09-search.png" $((RX + W_CONT_X)) $((RY + W_BAND_Y)) $W_CONT_W 60)"
 	V key cmd+a; V key BackSpace; W 4; shot s09-cleared; ckx "clearing the search shows all items again" has Alpha "$(IT ocr "$E2E_OUT/s09-cleared.png" $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 300)"
@@ -386,7 +386,10 @@ cc_dark_toggle() {
 }
 # ghost_diag WHEN LUMA: the window content of s19 neither light nor dark (luma 100..190: the picture shows through, the "transparent window" seen once in a full run, 20261206-114235: the outline of the window drawn,
 # its content moved to x 1232): keep what is needed to find the cause - the window server's windows, the tail of its log, the Finder's layer dump
-ghost_diag() { local when="$1" l="${2%.*}"; [ "$l" -ge 100 ] && [ "$l" -le 190 ] || return 0
+# A flat screen (merger5, full run 2026-12-08: after the Light -> Dark switch every screenshot was one grey, luma 37, no menu bar, no Dock, no window, for the rest of the run) is kept the same way.
+ghost_diag() { local when="$1" l="${2%.*}" _flat=0 _a _b _c; cur; _a=$(IT lum "$E2E_OUT/cur.png" 400 5 300 20 | cut -d. -f1); _b=$(IT lum "$E2E_OUT/cur.png" 400 770 300 20 | cut -d. -f1); _c=$(IT lum "$E2E_OUT/cur.png" 520 330 400 200 | cut -d. -f1)
+	[ "$_a" -eq "$_c" ] && [ "$_b" -eq "$_c" ] && _flat=1
+	{ [ "$l" -ge 100 ] && [ "$l" -le 190 ]; } || [ $_flat = 1 ] || return 0
 	echo "s19 ghost window ($when, luma $2): wswins, WindowServer log tail and layer dump saved (s19-ghost-*.txt)" >> "$E2E_OUT/notes.txt"
 	g 'WS_SOCKET=/var/run/WindowServer.sock wswins' > "$E2E_OUT/s19-ghost-wswins.txt" 2>&1; g 'tail -n 80 /var/log/WindowServer.log' > "$E2E_OUT/s19-ghost-wslog.txt" 2>&1
 	g 'su alex -c "printf \"layerdump\n\" > /tmp/finder-do.tmp; mv /tmp/finder-do.tmp /tmp/finder-do"'; W 3; g 'cat /tmp/layerdump-$(pgrep -x Finder | head -1).txt' > "$E2E_OUT/s19-ghost-layerdump.txt" 2>&1
