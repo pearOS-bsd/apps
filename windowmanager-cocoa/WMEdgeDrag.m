@@ -46,8 +46,9 @@ static void ShowPreview(int pos, WMRect frame, uint32_t below)
 		gPreview.contentView = box; gPreview.alphaValue = 0;
 	}
 	BOOL was = gPreviewPos != 0; gPreviewPos = pos;
+	WMLog(@"preview: zone %d frame %@ (window %ld, was shown %d, below %u)", pos, NSStringFromRect(r), (long)[gPreview windowNumber], (int)was, below);
 	if (was) { [NSAnimationContext runAnimationGroup: ^(NSAnimationContext *c) { c.duration = 0.2; [[gPreview animator] setFrame: r display: YES]; } completionHandler: nil]; }
-	else { [gPreview setFrame: r display: YES]; [gPreview orderFront: nil]; if (below) [gPreview orderWindow: NSWindowBelow relativeTo: (NSInteger)below];        /* under the dragged window (the Mac's preview is behind it: its content stays sharp) */ [NSAnimationContext runAnimationGroup: ^(NSAnimationContext *c) { c.duration = 0.15; [[gPreview animator] setAlphaValue: 1]; } completionHandler: nil]; }
+	else { [gPreview setFrame: r display: YES]; [gPreview orderFront: nil]; if (below) [gPreview orderWindow: NSWindowBelow relativeTo: (NSInteger)below]; WMLog(@"preview: ordered, visible %d, window number %ld", (int)[gPreview isVisible], (long)[gPreview windowNumber]);        /* under the dragged window (the Mac's preview is behind it: its content stays sharp) */ [NSAnimationContext runAnimationGroup: ^(NSAnimationContext *c) { c.duration = 0.15; [[gPreview animator] setAlphaValue: 1]; } completionHandler: nil]; }
 }
 
 @interface WMDragWatch : NSObject { @public NSTimer *timer; }
@@ -101,6 +102,7 @@ static void ShowPreview(int pos, WMRect frame, uint32_t below)
 	}
 	NSRect sf = [[NSScreen mainScreen] frame]; WMRect sc = { 0, 0, sf.size.width, sf.size.height };
 	int z = wm_hotzone(p.x, p.y, sc, edge, top);
+	{ static int cnt; if (WMLogging && cnt++ % 8 == 0) WMLog(@"drag pointer %g,%g -> zone %d (edge %d top %d, screen %gx%g)", p.x, p.y, z, (int)edge, (int)top, sc.w, sc.h); }
 	if (z != zone) {
 		zone = z; WMRect v = WMVisibleTop(), out = { 0 };
 		if (z) { WMRect cur = { box0.x, box0.y, box0.w, box0.h }; wm_tile_frame(z, v, cur, 1, &out); WMLog(@"hot zone %d -> %g,%g %gx%g", z, out.x, out.y, out.w, out.h); }
