@@ -46,9 +46,9 @@ static void ShowPreview(int pos, WMRect frame, uint32_t below)
 		gPreview.contentView = box; gPreview.alphaValue = 0;
 	}
 	BOOL was = gPreviewPos != 0; gPreviewPos = pos;
-	WMLog(@"preview: zone %d frame %@ (window %ld, was shown %d, below %u)", pos, NSStringFromRect(r), (long)[gPreview windowNumber], (int)was, below);
+	WMLog(@"preview: zone %d frame %@ (window %ld, was shown %d, below %u)", pos, NSStringFromRect(r), [[gPreview valueForKey: @"windowNumber"] longValue], (int)was, below);
 	if (was) { [NSAnimationContext runAnimationGroup: ^(NSAnimationContext *c) { c.duration = 0.2; [[gPreview animator] setFrame: r display: YES]; } completionHandler: nil]; }
-	else { [gPreview setFrame: r display: YES]; [gPreview orderFront: nil]; if (below) [gPreview orderWindow: NSWindowBelow relativeTo: (NSInteger)below]; WMLog(@"preview: ordered, visible %d, window number %ld", (int)[gPreview isVisible], (long)[gPreview windowNumber]);        /* under the dragged window (the Mac's preview is behind it: its content stays sharp) */ [NSAnimationContext runAnimationGroup: ^(NSAnimationContext *c) { c.duration = 0.15; [[gPreview animator] setAlphaValue: 1]; } completionHandler: nil]; }
+	else { [gPreview setFrame: r display: YES]; [gPreview orderFront: nil]; if (below) [gPreview orderWindow: NSWindowBelow relativeTo: (NSInteger)below]; WMLog(@"preview: ordered, visible %d, window number %ld", (int)[gPreview isVisible], [[gPreview valueForKey: @"windowNumber"] longValue]);        /* under the dragged window (the Mac's preview is behind it: its content stays sharp) */ [NSAnimationContext runAnimationGroup: ^(NSAnimationContext *c) { c.duration = 0.15; [[gPreview animator] setAlphaValue: 1]; } completionHandler: nil]; }
 }
 
 @interface WMDragWatch : NSObject { @public NSTimer *timer; }
