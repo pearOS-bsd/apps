@@ -541,6 +541,8 @@ s20() { # Quick Look: Space on a text file, a folder and a picture; arrows; Esc;
 # a drag to the screen edge -1,30,641,699 ...  The preview is looked for in a screenshot taken with the button still down (vncctl dragshot): a bright rounded outline along the tile's edge.
 # winframe: the frame "X Y W H" (top left origin) of the front Finder window, from the window server (wswins in the guest: the bounds of the first level 0 window of an application that is not the window server and is not small)
 winframe() { g 'WS_SOCKET=/var/run/WindowServer.sock wswins 2>/dev/null' | awk '$1 == "window" && $6 == 0 && $4 != 0 { split($10, p, ","); split($11, d, "x"); if (d[1] >= 300 && d[2] >= 250) { print p[1], p[2], d[1], d[2]; exit } }'; }
+# the same for the windows on the screen only (a minimized window is listed, off the screen)
+winframe_on() { g 'WSWINS_ONSCREEN=1 WS_SOCKET=/var/run/WindowServer.sock wswins 2>/dev/null' | awk '$1 == "window" && $6 == 0 && $4 != 0 { split($10, p, ","); split($11, d, "x"); if (d[1] >= 300 && d[2] >= 250) { print p[1], p[2], d[1], d[2]; exit } }'; }
 # frame_is "X Y W H" "x y w h" TOL: every number within TOL
 frame_is() { python3 -I -c "
 import sys
@@ -588,14 +590,21 @@ s36() {
 	s36_place; V dragshot 600 94 640 0 "$E2E_OUT/s36-dragT.png"; W 4; f=$(winframe); echo "top edge: $f" >> "$E2E_OUT/notes.txt"; ck "a drag to the top edge fills the area under the menu bar (0 30 1280 699)" "frame_is '$f' '0 30 1280 699' 4"
 	s36_place; V dragshot 600 94 0 5 "$E2E_OUT/s36-dragTL.png"; W 4; f=$(winframe); echo "top left corner: $f" >> "$E2E_OUT/notes.txt"; ck "a drag to the top left corner gives the top left quarter (-1 30 641 350)" "frame_is '$f' '-1 30 641 350' 4"
 	# 6. Option held during the drag gives the same tile
-	s36_place; V adragshot 600 94 1279 400 "$E2E_OUT/s36-dragR-opt.png"; W 4; f=$(winframe); echo "right edge with Option: $f" >> "$E2E_OUT/notes.txt"; ck "an Option-drag to the right edge tiles to the right half (640 30 641 699)" "frame_is '$f' '640 30 641 699' 4"
+	# (the right edge pixel cannot be reached through the VNC tablet of the VM: the pointer stops at x 1277, QEMU scales by the width, not by width - 1; the Mac VM had the same, see WINDOW-SNAPPING.md; the left edge is reachable)
+	s36_place; V adragshot 600 94 0 400 "$E2E_OUT/s36-dragL-opt.png"; W 4; f=$(winframe); echo "left edge with Option: $f" >> "$E2E_OUT/notes.txt"; ck "an Option-drag to the left edge tiles to the left half (-1 30 641 699)" "frame_is '$f' '-1 30 641 699' 4"
 	# 7. the preference off: nothing
 	aid 'pref com.apple.WindowManager EnableTilingByEdgeDrag bool 0'; W 3; s36_place; V drag 600 94 0 400; W 3; f=$(winframe); echo "edge drag off: $f" >> "$E2E_OUT/notes.txt"
 	ck "with EnableTilingByEdgeDrag off a drag to the edge does not tile" "size_is '$f' '920 520' 6"
 	aid 'pref com.apple.WindowManager EnableTilingByEdgeDrag bool 1'; W 3
 	# 8. minimize (Window > Minimize): the window leaves the screen (the window server lists it without a place on the screen); the Dock shows a tile for it; a click on the tile brings it back
-	s36_place; V key cmd+m; W 5; shot s36-minimized; f=$(winframe); echo "after Command-M: [$f]" >> "$E2E_OUT/notes.txt"
-	ck "Command-M takes the window off the screen" "[ -z '$f' ] || ! frame_is '$f' '180 64 920 520' 3"
+	s36_place; shot s36-pre-minimize; V key cmd+m; W 6; shot s36-minimized
+	ck "Command-M takes the window off the screen (the window's area on the screen changed: $(IT diff "$E2E_OUT/s36-pre-minimize.png" "$E2E_OUT/s36-minimized.png" 180 64 920 520))" "python3 -I -c 'import sys; sys.exit(0 if $(IT diff "$E2E_OUT/s36-pre-minimize.png" "$E2E_OUT/s36-minimized.png" 180 64 920 520) > 0.3 else 1)'"
+	# the Dock keeps a tile for it (the debug log of the Dock, /tmp/dock-server.debug names it, when it is on) and a click on the tile brings the window back
+	if g 'test -f /tmp/dock-server.debug'; then
+		T=$(g 'grep -a "minimized tile" $(head -n 1 /tmp/dock-server.debug) | tail -n 1' | sed -n 's/.*at \([0-9]*\),\([0-9]*\) .*/\1 \2/p')
+		ck "the Dock shows a tile for the minimized window" "[ -n '$T' ]"
+		if [ -n "$T" ]; then V click $T; W 6; shot s36-restored; ck "a click on the tile brings the window back (the area is as before: $(IT diff "$E2E_OUT/s36-pre-minimize.png" "$E2E_OUT/s36-restored.png" 180 64 920 520))" "python3 -I -c 'import sys; sys.exit(0 if $(IT diff "$E2E_OUT/s36-pre-minimize.png" "$E2E_OUT/s36-restored.png" 180 64 920 520) < 0.1 else 1)'"; fi
+	fi
 	close_windows
 }
 S22_LEFT_X=600; S22_LEFT_Y=179

@@ -12,6 +12,14 @@ static void reply(mach_msg_header_t *req, int32_t retcode, int hasValue, int32_t
 	r.h.msgh_size = (mach_msg_size_t)(hasValue ? sizeof r : sizeof r - 4); r.ndr = NDR_record; r.ret = retcode; r.val = value;
 	mach_msg(&r.h, MACH_SEND_MSG, r.h.msgh_size, 0, MACH_PORT_NULL, MACH_MSG_TIMEOUT_NONE, MACH_PORT_NULL);
 }
+/* the debug log of the Dock: while /tmp/dock-server.debug exists, one line per event goes to the file named on its first line (default: NSLog) */
+void DockDebugLog(NSString *line)
+{
+	if (access("/tmp/dock-server.debug", F_OK) != 0 && !getenv("DOCK_LOG")) return;
+	FILE *f = fopen("/tmp/dock-server.debug", "r"); char path[256] = ""; if (f) { if (fgets(path, sizeof path, f)) path[strcspn(path, "\n")] = 0; fclose(f); }
+	if (path[0] == '/') { FILE *o = fopen(path, "a"); if (o) { fprintf(o, "%s\n", line.UTF8String); fclose(o); return; } }
+	NSLog(@"%@", line);
+}
 static void logMessage(const char *service, mach_msg_header_t *h, size_t total)
 {
 	if (access("/tmp/dock-server.debug", F_OK) != 0) return;               /* logging only while the file /tmp/dock-server.debug exists */
@@ -21,6 +29,26 @@ static void logMessage(const char *service, mach_msg_header_t *h, size_t total)
 }
 static DockMinimizeHandler minimizeHandler;
 void DockServerSetMinimizeHandler(DockMinimizeHandler h) { minimizeHandler = [h copy]; }
+/* The clients (CoreDock in every application: HIServices _DSRegisterClient, message 96519: a send right to the client's port and its process serial number as two u32).  CoreDock's DockClientDefs
+ * subsystem (id 97000 +: _DockClientDefs_server_routine, table decoded in HIServices 26.7.2) is what the Dock sends back: 97003 = _XTransactionComplete (NDR, three ints: the item, the transaction id
+ * the client sent in its request, the result; HIServices _DCXTransactionComplete: result 0 calls the client with kind 8, another result with kind 7, then counts the transaction down: the application
+ * waits for one such message per item in the run loop mode of its CoreDock source ("dockmsg-mode", 8 s) and stays blocked until they all came). */
+void DockServerSendSelectWindow(mach_port_t client, uint32_t windowID)
+{
+	struct { mach_msg_header_t h; NDR_record_t ndr; int32_t window; } m; memset(&m, 0, sizeof m);
+	m.h.msgh_bits = MACH_MSGH_BITS(MACH_MSG_TYPE_COPY_SEND, 0); m.h.msgh_remote_port = client; m.h.msgh_id = 97000; m.h.msgh_size = sizeof m; m.ndr = NDR_record; m.window = (int32_t)windowID;
+	kern_return_t k = mach_msg(&m.h, MACH_SEND_MSG | MACH_SEND_TIMEOUT, m.h.msgh_size, 0, MACH_PORT_NULL, 1000, MACH_PORT_NULL);
+	DockDebugLog([NSString stringWithFormat: @"dock: SelectWindow (97000) window %u to port %u: %s", windowID, client, mach_error_string(k)]);
+}
+static NSMutableDictionary<NSNumber *, NSNumber *> *clients;        /* psn (u64) -> send right */
+static void sendTransactionComplete(mach_port_t client, uint32_t item, uint32_t transaction, int32_t result)
+{
+	struct { mach_msg_header_t h; NDR_record_t ndr; int32_t item, transaction, result; } m; memset(&m, 0, sizeof m);
+	m.h.msgh_bits = MACH_MSGH_BITS(MACH_MSG_TYPE_COPY_SEND, 0); m.h.msgh_remote_port = client; m.h.msgh_id = 97003; m.h.msgh_size = sizeof m;
+	m.ndr = NDR_record; m.item = (int32_t)item; m.transaction = (int32_t)transaction; m.result = result;
+	kern_return_t k = mach_msg(&m.h, MACH_SEND_MSG | MACH_SEND_TIMEOUT, m.h.msgh_size, 0, MACH_PORT_NULL, 1000, MACH_PORT_NULL);
+	DockDebugLog([NSString stringWithFormat: @"dock: TransactionComplete (97003) item %u transaction %u result %d to port %u: %s", item, transaction, result, client, mach_error_string(k)]);
+}
 void DockServerStart(const char *name)
 {
 	mach_port_t port = MACH_PORT_NULL; kern_return_t kr = bootstrap_check_in(bootstrap_port, name, &port);
@@ -32,9 +60,24 @@ void DockServerStart(const char *name)
 		kern_return_t r = mach_msg(&m.h, MACH_RCV_MSG | MACH_RCV_LARGE, 0, sizeof m, port, MACH_MSG_TIMEOUT_NONE, MACH_PORT_NULL);
 		if (r != KERN_SUCCESS) return;
 		logMessage(service, &m.h, m.h.msgh_size);
+		if (m.h.msgh_id == 96519 && (m.h.msgh_bits & MACH_MSGH_BITS_COMPLEX) && m.h.msgh_size >= 56) {          /* a client registers: port descriptor (12 bytes at 28), NDR, psn */
+			mach_msg_port_descriptor_t *pd = (mach_msg_port_descriptor_t *)((char *)&m + 28); uint32_t psn[2]; memcpy(psn, (char *)&m + 48, 8);
+			if (!clients) clients = [NSMutableDictionary dictionary];
+			uint64_t key = ((uint64_t)psn[0] << 32) | psn[1]; clients[@(key)] = @(pd->name);
+			DockDebugLog([NSString stringWithFormat: @"dock: client registered: psn %u/%u, port %u", psn[0], psn[1], pd->name]);
+		}
 		if ((m.h.msgh_bits & MACH_MSGH_BITS_COMPLEX) && m.h.msgh_size >= 24 + 4 + 16) {       /* an out-of-line descriptor: keep the data for reading (/tmp/dock-ool-<id>-<n>.bin) */
 			mach_msg_body_t *body = (mach_msg_body_t *)(&m.h + 1); mach_msg_ool_descriptor_t *d = (mach_msg_ool_descriptor_t *)(body + 1);
-			if (m.h.msgh_id == 96508 && d->address && minimizeHandler) { NSString *t = nil; NSData *nd = [NSData dataWithBytes: d->address length: MIN(d->size, 4096)]; DockMinimizeRequest q = DockParseMinimize(nd, &t); if (q.ok) minimizeHandler(q.windowID, t ?: @"", q.animate); }
+			if (m.h.msgh_id == 96508 && d->address && m.h.msgh_size >= 68) {      /* CoreDockMinimizeItemsWithTitle: ool data (the items), NDR at 44, psn at 52, the data's size at 60, the transaction id at 64 */
+				uint32_t psn[2], trans; memcpy(psn, (char *)&m + 52, 8); memcpy(&trans, (char *)&m + 64, 4);
+				NSData *nd = [NSData dataWithBytes: d->address length: MIN(d->size, 8192)]; NSArray *items = DockParseMinimizeAll(nd);
+				mach_port_t client = clients[@(((uint64_t)psn[0] << 32) | psn[1])].unsignedIntValue;
+				DockDebugLog([NSString stringWithFormat: @"dock: minimize request: %lu item(s), psn %u/%u, transaction %u, client port %u", (unsigned long)items.count, psn[0], psn[1], trans, client]);
+				for (NSDictionary *it in items) {
+					BOOL ok = minimizeHandler ? minimizeHandler([it[@"window"] unsignedIntValue], it[@"title"], [it[@"animate"] boolValue], client, ((uint64_t)psn[0] << 32) | psn[1]) : NO;
+					if (client) sendTransactionComplete(client, [it[@"window"] unsignedIntValue], trans, (ok && [it[@"animate"] boolValue]) ? 0 : 1);       /* the real Dock (sub_10004d056 / sub_1000501e9 of Dock 26.7.2): 1 when the window goes without an animation, 0 when the animation ended */
+				}
+			}
 			if (access("/tmp/dock-server.debug", F_OK) == 0 && body->msgh_descriptor_count >= 1 && d->type == MACH_MSG_OOL_DESCRIPTOR && d->address) {
 				static int n; char path[96]; snprintf(path, sizeof path, "/tmp/dock-ool-%d-%d.bin", m.h.msgh_id, n++); FILE *f = fopen(path, "w"); if (f) { fwrite(d->address, 1, d->size, f); fclose(f); }
 			}

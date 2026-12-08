@@ -24,6 +24,7 @@ typedef struct {
 	CGError (*SetUniversalOwner)(SLCid cid);                                                                           /* called once by the real Dock; second argument unknown */
 	CGError (*EnableWindowModificationNotifications)(SLCid cid, int enable);                                           /* SLSPackagesEnableConnectionWindowModificationNotifications */
 	CGError (*EnableOcclusionNotifications)(SLCid cid, int enable);                                                    /* SLSPackagesEnableConnectionOcclusionNotifications */
+	CGError (*GetWindowBounds)(SLCid cid, SLWid wid, CGRect *bounds);                                                   /* SLSGetWindowBounds: the window's frame, top left origin (the tiling agent uses the same call) */
 	CGError (*SetWindowEventShape)(SLCid cid, SLWid wid, CFTypeRef region);                                             /* SLSSetWindowEventShape: the part of the window that takes the pointer */
 } SkyLightAPI;
 /* returns NULL when SkyLight cannot be loaded */

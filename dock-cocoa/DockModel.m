@@ -2,6 +2,7 @@
 #import "layout/dock_layout.h"
 #import "dock_fit.h"
 #import "DockRunning.h"
+#import "DockMinimize.h"
 #import "SkyLightAPI.h"
 @implementation DockTile @end
 static DockTile *TileFromDict(NSDictionary *d, int kind)
@@ -48,6 +49,9 @@ static DockTile *TileFromDict(NSDictionary *d, int kind)
 	if (showRecents) for (NSDictionary *d in prefs.values[@"recent-apps"]) { DockTile *t = TileFromDict(d, DOCK_APP); NSString *p = t.path.stringByStandardizingPath; if (p && ![known containsObject: p]) { [middle addObject: t]; [known addObject: p]; } }
 	if (middle.count) { [list addObjectsFromArray: middle]; DockTile *sep2 = [DockTile new]; sep2.kind = DOCK_SEPARATOR; [list addObject: sep2]; }
 	for (NSDictionary *d in prefs.values[@"persistent-others"]) [list addObject: TileFromDict(d, DOCK_OTHER)];
+	for (DockMinimized *mz in DockMinimizedWindows()) {        /* the windows minimized into the Dock: after the folders, before the Trash (the real Dock keeps them in the right section) */
+		DockTile *t = [DockTile new]; t.kind = DOCK_OTHER; t.label = mz.title; t.path = mz.appPath; t.minimized = mz; [list addObject: t];
+	}
 	DockTile *trash = [DockTile new]; trash.kind = DOCK_TRASH; trash.label = @"Trash"; [list addObject: trash];
 	{ int sec = 0; for (DockTile *t in list) { if (t.kind == DOCK_SEPARATOR) { sec++; t.section = sec; continue; } t.section = (t.kind == DOCK_OTHER || t.kind == DOCK_TRASH) ? 2 : sec; } }
 	{ NSMutableDictionary *runPaths = [NSMutableDictionary dictionary]; for (NSDictionary *a in DockRunningApplications()) runPaths[[a[@"path"] stringByStandardizingPath]] = a;

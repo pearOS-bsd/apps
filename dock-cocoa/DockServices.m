@@ -1,5 +1,6 @@
 #import "DockServices.h"
 #import "DockServer.h"
+#import "DockFullScreen.h"
 #import <xpc/xpc.h>
 #import <mach/mach.h>
 #import <servers/bootstrap.h>
@@ -29,6 +30,7 @@ static void xpc(const char *name)
 + (void)checkInServer
 {
 	mach_port_t p = MACH_PORT_NULL; (void)bootstrap_check_in(bootstrap_port, "EyeCandyDiagnose", &p);
+	DockFullScreenStart();       /* com.apple.dock.fullscreen: AppKit asks for the full-screen space of a window here */
 	DockServerStart("com.apple.dock.server");      /* the real Dock checks in here (dtrace); ours receives and logs for now */
 	xpc("com.apple.coreservices.appleevents"); xpc("com.apple.usernoted.dock");
 	xpc("com.apple.coreservices.sharedfilelistd.xpc"); xpc("com.apple.backgroundtaskmanagement"); xpc("com.apple.trustd.agent");

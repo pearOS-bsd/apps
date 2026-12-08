@@ -28,7 +28,7 @@ void WMLog(NSString *fmt, ...)
 int main(int argc, char **argv)
 {
 	@autoreleasepool {
-		WMLogging = getenv("WM_LOG") != NULL;
+		WMLogging = getenv("WM_LOG") != NULL || access("/tmp/wm-debug", F_OK) == 0;       /* the agent of the launchd job has no environment of mine: the file switches the log on */
 		NSApplication *a = [NSApplication sharedApplication]; a.activationPolicy = NSApplicationActivationPolicyAccessory;
 		static WMDelegate *d; d = [WMDelegate new]; a.delegate = d; [a run];
 	}

@@ -21,7 +21,7 @@ PY
 T="--target=x86_64-apple-macosx14.0 -DXNU_PLATFORM_MacOSX -nostdinc -isystem $RES -isystem $I"
 OBJC="$T -x objective-c -fobjc-runtime=macosx-14.0 -fobjc-arc -Wno-everything -Werror=implicit-function-declaration -Werror=int-conversion -O1 -isystem $OUT/ravyn -isystem $W/sdk/stubs -isystem $OUT/hdr -isystem $P/SDK/include -I$P/QuartzCore/include -I$C -include $C/CCCompat.h -include $H/compat/DockCompat.h -I$H"
 ERR=0
-for f in main DockPrefs DockServices DockServer DockAlea DockNotify DockWindow SkyLightAPI DockModel DockView DockIcons DockWallpaper DockController DockInput DockMenu DockActions DockRunning DockHover DockMagnify DockBounce; do
+for f in main DockPrefs DockServices DockServer DockAlea DockNotify DockWindow SkyLightAPI DockModel DockView DockIcons DockWallpaper DockController DockInput DockMenu DockActions DockMinimize DockFullScreen DockRunning DockHover DockMagnify DockBounce; do
 	clang $OBJC -c "$H/$f.m" -o "$OUT/o/$f.o" 2>"$OUT/o/$f.err" || { ERR=1; echo "== $f"; grep error "$OUT/o/$f.err" | head -20; }
 done
 for f in dock_fit layout/dock_layout; do clang $T -std=gnu11 -Wno-everything -O1 -c "$H/$f.c" -o "$OUT/o/$(basename $f).o" || ERR=1; done

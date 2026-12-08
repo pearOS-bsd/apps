@@ -34,8 +34,14 @@ static NSRect ScreenTop(void) { NSRect f = [[NSScreen mainScreen] frame]; return
 /* the area tiles fill, top left origin: the screen under the menu bar and above the Dock (NSScreen.visibleFrame is the answer of AppKit: the same the Mac's WindowManager reads) */
 WMRect WMVisibleTop(void)
 {
+	/* The visible frame is taken once the Dock is there and kept: when the first window of this process comes on the screen the window server sends the notification 1201 (the Dock's rectangle, a fixed stand-in:
+	 * 65 points high), AppKit's visible frame then grows by 6 points (699 -> 705 in t45) and the tiles of the drag to the edge came out 6 points taller than those of the menu (the Mac's are 699 high either way). */
+	static WMRect kept; static BOOL have;
 	NSScreen *s = [NSScreen mainScreen]; NSRect f = s.frame, v = s.visibleFrame;
-	return (WMRect){ v.origin.x - f.origin.x, f.size.height - NSMaxY(v) + f.origin.y, v.size.width, v.size.height };
+	WMRect r = { v.origin.x - f.origin.x, f.size.height - NSMaxY(v) + f.origin.y, v.size.width, v.size.height };
+	if (have) return kept;
+	if (v.origin.y - f.origin.y > 1) { kept = r; have = YES; }          /* the Dock reserves its part of the bottom */
+	return r;
 }
 /* the frame of a resize request is in CG coordinates (top left origin of the main display): AppKit converts it with -[NSWindow convertRectFromCGCoordinates:] in -_resizeFromWindowManagerWithTargetGeometry:springSettings:completion:
  * (decompiled; tried with AppKit coordinates on the GPU VM: Top and Bottom swapped places and the tiles were pushed up from under the Dock).  The frames that the clients send in their transactions are AppKit's (bottom left origin). */
@@ -94,6 +100,31 @@ WMWindow *WMWindowForCGID(uint32_t cgid)
 	for (WMWindow *w in gWindows.allValues) if (w.cgid == cgid) return w;
 	return nil;
 }
+/* The window server's window that is dragged is not always the one whose number the client announced: an AppKit window is two windows of the window server (the client window and the picture window of the render path), and
+ * the pointer's drag moves the one under it.  The server's window is then found by its box: the size the client announced and the origin nearest to the box (t43: 'candidate ... ' without '(known to the server)' for every drag,
+ * so the drop of the edge drag found no window and nothing was tiled). */
+WMWindow *WMWindowForBox(WMRect box)
+{
+	WMWindow *best = nil; double bd = 1e9;
+	for (WMWindow *w in gWindows.allValues) {
+		if (!w.haveFrame || !w.conn) continue;
+		WMRect f = FromAppKit(w.frame);
+		if (fabs(f.w - box.w) > 2 || fabs(f.h - box.h) > 2) continue;
+		double d = fabs(f.x - box.x) + fabs(f.y - box.y); if (d < bd) { bd = d; best = w; }
+	}
+	return best;
+}
+/* The frames the clients announce follow a window while the window server drags it (AppKit sends its new frame at every step: action type 2 / 26), whatever window numbers the window server lists for it: the list's
+ * bounds of the render window stay where they were (t44: 'window 225 moved +0 +0' during a drag that the picture and the client's frames followed; the client window itself is listed at its last
+ * place, not under the pointer).  WMWindowFramesSnapshot takes the windows with a frame; WMWindowMovedSince finds the one whose origin moved with its size kept. */
+int WMWindowFramesSnapshot(__unsafe_unretained WMWindow **ws, WMRect *fr, int max)
+{
+	int n = 0;
+	for (WMWindow *w in gWindows.allValues) { if (n >= max) break; if (!w.haveFrame || !w.conn) continue; ws[n] = w; fr[n++] = FromAppKit(w.frame); }
+	return n;
+}
+WMRect WMWindowRect(WMWindow *w) { return FromAppKit(w.frame); }
+uint32_t WMWindowCGID(WMWindow *w) { return w.cgid; }
 NSRect WMWindowUntiledFrame(WMWindow *w) { return w.untiled; }
 int WMWindowTile(WMWindow *w) { return w.tile; }
 void WMWindowUntiled(WMWindow *w) { w.tile = 0; }
@@ -140,8 +171,11 @@ static void FollowDivider(WMWindow *a, NSRect newFrame)
 				WMLog(@"window %@ cg %u frame %@ tile %d", u, w.cgid, NSStringFromRect(w.frame), w.tile);
 			}
 		}
-		if (type == 5 || type == 6) {        /* miniaturize / deminiaturize: AppKit waits for the WindowManager's answer (windowMiniaturizationResponse: / windowDeminiaturizationResponse:, a dictionary window identifier -> success) and then does the minimize itself (the Dock's tile, the genie) */
-			NSMutableDictionary *resp = [NSMutableDictionary dictionary]; NSArray *ids = [a performSelector: NSSelectorFromString(@"windowIDs")]; for (id u in ids) resp[[u description]] = @YES;
+		if (type == 5 || type == 6) {        /* miniaturize / deminiaturize: AppKit waits for the WindowManager's answer (windowMiniaturizationResponse: / windowDeminiaturizationResponse:, a dictionary window identifier -> BOOL).
+			 * The block of AppKit 26 (-[NSWMWindowCoordinator clientWindowManager:windowMiniaturizationResponse:], read in the disassembly) takes the value as "the WindowManager has done it": the windows with YES are left alone,
+			 * the windows with NO are miniaturized by AppKit itself through the Dock (-[NSWindow _minimizeToDockBypassingWindowManager], CoreDockMinimizeItemsWithTitle, message 96508; more than one: +[NSWindow _minimizeAllBypassingWindowManager:]);
+			 * the deminiaturize block does the same with -_deminiaturizeBypassingWindowManager.  This server does no minimize of its own (the Dock does it), so the answer is NO (YES left the window where it was, t43). */
+			NSMutableDictionary *resp = [NSMutableDictionary dictionary]; NSArray *ids = [a performSelector: NSSelectorFromString(@"windowIDs")]; for (id u in ids) resp[[u description]] = @NO;
 			WMLog(@"%@ %@", type == 5 ? @"miniaturize" : @"deminiaturize", ids);
 			id client = self.conn.client; if (!client) { @try { client = self.conn.client = [self.conn.connection performSelector: NSSelectorFromString(@"remoteTarget")]; } @catch (id e) { } }
 			SEL rs = NSSelectorFromString(type == 5 ? @"windowMiniaturizationResponse:" : @"windowDeminiaturizationResponse:");
@@ -196,6 +230,7 @@ void WMServerStart(void)
 	};
 	listener = WM_MSG(id, id, id)(lis, NSSelectorFromString(@"listenerWithConfiguration:handler:"), conf, hand);
 	[listener performSelector: NSSelectorFromString(@"activate")];
+	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ WMRect v = WMVisibleTop(); WMLog(@"visible area at start: %g,%g %gx%g", v.x, v.y, v.w, v.h); });
 	WMLog(@"listening %@ (domain %@ service %@)", listener, dom, svc);
 	/* the clients that started before the server connect again when the launch notification comes (WMClientWindowManager _registerForLaunchNotification) */
 	NSString *nn = [wmi performSelector: NSSelectorFromString(@"machServiceLaunchNotificationName")]; int (*post)(const char *) = dlsym(RTLD_DEFAULT, "notify_post");

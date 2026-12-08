@@ -6,6 +6,7 @@
 #import "DockBounce.h"
 #import "DockInput.h"
 #import "DockServer.h"
+#import "DockMinimize.h"
 #import "DockNotify.h"
 #import "SkyLightAPI.h"
 #import "layout/dock_layout.h"
@@ -39,11 +40,8 @@ static void DockDisplayReconfigured(CGDirectDisplayID display, CGDisplayChangeSu
 	CGDisplayRegisterReconfigurationCallback(DockDisplayReconfigured, (__bridge void *)self);
 	[win setEventRect: CGRectInset(_model.hitRect, 0, -2)]; [wall setEventRect: CGRectMake(-4, -4, 1, 1)];	/* none (a rectangle outside the window: an empty region means "all of it" to some servers) */
 	if (getenv("DOCK_NOTIFY")) DockNotifyStart();       /* experiment: registers ~1500 notification types, logs them; off by default */
-	DockServerSetMinimizeHandler(^(uint32_t wid, NSString *title, BOOL animate) {
-		/* EXPERIMENT 1: can this Dock order out a window of another process? (the real one does; it has private SkyLight entitlements) */
-		const SkyLightAPI *sl = SkyLightLoad(); int cid = sl ? sl->MainConnectionID() : 0; CFTypeRef tx = sl && sl->TransactionCreate ? sl->TransactionCreate(cid) : NULL;
-		if (tx) { sl->TransactionOrderWindow(tx, wid, 0 /* out */, 0); CGError e = sl->TransactionCommit(tx, 1); CFRelease(tx); NSLog(@"dock: minimize request window %u \"%@\" animate %d -> order out: error %d", wid, title, animate, e); }
-	});
+	DockServerSetMinimizeHandler(^BOOL(uint32_t wid, NSString *title, BOOL animate, mach_port_t client, uint64_t psn) { return DockMinimizeWindow(wid, title, animate, client, psn); });
+	__weak DockController *wself = self; DockMinimizedSetChangedHandler(^{ [wself reload]; });
 	hover = [[DockHover alloc] initWithController: self]; magnify = [[DockMagnify alloc] initWithController: self]; DockBounceInstall(self);
 	input = [[DockInput alloc] initWithController: self];
 	/* running applications and badges change while the Dock runs: look again every 1.5 s (SCAFFOLDING: the real Dock is told by LaunchServices / usernoted) */
@@ -63,6 +61,7 @@ static void DockDisplayReconfigured(CGDirectDisplayID display, CGDisplayChangeSu
 	_root = DockBuildLayers(_model, _display.size); [win setRootLayer: _root];
 	[win setEventRect: CGRectInset(_model.hitRect, 0, -2)];
 	[hover modelChanged]; [magnify modelChanged];
+	for (DockTile *t in _model.tiles) if (t.minimized) DockDebugLog([NSString stringWithFormat: @"dock: minimized tile \"%@\" at %.0f,%.0f (art %.0f)", t.label, CGRectGetMidX(t.frame), CGRectGetMinY(_model.barRect) + _model.barRect.size.height / 2, t.art]);
 }
 - (void)displayChanged
 {

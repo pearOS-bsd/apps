@@ -4,3 +4,5 @@
 #import <Foundation/Foundation.h>
 typedef struct { BOOL ok; uint32_t windowID; BOOL animate; } DockMinimizeRequest;
 DockMinimizeRequest DockParseMinimize(NSData *alea, NSString **title);
+/* every window of the message (CoreDockMinimizeItemsWithTitle takes an array of items and waits for one answer per item): [{ @"window": NSNumber, @"title": NSString, @"animate": NSNumber }] */
+NSArray<NSDictionary *> *DockParseMinimizeAll(NSData *alea);
