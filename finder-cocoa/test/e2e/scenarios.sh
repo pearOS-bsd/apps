@@ -778,6 +778,9 @@ EOF5
 	ckx "pbs -dump lists the test application's service (an application in ~/Applications, not yet known to Launch Services; pbs sees the folder within 3 s)" try 1 true "g 'su alex -c \"$PBSBIN -dump en\"' | grep -q 'Open Selected Text File'"
 	ck "the list is in com.apple.ServicesMenu.Services (CFServiceController's copy, written by pbs)" "g 'strings -a /Users/alex/Library/Preferences/com.apple.ServicesMenu.Services.plist | grep -q CFVendedServices'"
 	ck "the cache file is written (NSServicesBuildVersion)" "g 'strings -a /Users/alex/Library/Caches/com.apple.nsservicescache.plist | grep -q NSServicesBuildVersion'"
+	# a Finder that has built its Services menu keeps it: AppKit rebuilds it when pbs's distributed notification arrives (open, not sent by pbs: s39), not when the seed moves; so the service application that was just installed is
+	# in the menu of a Finder that starts now, not of the one of the whole run that may have opened the Services submenu in an earlier scenario ("No Services Apply" for the text file, 12 of 14 in the run of this note)
+	restart_finder "s37: a Finder that starts after the service application is installed"
 	ck "a Finder window opens on the e2e folder" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
 	V click $((RX + 600)) $((RY + 300)); V type Alpha; W 2
 	V click $M_FINDER 15; W 3; V click 105 153; W 3; shot s37-text
