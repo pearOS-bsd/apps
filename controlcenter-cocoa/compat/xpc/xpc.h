@@ -33,6 +33,11 @@ int64_t xpc_dictionary_get_int64(xpc_object_t xdict, const char *key);
 xpc_object_t xpc_dictionary_get_value(xpc_object_t xdict, const char *key);
 void xpc_dictionary_set_bool(xpc_object_t xdict, const char *key, bool value);
 void xpc_dictionary_set_int64(xpc_object_t xdict, const char *key, int64_t value);
+void xpc_dictionary_set_uint64(xpc_object_t xdict, const char *key, uint64_t value);
+uint64_t xpc_dictionary_get_uint64(xpc_object_t xdict, const char *key);
+extern const struct _xpc_type_s _xpc_type_bool;
+#define XPC_TYPE_BOOL (&_xpc_type_bool)
+bool xpc_bool_get_value(xpc_object_t xbool);
 void xpc_dictionary_set_double(xpc_object_t xdict, const char *key, double value);
 void xpc_connection_send_message(xpc_connection_t connection, xpc_object_t message);
 size_t xpc_array_get_count(xpc_object_t xarray);

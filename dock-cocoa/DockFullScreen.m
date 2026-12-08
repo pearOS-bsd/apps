@@ -22,6 +22,14 @@ static void load(void)
 	fShow = dlsym(RTLD_DEFAULT, "SLSShowSpaces"); fHide = dlsym(RTLD_DEFAULT, "SLSHideSpaces"); fSetName = dlsym(RTLD_DEFAULT, "SLSSpaceSetName"); fActiveDisplay = dlsym(RTLD_DEFAULT, "SLSCopyActiveMenuBarDisplayIdentifier");
 	spaceByName = [NSMutableDictionary dictionary]; spaceByUUID = [NSMutableDictionary dictionary]; windowsOfSpace = [NSMutableDictionary dictionary];
 }
+/* AppKit sends every number of these messages as an XPC uint64 (the opcode "message", "wid", "spid", "subspid" and the window numbers of "dawindows": xpc_dictionary_set_uint64 / xpc_uint64_create in the
+ * functions _NSFullScreenDockConnectionSend*, AppKit 26.7.2) and reads the numbers of the replies with xpc_dictionary_get_uint64.  xpc_dictionary_get_int64 of libxpc answers 0 for a uint64 value, and a reply with
+ * an int64 "spid" reads as 0 in AppKit: the first version of this service (int64 both ways) saw opcode 0 in every request and answered a space 0, so nothing happened (t43 / wm3). */
+static uint64_t numberOf(xpc_object_t m, const char *key)
+{
+	xpc_object_t v = xpc_dictionary_get_value(m, key); if (!v) return 0; xpc_type_t t = xpc_get_type(v);
+	if (t == XPC_TYPE_UINT64) return xpc_uint64_get_value(v); if (t == XPC_TYPE_INT64) return (uint64_t)xpc_int64_get_value(v); if (t == XPC_TYPE_BOOL) return xpc_bool_get_value(v) ? 1 : 0; return 0;
+}
 static NSArray *windowNumbers(xpc_object_t m, const char *key, int64_t extra)
 {
 	NSMutableArray *a = [NSMutableArray array]; xpc_object_t arr = xpc_dictionary_get_value(m, key);
@@ -43,29 +51,30 @@ static uint64_t makeSpace(NSString *name, NSString *uuid)
 }
 static void handle(xpc_object_t m)
 {
-	load(); int64_t op = xpc_dictionary_get_int64(m, "message"); xpc_object_t r = xpc_dictionary_create_reply(m); if (!r) return;
+	load(); int64_t op = (int64_t)numberOf(m, "message"); xpc_object_t r = xpc_dictionary_create_reply(m); if (!r) return;
 	NSString *name = xpc_dictionary_get_string(m, "spaceName") ? @(xpc_dictionary_get_string(m, "spaceName")) : nil, *uuid = xpc_dictionary_get_string(m, "uuid") ? @(xpc_dictionary_get_string(m, "uuid")) : nil;
-	int64_t wid = xpc_dictionary_get_int64(m, "wid"); uint64_t sid = 0;
+	int64_t wid = (int64_t)numberOf(m, "wid"); uint64_t sid = 0;
 	{ char *d = xpc_copy_description(m); DockDebugLog([NSString stringWithFormat: @"dock: fullscreen request %lld: %s", (long long)op, d]); free(d); }
 	switch (op) {
-	case 5: sid = makeSpace(name, uuid); xpc_dictionary_set_bool(r, "success", sid != 0); xpc_dictionary_set_int64(r, "spid", (int64_t)sid); xpc_dictionary_set_int64(r, "subspid", 0); break;
+	case 5: sid = makeSpace(name, uuid); xpc_dictionary_set_bool(r, "success", sid != 0); xpc_dictionary_set_uint64(r, "spid", sid); xpc_dictionary_set_uint64(r, "subspid", 0); break;
 	case 1: {
 		sid = name ? spaceByName[name].unsignedLongLongValue : 0; if (!sid) sid = makeSpace(name ?: [NSString stringWithFormat: @"fs-%lld", (long long)wid], nil);
 		NSArray *ws = windowNumbers(m, "dawindows", wid); windowsOfSpace[@(sid)] = ws;
 		if (sid && fMove && ws.count) fMove(cid, (__bridge CFArrayRef)ws, sid);
 		NSString *du = displayUUID(m); if (sid && fCurrent && du) fCurrent(cid, (__bridge CFStringRef)du, sid);
 		if (sid && fShow) fShow(cid, (__bridge CFArrayRef)@[ @(sid) ]);
-		xpc_dictionary_set_bool(r, "success", sid != 0); xpc_dictionary_set_double(r, "duration", 0.5); xpc_dictionary_set_int64(r, "spid", (int64_t)sid); xpc_dictionary_set_int64(r, "subspid", 0); xpc_dictionary_set_bool(r, "reduced", false); break; }
+		xpc_dictionary_set_bool(r, "success", sid != 0); xpc_dictionary_set_double(r, "duration", 0.5); xpc_dictionary_set_uint64(r, "spid", sid); xpc_dictionary_set_uint64(r, "subspid", 0); xpc_dictionary_set_bool(r, "reduced", false); break; }
 	case 2: {
-		for (NSNumber *k in windowsOfSpace) { NSArray *ws = windowsOfSpace[k]; if ([ws containsObject: @(wid)]) { sid = k.unsignedLongLongValue; break; } }
+		sid = numberOf(m, "spid"); if (!windowsOfSpace[@(sid)]) sid = 0;                  /* AppKit names the space it leaves ("spid"); else the one that holds the window */
+		if (!sid) for (NSNumber *k in windowsOfSpace) { NSArray *ws = windowsOfSpace[k]; if ([ws containsObject: @(wid)]) { sid = k.unsignedLongLongValue; break; } }
 		NSArray *ws = sid ? windowsOfSpace[@(sid)] : windowNumbers(m, "dawindows", wid);
 		if (fMove && ws.count) fMove(cid, (__bridge CFArrayRef)ws, 1);                     /* back to the desktop (space 1) */
 		if (sid && fHide) fHide(cid, (__bridge CFArrayRef)@[ @(sid) ]);
 		NSString *du = displayUUID(m); if (fCurrent && du) fCurrent(cid, (__bridge CFStringRef)du, 1);
-		xpc_dictionary_set_bool(r, "success", true); xpc_dictionary_set_double(r, "duration", 0.5); xpc_dictionary_set_bool(r, "reduced", false); xpc_dictionary_set_int64(r, "spid", (int64_t)sid); break; }
+		xpc_dictionary_set_bool(r, "success", true); xpc_dictionary_set_double(r, "duration", 0.5); xpc_dictionary_set_bool(r, "reduced", false); xpc_dictionary_set_uint64(r, "spid", sid); break; }
 	case 7: { sid = uuid ? spaceByUUID[uuid].unsignedLongLongValue : 0; if (sid && fDestroy) { fDestroy(cid, sid); [windowsOfSpace removeObjectForKey: @(sid)]; } xpc_dictionary_set_bool(r, "success", true); break; }
 	case 0x10: xpc_dictionary_set_bool(r, "add", false); xpc_dictionary_set_bool(r, "switching", false); break;
-	default: xpc_dictionary_set_bool(r, "success", true); xpc_dictionary_set_int64(r, "spid", xpc_dictionary_get_int64(m, "spid")); break;
+	default: xpc_dictionary_set_bool(r, "success", true); xpc_dictionary_set_uint64(r, "spid", numberOf(m, "spid")); break;
 	}
 	DockDebugLog([NSString stringWithFormat: @"dock: fullscreen request %lld -> space %llu (create %p destroy %p move %p current %p show %p)", (long long)op, (unsigned long long)sid, fCreate, fDestroy, fMove, fCurrent, fShow]);
 	xpc_connection_send_message(xpc_dictionary_get_remote_connection(m), r);
