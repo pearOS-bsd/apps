@@ -82,11 +82,11 @@ static void ShowPreview(int pos, WMRect frame, uint32_t below)
 		static int dbg; if (dbg++ < 40) for (int i = 0; i < ncand; i++) { WMRect r; BOOL ok = WMSkyBounds(cand[i], &r); WMLog(@"drag probe: pointer %+g %+g, window %u moved %+g %+g (%d) from y %g, press y %g", dx, dy, cand[i], r.x - candBox[i].x, r.y - candBox[i].y, ok, candBox[i].y, p0.y); }
 		/* the window that is dragged is the one whose origin moved while its size stayed (the window server drags it with the pointer: SLSPackagesDragWindowRelativeToMouse, it keeps the grab point under the
 		 * pointer, but it starts a moment after the pointer and the two are read a moment apart, so the distance is not compared with the pointer's).  An AppKit window is two windows of the window server: the
-		 * one the server knows (WMWindowForCGID) is preferred, and a press in the top 60 points (title bar, toolbar) is what starts a drag */
+		 * one the server knows (WMWindowForCGID) is preferred.  The press must be inside the window's box (the candidates) but no longer in its top 60 points: the window server's box of an AppKit window is not the window one sees (t41: the client window 125 was listed at y 0, the picture window 126 at y 64) */
 		for (int i = 0; i < ncand; i++) {
 			WMRect r; if (!WMSkyBounds(cand[i], &r)) continue;
 			double mx = r.x - candBox[i].x, my = r.y - candBox[i].y;
-			if ((fabs(mx) + fabs(my)) < 3 || fabs(r.w - candBox[i].w) > 1 || fabs(r.h - candBox[i].h) > 1 || p0.y < candBox[i].y - 2 || p0.y > candBox[i].y + 60) continue;
+			if ((fabs(mx) + fabs(my)) < 3 || fabs(r.w - candBox[i].w) > 1 || fabs(r.h - candBox[i].h) > 1) continue;
 			WMWindow *k = WMWindowForCGID(cand[i]);
 			if (dragging && (win || !k)) continue;
 			wid = cand[i]; box0 = candBox[i]; win = k; dragging = YES;
