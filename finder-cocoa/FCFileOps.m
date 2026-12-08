@@ -110,6 +110,36 @@ void FCKindsProbe(NSString *paths)
 	}
 	[o writeToFile: @"/tmp/kinds.txt" atomically: YES encoding: NSUTF8StringEncoding error: NULL];
 }
+/* test aid "utitime PATH...": the cost of what AppKit's Services menu does for a selected file (-[_NSMenuContext utisForURLs:error:]: NSURLTypeIdentifierKey of each URL, on a high priority global queue,
+ * while the main thread waits at most NSServicesTimeoutForLoadingFileUTIs = 0.2 s, then gives the file types up: no service with NSSendFileTypes qualifies).  Appends to /tmp/utitime.txt: the first call in this
+ * process, a repeated call, and the same on a global queue with the time until the block starts */
+void FCUTITime(NSString *paths)
+{
+	NSMutableString *o = [NSMutableString stringWithFormat: @"utitime %@ pid %d\n", [NSDate date], getpid()];
+	for (NSString *path in [paths componentsSeparatedByString: @" "]) {
+		if (!path.length) continue; NSURL *u = [NSURL fileURLWithPath: path];
+		for (int k = 0; k < 3; k++) {
+			CFAbsoluteTime t0 = CFAbsoluteTimeGetCurrent(); NSString *uti = nil; [u getResourceValue: &uti forKey: NSURLTypeIdentifierKey error: NULL];
+			[o appendFormat: @"  %@ main thread call %d: %.1f ms -> %@\n", path.lastPathComponent, k, (CFAbsoluteTimeGetCurrent() - t0) * 1000, uti];
+		}
+		NSURL *u2 = [NSURL fileURLWithPath: path]; dispatch_semaphore_t sem = dispatch_semaphore_create(0);
+		__block double started = 0, done = 0; __block NSString *q = nil; CFAbsoluteTime t0 = CFAbsoluteTimeGetCurrent();
+		dispatch_async(dispatch_get_global_queue(2, 2), ^{ started = (CFAbsoluteTimeGetCurrent() - t0) * 1000; NSString *x = nil; [u2 getResourceValue: &x forKey: NSURLTypeIdentifierKey error: NULL]; q = x; done = (CFAbsoluteTimeGetCurrent() - t0) * 1000; dispatch_semaphore_signal(sem); });
+		long to = dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC));
+		[o appendFormat: @"  %@ global queue: started after %.1f ms, done after %.1f ms%@ -> %@\n", path.lastPathComponent, started, done, to ? @" (TIMEOUT 3 s)" : @"", q];
+	}
+	/* the wait itself, as -[_NSMenuContext _concurrentPortionOfQualify...] does it (decompiled): an NSCondition, the work on the high priority global queue, the main thread waits for it in a loop up to 0.2 s */
+	for (int k = 0; k < 5; k++) {
+		NSArray *urls = [NSArray arrayWithObject: [NSURL fileURLWithPath: [[paths componentsSeparatedByString: @" "] firstObject]]]; NSCondition *cond = [[NSCondition alloc] init]; __block NSSet *res = nil; CFAbsoluteTime t0 = CFAbsoluteTimeGetCurrent();
+		dispatch_async(dispatch_get_global_queue(2, 2), ^{ NSMutableSet *set = [NSMutableSet set]; for (NSURL *x in urls) { NSString *t = nil; [x getResourceValue: &t forKey: NSURLTypeIdentifierKey error: NULL]; if (t) [set addObject: t]; } [cond lock]; res = set; [cond signal]; [cond unlock]; });
+		NSDate *limit = [NSDate dateWithTimeIntervalSinceNow: 0.2]; int rounds = 0; [cond lock];
+		while (res == nil) { if ([limit timeIntervalSinceNow] <= 0) break; [cond waitUntilDate: limit]; rounds++; }
+		BOOL got = res != nil; [cond unlock];
+		[o appendFormat: @"  condition wait %d: %.1f ms, %d wakeups, %@\n", k, (CFAbsoluteTimeGetCurrent() - t0) * 1000, rounds, got ? @"loaded" : @"TIMED OUT (0.2 s)"];
+	}
+	NSString *old = [NSString stringWithContentsOfFile: @"/tmp/utitime.txt" encoding: NSUTF8StringEncoding error: NULL];
+	[[(old ?: @"") stringByAppendingString: o] writeToFile: @"/tmp/utitime.txt" atomically: NO encoding: NSUTF8StringEncoding error: NULL];
+}
 /* test aid "imgprobe BUNDLE NAME...": what a bundle's asset catalogue gives for the names (size, representations, pixels with alpha when drawn) -> /tmp/imgprobe.txt (the Quick Look panel's close and full screen buttons: QuickLookUI's Assets.car) */
 void FCImgProbe(NSString *arg)
 {
