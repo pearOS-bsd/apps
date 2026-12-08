@@ -37,6 +37,8 @@ M=/root/mg4
 service macdesktop onestop >/dev/null 2>&1; service wsbsd_macstack onestop >/dev/null 2>&1
 pkill -9 -f 'rc.d/macdesktop' 2>/dev/null; pkill -9 -f 'rc.d/wsbsd_macstack' 2>/dev/null
 for r in 1 2 3; do for p in /sbin/launchd /usr/libexec/ /System/ /tmp/big/ /usr/sbin/notifyd WindowServer /tmp/wm-stub /root/wmtest/ /root/mg; do pkill -9 -f "$p" 2>/dev/null; done; sleep 2; done
+# leftovers of other deployments: every nullfs mount whose source is a file under /root (Dock, WindowManager, Finder ... of hand-deployed tests) goes; the image's own files are back under them
+mount | awk '$1 ~ /^\/root\// { print $3 }' | sort -r | while read -r m; do umount -f "$m" 2>/dev/null && echo "unmounted $m"; done
 # a clean /tmp: the leftovers of earlier sessions (test binaries, dumps, logs)
 rm -rf /tmp/layerdump-*.txt /tmp/Finder.cocoa /tmp/Finder.* /tmp/dyld.* /tmp/*.Assets.car /tmp/crash-prev-finder /tmp/lv-prev-finder /tmp/gaps.prevsrc /tmp/parity.prevsrc /tmp/imgprobe.txt /tmp/kinds.txt /tmp/finder-nav.txt /tmp/finder-frame /tmp/finder-oslog 2>/dev/null
 : > /tmp/SystemUIServer.log; : > /tmp/Terminal.log
