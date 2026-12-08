@@ -119,7 +119,7 @@ view_mode() { local x; for x in $W_VIEW $W_VIEW_ALT; do V click $((RX + x)) $RY;
 # header_shown: the list view's column header ("Kind") is in the content's top band of a fresh screenshot
 gdiffers() { cur; [ "$(IT diff "$E2E_OUT/cur.png" "$1" $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 400 | tr -d .)" -gt 300 ]; }
 icons_back() { local _b; cur; _b=$(IT ocr "$E2E_OUT/cur.png" $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 220); has Alpha "$_b" && ! has Kind "$_b" && [ "$(IT diff "$E2E_OUT/cur.png" "$1" $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 400 | tr -d .)" -lt 800 ]; }
-header_shown() { cur; has Kind "$(IT ocr "$E2E_OUT/cur.png" $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 60)"; }
+header_shown() { cur; has Kind "$(IT ocr "$E2E_OUT/cur.png" $((RX + W_CONT_X)) $((RY + 20)) $W_CONT_W 38)"; }       # 38 px: the header row only (60 px took in the first list row, a selected blue row made the OCR read "Kir B": s06 Cmd-2 failed although the list was there)
 
 s06() { # the four views, chosen in the toolbar's view pop-up (as Icons / as List / as Columns / as Gallery)
 	reset; ck "a Finder window opens on the e2e folder" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
