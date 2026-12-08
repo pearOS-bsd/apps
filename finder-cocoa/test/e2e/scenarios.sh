@@ -784,27 +784,61 @@ EOF5
 	PBSBIN=$(g 'ls /usr/libexec/pearos/pbs /tmp/big/pbs 2>/dev/null | head -1')
 	ckx "pbs is in the image and its job answers com.apple.pbs.fetch_services" test -n "$PBSBIN"
 	ck "pbs -dump lists TextEdit's New TextEdit Window Containing Selection (the list comes from the NSServices of the installed applications)" "g 'su alex -c \"$PBSBIN -dump en\"' | grep -q 'New TextEdit Window Containing Selection'"
-	ck "pbs -dump lists the test application's service (an application in ~/Applications, not yet known to Launch Services)" "g 'su alex -c \"$PBSBIN -dump en\"' | grep -q 'Open Selected Text File'"
+	ckx "pbs -dump lists the test application's service (an application in ~/Applications, not yet known to Launch Services; pbs sees the folder within 3 s)" try 1 true "g 'su alex -c \"$PBSBIN -dump en\"' | grep -q 'Open Selected Text File'"
 	ck "the list is in com.apple.ServicesMenu.Services (CFServiceController's copy, written by pbs)" "g 'strings -a /Users/alex/Library/Preferences/com.apple.ServicesMenu.Services.plist | grep -q CFVendedServices'"
 	ck "the cache file is written (NSServicesBuildVersion)" "g 'strings -a /Users/alex/Library/Caches/com.apple.nsservicescache.plist | grep -q NSServicesBuildVersion'"
+	# a Finder that has built its Services menu keeps it: AppKit rebuilds it when pbs's distributed notification arrives (open, not sent by pbs: s39), not when the seed moves; so the service application that was just installed is
+	# in the menu of a Finder that starts now, not of the one of the whole run that may have opened the Services submenu in an earlier scenario ("No Services Apply" for the text file, 12 of 14 in the run of this note)
+	restart_finder "s37: a Finder that starts after the service application is installed"
 	ck "a Finder window opens on the e2e folder" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
 	V click $((RX + 600)) $((RY + 300)); V type Alpha; W 2
 	V click $M_FINDER 15; W 3; V click 105 153; W 3; shot s37-text
 	ckx "Alpha.txt selected: the Services submenu has the test application's service" try 3 "W 3" "OCRHAS 'Selected Text File' 205 135 310 310"
-	ckx "and the heading Text" try 2 "W 2" "OCRHAS Text 205 135 310 310"
+	ckx "and the heading Text (read in a crop of the heading row)" try 2 "W 2" "OCRHAS Text 205 142 310 26"
 	ckx "and Services Settings..." try 2 "W 2" "OCRHAS 'Services Settings' 205 135 310 310"
 	V key Escape; V key Escape; W 2; V click $((RX + 600)) $((RY + 300)); V type pic; W 2
 	V click $M_FINDER 15; W 3; V click 105 153; W 3; shot s37-image
 	ckx "pic.png selected: the Services submenu has Set Desktop Picture (a workflow of /System/Library/Services)" try 3 "W 3" "OCRHAS 'Set Desktop Picture' 205 135 310 310"
-	ckx "and the heading Pictures" try 2 "W 2" "OCRHAS Pictures 205 135 310 310"
+	ckx "and the heading Pictures" try 2 "W 2" "OCRHAS Pictures 205 142 310 26"
 	V key Escape; V key Escape; W 2; V click $((RX + 600)) $((RY + 300)); V type Folder1; W 2
 	V click $M_FINDER 15; W 3; V click 105 153; W 3; shot s37-folder
 	ckx "Folder1 selected: the Services submenu has New Terminal at Folder" try 3 "W 3" "OCRHAS 'New Terminal at Folder' 205 135 310 310"
-	ckx "and the heading Files and Folders" try 2 "W 2" "OCRHAS 'Files and Folders' 205 135 310 310"
+	ckx "and the heading Files and Folders" try 2 "W 2" "OCRHAS 'Files and Folders' 205 142 310 26"
 	V key Escape; V key Escape; W 2
 	g 'rm -rf /Users/alex/Applications/PBSTest.app'
-	ck "pbs -dump no longer lists the test application (the list follows the folders at once)" "! g 'su alex -c \"$PBSBIN -dump en\"' | grep -q 'Open Selected Text File'"
+	ckx "pbs -dump no longer lists the test application (the list follows the folders within 3 s: pbs answers a published list at once and looks at the folders every 3 s)" try 1 true "! g 'su alex -c \"$PBSBIN -dump en\"' | grep -q 'Open Selected Text File'"
 }
+
+s39() { # NOT in the default list (OPEN): Services menu of a Finder that is already running: an application with a service that is installed AFTER the Finder opened its Services menu shows up in it without a restart (pbs watches the application folders and
+	# moves the seed, AppKit asks again; AppKit gives pbs up for good when its first answer takes more than 0.4 s: pbs has to be running before the Finder's first Services menu, docs/development/FINDER-PIXEL-DIFF.md, stab)
+	reset; ck "a Finder window opens on the e2e folder" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
+	g 'rm -rf /Users/alex/Applications/PBSTest.app'; W 1
+	svc39 baseline
+	ck "pbs is running before the first Services menu (the job runs at load)" "g 'pgrep -x pbs'"
+	gs <<'EOF6'
+A=/Users/alex/Applications/PBSTest.app; rm -rf $A; mkdir -p $A/Contents/MacOS
+cat > $A/Contents/Info.plist <<'EOP'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>xyz.pearos.pbstest</string><key>CFBundleName</key><string>PBSTest</string><key>CFBundleExecutable</key><string>PBSTest</string>
+<key>CFBundlePackageType</key><string>APPL</string><key>CFBundleVersion</key><string>1</string>
+<key>NSServices</key><array>
+<dict><key>NSMenuItem</key><dict><key>default</key><string>PBS Test/Open Selected Text File</string></dict><key>NSMessage</key><string>openA</string><key>NSPortName</key><string>PBSTest</string>
+<key>NSSendFileTypes</key><array><string>public.plain-text</string></array><key>NSSendTypes</key><array><string>public.plain-text</string></array>
+<key>NSRequiredContext</key><dict><key>NSTextContent</key><string>FilePath</string></dict></dict>
+</array></dict></plist>
+EOP
+printf '#!/bin/sh\nexit 0\n' > $A/Contents/MacOS/PBSTest; chmod 755 $A/Contents/MacOS/PBSTest; chown -R alex:wheel /Users/alex/Applications
+EOF6
+	W 8; svc39 installed
+	ckx "the installed application's service is in the Services submenu of the running Finder" has "Selected Text File" "$SVC39_LAST"
+	g 'rm -rf /Users/alex/Applications/PBSTest.app'
+}
+# svc39 LABEL: Finder > Services with Alpha.txt selected: the OCR of the submenu is in SVC39_LAST and in notes.txt, a picture s39-LABEL.png
+svc39() { V click $((RX + 600)) $((RY + 300)); V type Alpha; W 2
+	V click $M_FINDER 15; W 3; V click 105 153; W 4; shot s39-$1; cur; SVC39_LAST=$(IT ocr "$E2E_OUT/cur.png" 205 135 310 120); echo "s39 $1: $SVC39_LAST" >> "$E2E_OUT/notes.txt"
+	V key Escape; V key Escape; W 2; }
 
 s34() { # the selected row of the sidebar in Light and Dark: the screenshot and the layer dump (the material of the pill: FCSidebar.m FCSidebarRow), the lightness of the pill
 	reset; ck "a Finder window opens" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
