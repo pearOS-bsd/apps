@@ -72,6 +72,7 @@ static void handle(xpc_object_t m)
 }
 void DockFullScreenStart(void)
 {
+	if (access("/tmp/dock-no-fullscreen", F_OK) == 0) return;       /* a switch for tests: without the service AppKit's requests find nobody, as before */
 	xpc_connection_t l = xpc_connection_create_mach_service("com.apple.dock.fullscreen", dispatch_get_main_queue(), XPC_CONNECTION_MACH_SERVICE_LISTENER);
 	xpc_connection_set_event_handler(l, ^(xpc_object_t c) {
 		if (xpc_get_type(c) != XPC_TYPE_CONNECTION) return;
