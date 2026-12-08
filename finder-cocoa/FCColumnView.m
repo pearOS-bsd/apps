@@ -10,7 +10,7 @@
 @implementation FCColumnHeader @end
 
 /* the Finder's column view shows the columns that have a folder selected in the one before and nothing after them; NSBrowser shows empty columns to fill its width, so the browser is as wide as its filled columns (a default column width, no resizing) and the rest of the view stays the window's white */
-static const CGFloat kColumnW = 232;       /* the real column pitch: 221 wide and an 11 pt resize handle */
+static const CGFloat kColumnW = 245;       /* the real column pitch on macOS 26.7.2 (measured in the Mac VM: 234 wide and an 11 pt handle: the scroller bands of two columns are 245 apart); rows are 26 pt high with 15 pt text */
 @implementation FCColumnContent
 { NSString *groupKey, *sortKeyC; NSBrowser *browser; NSString *folder; NSIndexPath *chain; NSUInteger chainCols; NSMutableDictionary<NSString *, NSArray *> *kids; NSMutableDictionary<NSString *, NSImage *> *icons; }
 @synthesize owner;
@@ -18,7 +18,7 @@ static const CGFloat kColumnW = 232;       /* the real column pitch: 221 wide an
 {
 	if ((self = [super initWithFrame: f])) {
 		kids = [NSMutableDictionary dictionary]; icons = [NSMutableDictionary dictionary];
-		browser = [[NSBrowser alloc] initWithFrame: NSMakeRect(0, 0, f.size.width, f.size.height)]; browser.autoresizingMask = NSViewHeightSizable; browser.titled = NO; browser.columnResizingType = NSBrowserNoColumnResizing; browser.defaultColumnWidth = kColumnW; browser.delegate = self; browser.allowsMultipleSelection = YES; browser.hasHorizontalScroller = YES;
+		browser = [[NSBrowser alloc] initWithFrame: NSMakeRect(0, 0, f.size.width, f.size.height)]; browser.autoresizingMask = NSViewHeightSizable; browser.titled = NO; browser.columnResizingType = NSBrowserUserColumnResizing; browser.defaultColumnWidth = kColumnW; browser.delegate = self; browser.allowsMultipleSelection = YES; browser.hasHorizontalScroller = NO; ((void (*)(id, SEL, CGFloat))objc_msgSend)(browser, NSSelectorFromString(@"setRowHeight:"), 26);
 		browser.target = self; browser.doubleAction = @selector(doubleClicked:); [self addSubview: browser]; self.menu = [NSMenu new]; self.menu.delegate = self; self.accessibilityLabel = @"column view";
 	}
 	return self;
@@ -29,6 +29,7 @@ static const CGFloat kColumnW = 232;       /* the real column pitch: 221 wide an
 	if (fabs(NSWidth(browser.frame) - w) > 0.5 || NSHeight(browser.frame) != NSHeight(self.bounds)) browser.frame = NSMakeRect(0, 0, w, NSHeight(self.bounds));
 }
 - (void)resizeSubviewsWithOldSize:(NSSize)o { [super resizeSubviewsWithOldSize: o]; [self fitBrowser]; }
+- (void)focusInner { [self.window makeFirstResponder: browser]; }
 /* the real Finder's column view shows the whole path: the columns from the root to the window's folder, the last one the folder's own contents (the browser scrolls to the right end); the index path of the folder in the tree is `chain` */
 - (void)buildChain
 {
@@ -63,7 +64,7 @@ static const CGFloat kColumnW = 232;       /* the real column pitch: 221 wide an
 	if (access("/tmp/finder-debug", F_OK) == 0) { [self logScroll: why]; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self logScroll: [why stringByAppendingString: @" +1s"]]; }); }
 }
 - (void)setFolder:(NSString *)path { folder = [path copy]; [kids removeAllObjects]; [browser loadColumnZero]; [self buildChain]; if (chain) browser.selectionIndexPaths = @[ chain ]; [self fitBrowser]; [self showLastColumn: @"setFolder"]; dispatch_async(dispatch_get_main_queue(), ^{ [self showLastColumn: @"next runloop"]; }); }
-- (void)viewDidMoveToWindow { [super viewDidMoveToWindow]; if (self.window) [self showLastColumn: @"in window"]; }
+- (void)viewDidMoveToWindow { [super viewDidMoveToWindow]; if (self.window) { [self showLastColumn: @"in window"]; [self.window makeFirstResponder: browser]; } }       /* the browser has the key focus when it appears: the last column's selection is the accent colour, as on the Mac */
 
 - (void)reload { NSArray *sel = [self selectedPaths]; [kids removeAllObjects]; [self buildChain]; [browser reloadColumn: 0]; for (NSInteger c = 1; c <= browser.lastColumn; c++) [browser reloadColumn: c]; if (chain) browser.selectionIndexPaths = @[ chain ]; if (sel.count) [self selectPaths: sel]; }
 - (NSUInteger)itemCount { NSUInteger n = 0; for (id i in [self childrenOf: folder]) if ([i isKindOfClass: [NSString class]]) n++; return n; }
@@ -119,7 +120,7 @@ static const CGFloat kColumnW = 232;       /* the real column pitch: 221 wide an
 		FCColumnHeader *h = item; NSMutableParagraphStyle *ps = [NSMutableParagraphStyle new]; ps.firstLineHeadIndent = 21;
 		return [[NSAttributedString alloc] initWithString: h->spacer ? @" " : h->title attributes: @{ NSFontAttributeName: [NSFont systemFontOfSize: 11 weight: NSFontWeightSemibold], NSForegroundColorAttributeName: NSColor.secondaryLabelColor, NSParagraphStyleAttributeName: ps }];
 	}
-	return [item lastPathComponent];
+	{ NSMutableParagraphStyle *ps = [NSMutableParagraphStyle new]; ps.lineBreakMode = NSLineBreakByTruncatingMiddle; return [[NSAttributedString alloc] initWithString: [item lastPathComponent] attributes: @{ NSFontAttributeName: [NSFont systemFontOfSize: 15], NSParagraphStyleAttributeName: ps }]; }       /* 15 pt names, truncated in the middle ("A rather lon…that wraps.txt"): measured on the Mac's column view */
 }
 /* a title row takes no selection */
 - (NSIndexSet *)browser:(NSBrowser *)b selectionIndexesForProposedSelection:(NSIndexSet *)proposed inColumn:(NSInteger)col

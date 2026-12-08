@@ -12,6 +12,20 @@ NSString *FCSortKeyName(NSString *k)
 {
 	static NSDictionary *m; if (!m) m = @{ @"modified": @"dateModified", @"created": @"dateCreated", @"opened": @"dateLastOpened", @"added": @"dateAdded", @"tags": @"label" }; return m[k] ?: k;
 }
+/* the thumbnail of a text file: a page 3:4 (42 x 56 at the 64 pt icon), white, corner radius 5/42 of the width, the text from 36 pt in at the scale w/612 (the speck of "x" the Mac shows at the top left); the gallery strip of the Mac draws the same page as a square with square corners and a hairline (FCDrawTextPage) */
+void FCDrawTextPage(NSString *t, NSRect r, BOOL rounded)
+{
+	CGFloat w = NSWidth(r); NSBezierPath *page = rounded ? [NSBezierPath bezierPathWithRoundedRect: r xRadius: w * 5 / 42 yRadius: w * 5 / 42] : [NSBezierPath bezierPathWithRect: NSInsetRect(r, 0.25, 0.25)];
+	[[NSColor whiteColor] setFill]; [page fill]; [[NSColor colorWithWhite: 0 alpha: rounded ? 0.08 : 0.2] setStroke]; page.lineWidth = rounded ? 0.5 : 0.5; [page stroke];
+	[NSGraphicsContext saveGraphicsState]; [page performSelector: @selector(addClip)]; CGFloat k = w / 612; NSAffineTransform *tf = [NSAffineTransform transform]; [tf translateXBy: NSMinX(r) yBy: NSMinY(r)]; [tf scaleBy: k]; [tf concat];
+	[(t ?: @"") drawWithRect: NSMakeRect(36, 36, 540, 744) options: NSStringDrawingUsesLineFragmentOrigin attributes: @{ NSFontAttributeName: [NSFont systemFontOfSize: 10], NSForegroundColorAttributeName: [NSColor colorWithWhite: 0 alpha: 0.9] }];
+	[NSGraphicsContext restoreGraphicsState];
+}
+NSImage *FCTextPageImage(NSString *text, NSSize size, BOOL rounded)
+{
+	NSString *t = text ?: @"";
+	return [NSImage imageWithSize: size flipped: YES drawingHandler: ^BOOL(NSRect r) { FCDrawTextPage(t, r, rounded); return YES; }];
+}
 @implementation FCEntry
 + (NSArray<FCEntry *> *)entriesOfFolder:(NSString *)dir showHidden:(BOOL)hidden
 {
@@ -61,6 +75,15 @@ NSString *FCSortKeyName(NSString *k)
 			dispatch_async(dispatch_get_main_queue(), ^{ FCEntry *s = w; if (s) { s->icon = [[NSImage alloc] initWithCGImage: t size: NSMakeSize(CGImageGetWidth(t) / scale, CGImageGetHeight(t) / scale)]; s->thumb = YES; if (changed) changed(); } CGImageRelease(t); });
 		});
 	}
+	/* a plain text document: its icon is a thumbnail of the text (Quick Look's), a white rounded page with the beginning of the text at the scale of a letter page (612 pt wide) in the page's size, so a two byte file is a white page with a speck (measured on the Mac VM 26.7.2: 42 x 56 pt at 64, corner radius 5, soft shadow; the type icon with the lines of text is what Get Info shows) */
+	BOOL plain = points >= 32 && !skipThumb && !app && !image && uti.length && conforms && conforms((__bridge CFStringRef)uti, CFSTR("public.plain-text")) && !(size > 4 * 1024 * 1024);       /* the list and column views (16 pt) and Get Info keep the type icon, as the Mac VM */
+	if (plain) {
+		__weak FCEntry *wt = self; NSString *p = path;
+		dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+			NSFileHandle *fh = [NSFileHandle fileHandleForReadingAtPath: p]; NSData *d = [fh readDataOfLength: 3000]; [fh closeFile]; NSString *txt = d.length ? [[NSString alloc] initWithData: d encoding: NSUTF8StringEncoding] ?: [[NSString alloc] initWithData: d encoding: NSISOLatin1StringEncoding] : @"";
+			dispatch_async(dispatch_get_main_queue(), ^{ FCEntry *s = wt; if (s) { s->icon = FCTextPageImage(txt, NSMakeSize(points * 0.875 * 0.75, points * 0.875), YES); s->thumb = YES; s->textPage = YES; s->thumbText = txt; if (changed) changed(); } });
+		});
+	}
 	__weak FCEntry *w = self;
 	DockIconCompletion done = ^(CGImageRef im) {
 		FCEntry *s0 = w; if (!im) { if (s0 && ++s0->tries < 30) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 4 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ FCEntry *s1 = w; if (s1) [s1 loadIconPixels: points changed: changed]; }); return; }
@@ -85,8 +108,10 @@ NSString *FCListDateStringRelative(NSDate *d, BOOL relative) { static NSDateForm
 NSString *FCLongDateString(NSDate *d) { static NSDateFormatter *f; if (!f) f = Formatter(NSDateFormatterLongStyle, NSDateFormatterShortStyle, NO); return d ? [f stringFromDate: d] : @"--"; }
 NSString *FCRelativeDateString(NSDate *d)
 {
-	static NSDateFormatter *day, *time; if (!day) { day = Formatter(NSDateFormatterMediumStyle, NSDateFormatterNoStyle, YES); time = Formatter(NSDateFormatterNoStyle, NSDateFormatterShortStyle, NO); }
-	return d ? [NSString stringWithFormat: @"%@, %@", [day stringFromDate: d], [time stringFromDate: d]] : @"--";
+	/* Get Info's "Modified:" and the gallery inspector's Created / Modified (measured on the Mac VM 26.7.2, locale en_US@rg=gb): "Today, 12:16" and "Yesterday, 12:16" (relative, date style SHORT: "Today at 12:16" is what the medium and long styles give), every other day the long date: "4 December 2026 at 08:53" */
+	static NSDateFormatter *dayRel, *dayLong, *shortRel, *longShort; if (!dayRel) { dayRel = Formatter(NSDateFormatterLongStyle, NSDateFormatterNoStyle, YES); dayLong = Formatter(NSDateFormatterLongStyle, NSDateFormatterNoStyle, NO); shortRel = Formatter(NSDateFormatterShortStyle, NSDateFormatterShortStyle, YES); longShort = Formatter(NSDateFormatterLongStyle, NSDateFormatterShortStyle, NO); }
+	if (!d) return @"--";
+	return [[dayRel stringFromDate: d] isEqualToString: [dayLong stringFromDate: d]] ? [longShort stringFromDate: d] : [shortRel stringFromDate: d];
 }
 NSString *FCListKindString(NSString *path) { NSString *k = FCKindOfPath(path); return [k isEqualToString: @"Plain Text Document"] ? @"Plain Text" : k; }
 

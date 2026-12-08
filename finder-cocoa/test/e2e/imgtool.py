@@ -9,6 +9,10 @@
   mean IMG X Y W H             mean "R G B" of the region
   ink IMG X Y W H              "light" or "dark": the colour of the text in the region (menu bar: white or black text over the picture), by whichever extreme lies farther from the median
   lum IMG X Y W H              mean luma (0..255) of the region
+  pocket WX WY IMG...          fade of the scroll pocket under the toolbar (Mac: pocket-mac.txt): per row y of the window (4 row steps, 0..96) the largest deviation of the luma from the row's median in the strip x 380..520
+                               over all the pictures (a sweep of scroll positions), divided by the same at rows 100..130 (macOS 26.7.2 Finder icon view)
+  pocketcmp REFFILE CURVE TOL  number of rows of a curve (as printed by pocket) that are more than TOL away from the reference file's
+  pocketmax|pocketmin CURVE Y0 Y1  largest / smallest value of the curve in the rows
   grey OUT V [W H]             writes a uniform grey picture (the menu bar scenes set it as the desktop picture)
 """
 import subprocess, sys, tempfile, os
@@ -66,6 +70,19 @@ def main(v):
         print("light" if np.percentile(l, 99.5) - med > med - np.percentile(l, 0.5) else "dark")
     elif c == "lum":
         a, _ = region(load(v[1]), ints(v[2:6])); print("%.1f" % a.mean(axis=2).mean())
+    elif c == "pocket":
+        wx, wy = int(v[1]), int(v[2]); dev = np.zeros(140)
+        for pth in v[3:]:
+            a = np.asarray(Image.open(pth).convert("L")).astype(float)[wy:wy + 140, wx + 380:wx + 520]
+            dev = np.maximum(dev, np.abs(a - np.median(a, axis=1, keepdims=True)).max(axis=1))
+        ref = dev[100:130].max(); c_ = dev / ref if ref > 0 else dev
+        print(" ".join("%d:%.2f" % (y, c_[y]) for y in range(0, 100, 4)))
+    elif c in ("pocketcmp", "pocketmax", "pocketmin"):      # curves as printed by "pocket": "y:v y:v ..."
+        def cv(t): return {int(a.split(":")[0]): float(a.split(":")[1]) for a in t.split()}
+        if c == "pocketcmp":
+            ref = cv(open(v[1]).read()); cur = cv(v[2]); tol = float(v[3]); print(sum(1 for y in ref if abs(ref[y] - cur.get(y, 0)) > tol))
+        else:
+            cur = cv(v[1]); sel = [x for y, x in cur.items() if int(v[2]) <= y <= int(v[3])]; print("%.2f" % (max(sel) if c == "pocketmax" else min(sel)))
     elif c == "grey":
         w, h = (int(v[3]), int(v[4])) if len(v) > 4 else (1280, 800); Image.new("RGB", (w, h), (int(v[2]),) * 3).save(v[1])
     else: raise SystemExit("unknown " + c)

@@ -132,6 +132,7 @@ static NSString *StackTitle(NSString *key) { return !key ? @"None" : @{ @"kind":
 	}
 	stacks = next;
 }
+- (void)forgetPlaces { items = nil; stacks = nil; openStacks = nil; [self reload]; }
 - (BOOL)useStacks { return groupKey != nil; }
 - (NSString *)stackBy { return groupKey; }
 - (void)arrangeNewItems
@@ -161,7 +162,7 @@ static NSString *StackTitle(NSString *key) { return !key ? @"None" : @{ @"kind":
 - (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)info { return [self draggingEntered: info]; }
 - (BOOL)performDragOperation:(id<NSDraggingInfo>)info
 {
-	NSPoint p = [self convertPoint: info.draggingLocation fromView: nil]; NSString *dest = [self dropTargetAt: p]; NSArray *src = FCPathsOfDrag(info); NSDragOperation op = FCDropOperation(info, dest); if (op == NSDragOperationNone) return NO;
+	NSPoint p = [self convertPoint: info.draggingLocation fromView: nil]; NSString *dest = [self dropTargetAt: p]; NSArray *src = FCPathsOfDrag(info); NSDragOperation op = FCDropOperation(info, dest); FCDebug(@"drag: desktop perform at %@ dest %@ sources %@ operation %lu", NSStringFromPoint(p), dest, src, (unsigned long)op); if (op == NSDragOperationNone) return NO;
 	NSArray *done = FCCopyPaths(src, dest, op == NSDragOperationMove);
 	if ([dest isEqualToString: [self desktopPath]]) { [self reload]; for (NSString *n in done) for (FCItem *i in items) if ([i->path isEqualToString: n]) { i->pos = snap ? [self snapped: NSMakePoint(p.x - 32, p.y - 32)] : NSMakePoint(p.x - 32, p.y - 32); i->placed = YES; } [self saveLocations]; }
 	else [self reload];
@@ -216,7 +217,8 @@ static NSString *StackTitle(NSString *key) { return !key ? @"None" : @{ @"kind":
 		if (it->isStack) [self drawStack: it inRect: ir];
 		else if (it->icon && (showPreview || !it->thumb)) {
 			NSSize s = it->icon.size; NSRect dr = it->thumb ? NSMakeRect(NSMidX(ir) - s.width / 2, NSMidY(ir) - s.height / 2, s.width, s.height) : ir;
-			[it->icon drawInRect: dr fromRect: NSZeroRect operation: NSCompositingOperationSourceOver fraction: 1 respectFlipped: YES hints: nil];
+			NSGraphicsContext *gcx = NSGraphicsContext.currentContext; if (it->thumb) { [gcx saveGraphicsState]; NSShadow *shd = [NSShadow new]; shd.shadowOffset = NSMakeSize(0, -1); shd.shadowBlurRadius = 3; shd.shadowColor = [NSColor colorWithWhite: 0 alpha: 0.3]; [shd set]; }       /* a thumbnail (a picture's, a text page) carries the soft shadow it has in a window */
+			[it->icon drawInRect: dr fromRect: NSZeroRect operation: NSCompositingOperationSourceOver fraction: 1 respectFlipped: YES hints: nil]; if (it->thumb) [gcx restoreGraphicsState];
 		}
 		if (it == editing) continue;
 		NSDictionary *at = [self labelAttributes: it->selected];
@@ -237,7 +239,10 @@ static NSString *StackTitle(NSString *key) { return !key ? @"None" : @{ @"kind":
 }
 - (void)endEditing
 {
-	if (!editor) return; FCItem *it = editing; NSString *n = editor.stringValue; NSTextField *ed = editor; editor = nil; editing = nil; [ed removeFromSuperview];
+	if (!editor) return; FCItem *it = editing; NSString *n = editor.stringValue; NSTextField *ed = editor; editor = nil; editing = nil;
+	/* the field gives up the first responder BEFORE it leaves the view tree: AppKit's automatic focus ring is hidden when its view resigns; a field taken out of the window first left the ring on the screen at the place of the
+	 * field (110 x 32), drawn over the next window that appears (the Connect to Server list, the desktop next to the widgets: glass e2e s30-favorite, s15-newfolder-item) */
+	[self.window makeFirstResponder: self]; [ed removeFromSuperview];
 	if (it && n.length && ![n isEqualToString: it->name]) { NSString *to = FCRenamePath(it->path, n); if (to) { FCDSStore *ds = [FCDSStore storeForFolder: [self desktopPath]]; (void)ds; it->path = to; it->name = n; } }
 	[self reload]; [self.window makeFirstResponder: self];
 }

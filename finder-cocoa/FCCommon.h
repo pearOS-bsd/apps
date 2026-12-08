@@ -83,6 +83,7 @@ void FCFillContextMenu(NSMenu *menu, NSString *clickedPath);      /* a view's co
 - (void)sortBy:(NSString *)key;
 - (void)setSnapToGrid:(BOOL)on;
 - (void)cleanUp;
+- (void)forgetPlaces;                                    /* test aid "deskreset": drop every remembered place and stack and read the Desktop again (the places of ~/Desktop/.DS_Store, which the harness deletes, are not kept in memory) */
 - (BOOL)useStacks;
 - (NSString *)stackBy;                                    /* nil = no stacks, else kind, dateLastOpened, dateAdded, dateModified, dateCreated, label */
 - (void)setStackBy:(NSString *)key;
