@@ -10,6 +10,6 @@
 @property CGRect frame;                    /* the window's frame (top left origin) when it was minimized */
 @end
 NSArray<DockMinimized *> *DockMinimizedWindows(void);
-BOOL DockMinimizeWindow(uint32_t windowID, NSString *title, BOOL animate, uint32_t client);     /* YES: the window is off the screen and has a tile */
+BOOL DockMinimizeWindow(uint32_t windowID, NSString *title, BOOL animate, uint32_t client, uint64_t psn);     /* YES: the window has a tile (psn: the process serial number the application sent: its icon) */
 void DockRestoreMinimized(DockMinimized *m);                                    /* the application is asked to bring the window back (CoreDock SelectWindow), the tile goes */
 void DockMinimizedSetChangedHandler(void (^h)(void));                           /* the list changed: the controller rebuilds the tiles */

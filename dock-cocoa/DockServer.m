@@ -74,7 +74,7 @@ void DockServerStart(const char *name)
 				mach_port_t client = clients[@(((uint64_t)psn[0] << 32) | psn[1])].unsignedIntValue;
 				DockDebugLog([NSString stringWithFormat: @"dock: minimize request: %lu item(s), psn %u/%u, transaction %u, client port %u", (unsigned long)items.count, psn[0], psn[1], trans, client]);
 				for (NSDictionary *it in items) {
-					BOOL ok = minimizeHandler ? minimizeHandler([it[@"window"] unsignedIntValue], it[@"title"], [it[@"animate"] boolValue], client) : NO;
+					BOOL ok = minimizeHandler ? minimizeHandler([it[@"window"] unsignedIntValue], it[@"title"], [it[@"animate"] boolValue], client, ((uint64_t)psn[0] << 32) | psn[1]) : NO;
 					if (client) sendTransactionComplete(client, [it[@"window"] unsignedIntValue], trans, (ok && [it[@"animate"] boolValue]) ? 0 : 1);       /* the real Dock (sub_10004d056 / sub_1000501e9 of Dock 26.7.2): 1 when the window goes without an animation, 0 when the animation ended */
 				}
 			}
