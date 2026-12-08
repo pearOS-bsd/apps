@@ -9,7 +9,10 @@ if [ $LOCK = 1 ] && [ -z "$E2E_LOCKED" ]; then E2E_LOCKED=1 exec flock -w 900 /t
 . ./lib.sh; . ./scenarios.sh
 ensure_ssh || { echo "no ssh to the VM (port $E2E_SSHPORT)"; exit 2; }
 wait_boot_reports
-g "touch /tmp/finder-debug; chmod 666 /tmp/finder-debug" || true   # the Finder logs clicks, drags and file opens to /tmp/Finder.log (FCDebug); the scenarios copy the tail into notes.txt
+g "touch /tmp/finder-debug; chmod 666 /tmp/finder-debug" || true
+# the glass layout's coordinates (W_STAT_Y, the band, the slider) are those of the 920 x 520 window at 180,64 of the Mac capture: a Finder that opens its default window (920 x 436 at 180,96) fails s08 (3 of 7: the status bar
+# is read 84 px below the window).  deploy-all.sh removes /tmp/finder-frame, merger4's runs had it from the pictures (shots.sh) that came before them.
+[ "$E2E_LAYOUT" = glass ] && { g "printf '180 64 920 520' > /tmp/finder-frame; chmod 666 /tmp/finder-frame" || true; }   # the Finder logs clicks, drags and file opens to /tmp/Finder.log (FCDebug); the scenarios copy the tail into notes.txt
 g "pkill -x NotificationCenter" || true   # the widgets of the Notification Center move around and cover the icon column
 mkdir -p ~/.pear/tmp; scp -q $SSHK -P "$E2E_SSHPORT" root@localhost:/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder "$E2E_FINDER" 2>/dev/null
 # 03 (opens Preview) and 12 (drag and drop) last: a started Preview leaves a window in the middle of the screen that takes no input on the VM (it cannot be closed, and killing it risks the window server), and a drag session that does not end leaves the Finder in its modal loop
