@@ -11,7 +11,7 @@
  *   7 remove : uuid;  4 title: name;  0xc update space: spid;  0xe update subspace;  0x10 can add tile: wid, spid -> add, switching;  0x11 add tile: wid, spid, left -> success, spid;  0x12 / 0x13 / 0x14 tiles
  * What the real Dock does inside (spaces, the transitions) is not known; this makes the space for real (SLSSpaceCreate type 4, SLSMoveWindowsToManagedSpace, SLSManagedDisplaySetCurrentSpace) and answers the rest with success. */
 
-static uint64_t (*fCreate)(int, int, CFDictionaryRef); static int (*fDestroy)(int, uint64_t), (*fMove)(int, CFArrayRef, uint64_t), (*fCurrent)(int, CFStringRef, uint64_t), (*fShow)(int, CFArrayRef), (*fHide)(int, CFArrayRef), (*fSetName)(int, uint64_t, const char *);
+static uint64_t (*fCreate)(int, int, CFDictionaryRef); static int (*fDestroy)(int, uint64_t), (*fMove)(int, CFArrayRef, uint64_t), (*fCurrent)(int, CFStringRef, uint64_t), (*fShow)(int, CFArrayRef), (*fHide)(int, CFArrayRef), (*fSetName)(int, uint64_t, CFStringRef);
 static CFStringRef (*fActiveDisplay)(int);
 static int cid;
 static NSMutableDictionary<NSString *, NSNumber *> *spaceByName, *spaceByUUID; static NSMutableDictionary<NSNumber *, NSArray *> *windowsOfSpace;
@@ -45,7 +45,7 @@ static NSString *displayUUID(xpc_object_t m)
 static uint64_t makeSpace(NSString *name, NSString *uuid)
 {
 	if (!fCreate) return 0; uint64_t sid = fCreate(cid, 4, (__bridge CFDictionaryRef)@{});
-	if (sid && name.length && fSetName) fSetName(cid, sid, name.UTF8String);
+	if (sid && name.length && fSetName) fSetName(cid, sid, (__bridge CFStringRef)name);        /* SLSSpaceSetName takes a CFString (a C string here crashed the Dock inside SkyLight: t44, the Dock came back with empty tiles and AppKit never got its answer) */
 	if (sid) { if (name) spaceByName[name] = @(sid); if (uuid) spaceByUUID[uuid] = @(sid); }
 	return sid;
 }
@@ -62,9 +62,9 @@ void DockFullScreenAnswer(void *request, void *reply)
 	case 1: {
 		sid = name ? spaceByName[name].unsignedLongLongValue : 0; if (!sid) sid = makeSpace(name ?: [NSString stringWithFormat: @"fs-%lld", (long long)wid], nil);
 		NSArray *ws = windowNumbers(m, "dawindows", wid); windowsOfSpace[@(sid)] = ws;
-		if (sid && fMove && ws.count) fMove(cid, (__bridge CFArrayRef)ws, sid);
-		NSString *du = displayUUID(m); if (sid && fCurrent && du) fCurrent(cid, (__bridge CFStringRef)du, sid);
-		if (sid && fShow) fShow(cid, (__bridge CFArrayRef)@[ @(sid) ]);
+		if (sid && fMove && ws.count) { int e = fMove(cid, (__bridge CFArrayRef)ws, sid); DockDebugLog([NSString stringWithFormat: @"dock: fullscreen: windows %@ -> space %llu: %d", ws, (unsigned long long)sid, e]); }
+		NSString *du = displayUUID(m); if (sid && fCurrent && du) { int e = fCurrent(cid, (__bridge CFStringRef)du, sid); DockDebugLog([NSString stringWithFormat: @"dock: fullscreen: display %@ -> space %llu: %d", du, (unsigned long long)sid, e]); }
+		if (sid && fShow) { int e = fShow(cid, (__bridge CFArrayRef)@[ @(sid) ]); DockDebugLog([NSString stringWithFormat: @"dock: fullscreen: show space %llu: %d", (unsigned long long)sid, e]); }
 		xpc_dictionary_set_bool(r, "success", sid != 0); xpc_dictionary_set_double(r, "duration", 0.5); xpc_dictionary_set_uint64(r, "spid", sid); xpc_dictionary_set_uint64(r, "subspid", 0); xpc_dictionary_set_bool(r, "reduced", false); break; }
 	case 2: {
 		sid = numberOf(m, "spid"); if (!windowsOfSpace[@(sid)]) sid = 0;                  /* AppKit names the space it leaves ("spid"); else the one that holds the window */
