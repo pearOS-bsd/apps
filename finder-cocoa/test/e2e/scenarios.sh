@@ -797,7 +797,7 @@ EOF5
 	ck "pbs -dump no longer lists the test application (the list follows the folders at once)" "! g 'su alex -c \"$PBSBIN -dump en\"' | grep -q 'Open Selected Text File'"
 }
 
-s39() { # Services menu of a Finder that is already running: an application with a service that is installed AFTER the Finder opened its Services menu shows up in it without a restart (pbs watches the application folders and
+s39() { # NOT in the default list (OPEN): Services menu of a Finder that is already running: an application with a service that is installed AFTER the Finder opened its Services menu shows up in it without a restart (pbs watches the application folders and
 	# moves the seed, AppKit asks again; AppKit gives pbs up for good when its first answer takes more than 0.4 s: pbs has to be running before the Finder's first Services menu, docs/development/FINDER-PIXEL-DIFF.md, stab)
 	reset; ck "a Finder window opens on the e2e folder" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
 	g 'rm -rf /Users/alex/Applications/PBSTest.app'; W 1
