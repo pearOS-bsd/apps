@@ -12,6 +12,7 @@ typedef struct WMWindowOpaque WMWindowOpaque;
 extern WMRect WMVisibleTop(void);
 extern void WMTileWindow(WMWindow *w, int pos, BOOL fromDrag);
 extern WMWindow *WMWindowForCGID(uint32_t cgid);
+extern WMWindow *WMWindowForBox(WMRect box);
 extern int WMWindowTile(WMWindow *w);
 extern void WMWindowUntiled(WMWindow *w);
 extern NSRect WMWindowUntiledFrame(WMWindow *w);
@@ -91,6 +92,7 @@ static void ShowPreview(int pos, WMRect frame, uint32_t below)
 			if (dragging && (win || !k)) continue;
 			wid = cand[i]; box0 = candBox[i]; win = k; dragging = YES;
 		}
+		if (dragging && !win) win = WMWindowForBox(box0);        /* the window server's window is not the number the client announced: the client's window of that box */
 		if (dragging) {
 			WMLog(@"drag of window %u (%@)", wid, win ? @"known to the server" : @"not known to the server");
 			if (win && WMWindowTile(win)) { WMWindowUntiled(win); WMWindowResizeToUntiledSize(win, p0, (p0.x - box0.x) / MAX(1, box0.w)); }
@@ -108,6 +110,7 @@ static void ShowPreview(int pos, WMRect frame, uint32_t below)
 - (void)finish
 {
 	down = NO; ShowPreview(0, (WMRect){ 0 }, 0);
+	WMLog(@"button up: dragging %d zone %d window %u (%@)", (int)dragging, zone, wid, win ? @"known" : @"unknown");
 	if (dragging && zone) { WMLog(@"drop in zone %d", zone); if (win) WMTileWindow(win, zone, YES); else WMLog(@"window %u has no WindowManager client: not tiled", wid); }
 	dragging = NO; zone = 0;
 }

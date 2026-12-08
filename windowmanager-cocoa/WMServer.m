@@ -94,6 +94,20 @@ WMWindow *WMWindowForCGID(uint32_t cgid)
 	for (WMWindow *w in gWindows.allValues) if (w.cgid == cgid) return w;
 	return nil;
 }
+/* The window server's window that is dragged is not always the one whose number the client announced: an AppKit window is two windows of the window server (the client window and the picture window of the render path), and
+ * the pointer's drag moves the one under it.  The server's window is then found by its box: the size the client announced and the origin nearest to the box (t43: 'candidate ... ' without '(known to the server)' for every drag,
+ * so the drop of the edge drag found no window and nothing was tiled). */
+WMWindow *WMWindowForBox(WMRect box)
+{
+	WMWindow *best = nil; double bd = 1e9;
+	for (WMWindow *w in gWindows.allValues) {
+		if (!w.haveFrame || !w.conn) continue;
+		WMRect f = FromAppKit(w.frame);
+		if (fabs(f.w - box.w) > 2 || fabs(f.h - box.h) > 2) continue;
+		double d = fabs(f.x - box.x) + fabs(f.y - box.y); if (d < bd) { bd = d; best = w; }
+	}
+	return best;
+}
 NSRect WMWindowUntiledFrame(WMWindow *w) { return w.untiled; }
 int WMWindowTile(WMWindow *w) { return w.tile; }
 void WMWindowUntiled(WMWindow *w) { w.tile = 0; }
@@ -140,8 +154,11 @@ static void FollowDivider(WMWindow *a, NSRect newFrame)
 				WMLog(@"window %@ cg %u frame %@ tile %d", u, w.cgid, NSStringFromRect(w.frame), w.tile);
 			}
 		}
-		if (type == 5 || type == 6) {        /* miniaturize / deminiaturize: AppKit waits for the WindowManager's answer (windowMiniaturizationResponse: / windowDeminiaturizationResponse:, a dictionary window identifier -> success) and then does the minimize itself (the Dock's tile, the genie) */
-			NSMutableDictionary *resp = [NSMutableDictionary dictionary]; NSArray *ids = [a performSelector: NSSelectorFromString(@"windowIDs")]; for (id u in ids) resp[[u description]] = @YES;
+		if (type == 5 || type == 6) {        /* miniaturize / deminiaturize: AppKit waits for the WindowManager's answer (windowMiniaturizationResponse: / windowDeminiaturizationResponse:, a dictionary window identifier -> BOOL).
+			 * The block of AppKit 26 (-[NSWMWindowCoordinator clientWindowManager:windowMiniaturizationResponse:], read in the disassembly) takes the value as "the WindowManager has done it": the windows with YES are left alone,
+			 * the windows with NO are miniaturized by AppKit itself through the Dock (-[NSWindow _minimizeToDockBypassingWindowManager], CoreDockMinimizeItemsWithTitle, message 96508; more than one: +[NSWindow _minimizeAllBypassingWindowManager:]);
+			 * the deminiaturize block does the same with -_deminiaturizeBypassingWindowManager.  This server does no minimize of its own (the Dock does it), so the answer is NO (YES left the window where it was, t43). */
+			NSMutableDictionary *resp = [NSMutableDictionary dictionary]; NSArray *ids = [a performSelector: NSSelectorFromString(@"windowIDs")]; for (id u in ids) resp[[u description]] = @NO;
 			WMLog(@"%@ %@", type == 5 ? @"miniaturize" : @"deminiaturize", ids);
 			id client = self.conn.client; if (!client) { @try { client = self.conn.client = [self.conn.connection performSelector: NSSelectorFromString(@"remoteTarget")]; } @catch (id e) { } }
 			SEL rs = NSSelectorFromString(type == 5 ? @"windowMiniaturizationResponse:" : @"windowDeminiaturizationResponse:");
