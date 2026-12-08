@@ -25,6 +25,7 @@ static void load(void)
 /* AppKit sends every number of these messages as an XPC uint64 (the opcode "message", "wid", "spid", "subspid" and the window numbers of "dawindows": xpc_dictionary_set_uint64 / xpc_uint64_create in the
  * functions _NSFullScreenDockConnectionSend*, AppKit 26.7.2) and reads the numbers of the replies with xpc_dictionary_get_uint64.  xpc_dictionary_get_int64 of libxpc answers 0 for a uint64 value, and a reply with
  * an int64 "spid" reads as 0 in AppKit: the first version of this service (int64 both ways) saw opcode 0 in every request and answered a space 0, so nothing happened (t43 / wm3). */
+/* "subspid" is the tile space of the full-screen space: AppKit makes an NSCGSSpace of it (+[NSCGSSpace spaceWithSpaceID:] asserts a non-zero id: with subspid 0 the Finder died in -[_NSEnterFullScreenTransitionController _doSucceededToEnterFullScreen], t45 / t46).  The tile spaces are not modelled by the window server: the full-screen space itself is answered. */
 static uint64_t numberOf(xpc_object_t m, const char *key)
 {
 	xpc_object_t v = xpc_dictionary_get_value(m, key); if (!v) return 0; xpc_type_t t = xpc_get_type(v);
@@ -58,14 +59,14 @@ void DockFullScreenAnswer(void *request, void *reply)
 	int64_t wid = (int64_t)numberOf(m, "wid"); uint64_t sid = 0;
 	{ char *d = xpc_copy_description(m); DockDebugLog([NSString stringWithFormat: @"dock: fullscreen request %lld: %s", (long long)op, d]); free(d); }
 	switch (op) {
-	case 5: sid = makeSpace(name, uuid); xpc_dictionary_set_bool(r, "success", sid != 0); xpc_dictionary_set_uint64(r, "spid", sid); xpc_dictionary_set_uint64(r, "subspid", 0); break;
+	case 5: sid = makeSpace(name, uuid); xpc_dictionary_set_bool(r, "success", sid != 0); xpc_dictionary_set_uint64(r, "spid", sid); xpc_dictionary_set_uint64(r, "subspid", sid); break;
 	case 1: {
 		sid = name ? spaceByName[name].unsignedLongLongValue : 0; if (!sid) sid = makeSpace(name ?: [NSString stringWithFormat: @"fs-%lld", (long long)wid], nil);
 		NSArray *ws = windowNumbers(m, "dawindows", wid); windowsOfSpace[@(sid)] = ws;
 		if (sid && fMove && ws.count) { int e = fMove(cid, (__bridge CFArrayRef)ws, sid); DockDebugLog([NSString stringWithFormat: @"dock: fullscreen: windows %@ -> space %llu: %d", ws, (unsigned long long)sid, e]); }
 		NSString *du = displayUUID(m); if (sid && fCurrent && du) { int e = fCurrent(cid, (__bridge CFStringRef)du, sid); DockDebugLog([NSString stringWithFormat: @"dock: fullscreen: display %@ -> space %llu: %d", du, (unsigned long long)sid, e]); }
 		if (sid && fShow) { int e = fShow(cid, (__bridge CFArrayRef)@[ @(sid) ]); DockDebugLog([NSString stringWithFormat: @"dock: fullscreen: show space %llu: %d", (unsigned long long)sid, e]); }
-		xpc_dictionary_set_bool(r, "success", sid != 0); xpc_dictionary_set_double(r, "duration", 0.5); xpc_dictionary_set_uint64(r, "spid", sid); xpc_dictionary_set_uint64(r, "subspid", 0); xpc_dictionary_set_bool(r, "reduced", false); break; }
+		xpc_dictionary_set_bool(r, "success", sid != 0); xpc_dictionary_set_double(r, "duration", 0.5); xpc_dictionary_set_uint64(r, "spid", sid); xpc_dictionary_set_uint64(r, "subspid", sid); xpc_dictionary_set_bool(r, "reduced", false); break; }
 	case 2: {
 		sid = numberOf(m, "spid"); if (!windowsOfSpace[@(sid)]) sid = 0;                  /* AppKit names the space it leaves ("spid"); else the one that holds the window */
 		if (!sid) for (NSNumber *k in windowsOfSpace) { NSArray *ws = windowsOfSpace[k]; if ([ws containsObject: @(wid)]) { sid = k.unsignedLongLongValue; break; } }
