@@ -4,6 +4,7 @@
 #
 # ART (a directory built from glass/all on the build VM, see docs/development/FINDER-PIXEL-DIFF.md 'Integration, fourth wave'):
 #   Finder NotificationCenter Spotlight          apps/{finder,notificationcenter,spotlight}-cocoa build-bsd.sh (Finder with FC_SDK=26.0, no in-process tiling: the agent is the tiling server)
+#   Dock (optional)                              apps/dock-cocoa build-bsd.sh output (full screen and minimize services); without it the image's Dock stays
 #   WindowManager.app/                           apps/windowmanager-cocoa build-bsd.sh output (job com.apple.WindowManager.tiling, launchd/ of that directory)
 #   WindowServer wsbridge                        WindowServer `gmake full`, d/darwin/wsbridge
 #   pbs                                          d/darwin/pbs build.sh (job com.apple.pbs, d/darwin/pbs/launchd)
@@ -29,6 +30,7 @@ for f in Finder NotificationCenter Spotlight WindowServer wsbridge pbs dyld Core
 # bisecting: FINDER_BIN / WS_BIN replace the artefact of that name; NO_WM=1 leaves the tiling agent's job out (the Finder's in-process tiling is then the only one)
 [ -n "$FINDER_BIN" ] && scp -q $K -P 2224 "$FINDER_BIN" root@localhost:/root/mg4/Finder
 [ -n "$WS_BIN" ] && scp -q $K -P 2224 "$WS_BIN" root@localhost:/root/mg4/WindowServer
+[ -f "$ART/Dock" ] && scp -q $K -P 2224 "$ART/Dock" root@localhost:/root/mg4/Dock
 scp -q $K -P 2224 "$ART/WindowManager.app/Contents/MacOS/WindowManager" root@localhost:/root/mg4/WindowManager.app/Contents/MacOS/WindowManager
 scp -q $K -P 2224 "$ART/WindowManager.app/Contents/Info.plist" root@localhost:/root/mg4/WindowManager.app/Contents/Info.plist
 for f in DL.Assets.car Services.loctable QLUI.Assets.car com.apple.NSServicesRestrictions.plist; do scp -q $K -P 2224 "$RES/$f" root@localhost:/root/mg4/res/$f || exit 1; done
@@ -77,6 +79,7 @@ mnt() { # mnt SRC DST: nullfs over an image file, replacing an earlier mount
 	chmod 755 $1; mount -t nullfs $1 $2 && echo "$(md5 -q $2) $2"; }
 mnt $M/wsbridge /usr/libexec/pearos/wsbridge
 mnt $M/Finder /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+[ -f $M/Dock ] && mnt $M/Dock /System/Library/CoreServices/Dock.app/Contents/MacOS/Dock
 mnt $M/NotificationCenter /usr/libexec/pearos/NotificationCenter.app/Contents/MacOS/NotificationCenter
 mnt $M/Spotlight /usr/libexec/pearos/Spotlight.app/Contents/MacOS/Spotlight
 mnt $M/CoreGlyphs.car /usr/share/pearos/glyphs/CoreGlyphs.car; chmod 644 $M/CoreGlyphs.car
