@@ -775,7 +775,7 @@ EOF5
 	PBSBIN=$(g 'ls /usr/libexec/pearos/pbs /tmp/big/pbs 2>/dev/null | head -1')
 	ckx "pbs is in the image and its job answers com.apple.pbs.fetch_services" test -n "$PBSBIN"
 	ck "pbs -dump lists TextEdit's New TextEdit Window Containing Selection (the list comes from the NSServices of the installed applications)" "g 'su alex -c \"$PBSBIN -dump en\"' | grep -q 'New TextEdit Window Containing Selection'"
-	ck "pbs -dump lists the test application's service (an application in ~/Applications, not yet known to Launch Services)" "g 'su alex -c \"$PBSBIN -dump en\"' | grep -q 'Open Selected Text File'"
+	ckx "pbs -dump lists the test application's service (an application in ~/Applications, not yet known to Launch Services; pbs sees the folder within 3 s)" try 1 true "g 'su alex -c \"$PBSBIN -dump en\"' | grep -q 'Open Selected Text File'"
 	ck "the list is in com.apple.ServicesMenu.Services (CFServiceController's copy, written by pbs)" "g 'strings -a /Users/alex/Library/Preferences/com.apple.ServicesMenu.Services.plist | grep -q CFVendedServices'"
 	ck "the cache file is written (NSServicesBuildVersion)" "g 'strings -a /Users/alex/Library/Caches/com.apple.nsservicescache.plist | grep -q NSServicesBuildVersion'"
 	ck "a Finder window opens on the e2e folder" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
@@ -794,7 +794,7 @@ EOF5
 	ckx "and the heading Files and Folders" try 2 "W 2" "OCRHAS 'Files and Folders' 205 142 310 26"
 	V key Escape; V key Escape; W 2
 	g 'rm -rf /Users/alex/Applications/PBSTest.app'
-	ck "pbs -dump no longer lists the test application (the list follows the folders at once)" "! g 'su alex -c \"$PBSBIN -dump en\"' | grep -q 'Open Selected Text File'"
+	ckx "pbs -dump no longer lists the test application (the list follows the folders within 3 s: pbs answers a published list at once and looks at the folders every 3 s)" try 1 true "! g 'su alex -c \"$PBSBIN -dump en\"' | grep -q 'Open Selected Text File'"
 }
 
 s39() { # NOT in the default list (OPEN): Services menu of a Finder that is already running: an application with a service that is installed AFTER the Finder opened its Services menu shows up in it without a restart (pbs watches the application folders and
