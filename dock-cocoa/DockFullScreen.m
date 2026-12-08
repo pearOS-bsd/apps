@@ -49,9 +49,11 @@ static uint64_t makeSpace(NSString *name, NSString *uuid)
 	if (sid) { if (name) spaceByName[name] = @(sid); if (uuid) spaceByUUID[uuid] = @(sid); }
 	return sid;
 }
-static void handle(xpc_object_t m)
+/* fills the reply r of the request m (also called by test/fullscreen_test.m with plain dictionaries: the numbers are AppKit's, uint64) */
+void DockFullScreenAnswer(void *request, void *reply)
 {
-	load(); int64_t op = (int64_t)numberOf(m, "message"); xpc_object_t r = xpc_dictionary_create_reply(m); if (!r) return;
+	xpc_object_t m = (__bridge xpc_object_t)request, r = (__bridge xpc_object_t)reply;
+	int64_t op = (int64_t)numberOf(m, "message"); if (op == 1 || op == 2 || op == 5 || op == 7) load();        /* SkyLight is needed for the requests that make or move spaces only */
 	NSString *name = xpc_dictionary_get_string(m, "spaceName") ? @(xpc_dictionary_get_string(m, "spaceName")) : nil, *uuid = xpc_dictionary_get_string(m, "uuid") ? @(xpc_dictionary_get_string(m, "uuid")) : nil;
 	int64_t wid = (int64_t)numberOf(m, "wid"); uint64_t sid = 0;
 	{ char *d = xpc_copy_description(m); DockDebugLog([NSString stringWithFormat: @"dock: fullscreen request %lld: %s", (long long)op, d]); free(d); }
@@ -77,6 +79,11 @@ static void handle(xpc_object_t m)
 	default: xpc_dictionary_set_bool(r, "success", true); xpc_dictionary_set_uint64(r, "spid", numberOf(m, "spid")); break;
 	}
 	DockDebugLog([NSString stringWithFormat: @"dock: fullscreen request %lld -> space %llu (create %p destroy %p move %p current %p show %p)", (long long)op, (unsigned long long)sid, fCreate, fDestroy, fMove, fCurrent, fShow]);
+}
+static void handle(xpc_object_t m)
+{
+	xpc_object_t r = xpc_dictionary_create_reply(m); if (!r) return;
+	DockFullScreenAnswer((__bridge void *)m, (__bridge void *)r);
 	xpc_connection_send_message(xpc_dictionary_get_remote_connection(m), r);
 }
 void DockFullScreenStart(void)

@@ -24,3 +24,12 @@ jobs:
           cd dock-cocoa
           clang -fobjc-arc -Wall -o /tmp/alea_test test/alea_test.m DockAlea.m -framework Foundation
           /tmp/alea_test
+  fullscreen:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: the full-screen service reads and writes AppKit's numbers (XPC uint64)
+        run: |
+          cd dock-cocoa
+          clang -fobjc-arc -Wall -Wno-unused-function -o /tmp/fullscreen_test test/fullscreen_test.m DockFullScreen.m SkyLightAPI.m -framework Foundation -framework CoreGraphics -framework ApplicationServices
+          /tmp/fullscreen_test
