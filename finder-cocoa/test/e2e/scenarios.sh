@@ -797,6 +797,37 @@ EOF5
 	ck "pbs -dump no longer lists the test application (the list follows the folders at once)" "! g 'su alex -c \"$PBSBIN -dump en\"' | grep -q 'Open Selected Text File'"
 }
 
+s39() { # Services menu of a Finder that is already running: an application with a service that is installed AFTER the Finder opened its Services menu shows up in it without a restart (pbs watches the application folders and
+	# moves the seed, AppKit asks again; AppKit gives pbs up for good when its first answer takes more than 0.4 s: pbs has to be running before the Finder's first Services menu, docs/development/FINDER-PIXEL-DIFF.md, stab)
+	reset; ck "a Finder window opens on the e2e folder" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
+	g 'rm -rf /Users/alex/Applications/PBSTest.app'; W 1
+	svc39 baseline
+	ck "pbs is running before the first Services menu (the job runs at load)" "g 'pgrep -x pbs'"
+	gs <<'EOF6'
+A=/Users/alex/Applications/PBSTest.app; rm -rf $A; mkdir -p $A/Contents/MacOS
+cat > $A/Contents/Info.plist <<'EOP'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>xyz.pearos.pbstest</string><key>CFBundleName</key><string>PBSTest</string><key>CFBundleExecutable</key><string>PBSTest</string>
+<key>CFBundlePackageType</key><string>APPL</string><key>CFBundleVersion</key><string>1</string>
+<key>NSServices</key><array>
+<dict><key>NSMenuItem</key><dict><key>default</key><string>PBS Test/Open Selected Text File</string></dict><key>NSMessage</key><string>openA</string><key>NSPortName</key><string>PBSTest</string>
+<key>NSSendFileTypes</key><array><string>public.plain-text</string></array><key>NSSendTypes</key><array><string>public.plain-text</string></array>
+<key>NSRequiredContext</key><dict><key>NSTextContent</key><string>FilePath</string></dict></dict>
+</array></dict></plist>
+EOP
+printf '#!/bin/sh\nexit 0\n' > $A/Contents/MacOS/PBSTest; chmod 755 $A/Contents/MacOS/PBSTest; chown -R alex:wheel /Users/alex/Applications
+EOF6
+	W 8; svc39 installed
+	ckx "the installed application's service is in the Services submenu of the running Finder" has "Selected Text File" "$SVC39_LAST"
+	g 'rm -rf /Users/alex/Applications/PBSTest.app'
+}
+# svc39 LABEL: Finder > Services with Alpha.txt selected: the OCR of the submenu is in SVC39_LAST and in notes.txt, a picture s39-LABEL.png
+svc39() { V click $((RX + 600)) $((RY + 300)); V type Alpha; W 2
+	V click $M_FINDER 15; W 3; V click 105 153; W 4; shot s39-$1; cur; SVC39_LAST=$(IT ocr "$E2E_OUT/cur.png" 205 135 310 120); echo "s39 $1: $SVC39_LAST" >> "$E2E_OUT/notes.txt"
+	V key Escape; V key Escape; W 2; }
+
 s34() { # the selected row of the sidebar in Light and Dark: the screenshot and the layer dump (the material of the pill: FCSidebar.m FCSidebarRow), the lightness of the pill
 	reset; ck "a Finder window opens" win_open /Users/alex/Documents/e2e 0; [ -z "$RX" ] && return
 	V click $((RX + W_SIDE)) $((RY + W_Y_DOCS)); W 3; shot s34-light; ldump s34-light
