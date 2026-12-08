@@ -13,13 +13,16 @@ extern WMRect WMVisibleTop(void);
 extern void WMTileWindow(WMWindow *w, int pos, BOOL fromDrag);
 extern WMWindow *WMWindowForCGID(uint32_t cgid);
 extern WMWindow *WMWindowForBox(WMRect box);
+extern int WMWindowFramesSnapshot(__unsafe_unretained WMWindow **ws, WMRect *fr, int max);
+extern WMRect WMWindowRect(WMWindow *w);
+extern uint32_t WMWindowCGID(WMWindow *w);
 extern int WMWindowTile(WMWindow *w);
 extern void WMWindowUntiled(WMWindow *w);
 extern NSRect WMWindowUntiledFrame(WMWindow *w);
 extern NSRect WMWindowFrame(WMWindow *w);
 extern void WMWindowResizeToUntiledSize(WMWindow *w, NSPoint grab, double share);
 
-static NSWindow *gPreview; static int gPreviewPos;
+static NSWindow *gPreview; static int gPreviewPos, gProbe;
 static BOOL PrefBool(NSString *key, BOOL def)
 {
 	CFPropertyListRef v = CFPreferencesCopyAppValue((__bridge CFStringRef)key, CFSTR("com.apple.WindowManager"));
@@ -57,6 +60,7 @@ static void ShowPreview(int pos, WMRect frame, uint32_t below)
 {
 	BOOL down, dragging; NSPoint p0; uint32_t cand[256]; WMRect candBox[256]; int ncand;
 	WMWindow *win; uint32_t wid; WMRect box0; int zone; BOOL edge, top;
+	__unsafe_unretained WMWindow *snapW[64]; WMRect snapR[64]; int nsnap;          /* the frames the clients had when the button went down */
 }
 - (NSPoint)pointer { NSPoint m = [NSEvent mouseLocation]; NSRect f = [[NSScreen mainScreen] frame]; return NSMakePoint(m.x - f.origin.x, f.origin.y + f.size.height - m.y); }
 - (void)tick:(NSTimer *)t
@@ -74,6 +78,7 @@ static void ShowPreview(int pos, WMRect frame, uint32_t below)
 		}
 		WMLog(@"button down: %d candidate windows of %d", ncand, n);
 		for (int i = 0; i < ncand; i++) WMLog(@"  candidate %u at %g,%g %gx%g level %d owner %d%@", cand[i], candBox[i].x, candBox[i].y, candBox[i].w, candBox[i].h, WMSkyLevel(cand[i]), WMSkyOwner(cand[i]), WMWindowForCGID(cand[i]) ? @" (known to the server)" : @"");
+		nsnap = WMWindowFramesSnapshot(snapW, snapR, 64); gProbe = 0;
 		edge = PrefBool(@"EnableTilingByEdgeDrag", YES); top = PrefBool(@"EnableTopTilingByEdgeDrag", YES);
 		return;
 	}
@@ -81,7 +86,7 @@ static void ShowPreview(int pos, WMRect frame, uint32_t below)
 	if (!down) return;
 	if (!dragging) {
 		double dx = p.x - p0.x, dy = p.y - p0.y; if (fabs(dx) < 4 && fabs(dy) < 4) return;
-		static int dbg; if (dbg++ < 40) for (int i = 0; i < ncand; i++) { WMRect r; BOOL ok = WMSkyBounds(cand[i], &r); WMLog(@"drag probe: pointer %+g %+g, window %u moved %+g %+g (%d) from y %g, press y %g", dx, dy, cand[i], r.x - candBox[i].x, r.y - candBox[i].y, ok, candBox[i].y, p0.y); }
+		if (gProbe++ < 12) for (int i = 0; i < ncand; i++) { WMRect r; BOOL ok = WMSkyBounds(cand[i], &r); WMLog(@"drag probe: pointer %+g %+g, window %u moved %+g %+g (%d) from y %g, press y %g", dx, dy, cand[i], r.x - candBox[i].x, r.y - candBox[i].y, ok, candBox[i].y, p0.y); }
 		/* the window that is dragged is the one whose origin moved while its size stayed (the window server drags it with the pointer: SLSPackagesDragWindowRelativeToMouse, it keeps the grab point under the
 		 * pointer, but it starts a moment after the pointer and the two are read a moment apart, so the distance is not compared with the pointer's).  An AppKit window is two windows of the window server: the
 		 * one the server knows (WMWindowForCGID) is preferred.  The press must be inside the window's box (the candidates) but no longer in its top 60 points: the window server's box of an AppKit window is not the window one sees (t41: the client window 125 was listed at y 0, the picture window 126 at y 64) */
@@ -92,6 +97,14 @@ static void ShowPreview(int pos, WMRect frame, uint32_t below)
 			WMWindow *k = WMWindowForCGID(cand[i]);
 			if (dragging && (win || !k)) continue;
 			wid = cand[i]; box0 = candBox[i]; win = k; dragging = YES;
+		}
+		if (!dragging) {        /* the frames the clients announce: the window that was under the press and whose origin moved with its size kept is the dragged one (see WMServer.m WMWindowFramesSnapshot) */
+			for (int i = 0; i < nsnap; i++) {
+				WMRect f = snapR[i], r = WMWindowRect(snapW[i]);
+				if (p0.x < f.x || p0.x >= f.x + f.w || p0.y < f.y || p0.y >= f.y + f.h) continue;
+				if ((fabs(r.x - f.x) + fabs(r.y - f.y)) < 3 || fabs(r.w - f.w) > 1 || fabs(r.h - f.h) > 1) continue;
+				win = snapW[i]; wid = WMWindowCGID(win); box0 = f; dragging = YES; WMLog(@"drag found by the announced frames: %u moved %+g %+g", wid, r.x - f.x, r.y - f.y); break;
+			}
 		}
 		if (dragging && !win) win = WMWindowForBox(box0);        /* the window server's window is not the number the client announced: the client's window of that box */
 		if (dragging) {

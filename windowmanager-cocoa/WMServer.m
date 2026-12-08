@@ -108,6 +108,17 @@ WMWindow *WMWindowForBox(WMRect box)
 	}
 	return best;
 }
+/* The frames the clients announce follow a window while the window server drags it (AppKit sends its new frame at every step: action type 2 / 26), whatever window numbers the window server lists for it: the list's
+ * bounds of the render window stay where they were (t44: 'window 225 moved +0 +0' during a drag that the picture and the client's frames followed; the client window itself is listed at its last
+ * place, not under the pointer).  WMWindowFramesSnapshot takes the windows with a frame; WMWindowMovedSince finds the one whose origin moved with its size kept. */
+int WMWindowFramesSnapshot(__unsafe_unretained WMWindow **ws, WMRect *fr, int max)
+{
+	int n = 0;
+	for (WMWindow *w in gWindows.allValues) { if (n >= max) break; if (!w.haveFrame || !w.conn) continue; ws[n] = w; fr[n++] = FromAppKit(w.frame); }
+	return n;
+}
+WMRect WMWindowRect(WMWindow *w) { return FromAppKit(w.frame); }
+uint32_t WMWindowCGID(WMWindow *w) { return w.cgid; }
 NSRect WMWindowUntiledFrame(WMWindow *w) { return w.untiled; }
 int WMWindowTile(WMWindow *w) { return w.tile; }
 void WMWindowUntiled(WMWindow *w) { w.tile = 0; }
