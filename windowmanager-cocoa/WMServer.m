@@ -34,8 +34,14 @@ static NSRect ScreenTop(void) { NSRect f = [[NSScreen mainScreen] frame]; return
 /* the area tiles fill, top left origin: the screen under the menu bar and above the Dock (NSScreen.visibleFrame is the answer of AppKit: the same the Mac's WindowManager reads) */
 WMRect WMVisibleTop(void)
 {
+	/* The visible frame is taken once the Dock is there and kept: when the first window of this process comes on the screen the window server sends the notification 1201 (the Dock's rectangle, a fixed stand-in:
+	 * 65 points high), AppKit's visible frame then grows by 6 points (699 -> 705 in t45) and the tiles of the drag to the edge came out 6 points taller than those of the menu (the Mac's are 699 high either way). */
+	static WMRect kept; static BOOL have;
 	NSScreen *s = [NSScreen mainScreen]; NSRect f = s.frame, v = s.visibleFrame;
-	return (WMRect){ v.origin.x - f.origin.x, f.size.height - NSMaxY(v) + f.origin.y, v.size.width, v.size.height };
+	WMRect r = { v.origin.x - f.origin.x, f.size.height - NSMaxY(v) + f.origin.y, v.size.width, v.size.height };
+	if (have) return kept;
+	if (v.origin.y - f.origin.y > 1) { kept = r; have = YES; }          /* the Dock reserves its part of the bottom */
+	return r;
 }
 /* the frame of a resize request is in CG coordinates (top left origin of the main display): AppKit converts it with -[NSWindow convertRectFromCGCoordinates:] in -_resizeFromWindowManagerWithTargetGeometry:springSettings:completion:
  * (decompiled; tried with AppKit coordinates on the GPU VM: Top and Bottom swapped places and the tiles were pushed up from under the Dock).  The frames that the clients send in their transactions are AppKit's (bottom left origin). */
@@ -224,6 +230,7 @@ void WMServerStart(void)
 	};
 	listener = WM_MSG(id, id, id)(lis, NSSelectorFromString(@"listenerWithConfiguration:handler:"), conf, hand);
 	[listener performSelector: NSSelectorFromString(@"activate")];
+	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ WMRect v = WMVisibleTop(); WMLog(@"visible area at start: %g,%g %gx%g", v.x, v.y, v.w, v.h); });
 	WMLog(@"listening %@ (domain %@ service %@)", listener, dom, svc);
 	/* the clients that started before the server connect again when the launch notification comes (WMClientWindowManager _registerForLaunchNotification) */
 	NSString *nn = [wmi performSelector: NSSelectorFromString(@"machServiceLaunchNotificationName")]; int (*post)(const char *) = dlsym(RTLD_DEFAULT, "notify_post");
