@@ -35,6 +35,12 @@ Recipe that works on macOS 26.7.2 (found by tracing the real Dock with dtrace, t
 Through IconServices like the real Dock (dtrace: `ISBundleIcon initWithBundleURL:`, `ISImageDescriptor initWithSize:scale:`, `ISIcon prepareImagesForImageDescriptors:`): `DockIcons.m` calls the private classes through the Objective-C runtime (dlopen of IconServices; on pearOS the IconServices repository serves the same names). An icon that is not cached arrives later (`getCGImageForImageDescriptor:completion:`), so the tile shows a placeholder first. The Trash and the Downloads folder come from `CoreTypes.bundle` icns (`ISIcnsIcon`); `ISTypeIcon` with a trash UTI returns a "?" document (not understood why; the real Dock's way for the Trash is not traced yet). All 18 apps, Finder, Terminal, the Downloads folder and the Trash show their real icons.
 Finding: with the real Dock stopped (`launchctl bootout gui/501/com.apple.Dock.agent`, restore with `bootstrap` + `kickstart`, the job has `RunAtLoad false`) the desktop turns black: **the Dock draws the wallpaper** (its second, desktop-level window). Ours has to do that too.
 
+### Icons when the icon agent dies (2026-12-10)
+When `iconservicesagent` dies while the Dock's requests are in flight, the client library answers `getCGImageForImageDescriptor:completion:` with a placeholder (the generic "?" document, a flat square) as if it were
+the icon.  `DockIcons.m` therefore asks with `getImageForImageDescriptor:completion:` (an `IFImage`: nil on failure, `placeholder` checked too) and the tile's retry (every 4 s) takes over.  The connection of a process to a
+dead agent never recovers on pearOS (no new agent is started), so `DockIconsFailed()` ends the Dock with status 1 after 20 s of failures without an answer; the job's KeepAlive (`SuccessfulExit false`) starts a new Dock,
+and its first request makes launchd start a new agent.  At most 3 restarts per boot (`/tmp/dock-icon-restarts`).  Test on the VM: `pkill -x Dock; sleep 4; pkill -9 iconservicesagent` (docs/development/ICONS.md).
+
 ## Pixel comparison with the real Dock (screenshots of the Mac VM, `research/dock-trace/shot-ours.sh` + `pixdiff.py`; 0 = identical)
 | step | whole screen | Dock strip (bottom 80 rows) |
 |---|---|---|
