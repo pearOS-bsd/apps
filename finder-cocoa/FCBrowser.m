@@ -408,7 +408,7 @@ static void DumpLayer(id layer, int depth)
 - (void)windowDidEndLiveResize:(NSNotification *)n { [self saveFolderState]; }
 - (void)windowWillClose:(NSNotification *)n { [self saveFolderState]; if (watch) dispatch_source_cancel(watch); watch = nil; [gBrowsers removeObject: self];
 	/* a debug aid (docs/development/FINDER-PIXEL-DIFF.md, ghost): are the browser and its window freed after the close?  A window that is not freed keeps its window server window (the client sends TerminateWindow only when its CGSWindow is finalized) */
-	if (access("/tmp/finder-debug", F_OK) == 0) { __weak id wb = self, ww = window; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 8 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ NSLog(@"close check: browser %s, window %s (number %ld)", wb ? "ALIVE" : "freed", ww ? "ALIVE" : "freed", ww ? (long)[(NSWindow *)ww windowNumber] : -1L); }); }
+	if (access("/tmp/finder-debug", F_OK) == 0) { __weak id wb = self, ww = window; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 8 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ NSLog(@"close check: browser %s, window %s", wb ? "ALIVE" : "freed", ww ? "ALIVE" : "freed"); }); }
 }
 - (void)dealloc { FCDebug(@"FCBrowser dealloc"); }
 - (void)windowDidBecomeKey:(NSNotification *)n { [[FCController shared] contextChanged]; FCViewOptionsRefresh(); }
