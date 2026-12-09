@@ -1,6 +1,7 @@
 #import "DockIcons.h"
 #import <objc/message.h>
 #import <dlfcn.h>
+#import <unistd.h>
 /* alloc + init through a cast objc_msgSend under ARC: the alloc's +1 leaves ARC and the init's result is adopted (passing [X alloc] straight in let ARC release the receiver once
  * more after the init, which over-releases the shared placeholder of a class cluster; see IconServices/agent/main.m) */
 #define RETAINED_ALLOC(cls) ((__bridge_retained void *)[(cls) alloc])
@@ -33,11 +34,30 @@ CGImageRef DockCopyTypeIcon(NSString *uti, CGFloat points, CGFloat scale)
 	return render(icon, points, scale);
 }
 
+/* an image that IconServices hands out in place of the icon it could not make (its agent died with the request, the request failed): the client gives such an image to the completion as if it were the icon
+ * (the generic "?" document, or a flat square), flagged as a placeholder.  The Dock must not keep it: it asks again (DockView) */
+static BOOL isPlaceholder(id image)
+{
+	static const char *const names[] = { "isPlaceholder", "placeholder" };
+	for (int i = 0; i < 2; i++) { SEL s = sel_registerName(names[i]); if ([image respondsToSelector: s]) return ((BOOL (*)(id, SEL))objc_msgSend)(image, s); }
+	return NO;
+}
 static void loadAsync(id icon, CGFloat points, CGFloat scale, DockIconCompletion done)
 {
-	Class D = NSClassFromString(@"ISImageDescriptor"); SEL s = sel_registerName("getCGImageForImageDescriptor:completion:");
-	if (!icon || !D || ![icon respondsToSelector: s]) { done(NULL); return; }
+	Class D = NSClassFromString(@"ISImageDescriptor"); SEL s = sel_registerName("getCGImageForImageDescriptor:completion:"), si = sel_registerName("getImageForImageDescriptor:completion:");
+	if (!icon || !D || (![icon respondsToSelector: s] && ![icon respondsToSelector: si])) { done(NULL); return; }
 	id d = ADOPT(((void *(*)(void *, SEL, CGSize, double))objc_msgSend)(RETAINED_ALLOC(D), sel_registerName("initWithSize:scale:"), CGSizeMake(points, points), scale));
+	if ([icon respondsToSelector: si]) {	/* the image object says whether it is a placeholder; the CGImage form does not */
+		void (^cbi)(id) = ^(id image) {
+			CGImageRef im = NULL; SEL cg = sel_registerName("CGImage");
+			BOOL ph = image && isPlaceholder(image);
+			if (image && !ph && [image respondsToSelector: cg]) im = ((CGImageRef (*)(id, SEL))objc_msgSend)(image, cg);
+			if (access("/tmp/dock-debug", F_OK) == 0) NSLog(@"dock: icon image %@ placeholder %d -> %s", image ? NSStringFromClass([image class]) : @"nil", (int)ph, im ? "used" : "dropped (asked again)");
+			done(im);	/* NULL for a placeholder: the caller asks again */
+		};
+		((void (*)(id, SEL, id, id))objc_msgSend)(icon, si, d, cbi);
+		return;
+	}
 	void (^cb)(CGImageRef) = ^(CGImageRef im) { done(im); };
 	((void (*)(id, SEL, id, id))objc_msgSend)(icon, s, d, cb);
 }
@@ -55,4 +75,20 @@ void DockLoadIcnsIcon(NSString *path, CGFloat points, CGFloat scale, DockIconCom
 {
 	load(); Class I = NSClassFromString(@"ISIcnsIcon"); if (!I || !path) { done(NULL); return; }
 	loadAsync(ADOPT(((void *(*)(void *, SEL, id))objc_msgSend)(RETAINED_ALLOC(I), sel_registerName("initWithContentOfURL:"), [NSURL fileURLWithPath: path])), points, scale, done);
+}
+
+static time_t firstFailure;	/* when the failures that no answer has interrupted began (0 = none) */
+void DockIconsAnswered(void) { @synchronized (@"DockIcons") { firstFailure = 0; } }
+void DockIconsFailed(void)
+{
+	@synchronized (@"DockIcons") {
+		time_t now = time(NULL);
+		if (!firstFailure) firstFailure = now;
+		if (now - firstFailure < 20) return;	/* failures for 20 s with no answer in between */
+		int n = 0; FILE *f = fopen("/tmp/dock-icon-restarts", "r"); if (f) { if (fscanf(f, "%d", &n) != 1) n = 0; fclose(f); }
+		if (n >= 3) return;
+		if ((f = fopen("/tmp/dock-icon-restarts", "w"))) { fprintf(f, "%d\n", n + 1); fclose(f); }
+		NSLog(@"dock: no icon from IconServices for 20 s (its agent died, the connection of this process with it is dead): restarting (%d of 3)", n + 1);
+		_exit(1);
+	}
 }

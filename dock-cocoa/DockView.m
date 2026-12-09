@@ -63,6 +63,7 @@ CALayer *DockBuildLayers(DockModel *model, CGSize display)
 		__block void (^load)(void); __block int tries = 0; __block BOOL got = NO;
 		DockIconCompletion done = ^(CGImageRef im) {
 			if (getenv("DOCK_LOG")) NSLog(@"dock: icon %@ -> %@", t.path ?: @"(type)", im ? [NSString stringWithFormat: @"%zux%zu", CGImageGetWidth(im), CGImageGetHeight(im)] : @"NONE");
+			if (im) DockIconsAnswered(); else DockIconsFailed();
 			if (!im) { if (++tries <= 30 && load) { void (^again)(void) = load; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 4 * NSEC_PER_SEC), dispatch_get_main_queue(), again); } else load = nil; return; }
 			got = YES; load = nil;	/* the block and its completion hold each other until the icon came */
 			if (access("/tmp/dock-debug", F_OK) == 0) {	/* a debugging aid: the image IconServices gave, as a file (what size and quality arrive) */
