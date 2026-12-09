@@ -585,9 +585,11 @@ s36() {
 	ck "a drag to the left edge tiles the window to the left half (-1 30 641 699)" "frame_is '$f' '-1 30 641 699' 4"
 	ck "the preview was drawn: a bright outline on the right edge of the tile while the button was down" "[ $(outline "$E2E_OUT/s36-dragL.png" 630 120 14 300) -gt 300 ]"
 	# 3. dragged away: the old size comes back
-	V drag 300 94 700 300; W 4; f=$(winframe); echo "dragged away: $f" >> "$E2E_OUT/notes.txt"; ck "a tiled window dragged away gets its old size back (920 520)" "size_is '$f' '920 520' 6"
-	# 4. a pointer 1 point from the edge does nothing
-	s36_place; V drag 600 94 1 400; W 3; f=$(winframe); echo "1 px from the edge: $f" >> "$E2E_OUT/notes.txt"
+	# (the tile starts at y 31: its title bar row is y 57, not 94: a press at y 94 is in the file area, 63 points under the top edge, and drags nothing; x 400 is the empty part of the title bar: the title text and its document
+	# proxy accelerator (x 287 to 313 of the tile, x 468 to 494 of the untiled window) do not start the window drag, see FINDER-PIXEL-DIFF.md 'tail')
+	V drag 400 57 760 300; W 4; f=$(winframe); echo "dragged away: $f" >> "$E2E_OUT/notes.txt"; ck "a tiled window dragged away gets its old size back (920 520)" "size_is '$f' '920 520' 6"
+	# 4. a pointer 1 point from the edge does nothing (the VNC tablet of the VM turns x 1 into x 0 of the guest, QEMU's scaling by the width truncates: 3 gives the guest's x 2, the pointer one point from the edge)
+	s36_place; V drag 600 94 3 400; W 3; f=$(winframe); echo "1 px from the edge: $f" >> "$E2E_OUT/notes.txt"
 	ck "a pointer one point from the edge does not tile (the size stays 920 520)" "size_is '$f' '920 520' 6"
 	# 5. the top edge fills, the top left corner is a quarter
 	s36_place; V dragshot 600 94 640 0 "$E2E_OUT/s36-dragT.png"; W 4; f=$(winframe); echo "top edge: $f" >> "$E2E_OUT/notes.txt"; ck "a drag to the top edge fills the area under the menu bar (0 30 1280 699)" "frame_is '$f' '0 30 1280 699' 4"

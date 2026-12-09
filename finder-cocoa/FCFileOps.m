@@ -163,11 +163,14 @@ void FCImgProbe(NSString *arg)
 	[o writeToFile: @"/tmp/imgprobe.txt" atomically: YES encoding: NSUTF8StringEncoding error: NULL];
 }
 /* test aid "viewtree CLASS": the controls (NSButton and the like) in the view tree of every window whose class name contains CLASS, with the cell, its image, the frame, hidden / alpha and the chain of superviews -> /tmp/viewtree.txt (the Quick Look panel: QLPreviewPanel) */
+extern unsigned long CGImageGetTypeID(void);
 static void FCTreeWalk(NSView *v, int depth, NSMutableString *o)
 {
 	BOOL ctl = [v isKindOfClass: [NSControl class]]; id cell = ctl ? ((id (*)(id, SEL))objc_msgSend)(v, NSSelectorFromString(@"cell")) : nil; id img = [v respondsToSelector: NSSelectorFromString(@"image")] ? ((id (*)(id, SEL))objc_msgSend)(v, NSSelectorFromString(@"image")) : nil;
 	[o appendFormat: @"%*s%@ frame %@ hidden %d alpha %.2f%@", depth * 2, "", NSStringFromClass([v class]), NSStringFromRect(v.frame), (int)v.isHidden, [[v valueForKey: @"alphaValue"] doubleValue], ctl ? [NSString stringWithFormat: @" cell %@ image %@ title '%@' enabled %d", NSStringFromClass([cell class]), img, [(NSControl *)v stringValue], (int)[(NSControl *)v isEnabled]] : @""];
 	if (ctl && [v isKindOfClass: [NSButton class]]) { NSButton *bt = (NSButton *)v; [o appendFormat: @" bezel %ld imagePosition %ld template %d alternate %@", (long)bt.bezelStyle, (long)bt.imagePosition, (int)[[img valueForKey: @"template"] boolValue], [bt valueForKey: @"alternateImage"]]; }
+	{ id ly = ((id (*)(id, SEL))objc_msgSend)(v, NSSelectorFromString(@"layer")); id ct = ly ? [ly valueForKey: @"contents"] : nil; id fl = ly ? [ly valueForKey: @"compositingFilter"] : nil; if (ly && (ct || fl || [NSStringFromClass([v class]) containsString: @"ImageView"])) [o appendFormat: @" || layer contents %@ filter %@ opacity %@ bounds %@", ct ? NSStringFromClass([ct class]) : @"nil", fl, [ly valueForKey: @"opacity"], [ly valueForKey: @"bounds"]];
+	  if (ct && CFGetTypeID((__bridge CFTypeRef)ct) == CGImageGetTypeID()) { CGImageRef ci = (__bridge CGImageRef)ct; size_t w = CGImageGetWidth(ci), h = CGImageGetHeight(ci); [o appendFormat: @" CGImage %zux%zu", w, h]; unsigned char *px = calloc(w * h, 4); CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB(); CGContextRef cx = CGBitmapContextCreate(px, w, h, 8, w * 4, cs, kCGImageAlphaPremultipliedLast); CGContextDrawImage(cx, CGRectMake(0, 0, w, h), ci); long n = 0, sr = 0; for (size_t k = 0; k < w * h; k++) if (px[k * 4 + 3] > 16) { n++; sr += px[k * 4]; } [o appendFormat: @" %ld pixels with alpha, mean red %ld", n, n ? sr / n : 0]; CGContextRelease(cx); CGColorSpaceRelease(cs); free(px); } }
 	[o appendString: @"\n"]; if (depth < 12) for (NSView *c in v.subviews) FCTreeWalk(c, depth + 1, o);
 }
 void FCViewTree(NSString *cls)
