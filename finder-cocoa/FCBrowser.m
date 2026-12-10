@@ -210,6 +210,7 @@ extern NSImage *FCSymbol(NSString *name, CGFloat size, CGFloat grey); extern voi
 	NSSplitViewController *split = [NSSplitViewController new]; [split addSplitViewItem: sidebarItem]; [split addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: contentVC]];
 	window.contentViewController = split; [window setFrame: fr display: NO]; }
 	if (pathShown) { pathBar = [[FCPathBar alloc] initWithFrame: NSMakeRect(0, 0, 720, 24)]; pathBar.autoresizingMask = NSViewWidthSizable; [container addSubview: pathBar]; }
+	{ __weak FCBrowser *wb = self; dispatch_async(dispatch_get_main_queue(), ^{ [wb refreshToolbarInk]; }); }      /* AppKit has made the search item's button by now: its magnifier gets the ink of the appearance too */
 }
 
 /* ---- navigation ---- */
@@ -504,6 +505,8 @@ static void DumpLayer(id layer, int depth)
 	if (navSeg) { for (NSInteger i = 0; i < 2; i++) ((void (*)(id, SEL, id, NSInteger))objc_msgSend)(navSeg, NSSelectorFromString(@"setImage:forSegment:"), TBSymbol(i ? @"chevron.forward" : @"chevron.backward") ?: [NSImage new], i); }
 	if (viewGroup) { NSArray *vs = ViewSymbols(); for (NSUInteger i = 0; i < viewGroup.subitems.count && i < vs.count; i++) { NSImage *im = TBSymbol(vs[i]); if (im) viewGroup.subitems[i].image = im; } }
 	NSImage *im = TBSymbol(@"square.and.arrow.up"); if (im) shareButton.image = im; im = TBSymbol(@"tag"); if (im) tagsButton.image = im;
+	{ NSMutableArray *q = [NSMutableArray arrayWithObject: window.contentView.superview ?: window.contentView];      /* the collapsed search item's magnifier: NSSearchToolbarItem has no view of its own (view is nil), its viewer is in the titlebar's tree */
+	  while (q.count) { NSView *v = q.firstObject; [q removeObjectAtIndex: 0]; if ([NSStringFromClass([v class]) isEqualToString: @"NSSearchToolbarItemView"]) { for (NSView *sv in v.subviews) if ([sv isKindOfClass: [NSButton class]]) { im = TBSymbol(@"magnifyingglass"); if (im) ((NSButton *)sv).image = im; } break; } [q addObjectsFromArray: v.subviews]; } }
 	for (NSToolbarItem *it in [window.toolbar valueForKey: @"items"]) if ([it.view isKindOfClass: [NSPopUpButton class]]) { NSMenuItem *m0 = ((NSPopUpButton *)it.view).menu.itemArray.firstObject; NSString *sym = [it.itemIdentifier isEqualToString: kGroup] ? @"square.grid.3x1.below.line.grid.1x2" : [it.itemIdentifier isEqualToString: kAction] ? @"ellipsis" : nil; im = sym ? TBSymbol(sym) : nil; if (m0 && im) m0.image = im; }
 }
 + (void)appearanceChanged { for (FCBrowser *b in gBrowsers) [b refreshToolbarInk]; }

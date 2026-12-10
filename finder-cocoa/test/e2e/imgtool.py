@@ -8,6 +8,7 @@
   bbox IMG R G B TOL [X Y W H]   bounding box "x0 y0 x1 y1" of those pixels, or "none"
   mean IMG X Y W H             mean "R G B" of the region
   ink IMG X Y W H              "light" or "dark": the colour of the text in the region (menu bar: white or black text over the picture), by whichever extreme lies farther from the median
+  inkamp IMG X Y W H           how far the ink lies from the background: the larger of (99.5th percentile - median) and (median - 0.5th percentile) of the luma, 0..255, and its side as "light" or "dark" ("62 light"): a Dark toolbar glyph or Get Info label that came out black on the dark glass is "dark" with a small amplitude
   lum IMG X Y W H              mean luma (0..255) of the region
   pocket WX WY IMG...          fade of the scroll pocket under the toolbar (Mac: pocket-mac.txt): per row y of the window (4 row steps, 0..96) the largest deviation of the luma from the row's median in the strip x 380..520
                                over all the pictures (a sweep of scroll positions), divided by the same at rows 100..130 (macOS 26.7.2 Finder icon view)
@@ -68,6 +69,9 @@ def main(v):
     elif c == "ink":
         a, _ = region(load(v[1]), ints(v[2:6])); l = a.mean(axis=2).ravel(); med = np.median(l)
         print("light" if np.percentile(l, 99.5) - med > med - np.percentile(l, 0.5) else "dark")
+    elif c == "inkamp":
+        a, _ = region(load(v[1]), ints(v[2:6])); l = a.mean(axis=2).ravel(); med = np.median(l); up, dn = np.percentile(l, 99.5) - med, med - np.percentile(l, 0.5)
+        print("%d %s" % (max(up, dn), "light" if up > dn else "dark"))
     elif c == "lum":
         a, _ = region(load(v[1]), ints(v[2:6])); print("%.1f" % a.mean(axis=2).mean())
     elif c == "pocket":
