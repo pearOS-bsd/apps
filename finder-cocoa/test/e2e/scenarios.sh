@@ -397,6 +397,9 @@ ghost_diag() { local when="$1" l="${2%.*}" _flat=0 _a _b _c; cur; _a=$(IT lum "$
 # ink_ok IMG X Y W H SIDE MIN: the ink in the region lies on SIDE (light|dark) of its background by at least MIN levels (imgtool.py inkamp).  Dark toolbar glyphs and Get Info text that come out black on the dark glass are "dark" with an amplitude of about 25..40;
 # the right ink is "light" with 110 and more (toolbar) / 50 and more (the Get Info labels and values), docs FINDER-PIXEL-DIFF.md 'Dark ink'
 ink_ok() { local _o; _o=$(IT inkamp "$1" $2 $3 $4 $5); echo "ink $1 $2,$3 ${4}x$5: $_o (want $6 >= $7)" >> "$E2E_OUT/notes.txt"; [ "${_o#* }" = "$6" ] && [ "${_o% *}" -ge "$7" ]; }
+# ink_try NAME X Y W H SIDE MIN: ink_ok on a fresh screenshot NAME.png, up to 6 times 3 s apart (the VNC frame of the VM lags behind the window server by seconds right after the Control Center's switch, and the toolbar is
+# repainted a moment after the windows: a picture taken too early shows the old ink)
+ink_try() { local _i; for _i in 1 2 3 4 5 6; do shot "$1"; ink_ok "$E2E_OUT/$1.png" $2 $3 $4 $5 $6 $7 && return 0; W 3; done; return 1; }
 s19() { # Dark / Light through the Control Center: window, menu, menu bar text colour left = right, picture-driven ink, no restart
 	reset; local pid0; pid0=$(finder_pid)
 	IT grey "$E2E_OUT/s19-grey.png" 220; scp -q $SSHK -P "$E2E_SSHPORT" "$E2E_OUT/s19-grey.png" root@localhost:/tmp/s19-grey.png; g 'chmod 644 /tmp/s19-grey.png'
@@ -424,10 +427,11 @@ s19() { # Dark / Light through the Control Center: window, menu, menu bar text c
 	# the glyphs of the toolbar (view switcher with its selected segment, Group By, Share, Tags, Action) and the text of a Get Info window made after the switch: light ink on the dark glass (a template symbol and a first commit
 	# before the window is on screen came out black: FINDER-PIXEL-DIFF.md 'Dark ink')
 	ck "Light: the toolbar glyphs are dark ink on the light glass" ink_ok "$E2E_OUT/s19-light.png" 700 78 340 24 dark 100
-	ck "Dark: the toolbar glyphs are light ink (not black on the dark glass)" ink_ok "$E2E_OUT/s19-dark.png" 700 78 340 24 light 80
-	ck "Dark: the selected view switcher segment has its glyph (ink in the first segment, x 705..745)" ink_ok "$E2E_OUT/s19-dark.png" 710 80 36 20 light 60
-	ck "Dark: the search magnifier is light ink" ink_ok "$E2E_OUT/s19-dark.png" 1058 76 32 28 light 50
-	aid "infopath /Users/alex/Documents/e2e/Alpha.txt"; W 6; shot s19-dark-info
+	ck "Dark: the toolbar glyphs are light ink (not black on the dark glass)" ink_try s19-dark-tb 700 78 340 24 light 80
+	ck "Dark: the selected view switcher segment has its glyph (ink in the list segment, x 740..780)" ink_try s19-dark-seg 745 80 36 20 light 60
+	ck "Dark: the search magnifier is light ink" ink_try s19-dark-mag 1058 76 32 28 light 50
+	V click 640 90; W 2; aid "infopath /Users/alex/Documents/e2e/Alpha.txt"; W 4      # the aids are read while a Finder window is active: click it first
+	ckx "Dark: a Get Info window opens after the switch (Kind and Size read)" try 3 "W 4" "OCRHAS Kind 0 150 270 120"; W 2; shot s19-dark-info
 	ck "Dark: the Get Info window is dark" "[ $(IT lum "$E2E_OUT/s19-dark-info.png" 215 285 40 25 | cut -d. -f1) -lt 100 ]"
 	ck "Dark: the Get Info labels and values are light ink (General block)" ink_ok "$E2E_OUT/s19-dark-info.png" 10 170 250 100 light 70
 	ck "Dark: the Get Info header (name, size, Modified) is light ink" ink_ok "$E2E_OUT/s19-dark-info.png" 10 66 250 40 light 90
