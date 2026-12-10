@@ -49,10 +49,14 @@ static FCController *gShared;
 - (BOOL)acceptsPreviewPanelControl:(id)panel { return YES; }
 - (void)beginPreviewPanelControl:(id)panel { FCQuickLookBegin(panel); }
 - (void)endPreviewPanelControl:(id)panel { FCQuickLookEnd(panel); }
+extern void FCRedrawWindow(NSWindow *w);
 - (void)applicationDidFinishLaunching:(NSNotification *)n
 {
 	/* the Services menu asks the responder chain only for the send types an application registered (AppKit: _sRegisteredSendTypesToReturnTypeSets; a text view registers the string types by itself): the Finder registers the file types, as the
 	 * real one does, and without them no service that takes files (NSSendFileTypes: New Terminal at Folder, Set Desktop Picture ...) is ever offered */
+	/* the appearance changed (Control Center writes AppleInterfaceStyle and posts this, the name AppKit itself listens to): the Dark glyphs of the toolbars are baked, make them again for the new appearance once AppKit has switched */
+	[[NSDistributedNotificationCenter defaultCenter] addObserverForName: @"AppleInterfaceThemeChangedNotification" object: nil queue: NSOperationQueue.mainQueue usingBlock: ^(NSNotification *note) {
+		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.7 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [NSClassFromString(@"FCBrowser") performSelector: NSSelectorFromString(@"appearanceChanged")]; for (NSWindow *w in NSApp.windows) if (w.isVisible) FCRedrawWindow(w); });      /* and every window draws again: a layer that AppKit committed in the old appearance keeps its old ink on the window server until its contents are drawn again (the same stale ink as a first commit before the window is on screen, FINDER-PIXEL-DIFF.md) */ }];
 	[NSApp registerServicesMenuSendTypes: @[ @"NSFilenamesPboardType", @"public.file-url" ] returnTypes: @[]];
 	gShared = self; NSApp.mainMenu = FCBuildMainMenu(self); FCCreateDesktopWindows(); FCQuickLookInstallSpaceKey();
 	/* what the Dock and the other programs of pearOS send to the Finder (the GNUstep Finder listened to the same names) */

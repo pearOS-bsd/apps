@@ -26,7 +26,8 @@ static BOOL TBOld(NSString *w) { NSString *f = [NSString stringWithContentsOfFil
 /* a real system symbol image with the default configuration, as the real Finder's items have (NSImageSymbolRepProvider; 18 x 16 for the Group glyph); a name AppKit does not know falls back to the baked glyph */
 /* the real Finder's toolbar buttons and pop-ups: bezel style 11, bordered, image only (1), image scaling none (2), control size 4 (extra large) */
 static void TBStyle(NSButton *b) { ((void (*)(id, SEL, NSInteger))objc_msgSend)(b, NSSelectorFromString(@"setBezelStyle:"), 11); [b setBordered: YES]; ((void (*)(id, SEL, NSInteger))objc_msgSend)(b, NSSelectorFromString(@"setImagePosition:"), 1); ((void (*)(id, SEL, NSInteger))objc_msgSend)(b, NSSelectorFromString(@"setImageScaling:"), 2); ((void (*)(id, SEL, NSInteger))objc_msgSend)(b, NSSelectorFromString(@"setControlSize:"), 4); }
-static NSImage *TBSymbol(NSString *n) { return ((id (*)(id, SEL, id, id))objc_msgSend)(NSClassFromString(@"NSImage"), NSSelectorFromString(@"imageWithSystemSymbolName:accessibilityDescription:"), n, nil); }
+extern NSImage *FCInkedSymbol(NSImage *sys, CGFloat grey); extern BOOL FCDarkAppearance(void);
+static NSImage *TBSymbol(NSString *n) { NSImage *sys = ((id (*)(id, SEL, id, id))objc_msgSend)(NSClassFromString(@"NSImage"), NSSelectorFromString(@"imageWithSystemSymbolName:accessibilityDescription:"), n, nil); return sys && FCDarkAppearance() ? FCInkedSymbol(sys, 233) : sys; }      /* 233: the real Finder's Dark ink (FCBrowserViews.m) */
 static NSArray *ViewLabels(void) { return @[ @"as Icons", @"as List", @"as Columns", @"as Gallery" ]; }
 
 /* the content column of the split view: it lays its children out itself (below the toolbar, above the bars) */
@@ -103,7 +104,7 @@ static NSString *FCFreeString(unsigned long long b) { if (b < 1000) return [NSSt
 @synthesize window = window, folder = folder;
 
 /* a test aid like /tmp/finder-open: /tmp/finder-do holds one command per line for the front window: "select NAME", "info NAME" (Get Info), "settings", "statusbar", "pathbar", "sidebar", "mode N", "size N" (icon size), "frame X Y W H" (top left origin), "dark" */
-extern void FCAGState(void); extern void FCViewShot(NSWindow *w, NSString *cls); extern void FCSettingsSelectPane(NSString *name); extern void FCInfoAddACL(NSString *path, NSString *spec); extern void FCInfoUnlock(NSString *path, NSString *pw); extern void FCInfoCollapse(NSString *path); extern void FCLayerDump(void); extern void FCToolbarProbe(void); extern void FCKindsProbe(NSString *paths); extern void FCUTITime(NSString *paths); extern void FCImgProbe(NSString *arg); extern void FCViewTree(NSString *cls); extern void FCSymHookInstall(void); extern void FCSymExp(void); extern void FCPopExp(void); extern void FCPopFix(void); extern void FCSolProbe(NSWindow *w); extern void FCShowGetInfo(NSString *path); extern void FCShowSettings(void);
+extern void FCAGState(void); extern void FCViewShot(NSWindow *w, NSString *cls); extern void FCSettingsSelectPane(NSString *name); extern void FCInfoAddACL(NSString *path, NSString *spec); extern void FCInfoUnlock(NSString *path, NSString *pw); extern void FCInfoCollapse(NSString *path); extern void FCLayerDump(void); extern void FCToolbarProbe(void); extern void FCKindsProbe(NSString *paths); extern void FCUTITime(NSString *paths); extern void FCImgProbe(NSString *arg); extern void FCViewTree(NSString *cls); extern void FCRedrawWindow(NSWindow *w); extern void FCTintProbe(void); extern void FCSymHookInstall(void); extern void FCSymExp(void); extern void FCPopExp(void); extern void FCPopFix(void); extern void FCSolProbe(NSWindow *w); extern void FCShowGetInfo(NSString *path); extern void FCShowSettings(void);
 static void FCTestAid(void);
 void FCStartTestAid(void) { static dispatch_once_t once; dispatch_once(&once, ^{ [NSTimer scheduledTimerWithTimeInterval: 1 repeats: YES block: ^(NSTimer *t) { FCTestAid(); }]; }); }       /* started with the application: a Finder that was restarted has no window yet and must still answer the aids */
 static void FCTestAid(void)
@@ -155,6 +156,8 @@ static void FCTestAid(void)
 		else if ([cmd isEqualToString: @"pane"]) FCSettingsSelectPane(arg);
 		else if ([cmd isEqualToString: @"infopath"]) FCShowGetInfo(arg);
 		else if ([cmd isEqualToString: @"infocollapse"]) FCInfoCollapse(arg);
+		else if ([cmd isEqualToString: @"tintprobe"]) FCTintProbe();
+		else if ([cmd isEqualToString: @"redrawwin"]) FCRedrawWindow(b.window);
 		else if ([cmd isEqualToString: @"infoacl"]) { NSRange r = [arg rangeOfString: @" "]; if (r.length) FCInfoAddACL([arg substringToIndex: r.location], [arg substringFromIndex: NSMaxRange(r)]); }
 		else if ([cmd isEqualToString: @"infounlock"]) { NSRange r = [arg rangeOfString: @" "]; if (r.length) FCInfoUnlock([arg substringToIndex: r.location], [arg substringFromIndex: NSMaxRange(r)]); }
 		else if ([cmd isEqualToString: @"goto"]) [b navigateTo: arg history: YES];
@@ -495,6 +498,15 @@ static void DumpLayer(id layer, int depth)
 	NSPopUpButton *p = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(0, 0, 36, 36) pullsDown: YES]; p.menu = m; TBStyle(p);
 	((void (*)(id, SEL, NSInteger))objc_msgSend)(((id (*)(id, SEL))objc_msgSend)(p, NSSelectorFromString(@"cell")), NSSelectorFromString(@"setArrowPosition:"), arrow); return p;
 }
+/* the toolbar's glyphs are baked in Dark (TBSymbol): when the appearance changes they are made again for the new one (a Light window that was switched to Dark, and back) */
+- (void)refreshToolbarInk
+{
+	if (navSeg) { for (NSInteger i = 0; i < 2; i++) ((void (*)(id, SEL, id, NSInteger))objc_msgSend)(navSeg, NSSelectorFromString(@"setImage:forSegment:"), TBSymbol(i ? @"chevron.forward" : @"chevron.backward") ?: [NSImage new], i); }
+	if (viewGroup) { NSArray *vs = ViewSymbols(); for (NSUInteger i = 0; i < viewGroup.subitems.count && i < vs.count; i++) { NSImage *im = TBSymbol(vs[i]); if (im) viewGroup.subitems[i].image = im; } }
+	NSImage *im = TBSymbol(@"square.and.arrow.up"); if (im) shareButton.image = im; im = TBSymbol(@"tag"); if (im) tagsButton.image = im;
+	for (NSToolbarItem *it in [window.toolbar valueForKey: @"items"]) if ([it.view isKindOfClass: [NSPopUpButton class]]) { NSMenuItem *m0 = ((NSPopUpButton *)it.view).menu.itemArray.firstObject; NSString *sym = [it.itemIdentifier isEqualToString: kGroup] ? @"square.grid.3x1.below.line.grid.1x2" : [it.itemIdentifier isEqualToString: kAction] ? @"ellipsis" : nil; im = sym ? TBSymbol(sym) : nil; if (m0 && im) m0.image = im; }
+}
++ (void)appearanceChanged { for (FCBrowser *b in gBrowsers) [b refreshToolbarInk]; }
 - (void)navSegClicked:(NSSegmentedControl *)sc { if (sc.selectedSegment == 0) [self goBack]; else [self goForward]; }
 - (void)noop:(id)s { }
 - (void)navClicked:(NSToolbarItemGroup *)g { if (g.selectedIndex == 0) [self goBack]; else [self goForward]; }

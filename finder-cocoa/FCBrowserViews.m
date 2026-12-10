@@ -38,6 +38,17 @@ NSImage *FCSymbolForAppearance(NSString *name, CGFloat size, CGFloat grey, BOOL 
 	return sys;
 }
 
+/* A system symbol of AppKit (its size, its weight) in the ink of the Dark appearance: AppKit draws a template symbol with the colour its layer is given, and on pearOS that colour never reaches the window server (a template image is black whatever contentTintColor says, measured with the tintprobe aid: a red tint, a white tint and labelColor in a Dark window all draw black), so in Dark
+ * the glyph is rendered once and filled with the grey of the Dark ink.  Light keeps the template image (black ink is right there). */
+NSImage *FCInkedSymbol(NSImage *sys, CGFloat grey)
+{
+	if (!sys) return nil; NSSize sz = sys.size; if (sz.width < 1 || sz.height < 1) return sys;
+	NSRect r = NSMakeRect(0, 0, sz.width * 2, sz.height * 2); CGImageRef g = ((CGImageRef (*)(id, SEL, NSRect *, id, id))objc_msgSend)(sys, NSSelectorFromString(@"CGImageForProposedRect:context:hints:"), &r, nil, nil); if (!g) return sys;
+	size_t w = CGImageGetWidth(g), h = CGImageGetHeight(g); CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB(); CGContextRef c = CGBitmapContextCreate(NULL, w, h, 8, 0, cs, kCGImageAlphaPremultipliedLast); CGColorSpaceRelease(cs); if (!c) return sys;
+	CGContextDrawImage(c, CGRectMake(0, 0, w, h), g); CGContextSetBlendMode(c, kCGBlendModeSourceIn); CGContextSetRGBFillColor(c, grey / 255, grey / 255, grey / 255, 1); CGContextFillRect(c, CGRectMake(0, 0, w, h)); CGImageRef m = CGBitmapContextCreateImage(c); CGContextRelease(c); if (!m) return sys;
+	NSImage *im = [[NSImage alloc] initWithCGImage: m size: sz]; CGImageRelease(m); [im setTemplate: NO]; return im;
+}
+
 static const CGFloat kPad = 10;
 /* the icon view's grid as the Mac draws it (measured on 26.7.2, 64 pt icons, 720 wide): a cell is 118 x 116 (gridSpacing 54 + the icon), the first cell starts 5 pt in and 20 pt down, the icon is 24 pt below the top, the label 7 pt below the icon */
 static const CGFloat kGridX = 6, kGridY = 20;
