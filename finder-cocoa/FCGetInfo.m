@@ -292,7 +292,7 @@ static void WriteComment(NSString *path, NSString *c)
 	window = [[NSWindow alloc] initWithContentRect: NSMakeRect(10, 100, kWidth, 700) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable backing: NSBackingStoreBuffered defer: NO];
 	window.title = [NSString stringWithFormat: @"%@ Info", path.lastPathComponent]; window.releasedWhenClosed = NO; window.delegate = self; window.representedFilename = path; window.minSize = NSMakeSize(kWidth, 200);
 	scroll = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, kWidth, 700)]; scroll.hasVerticalScroller = YES; scroll.drawsBackground = NO; scroll.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-	doc = [[FCFlipped alloc] initWithFrame: NSMakeRect(0, 0, kWidth, 700)]; doc.autoresizingMask = NSViewWidthSizable; scroll.documentView = doc; window.contentView = scroll;
+	doc = [[FCFlipped alloc] initWithFrame: NSMakeRect(0, 0, kWidth, 700)]; doc.autoresizingMask = NSViewWidthSizable; scroll.documentView = doc;
 	/* header: icon, name, "Modified: Today, 04:03", size at the right, then the tags field */
 	header = [[FCFlipped alloc] initWithFrame: NSMakeRect(0, 0, kWidth, 86)]; icon = [[NSImageView alloc] initWithFrame: NSMakeRect(kMargin + 2, 10, 24, 32)]; [header addSubview: icon];
 	__weak FCInfoController *w = self; entry->skipThumb = YES; [entry loadIconPixels: 64 changed: ^{ FCInfoController *s = w; if (s) { s->icon.image = s->entry->icon; s->previewBox->image = s->entry->icon; [s->previewBox setNeedsDisplay: YES]; } }];
@@ -325,6 +325,9 @@ static void WriteComment(NSString *path, NSString *c)
 	/* Sharing & Permissions */
 	FCPermView *pv2 = [[FCPermView alloc] initForPath: path]; pv2->info = self; permView = pv2; add(@"Privileges", @"Sharing & Permissions", YES, pv2);
 	[self relayout];
+	/* the content goes into the window only now, when it is complete: a layer tree that is in a window before the window is on screen is committed (and drawn) at the first turn of the run loop in the building code, before the window has taken the appearance, and the
+	 * window server keeps the ink of that first commit (black text on the dark glass in Dark: FINDER-PIXEL-DIFF.md 'Dark ink') */
+	window.contentView = scroll;
 }
 - (void)relayoutAfterPermissions { for (FCInfoSection *x in sections) if ([x->key isEqualToString: @"Privileges"]) { x->bodyHeight = NSHeight(permView.frame); } [self relayout]; }
 - (void)relayout
