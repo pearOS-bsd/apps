@@ -270,6 +270,16 @@ static void FCConfirmPanelBuild(NSString *message, NSString *info, NSString *okT
 static void FCRedrawTree(NSView *v) { [v setNeedsDisplay: YES]; for (NSView *c in v.subviews) FCRedrawTree(c); }
 void FCRedrawWindow(NSWindow *w) { FCRedrawTree(w.contentView.superview ?: w.contentView); [w performSelector: NSSelectorFromString(@"displayIfNeeded")]; }
 
+/* test aid "wins": every window of the application (class, number, frame, visible, level, tab group, title) in the debug log: which windows exist after a long run, where they are, who is tabbed with whom */
+void FCListWindows(void)
+{
+	NSUInteger i = 0; FCDebug(@"wins: %lu windows", (unsigned long)NSApp.windows.count);
+	for (NSWindow *w in NSApp.windows) {
+		NSArray *tg = [w respondsToSelector: NSSelectorFromString(@"tabbedWindows")] ? [w valueForKey: @"tabbedWindows"] : nil;
+		FCDebug(@"wins[%lu]: %@ #%ld frame %@ visible %d key %d level %ld tabs %lu title '%@' delegate %@", (unsigned long)i++, NSStringFromClass([w class]), [[w valueForKey: @"windowNumber"] longValue], NSStringFromRect(w.frame), w.isVisible, w.isKeyWindow, (long)w.level, (unsigned long)tg.count, w.title, NSStringFromClass([w.delegate class]));
+	}
+}
+
 /* test aid "tintprobe": a panel with template symbols drawn by AppKit in the current appearance: default ink, an explicit contentTintColor (red, white), an image view with the baked white ink, a button, a segmented control with the selected segment; the Dark / Light check of template tinting */
 void FCTintProbe(void)
 {

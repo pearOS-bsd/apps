@@ -106,6 +106,7 @@ static NSString *FCFreeString(unsigned long long b) { if (b < 1000) return [NSSt
 /* a test aid like /tmp/finder-open: /tmp/finder-do holds one command per line for the front window: "select NAME", "info NAME" (Get Info), "settings", "statusbar", "pathbar", "sidebar", "mode N", "size N" (icon size), "frame X Y W H" (top left origin), "dark" */
 extern void FCAGState(void); extern void FCViewShot(NSWindow *w, NSString *cls); extern void FCSettingsSelectPane(NSString *name); extern void FCInfoAddACL(NSString *path, NSString *spec); extern void FCInfoUnlock(NSString *path, NSString *pw); extern void FCInfoCollapse(NSString *path); extern void FCLayerDump(void); extern void FCToolbarProbe(void); extern void FCKindsProbe(NSString *paths); extern void FCUTITime(NSString *paths); extern void FCImgProbe(NSString *arg); extern void FCViewTree(NSString *cls); extern void FCRedrawWindow(NSWindow *w); extern void FCTintProbe(void); extern void FCSymHookInstall(void); extern void FCSymExp(void); extern void FCPopExp(void); extern void FCPopFix(void); extern void FCSolProbe(NSWindow *w); extern void FCShowGetInfo(NSString *path); extern void FCShowSettings(void);
 static void FCTestAid(void);
+extern void FCListWindows(void);
 void FCStartTestAid(void) { static dispatch_once_t once; dispatch_once(&once, ^{ [NSTimer scheduledTimerWithTimeInterval: 1 repeats: YES block: ^(NSTimer *t) { FCTestAid(); }]; }); }       /* started with the application: a Finder that was restarted has no window yet and must still answer the aids */
 static void FCTestAid(void)
 {
@@ -158,6 +159,7 @@ static void FCTestAid(void)
 		else if ([cmd isEqualToString: @"infocollapse"]) FCInfoCollapse(arg);
 		else if ([cmd isEqualToString: @"tintprobe"]) FCTintProbe();
 		else if ([cmd isEqualToString: @"redrawwin"]) FCRedrawWindow(b.window);
+		else if ([cmd isEqualToString: @"wins"]) FCListWindows();
 		else if ([cmd isEqualToString: @"infoacl"]) { NSRange r = [arg rangeOfString: @" "]; if (r.length) FCInfoAddACL([arg substringToIndex: r.location], [arg substringFromIndex: NSMaxRange(r)]); }
 		else if ([cmd isEqualToString: @"infounlock"]) { NSRange r = [arg rangeOfString: @" "]; if (r.length) FCInfoUnlock([arg substringToIndex: r.location], [arg substringFromIndex: NSMaxRange(r)]); }
 		else if ([cmd isEqualToString: @"goto"]) [b navigateTo: arg history: YES];
