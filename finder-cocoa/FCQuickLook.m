@@ -47,13 +47,13 @@ void FCShowQuickLook(NSString *path);       /* FCPanels.m: a plain window, for a
 @end
 
 @implementation FCQuickLook
-{ NSWindow *panel; __weak NSWindow *ownerWindow; id<FCContext> owner; NSArray<NSURL *> *items; NSSet<NSString *> *prevSel; NSString *focus; NSString *lastSelection; BOOL controlling; }
+{ NSWindow *panel; __weak NSWindow *ownerWindow; __weak id<FCContext> owner; NSArray<NSURL *> *items; NSSet<NSString *> *prevSel; NSString *focus; NSString *lastSelection; BOOL controlling; }
 + (FCQuickLook *)controller { static FCQuickLook *c; static dispatch_once_t once; dispatch_once(&once, ^{ c = [FCQuickLook new]; }); return c; }
 - (BOOL)panelHasControl { return controlling; }
 - (BOOL)panelIsShowing { NSWindow *p = FCQLPanel(NO); return p && p.isVisible; }
 /* the Finder window (or the desktop) the panel belongs to: the active view controller of TQLPreviewWindowController.  While the panel is the key window the application's active context is the desktop's (the panel's delegate is not a
  * context), so the one that was active when the panel opened, or the last that was key, is kept */
-- (id<FCContext>)context
+- (id<FCContext>)context       /* owner is weak: this object lives for the whole process, a strong owner kept a closed browser (and its NSWindow) until the next change of context */
 {
 	NSWindow *k = NSApp.keyWindow; BOOL inPanel = k && (k == panel || [NSStringFromClass([k class]) hasPrefix: @"QL"]);
 	if (!inPanel) owner = [FCController shared].activeContext; else if (!owner) owner = FCTheDesktopView(); return owner;
