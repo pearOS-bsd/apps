@@ -52,7 +52,7 @@ static void sendTransactionComplete(mach_port_t client, uint32_t item, uint32_t 
 void DockServerStart(const char *name)
 {
 	mach_port_t port = MACH_PORT_NULL; kern_return_t kr = bootstrap_check_in(bootstrap_port, name, &port);
-	if (kr != KERN_SUCCESS) { if (getenv("DOCK_LOG")) NSLog(@"dock: check-in of %s failed: %s", name, mach_error_string(kr)); return; }
+	if (kr != KERN_SUCCESS) { NSLog(@"dock: check-in of %s failed: %s (%d)", name, mach_error_string(kr), kr); return; }	/* always logged: without this service no application reaches the Dock */
 	dispatch_source_t src = dispatch_source_create(DISPATCH_SOURCE_TYPE_MACH_RECV, port, 0, dispatch_get_main_queue());
 	char *service = strdup(name);
 	dispatch_source_set_event_handler(src, ^{
