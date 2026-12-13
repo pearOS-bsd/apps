@@ -47,6 +47,10 @@ BOOL DockMinimizeWindow(uint32_t wid, NSString *title, BOOL animate, uint32_t cl
 	[list addObject: m]; if (changed) changed();
 	return YES;
 }
+void DockForgetMinimized(uint32_t wid)
+{
+	for (DockMinimized *m in [list copy]) if (m.windowID == wid) { [list removeObject: m]; if (changed) changed(); }
+}
 void DockRestoreMinimized(DockMinimized *m)
 {
 	if (!m) return;

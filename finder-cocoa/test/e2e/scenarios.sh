@@ -622,6 +622,9 @@ s36() {
 	# 8. minimize (Window > Minimize): the window leaves the screen (the window server lists it without a place on the screen); the Dock shows a tile for it; a click on the tile brings it back
 	s36_place; shot s36-pre-minimize; V key cmd+m; W 6; shot s36-minimized
 	ck "Command-M takes the window off the screen (the window's area on the screen changed: $(IT diff "$E2E_OUT/s36-pre-minimize.png" "$E2E_OUT/s36-minimized.png" 180 64 920 520))" "python3 -I -c 'import sys; sys.exit(0 if $(IT diff "$E2E_OUT/s36-pre-minimize.png" "$E2E_OUT/s36-minimized.png" 180 64 920 520) > 0.3 else 1)'"
+	# it stays away: CoreDock gives up 8 s after a wrong answer of the Dock and AppKit puts the window back
+	W 10; shot s36-still-minimized
+	ck "the window is still off the screen 10 s later (area changed: $(IT diff "$E2E_OUT/s36-pre-minimize.png" "$E2E_OUT/s36-still-minimized.png" 180 64 920 520))" "python3 -I -c 'import sys; sys.exit(0 if $(IT diff "$E2E_OUT/s36-pre-minimize.png" "$E2E_OUT/s36-still-minimized.png" 180 64 920 520) > 0.3 else 1)'"
 	# the Dock keeps a tile for it (the debug log of the Dock, /tmp/dock-server.debug names it, when it is on) and a click on the tile brings the window back
 	if g 'test -f /tmp/dock-server.debug'; then
 		T=$(g 'grep -a "minimized tile" $(head -n 1 /tmp/dock-server.debug) | tail -n 1' | sed -n 's/.*at \([0-9]*\),\([0-9]*\) .*/\1 \2/p')

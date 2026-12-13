@@ -12,4 +12,5 @@
 NSArray<DockMinimized *> *DockMinimizedWindows(void);
 BOOL DockMinimizeWindow(uint32_t windowID, NSString *title, BOOL animate, uint32_t client, uint64_t psn);     /* YES: the window has a tile (psn: the process serial number the application sent: its icon) */
 void DockRestoreMinimized(DockMinimized *m);                                    /* the application is asked to bring the window back (CoreDock SelectWindow), the tile goes */
+void DockForgetMinimized(uint32_t windowID);                                   /* the application restored the window itself: the tile goes */
 void DockMinimizedSetChangedHandler(void (^h)(void));                           /* the list changed: the controller rebuilds the tiles */
