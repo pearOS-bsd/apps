@@ -6,6 +6,9 @@
 #import "../dock-cocoa/SkyLightAPI.h"
 #import <CoreText/CoreText.h>
 #import <objc/message.h>
+#ifdef __arm64__	/* arm64 has no _stret entry: structures come back through objc_msgSend (the CI runner builds for arm64) */
+#define objc_msgSend_stret objc_msgSend
+#endif
 #import <dlfcn.h>
 #import <QuartzCore/QuartzCore.h>
 

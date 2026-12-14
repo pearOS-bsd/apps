@@ -5,6 +5,9 @@
  * Our own code (BSD-2-Clause). */
 #import "CCAppStatusItems.h"
 #import <objc/message.h>
+#ifdef __arm64__	/* arm64 has no _stret entry: structures come back through objc_msgSend (the CI runner builds for arm64) */
+#define objc_msgSend_stret objc_msgSend
+#endif
 #import <objc/runtime.h>
 #import <unistd.h>
 
