@@ -3,6 +3,7 @@
 #include <dlfcn.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <unistd.h>
 
 #define	FOURCC(a, b, c, d)	((uint32_t)(a) << 24 | (uint32_t)(b) << 16 | (uint32_t)(c) << 8 | (uint32_t)(d))
 typedef struct { uint32_t selector, scope, element; } address;
@@ -11,6 +12,15 @@ typedef int (*setter)(uint32_t, const address *, uint32_t, const void *, uint32_
 
 static getter get;
 static setter set;
+
+/* CoreAudio, as on a Mac.  pearOS has it where its coreaudiod is installed (d/darwin/coreaudiod); without the daemon a call never returns, so the framework is not loaded there. */
+void *
+ccaudio_framework(void)
+{
+	if (access("/boot/kernel/kernel", F_OK) == 0 && (getenv("CC_NO_COREAUDIO") != NULL || access("/usr/sbin/coreaudiod", X_OK) != 0))
+		return (NULL);
+	return (dlopen("/System/Library/Frameworks/CoreAudio.framework/CoreAudio", RTLD_LAZY));
+}
 
 /* the default output device, 0 without CoreAudio (asked each time: the user can switch) */
 static uint32_t
@@ -21,7 +31,7 @@ device(void)
 	uint32_t dev = 0, size = sizeof(dev);
 
 	if (!tried) {
-		void *h = getenv("CC_NO_SYSTEM_SERVICES") ? NULL : dlopen("/System/Library/Frameworks/CoreAudio.framework/CoreAudio", RTLD_LAZY);
+		void *h = ccaudio_framework();
 
 		tried = 1;
 		if (h != NULL) {

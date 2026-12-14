@@ -317,7 +317,7 @@ void CCOpenSettings(NSString *pane) { spawn("/usr/bin/open", [[@"x-apple.systemp
 typedef struct { uint32_t selector, scope, element; } CCAddr;
 static NSArray *audioOutputs(uint32_t *current)       /* [{id, name}] ; *current = the default output device id (0 unknown) */
 {
-	void *h = lib("/System/Library/Frameworks/CoreAudio.framework/CoreAudio"); if (!h) return nil;
+	void *h = ccaudio_framework(); if (!h) return nil;
 	int (*size)(uint32_t, const CCAddr *, uint32_t, const void *, uint32_t *) = dlsym(h, "AudioObjectGetPropertyDataSize");
 	int (*get)(uint32_t, const CCAddr *, uint32_t, const void *, uint32_t *, void *) = dlsym(h, "AudioObjectGetPropertyData"); if (!size || !get) return nil;
 	CCAddr devs = { 'dev#', 'glob', 0 }, def = { 'dOut', 'glob', 0 }, name = { 'lnam', 'glob', 0 }, streams = { 'stm#', 'outp', 0 };
@@ -327,7 +327,7 @@ static NSArray *audioOutputs(uint32_t *current)       /* [{id, name}] ; *current
 	for (uint32_t i = 0; i < n / sizeof *ids; i++) { uint32_t sn = 0; if (size(ids[i], &streams, 0, NULL, &sn) != 0 || !sn) continue; CFStringRef nm = NULL; uint32_t ns = sizeof nm; get(ids[i], &name, 0, NULL, &ns, &nm); [out addObject: @{ @"id": @(ids[i]), @"name": nm ? (__bridge_transfer NSString *)nm : @"Output" }]; }
 	free(ids); return out;
 }
-static void audioSetDefault(uint32_t dev) { void *h = lib("/System/Library/Frameworks/CoreAudio.framework/CoreAudio"); int (*set)(uint32_t, const CCAddr *, uint32_t, const void *, uint32_t, const void *) = h ? dlsym(h, "AudioObjectSetPropertyData") : NULL; CCAddr def = { 'dOut', 'glob', 0 }; if (set) set(1, &def, 0, NULL, sizeof dev, &dev); }
+static void audioSetDefault(uint32_t dev) { void *h = ccaudio_framework(); int (*set)(uint32_t, const CCAddr *, uint32_t, const void *, uint32_t, const void *) = h ? dlsym(h, "AudioObjectSetPropertyData") : NULL; CCAddr def = { 'dOut', 'glob', 0 }; if (set) set(1, &def, 0, NULL, sizeof dev, &dev); }
 static NSArray<CCRow *> *soundRows(void)
 {
 	NSMutableArray *rows = [NSMutableArray arrayWithObject: [CCRow row: CCRowHeader title: @"Output" on: NO action: nil]];
