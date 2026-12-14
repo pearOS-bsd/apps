@@ -1,4 +1,4 @@
-/* The panel of the menu bar's clock: the delivered notifications and "Edit Widgets". */
+/* The panel of the menu bar's clock: "Edit Widgets". */
 #import "NCHost.h"
 
 @interface NCPanel : NSObject
