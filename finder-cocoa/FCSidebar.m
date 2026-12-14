@@ -60,9 +60,11 @@ void FCSidebarSetShows(NSString *key, BOOL on)
 /* The selected row of the sidebar is never emphasized: the Finder's sidebar shows a light (Dark: lighter grey) rounded pill with the normal text and glyph colours, also while the sidebar has the key focus.
  * An emphasized row (the table is the first responder after a click) takes the accent material of the selection (a backdrop with a colorMonochrome filter, a softLight tint and a fill) with white text, which
  * pearOS painted as a SOLID BLACK pill (the dark glyph on it was invisible): the glass e2e shots s07-documents and s23-tab.  The grey, unemphasized material is a fill with a plus-lighter layer. */
+#if !__has_include(<AppKit/NSTableRowView.h>)
 @interface NSTableRowView : NSView      /* not in the open AppKit headers the Finder is built with: the class is AppKit's own, found at run time */
 @property (getter=isEmphasized) BOOL emphasized;
 @end
+#endif
 @interface FCSidebarRow : NSTableRowView
 @end
 @implementation FCSidebarRow

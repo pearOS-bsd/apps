@@ -16,8 +16,8 @@ int main(void)
 		dict(d, @"Applications", 548); dict(d, @"tmp", 551);
 		NSArray *a = DockParseMinimizeAll(d); int bad = 0;
 		if (a.count != 2) { printf("FAIL: %lu items, expected 2\n", (unsigned long)a.count); return 1; }
-		if ([a[0][@"window"] unsignedIntValue] != 548 || ![a[0][@"title"] isEqualToString: @"Applications"]) { printf("FAIL item 0: %s\n", a[0].description.UTF8String); bad = 1; }
-		if ([a[1][@"window"] unsignedIntValue] != 551 || ![a[1][@"title"] isEqualToString: @"tmp"]) { printf("FAIL item 1: %s\n", a[1].description.UTF8String); bad = 1; }
+		if ([a[0][@"window"] unsignedIntValue] != 548 || ![a[0][@"title"] isEqualToString: @"Applications"]) { printf("FAIL item 0: %s\n", [a[0] description].UTF8String); bad = 1; }
+		if ([a[1][@"window"] unsignedIntValue] != 551 || ![a[1][@"title"] isEqualToString: @"tmp"]) { printf("FAIL item 1: %s\n", [a[1] description].UTF8String); bad = 1; }
 		NSString *t = nil; DockMinimizeRequest r = DockParseMinimize(d, &t);
 		if (!r.ok || r.windowID != 548) { printf("FAIL the single reader: %u\n", r.windowID); bad = 1; }
 		if (!bad) printf("alea: ok\n");

@@ -388,6 +388,7 @@ int FCAGTableInfo(char *buf, size_t n)
 }
 void FCAGState(void) { char b[200]; FCAGTableInfo(b, sizeof b); NSLog(@"%s", b); }
 
+#ifdef __x86_64__
 /* a test aid: a fatal signal writes the call stack (frame pointers from the interrupted context, symbols by dladdr) to /tmp/finder-crash.txt (the kernel log only has the faulting address) */
 static void FCCrashHandler(int sig, siginfo_t *si, void *ctx)
 {
@@ -429,11 +430,14 @@ static void FCCrashHandler(int sig, siginfo_t *si, void *ctx)
 	}
 	close(fd); signal(sig, SIG_DFL); raise(sig);
 }
+#endif
 int main(int argc, char **argv)
 {
+#ifdef __x86_64__
 	static char altstack[65536]; stack_t ss = { .ss_sp = altstack, .ss_size = sizeof altstack, .ss_flags = 0 }; sigaltstack(&ss, NULL);
 	struct sigaction sa; memset(&sa, 0, sizeof sa); sa.sa_sigaction = FCCrashHandler; sa.sa_flags = SA_ONSTACK | SA_SIGINFO; sigemptyset(&sa.sa_mask);
 	sigaction(SIGILL, &sa, NULL); sigaction(SIGABRT, &sa, NULL); sigaction(SIGSEGV, &sa, NULL); sigaction(SIGBUS, &sa, NULL); sigaction(SIGTRAP, &sa, NULL);
+#endif
 	@autoreleasepool { NSApplication *a = [NSApplication sharedApplication]; a.activationPolicy = NSApplicationActivationPolicyRegular; FCController *d = [FCController new]; a.delegate = d; [a run]; }
 	return 0;
 }
