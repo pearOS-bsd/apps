@@ -1,0 +1,17 @@
+name: controlcenter-banner
+on:
+  push:
+    paths: ['controlcenter-cocoa/**', 'dock-cocoa/**', '.github/workflows/controlcenter-banner.yml']
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build ControlCenter on the Mac
+        working-directory: controlcenter-cocoa
+        run: make
+      - name: OSD.framework's protocol is still the one the banner answers
+        working-directory: controlcenter-cocoa
+        run: |
+          clang -fobjc-arc -Wall -o /tmp/banner_test test/banner_test.m -framework Foundation
+          /tmp/banner_test

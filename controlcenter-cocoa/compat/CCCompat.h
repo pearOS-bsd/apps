@@ -15,9 +15,21 @@ CGRect CTLineGetBoundsWithOptions(CTLineRef line, uint64_t options);
 @property (retain) NSXPCInterface *remoteObjectInterface;
 @property (copy) void (^invalidationHandler)(void);
 @property (copy) void (^interruptionHandler)(void);
+@property (retain) NSXPCInterface *exportedInterface;
+@property (retain) id exportedObject;
 - (void)resume;
 - (id)remoteObjectProxy;
 - (id)remoteObjectProxyWithErrorHandler:(void (^)(NSError *error))handler;
+@end
+@class NSXPCListener;
+@protocol NSXPCListenerDelegate <NSObject>
+@optional
+- (BOOL)listener:(NSXPCListener *)listener shouldAcceptNewConnection:(NSXPCConnection *)newConnection;
+@end
+@interface NSXPCListener : NSObject
+- (instancetype)initWithMachServiceName:(NSString *)name;
+@property (assign) id<NSXPCListenerDelegate> delegate;
+- (void)resume;
 @end
 /* declared by the Mac SDK's headers, not by the open ones of the build: a call to an undeclared function would be compiled with the wrong ABI (the build refuses implicit declarations) */
 CGPathRef CGPathCreateWithRoundedRect(CGRect rect, CGFloat cornerWidth, CGFloat cornerHeight, const CGAffineTransform *transform);

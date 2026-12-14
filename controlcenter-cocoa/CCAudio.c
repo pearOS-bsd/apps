@@ -1,4 +1,5 @@
 #include "CCAudio.h"
+#include <CoreFoundation/CoreFoundation.h>
 #include <dlfcn.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -58,4 +59,35 @@ ccaudio_volume_set(double v)
 	m = f <= 0.0f;
 	(void)set(dev, &mute, 0, NULL, sizeof(m), &m);
 	return (1);
+}
+
+typedef struct { void *in; uint32_t insize; void *out; uint32_t outsize; } AudioValueTranslation;
+
+/* kAudioDevicePropertyDataSource and its name, else kAudioObjectPropertyName */
+int
+ccaudio_output_name(char *name, unsigned long size)
+{
+	address src = { FOURCC('s', 's', 'r', 'c'), FOURCC('o', 'u', 't', 'p'), 0 }, cfname = { FOURCC('l', 's', 'c', 'n'), FOURCC('o', 'u', 't', 'p'), 0 };
+	address devname = { FOURCC('l', 'n', 'a', 'm'), FOURCC('g', 'l', 'o', 'b'), 0 };
+	uint32_t dev = device(), id = 0, n = sizeof(id);
+	CFStringRef s = NULL;
+	int ok;
+
+	if (dev == 0)
+		return (0);
+	if (get(dev, &src, 0, NULL, &n, &id) == 0) {
+		AudioValueTranslation t = { &id, sizeof(id), &s, sizeof(s) };
+
+		n = sizeof(t);
+		if (get(dev, &cfname, 0, NULL, &n, &t) != 0)
+			s = NULL;
+	}
+	n = sizeof(s);
+	if (s == NULL && get(dev, &devname, 0, NULL, &n, &s) != 0)
+		return (0);
+	if (s == NULL)
+		return (0);
+	ok = CFStringGetCString(s, name, (CFIndex)size, kCFStringEncodingUTF8);
+	CFRelease(s);
+	return (ok);
 }

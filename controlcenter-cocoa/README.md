@@ -5,6 +5,9 @@ Our ControlCenter: Objective-C on the Cocoa API, one source for a real macOS and
 ## Sound
 The sound slider reads and sets `kAudioHardwareServiceDeviceProperty_VirtualMainVolume` of CoreAudio's default output (`CCAudio.c`; a level above zero unmutes, zero mutes); mixer(8) only where CoreAudio answers nothing.  `test/audio_test.c` checks it (the Mac, or pearOS with coreaudiod).  Not done: the feedback sound when the slider is released.
 
+## The volume banner
+`CCBanner.m`: the NSXPC server of `com.apple.SystemBanner` (`OSDUIHelperProtocol`), which on macOS 26 is what draws the on-screen volume and brightness display (not OSDUIHelper).  The callers are Apple's `OSD.framework` (`OSDManager`): BezelServices in loginwindow on a Mac, `d/darwin/bezelservices` on pearOS.  Tried on the Mac VM with Apple's BezelServices as the caller.  Measurements and the protocol: `docs/development/VOLUME-HUD.md`.  `test/banner_test.m` checks the protocol's encodings against the Mac's.
+
 ## Install on a Mac (SIP and AMFI off)
 `sh mac/install.sh` builds, signs ad hoc with the entitlements read from Apple's own ControlCenter binary, gives `com.apple.controlcenter` the TCC rows the event tap needs, installs the app in `~/Applications-pearos/`, writes the LaunchAgent `~/Library/LaunchAgents/com.pearos.controlcenter.plist` (same MachServices as Apple's job), disables Apple's job (`launchctl disable gui/UID/com.apple.controlcenter`; nothing under /System changes) and starts ours. `sh mac/uninstall.sh` reverses it. Tested on the Mac VM (install, then uninstall: Apple's job came back running). Run it only on a Mac whose owner accepts the replacement; what is not finished is listed in the development document.
 

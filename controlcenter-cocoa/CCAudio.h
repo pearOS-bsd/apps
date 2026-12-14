@@ -3,4 +3,5 @@
 #define CCAUDIO_H
 int ccaudio_volume_get(double *v);	/* 0..1; 0 when there is no CoreAudio, no output or no volume on it (the caller then has mixer(8)) */
 int ccaudio_volume_set(double v);	/* 1 done; a level above zero unmutes, zero mutes, as the volume keys do */
+int ccaudio_output_name(char *name, unsigned long size);	/* the name the banner shows: of the output's data source ("Speakers"), else of the device */
 #endif

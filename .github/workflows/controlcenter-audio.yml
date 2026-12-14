@@ -10,5 +10,5 @@ jobs:
       - name: The slider's level on the Mac's CoreAudio (exit 2 = the runner has no output device)
         working-directory: controlcenter-cocoa
         run: |
-          clang -Wall -o /tmp/audio_test test/audio_test.c CCAudio.c
+          clang -Wall -o /tmp/audio_test test/audio_test.c CCAudio.c -framework CoreFoundation
           /tmp/audio_test || test $? = 2
