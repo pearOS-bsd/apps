@@ -41,6 +41,7 @@ s02() { # selection: click, click on empty, rubber band, cmd-click, select all
 	V click 600 450; W 2
 	V click $(slot_x) $(slot_y 3); ckx "cmd-click adds to the selection" try 1 "V cmdclick $(slot_x) $(slot_y 4)" "PILLS 000110"; shot s02-cmd
 	ckx "cmd-click on a selected icon removes it" try 1 "V cmdclick $(slot_x) $(slot_y 3)" "PILLS 000010"; shot s02-cmd2
+	g 'rm -f "/Users/alex/Desktop/"*report.txt "/Users/alex/Desktop/WindowServer log.txt" "/Users/alex/Desktop/GL diagnosis.txt"'; W 3       # the reports the image copies to the desktop would fill the sixth slot
 	V click 1214 640; ckx "Cmd-A selects every icon" try 2 "V key cmd+a" "PILLS 111110"; shot s02-all
 	V click 600 450; W 1
 }
