@@ -3,6 +3,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #import "CCSkyLight.h"
+#include "CCHit.h"
 #import "CCDraw.h"
 #import "CCModuleWindow.h"
 #import "CCGallery.h"
@@ -328,6 +329,7 @@ static const CGFloat kTilePad = 4;
 	if (win) [self hide];
 	[self show]; pageKind = k; pageRows = CCPageRows(k); if (!pageRows) { [self hide]; return; }
 	hasPage = YES; pageX = MAX(8, MIN(1272 + CCDX() - 308, itemMidX - 154)); [self redraw];
+	[self performSelector: @selector(refreshPage) withObject: nil afterDelay: 0.4];       /* the states are asked in the background (CCStateText): the first answer may come after the page is drawn */
 }
 - (void)toggle { if (win) [self hide]; else [self show]; }
 - (void)setEditing:(BOOL)on
@@ -348,6 +350,7 @@ static const CGFloat kTilePad = 4;
 }
 
 /* ---- mouse ---- */
+- (void)openPage:(CCKind)k { pageKind = k; pageX = 0; pageRows = CCPageRows(k); hasPage = YES; [self redrawFading]; [self animatePageIn]; }
 - (CCControl *)sliderAt:(CGPoint)p { CCControl *c = [[CCLayout shared] controlAtPoint: p]; if (!c) return nil; return (c.kind == CCDisplay || c.kind == CCSound || c.kind == CCKeyboardBrightness) ? c : nil; }
 - (void)setSlider:(CCControl *)c atX:(CGFloat)x
 {
@@ -372,7 +375,9 @@ static const CGFloat kTilePad = 4;
 		return YES;
 	}
 	if (CGRectContainsPoint(editPill([self panelRect]), p)) { [self setEditing: YES]; return YES; }
-	CCControl *s = [self sliderAt: p]; if (s && p.y > [s frame].origin.y + 28) { dragSlider = s; [self setSlider: s atX: p.x]; return YES; }
+	CCControl *s = [self sliderAt: p];
+	if (s && s.kind == CCSound && s.cw == 4 && ccAirPlayHit(p.x - [s frame].origin.x, p.y - [s frame].origin.y)) { [self openPage: s.kind]; return YES; }       /* before the slider: its drag would set 100 % */
+	if (s && p.y > [s frame].origin.y + 28) { dragSlider = s; [self setSlider: s atX: p.x]; return YES; }
 	pressed = ct; pressPoint = p; [self scaleTile: ct to: 0.97 response: 0.2 damping: 1.0]; return YES;
 }
 - (BOOL)mouseDragged:(CGPoint)p
@@ -404,8 +409,8 @@ static const CGFloat kTilePad = 4;
 		}
 		return YES;
 	}
-	if (!moved && CCPageRows(ct.kind) && ((ct.kind == CCDisplay || ct.kind == CCSound) ? pressPoint.y < [ct frame].origin.y + 28 : (ct.cw == 2 && pressPoint.x > [ct frame].origin.x + 52))) { pageKind = ct.kind; pageX = 0; pageRows = CCPageRows(pageKind); hasPage = YES; [self redrawFading]; [self animatePageIn]; return YES; }
-	if (!moved) { CCPerform(ct.kind); [self performSelector: @selector(redrawFading) withObject: nil afterDelay: 0.25]; }
+	if (!moved && CCPageRows(ct.kind) && ((ct.kind == CCDisplay || ct.kind == CCSound) ? pressPoint.y < [ct frame].origin.y + 28 : (ct.cw == 2 && pressPoint.x > [ct frame].origin.x + 52))) { [self openPage: ct.kind]; return YES; }
+	if (!moved) { if (ct.kind == CCNowPlaying) CCMediaCommand(ccNowPlayingCommand(pressPoint.x - [ct frame].origin.x, pressPoint.y - [ct frame].origin.y)); else CCPerform(ct.kind); [self performSelector: @selector(redrawFading) withObject: nil afterDelay: 0.25]; }
 	return YES;
 }
 @end

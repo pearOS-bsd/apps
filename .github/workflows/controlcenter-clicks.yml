@@ -1,0 +1,14 @@
+name: controlcenter-clicks
+on:
+  push:
+    paths: ['controlcenter-cocoa/CCHit.h', 'controlcenter-cocoa/test/hit_test.c', '.github/workflows/controlcenter-clicks.yml']
+jobs:
+  hit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Where a click lands inside the Sound and Now Playing tiles
+        working-directory: controlcenter-cocoa
+        run: |
+          cc -Wall -I. -o /tmp/hit_test test/hit_test.c -lm
+          /tmp/hit_test
