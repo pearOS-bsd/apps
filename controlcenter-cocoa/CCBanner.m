@@ -5,6 +5,7 @@
 #import "CCAudio.h"
 #import "CCDraw.h"
 #import "CCModuleWindow.h"
+#import "CCPlatform.h"
 #import "CCStatusBar.h"
 #import "../dock-cocoa/DockWindow.h"
 #import <QuartzCore/QuartzCore.h>
@@ -54,28 +55,61 @@ static BOOL mutedImage(long long image) { return image == 4 || image == 16; }
 	return CGRectMake(floor(x), 0, BANNER_W, BANNER_H);
 }
 
-- (CGImageRef)drawKind:(int)kind title:(NSString *)title value:(double)value glass:(BOOL)glass
+static CALayer *
+white(CGRect r, CGFloat alpha)
+{
+	CALayer *l = [CALayer layer];
+	CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+	CGFloat k[4] = { 1, 1, 1, alpha };
+	CGColorRef c = CGColorCreate(cs, k);
+	l.frame = r;
+	l.cornerRadius = r.size.height / 2;
+	l.backgroundColor = c;
+	CGColorRelease(c);
+	CGColorSpaceRelease(cs);
+	return l;
+}
+
+/* The content, in layer coordinates (origin bottom left): the title and the two icons as a bitmap, the slider as layers (translucent track and marks: a bitmap's partial alpha is drawn solid by the pearOS
+ * render server over a glass view) */
+- (void)fill:(CALayer *)layer kind:(int)kind title:(NSString *)title value:(double)value glass:(BOOL)glass
 {
 	CGRect card = CARD;
 	CGContextRef c = CCBeginBitmap(CGSizeMake(BANNER_W, BANNER_H), CGPointZero);
 	CGFloat x = card.origin.x, y = card.origin.y;
-	if (!glass) CCFillRRectA(c, card, CARD_RADIUS, 60, 0.92);
 	CCText(c, title, x + 15, y + 23, 13, YES, 255, 0);
-	CGRect track = CGRectMake(x + 30, y + 40, 221, 4);
-	CCFillGrey(c, 255, 0.18);
-	CCRRect(c, track, 2); CGContextFillPath(c);
-	if (value > 0) {
-		CCFillGrey(c, 255, 1);
-		CCRRect(c, CGRectMake(track.origin.x, track.origin.y, MAX(4, round(track.size.width * MIN(value, 1))), 4), 2); CGContextFillPath(c);
-	}
-	CCFillGrey(c, 255, 0.3);
-	for (int i = 0; i <= 16; i++)
-		CGContextFillEllipseInRect(c, CGRectMake(track.origin.x + 1 + i * (track.size.width - 4) / 16, y + 47, 2, 2));
 	/* the glyphs of the panel's sliders (CCDraw.m: the SF symbols, else its own shapes) */
 	CCFillGrey(c, 255, 1);
 	CCGlyph(c, kind == KindVolume ? @"speaker" : @"sun.min", CGPointMake(x + 18, y + 42), 13);
-	CCGlyph(c, kind == KindVolume ? @"speaker.wave.2.fill" : @"sun.max", CGPointMake(x + 267, y + 42), 13);
-	return CCEndBitmap(c);
+	CCGlyph(c, kind == KindVolume ? @"speaker.wave" : @"sun.max", CGPointMake(x + 267, y + 42), 13);
+	CGImageRef img = CCEndBitmap(c);
+	[CATransaction begin];
+	[CATransaction setDisableActions: YES];
+	for (CALayer *l in [layer.sublayers copy]) [l removeFromSuperlayer];
+	if (!glass) {
+		CALayer *body = [CALayer layer];
+		CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+		CGFloat k[4] = { 0.24, 0.24, 0.24, 0.92 };
+		CGColorRef grey = CGColorCreate(cs, k);
+		body.frame = CGRectMake(x, BANNER_H - y - card.size.height, card.size.width, card.size.height);
+		body.cornerRadius = CARD_RADIUS;
+		body.backgroundColor = grey;
+		CGColorRelease(grey);
+		CGColorSpaceRelease(cs);
+		[layer addSublayer: body];
+	}
+	CALayer *ink = [CALayer layer];
+	ink.frame = CGRectMake(0, 0, BANNER_W, BANNER_H);
+	CCSetBandedContents(ink, img, 32);
+	[layer addSublayer: ink];
+	CGRect track = CGRectMake(x + 30, BANNER_H - (y + 44), 221, 4);
+	[layer addSublayer: white(track, 0.18)];
+	if (value > 0)
+		[layer addSublayer: white(CGRectMake(track.origin.x, track.origin.y, MAX(4, round(track.size.width * MIN(value, 1))), 4), 1)];
+	for (int i = 0; i <= 16; i++)
+		[layer addSublayer: white(CGRectMake(track.origin.x + 1 + i * (track.size.width - 4) / 16, BANNER_H - (y + 49), 2, 2), 0.3)];
+	[CATransaction commit];
+	CGImageRelease(img);
 }
 
 - (NSString *)titleOfKind:(int)kind
@@ -127,18 +161,14 @@ static BOOL mutedImage(long long image) { return image == 4 || image == 16; }
 		if ([CCModuleWindow available]) {
 			win = [[CCModuleWindow alloc] initWithFrame: f level: BANNER_LEVEL];
 			/* the glass view lives in the AppKit window's coordinates (origin bottom left) */
-			[win addGlassWithFrame: CGRectMake(CARD.origin.x, BANNER_H - CARD.origin.y - CARD.size.height, CARD.size.width, CARD.size.height) cornerRadius: CARD_RADIUS];
+			/* pearOS: no glass yet: its WindowServer draws the translucent pixels above an NSGlassEffectView solid (the track hid the level); the card is drawn instead */
+			if (!ccp_is_freebsd()) [win addGlassWithFrame: CGRectMake(CARD.origin.x, BANNER_H - CARD.origin.y - CARD.size.height, CARD.size.width, CARD.size.height) cornerRadius: CARD_RADIUS];
 		}
 		if (!win) win = [[DockWindow alloc] initWithFrame: f level: BANNER_LEVEL];
 		content = [CALayer layer];
 		content.frame = CGRectMake(0, 0, BANNER_W, BANNER_H);
 	}
-	CGImageRef img = [self drawKind: kind title: [self titleOfKind: kind] value: value glass: [win isKindOfClass: [CCModuleWindow class]]];
-	[CATransaction begin];
-	[CATransaction setDisableActions: YES];
-	CCSetBandedContents(content, img, 32);
-	[CATransaction commit];
-	CGImageRelease(img);
+	[self fill: content kind: kind title: [self titleOfKind: kind] value: value glass: !ccp_is_freebsd() && [win isKindOfClass: [CCModuleWindow class]]];
 	if (fresh) {
 		CALayer *root = [CALayer layer];
 		root.frame = content.frame;
