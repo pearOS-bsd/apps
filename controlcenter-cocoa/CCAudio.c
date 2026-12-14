@@ -1,0 +1,61 @@
+#include "CCAudio.h"
+#include <dlfcn.h>
+#include <stdint.h>
+#include <stdlib.h>
+
+#define	FOURCC(a, b, c, d)	((uint32_t)(a) << 24 | (uint32_t)(b) << 16 | (uint32_t)(c) << 8 | (uint32_t)(d))
+typedef struct { uint32_t selector, scope, element; } address;
+typedef int (*getter)(uint32_t, const address *, uint32_t, const void *, uint32_t *, void *);
+typedef int (*setter)(uint32_t, const address *, uint32_t, const void *, uint32_t, const void *);
+
+static getter get;
+static setter set;
+
+/* the default output device, 0 without CoreAudio (asked each time: the user can switch) */
+static uint32_t
+device(void)
+{
+	static int tried;
+	address a = { FOURCC('d', 'O', 'u', 't'), FOURCC('g', 'l', 'o', 'b'), 0 };
+	uint32_t dev = 0, size = sizeof(dev);
+
+	if (!tried) {
+		void *h = getenv("CC_NO_SYSTEM_SERVICES") ? NULL : dlopen("/System/Library/Frameworks/CoreAudio.framework/CoreAudio", RTLD_LAZY);
+
+		tried = 1;
+		if (h != NULL) {
+			get = (getter)dlsym(h, "AudioObjectGetPropertyData");
+			set = (setter)dlsym(h, "AudioObjectSetPropertyData");
+		}
+	}
+	if (get == NULL || set == NULL || get(1, &a, 0, NULL, &size, &dev) != 0)
+		return (0);
+	return (dev);
+}
+
+int
+ccaudio_volume_get(double *v)
+{
+	address a = { FOURCC('v', 'm', 'v', 'c'), FOURCC('o', 'u', 't', 'p'), 0 };
+	uint32_t dev = device(), size = sizeof(float);
+	float f = 0;
+
+	if (dev == 0 || get(dev, &a, 0, NULL, &size, &f) != 0)
+		return (0);
+	*v = f;
+	return (1);
+}
+
+int
+ccaudio_volume_set(double v)
+{
+	address volume = { FOURCC('v', 'm', 'v', 'c'), FOURCC('o', 'u', 't', 'p'), 0 }, mute = { FOURCC('m', 'u', 't', 'e'), FOURCC('o', 'u', 't', 'p'), 0 };
+	uint32_t dev = device(), m;
+	float f = v < 0 ? 0.0f : v > 1 ? 1.0f : (float)v;
+
+	if (dev == 0 || set(dev, &volume, 0, NULL, sizeof(f), &f) != 0)
+		return (0);
+	m = f <= 0.0f;
+	(void)set(dev, &mute, 0, NULL, sizeof(m), &m);
+	return (1);
+}

@@ -6,6 +6,7 @@
 #import <crt_externs.h>
 #import "CCDraw.h"
 #import "CCPlatform.h"
+#include "CCAudio.h"
 #import "CCBento.h"
 #import "CCChrono.h"
 
@@ -252,14 +253,15 @@ void CCNowPlayingStart(void)
 static double sliderGetSlow(CCKind k)
 {
 	if (k == CCDisplay) { void *h = lib("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices"); int (*f)(uint32_t, float *) = h ? dlsym(h, "DisplayServicesGetBrightness") : NULL; float v = 0; if (f && f(CGMainDisplayID(), &v) == 0) return v; }
-	{ double v = k == CCDisplay ? ccp_brightness_get() : k == CCKeyboardBrightness ? ccp_kbd_get() : ccp_volume_get(); if (v >= 0) return v; }       /* FreeBSD: backlight(8) / ACPI, clevo_dchu, mixer(8) */
+	if (k != CCDisplay && k != CCKeyboardBrightness) { double v; if (ccaudio_volume_get(&v)) return v; }                                             /* CoreAudio's default output */
+	{ double v = k == CCDisplay ? ccp_brightness_get() : k == CCKeyboardBrightness ? ccp_kbd_get() : ccp_volume_get(); if (v >= 0) return v; }       /* FreeBSD: backlight(8) / ACPI, clevo_dchu, mixer(8) without CoreAudio */
 	NSNumber *n = [[NSUserDefaults standardUserDefaults] objectForKey: k == CCDisplay ? @"pearos.cc.display" : @"pearos.cc.sound"]; return n ? n.doubleValue : 0;
 }
 void CCSliderSet(CCKind k, double v)
 {
 	if (k == CCDisplay) { void *h = lib("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices"); int (*f)(uint32_t, float) = h ? dlsym(h, "DisplayServicesSetBrightness") : NULL; if (f) f(CGMainDisplayID(), (float)v); }
-	if (k == CCDisplay) ccp_brightness_set(v); else if (k == CCKeyboardBrightness) ccp_kbd_set(v); else ccp_volume_set(v);
-	[[NSUserDefaults standardUserDefaults] setObject: @(v) forKey: k == CCDisplay ? @"pearos.cc.display" : @"pearos.cc.sound"];          /* TODO(feature): CoreAudio kAudioHardwareServiceDeviceProperty_VirtualMainVolume */
+	if (k == CCDisplay) ccp_brightness_set(v); else if (k == CCKeyboardBrightness) ccp_kbd_set(v); else if (!ccaudio_volume_set(v)) ccp_volume_set(v);
+	[[NSUserDefaults standardUserDefaults] setObject: @(v) forKey: k == CCDisplay ? @"pearos.cc.display" : @"pearos.cc.sound"];
 }
 static NSString *stateTextSlow(CCKind k)
 {
@@ -311,7 +313,7 @@ void CCPerform(CCKind k)
 void CCOpenSettings(NSString *pane) { spawn("/usr/bin/open", [[@"x-apple.systempreferences:" stringByAppendingString: pane] UTF8String], NULL, NULL); }
 
 /* ---- lists inside the pages ---- */
-/* CoreAudio through dlsym (pearOS has no CoreAudio yet: then /dev/sndstat through CCPlatform) */
+/* CoreAudio through dlsym (without it: /dev/sndstat through CCPlatform) */
 typedef struct { uint32_t selector, scope, element; } CCAddr;
 static NSArray *audioOutputs(uint32_t *current)       /* [{id, name}] ; *current = the default output device id (0 unknown) */
 {
