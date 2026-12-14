@@ -1,6 +1,7 @@
 #import "NCHost.h"
 #import "NCDraw.h"
 #import "NCPopup.h"
+#import "NCPanel.h"
 #include <dlfcn.h>
 
 static BOOL NCDesktopWidgetsHidden(void);
@@ -24,6 +25,7 @@ static const NSWindowLevel kWidgetLevel = -2147483601;       /* two above the de
 	[self updateStyle]; [self syncWindows];
 	[self clockTick]; [NSTimer scheduledTimerWithTimeInterval: 2 repeats: YES block: ^(NSTimer *t) { [self updateStyle]; [self clockTick]; if (NCDesktopWidgetsHidden() != (_windows.count == 0 && _store.widgets.count > 0)) [self syncWindows]; }];
 	if (getenv("NC_OPEN_GALLERY")) [self editWidgets: nil];
+	[NCPanel startWithHost: self];       /* the panel of the menu bar's clock */
 	/* "Edit Widgets…" of the Finder's desktop menu (the Finder posts this; the Mac's Finder talks to Notification Center by a way we have not seen) */
 	[[NSDistributedNotificationCenter defaultCenter] addObserver: self selector: @selector(editWidgets:) name: @"com.wsbsd.widgets.edit" object: nil];
 }

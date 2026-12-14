@@ -2,11 +2,22 @@
 #import "CCInput.h"
 #import "CCGallery.h"
 #import "CCExtras.h"
+#import "CCNotificationMenu.h"
 #import <ApplicationServices/ApplicationServices.h>
 #include <fcntl.h>
 #include <unistd.h>
 @implementation CCInput
-{ CCPanel *panel; CCStatusBar *bar; CGRect item; CFMachPortRef tap; BOOL swallowUp; }
+{ CCPanel *panel; CCStatusBar *bar; CGRect item; CFMachPortRef tap; BOOL swallowUp, clockDown; NSXPCConnection *nc; }
+/* the clock opens Notification Center: the press and the release go to it, as the real ControlCenter sends them */
+- (void)notificationCenterMouse:(BOOL)down
+{
+	if (!nc) {
+		nc = [[NSXPCConnection alloc] initWithMachServiceName: CCNotificationMenuService options: 0]; nc.remoteObjectInterface = [NSXPCInterface interfaceWithProtocol: @protocol(NCNotificationCenterMenu)];
+		__weak CCInput *me = self; void (^lost)(void) = ^{ CCInput *s = me; if (s) s->nc = nil; }; nc.invalidationHandler = lost; nc.interruptionHandler = lost; [nc resume];
+	}
+	id<NCNotificationCenterMenu> menu = [nc remoteObjectProxyWithErrorHandler: ^(NSError *e) { NSLog(@"cc: Notification Center does not answer: %@", e); }];
+	if (down) [menu ncMenuMouseDown]; else [menu ncMenuMouseUp];
+}
 /* The tap's source is on the main run loop: the callback runs on the main thread and acts at once.  (It used to hand the work to the main queue; on pearOS that
  * queue was drained only when the next event reached the program, so the panel opened late, on the next move over the menus, and the next click closed it.) */
 static CGEventRef onEvent(CGEventTapProxy proxy, CGEventType type, CGEventRef ev, void *ref)
@@ -17,6 +28,9 @@ static CGEventRef onEvent(CGEventTapProxy proxy, CGEventType type, CGEventRef ev
 	if (getenv("CC_TRACE")) { static int n; if (n < 40) { n++; int fd = open("/Users/alex/cc-ev.txt", O_WRONLY | O_CREAT | O_APPEND, 0644); if (fd >= 0) { CGRect cf = [self->bar controlItemFrame]; dprintf(fd, "event type %d at %.0f,%.0f (control item %.0f,%.0f %.0fx%.0f)\n", (int)type, p.x, p.y, cf.origin.x, cf.origin.y, cf.size.width, cf.size.height); close(fd); } } }
 	if (type == kCGEventLeftMouseDown) {
 		CCKind ek; CGFloat mid; if (self->bar && [[self->bar extras] kindAtPoint: p kind: &ek midX: &mid]) { self->swallowUp = YES; { [panel toggleExtra: ek atX: mid];  } return NULL; }
+		CGRect wf = [self->bar wifiItemFrame];
+		if (CGRectContainsPoint(wf, p)) { self->swallowUp = YES; [panel toggleExtra: CCWifi atX: CGRectGetMidX(wf)]; return NULL; }
+		if (CGRectContainsPoint([self->bar clockItemFrame], p)) { self->swallowUp = YES; self->clockDown = YES; if (panel.visible) [panel hide]; [self notificationCenterMouse: YES]; return NULL; }
 		if (CGRectContainsPoint([self->bar controlItemFrame], p)) {	/* asked now: AppKit moves the item when other applications' items come or go */ self->swallowUp = YES; { [panel toggle];  } return NULL; }
 		if (panel.visible && [panel containsScreenPoint: p]) { self->swallowUp = YES; { [panel mouseDown: p];  } return NULL; }
 		if (panel.visible && !panel.editing) { [panel hide];  }
@@ -25,9 +39,12 @@ static CGEventRef onEvent(CGEventTapProxy proxy, CGEventType type, CGEventRef ev
 	} else if (type == kCGEventLeftMouseDragged && self->swallowUp) {
 		{ [panel mouseDragged: p];  } return NULL;
 	} else if (type == kCGEventLeftMouseUp && self->swallowUp) {
-		self->swallowUp = NO; { [panel mouseUp: p];  } return NULL;
+		self->swallowUp = NO; if (self->clockDown) { self->clockDown = NO; [self notificationCenterMouse: NO]; } else [panel mouseUp: p];
+		return NULL;
 	} else if (type == kCGEventScrollWheel && panel.editing && [panel containsScreenPoint: p]) {
 		double dy = CGEventGetDoubleValueField(ev, kCGScrollWheelEventPointDeltaAxis1); { [panel scrollGallery: dy];  } return NULL;
+	} else if (type == kCGEventKeyDown && panel.visible && !panel.editing) {
+		if (CGEventGetIntegerValueField(ev, kCGKeyboardEventKeycode) == 53) { [panel hide]; return NULL; }       /* Escape closes the panel */
 	} else if (type == kCGEventKeyDown && panel.editing) {
 		UniChar ch[8]; UniCharCount n = 0; CGEventKeyboardGetUnicodeString(ev, 8, &n, ch); int key = (int)CGEventGetIntegerValueField(ev, kCGKeyboardEventKeycode);
 		NSString *s = key == 51 ? @"\b" : (n ? [NSString stringWithCharacters: ch length: n] : nil);

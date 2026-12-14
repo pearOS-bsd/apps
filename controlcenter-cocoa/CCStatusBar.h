@@ -4,5 +4,7 @@
 @interface CCStatusBar : NSObject
 - (void)start;
 - (CCExtras *)extras;
+- (CGRect)wifiItemFrame;                          /* empty when this process does not draw the item (then SystemUIServer has its clicks) */
+- (CGRect)clockItemFrame;
 - (CGRect)controlItemFrame;     /* the Control Center icon (BentoBox-0): clicks on it open the panel */
 @end

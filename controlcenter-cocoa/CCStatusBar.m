@@ -237,6 +237,8 @@ static CGRect itemFrame(int item)
 @implementation CCStatusBar
 { DockWindow *wins[3]; CALayer *layers[3]; CGRect frames[3]; DockWindow *plusWin; CCExtras *extras; }
 - (CGRect)controlItemFrame { return itemFrame(ItemControl); }
+- (CGRect)wifiItemFrame { return layers[ItemWiFi] ? itemFrame(ItemWiFi) : CGRectZero; }
+- (CGRect)clockItemFrame { return layers[ItemClock] ? itemFrame(ItemClock) : CGRectZero; }
 - (CCExtras *)extras { return extras; }
 - (void)refresh
 {
