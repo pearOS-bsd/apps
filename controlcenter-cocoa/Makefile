@@ -1,8 +1,9 @@
 # make: builds ./ControlCenter.app (bundle like the real one: Contents/Info.plist, Contents/MacOS/ControlCenter).  Window code is shared with ../dock-cocoa (SkyLightAPI, DockWindow).
+CLANG = clang
 SRC = CCPlatform.c CCAudio.c CCModuleWindow.m main.m CCServices.m CCStatusBar.m CCSkyLight.m CCSkyLightStartup.m CCPrefs.m CCPanel.m CCInput.m CCBanner.m CCDraw.m CCSymbols.m CCControls.m CCBento.m CCChrono.m CCGallery.m CCExtras.m CCAppStatusItems.m ../dock-cocoa/DockWindow.m ../dock-cocoa/SkyLightAPI.m
 ControlCenter.app/Contents/MacOS/ControlCenter: $(SRC) CCServices.h Info.plist en.lproj/InfoPlist.strings
 	mkdir -p ControlCenter.app/Contents/MacOS
-	clang -fobjc-arc -Wall -Wno-objc-literal-conversion -O1 -o $@ $(SRC) -framework Foundation -framework CoreFoundation -framework CoreGraphics -framework QuartzCore -framework CoreServices -framework CoreText -framework IOKit -framework ImageIO -framework ApplicationServices
+	$(CLANG) -fobjc-arc -Wall -Wno-objc-literal-conversion -O1 -o $@ $(SRC) -framework Foundation -framework CoreFoundation -framework CoreGraphics -framework QuartzCore -framework CoreServices -framework CoreText -framework IOKit -framework ImageIO -framework ApplicationServices
 	cp Info.plist ControlCenter.app/Contents/Info.plist
 	mkdir -p ControlCenter.app/Contents/Resources/en.lproj && cp en.lproj/InfoPlist.strings ControlCenter.app/Contents/Resources/en.lproj/
 clean:
