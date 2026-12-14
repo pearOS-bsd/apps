@@ -72,7 +72,7 @@ static FCViewOptionsController *gVO;
 static const CGFloat kW = 236;
 
 @implementation FCViewOptionsController
-{ NSView *root; CGFloat y; FCBrowser *browser; NSInteger mode; NSMutableDictionary *s; @public BOOL deskMode; }
+{ NSView *root; CGFloat y; __weak FCBrowser *browser; NSInteger mode; NSMutableDictionary *s; @public BOOL deskMode; }
 static NSArray *SortItems(BOOL icon, BOOL group)
 {
 	NSMutableArray *a = [NSMutableArray array]; if (icon && !group) { [a addObject: @[ @"None", @"none" ]]; [a addObject: @[ @"Snap to Grid", @"grid" ]]; } else if (group) [a addObject: @[ @"None", @"none" ]];
