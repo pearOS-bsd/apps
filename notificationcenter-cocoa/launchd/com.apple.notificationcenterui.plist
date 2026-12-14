@@ -7,6 +7,8 @@
 	<key>ProgramArguments</key><array><string>/usr/libexec/pearos/NotificationCenter.app/Contents/MacOS/NotificationCenter</string></array>
 	<key>UserName</key><string>@USER@</string>
 	<key>RunAtLoad</key><true/>
+	<!-- the menu bar's clock (ControlCenter) asks for the panel here, as on the Mac -->
+	<key>MachServices</key><dict><key>com.apple.notificationcenterui.menu</key><dict/></dict>
 	<key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
 	<key>ProcessType</key><string>App</string>
 	<key>EnvironmentVariables</key>

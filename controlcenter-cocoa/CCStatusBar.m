@@ -6,6 +6,9 @@
 #import "../dock-cocoa/SkyLightAPI.h"
 #import <CoreText/CoreText.h>
 #import <objc/message.h>
+#ifdef __arm64__	/* arm64 has no _stret entry: structures come back through objc_msgSend (the CI runner builds for arm64) */
+#define objc_msgSend_stret objc_msgSend
+#endif
 #import <dlfcn.h>
 #import <QuartzCore/QuartzCore.h>
 
@@ -237,6 +240,8 @@ static CGRect itemFrame(int item)
 @implementation CCStatusBar
 { DockWindow *wins[3]; CALayer *layers[3]; CGRect frames[3]; DockWindow *plusWin; CCExtras *extras; }
 - (CGRect)controlItemFrame { return itemFrame(ItemControl); }
+- (CGRect)wifiItemFrame { return layers[ItemWiFi] ? itemFrame(ItemWiFi) : CGRectZero; }
+- (CGRect)clockItemFrame { return layers[ItemClock] ? itemFrame(ItemClock) : CGRectZero; }
 - (CCExtras *)extras { return extras; }
 - (void)refresh
 {
