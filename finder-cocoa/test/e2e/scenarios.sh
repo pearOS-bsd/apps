@@ -489,6 +489,17 @@ ql_isopen() { [ $(( $(ql_cnt beginPreviewPanelControl) - $(ql_cnt endPreviewPane
 ql_text_shown() { local n; for n in 1 2 3; do try 3 "W 4" "OCRHAS '$1' $QL_BOX" && return 0; echo "blank panel for '$1', opening again ($n)" >> "$E2E_OUT/notes.txt"; shot "s20-blank-$n"; ql_press closed space; ql_press open space; done; return 1; }
 ql_press() { local want=$1 k; shift; for k in 1 2 3; do ql_isopen && [ $want = open ] && return 0; ql_isopen || { [ $want = closed ] && return 0; }; V key "$@"; local j; for j in $(seq 1 15); do sleep 2; if ql_isopen; then [ $want = open ] && { W 6; return 0; }; else [ $want = closed ] && { W 6; return 0; }; fi; done; done; return 1; }
 ql_gone() { cur; ! has "$1" "$(IT ocr "$E2E_OUT/cur.png" $QL_BOX)"; }
+# ql_picture: the panel's body (left of the desktop's icons) holds both the magenta and the green corner of the fixture photo
+ql_picture() { cur; [ "$(python3 -I - "$E2E_OUT/cur.png" $QL_BOX <<'PY'
+import sys; sys.path.insert(0, "/")
+import numpy as np
+from PIL import Image
+x, y, w, h = (int(v) for v in sys.argv[2:6])
+a = np.asarray(Image.open(sys.argv[1]).convert("RGB")).astype(int)[y:y + h, x:x + w]
+r, g, b = a[..., 0], a[..., 1], a[..., 2]
+print(int(((r > 180) & (g < 60) & (b > 110) & (b < 210)).sum() > 100 and ((g > 180) & (r < 60) & (b > 110) & (b < 210)).sum() > 100))
+PY
+)" = 1 ]; }
 # s20_remote (E2E_QL_REMOTE=1): what the remote view service QuickLookUIService draws (docs/development/QUICKLOOK.md, "The view service"): the picture itself, the first page of a PDF, a folder's big icon
 # with its information, and the "Open with <app>" button, as a Mac shows them.  Off by default: on an image without the service the panel can only draw its generic page (name, kind, size, date).
 # QL_PIXELS FILE: the number of strongly coloured pixels in the panel's body (the fixture photo is a gradient; a generic page has one small icon)
@@ -540,7 +551,9 @@ s20() { # Quick Look: Space on a text file, a folder and a picture; arrows; Esc;
 	# a picture
 	ckx "the Delta.png icon is selected" try 3 "V click $(slot_x) $(slot_y 2)" "PILLS 001000"
 	ckx "Space on a picture opens the panel" ql_press open space; shot s20-png
-	ckx "the picture's preview says PNG image" try 2 "W 4" "OCRHAS 'PNG image' $QL_BOX"
+	# the panel draws the picture, as a Mac does (QuickLookUIService's remote view); "PNG image" is the text of the generic page, which shows only when that service cannot be used.  The fixture photo has a
+	# magenta corner (no green) and a green corner (no red), so exchanged channels fail too.
+	ckx "the panel draws the picture itself" try 3 "W 4" "ql_picture"; shot s20-png-drawn
 	# arrows: with the panel open the Finder's selection moves and the panel follows (Delta.png -> Epsilon.txt on the desktop)
 	V key Down; W 5; ckx "Down arrow: the panel shows the next icon (Epsilon.txt: its text)" ql_text_shown "second text"; shot s20-arrow
 	ckx "the Finder's selection moved with the panel" try 3 "W 3" "PILLS 000100"
