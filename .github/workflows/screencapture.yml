@@ -1,4 +1,5 @@
 name: screencapture
+# ours and Apple's run the same commands on a Mac and must report the same: exit codes, messages, file names, formats, sizes, metadata, clipboard types
 on:
   push:
     paths: ['screencapture/**', '.github/workflows/screencapture.yml']
@@ -7,5 +8,11 @@ jobs:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
-      - name: what Apple's screencapture does
-        run: sw_vers; sh screencapture/test/oracle.sh /usr/sbin/screencapture /tmp/apple
+      - name: build
+        run: sh screencapture/build.sh /tmp/sc
+      - name: Apple's
+        run: sh screencapture/test/oracle.sh /usr/sbin/screencapture /tmp/oracle > /tmp/apple.txt; cat /tmp/apple.txt
+      - name: ours
+        run: sh screencapture/test/oracle.sh /tmp/sc/screencapture /tmp/oracle > /tmp/ours.txt; cat /tmp/ours.txt
+      - name: compare
+        run: diff -u /tmp/apple.txt /tmp/ours.txt

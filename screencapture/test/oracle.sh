@@ -24,7 +24,7 @@ t badtime -x -Tz b.png
 t baddisplay -x -D9 b.png
 t badopt -x -Z b.png
 t baddir -x -R0,0,64,64 /nonexistent/x.png
-t clipboard -x -c -R0,0,30,20; osascript -e 'clipboard info' 2>&1 | head -1 | cut -c1-200
+t clipboard -x -c -R0,0,30,20; osascript -e 'clipboard info' 2>/dev/null | sed -E 's/, [0-9]+//g'
 t delay -x -T1 -R0,0,16,16 d.png; facts d.png
 # -p (what the hot keys use) writes to the preferences' location; the floating thumbnail delays the file, so it is off here
 mkdir loc; defaults write com.apple.screencapture location "$D/loc"; defaults write com.apple.screencapture show-thumbnail -bool false; defaults write com.apple.screencapture target file
@@ -38,5 +38,5 @@ t nodate -x -pd; sleep 3; t nodate2 -x -pd; where
 defaults delete com.apple.screencapture include-date; defaults delete com.apple.screencapture name; defaults delete com.apple.screencapture type
 t twice -x -pd; t twice2 -x -pd; where
 t file_arg -x -p explicit.png; ls explicit.png 2>/dev/null; where
-t clip_pref -x -c -R0,0,30,20; osascript -e 'clipboard info' 2>/dev/null | cut -c1-200
+t clip_pref -x -c -R0,0,30,20; osascript -e 'clipboard info' 2>/dev/null | sed -E 's/, [0-9]+//g' 
 for k in location show-thumbnail target; do defaults delete com.apple.screencapture $k; done

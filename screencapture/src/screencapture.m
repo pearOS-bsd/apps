@@ -93,7 +93,8 @@ static BOOL save(CGImageRef img, NSString *path, NSString *type, double dpi) {
 	return ok;
 }
 
-/* "Screenshot 2026-12-14 at 16.50.28.png" in the preference's location (the Desktop); name, type, include-date change it; an existing file gets " 2", " 3" ... */
+/* "Screenshot 2026-12-14 at 16.50.28.png" (the time as the locale writes it, "1.19.40 PM" on a 12 hour clock, with the locale's narrow space) in the preference's location (the Desktop);
+ * name, type, include-date change it; an existing file gets " 1", " 2" ... */
 static NSString *defaultPath(NSString *ext, NSString *which) {
 	NSString *dir = [pref(@"location") description].stringByExpandingTildeInPath ?: [NSHomeDirectory() stringByAppendingPathComponent: @"Desktop"];
 	NSString *name = [pref(@"name") description] ?: @"Screenshot";
@@ -101,12 +102,16 @@ static NSString *defaultPath(NSString *ext, NSString *which) {
 	if (!date || [date boolValue]) {
 		NSDateFormatter *f = [NSDateFormatter new];
 		f.locale = [NSLocale localeWithLocaleIdentifier: @"en_US_POSIX"];
-		f.dateFormat = @"yyyy-MM-dd 'at' HH.mm.ss";
-		name = [NSString stringWithFormat: @"%@ %@", name, [f stringFromDate: NSDate.date]];
+		f.dateFormat = @"yyyy-MM-dd";
+		NSString *day = [f stringFromDate: NSDate.date];
+		f.locale = NSLocale.currentLocale;
+		f.dateFormat = [NSDateFormatter dateFormatFromTemplate: @"jmmss" options: 0 locale: f.locale];
+		NSString *time = [[f stringFromDate: NSDate.date] stringByReplacingOccurrencesOfString: @":" withString: @"."];
+		name = [NSString stringWithFormat: @"%@ %@ at %@", name, day, time];
 	}
 	if (which) name = [name stringByAppendingFormat: @" (%@)", which];
 	NSString *p = [dir stringByAppendingPathComponent: [name stringByAppendingPathExtension: ext]];
-	for (int i = 2; [NSFileManager.defaultManager fileExistsAtPath: p]; i++) p = [dir stringByAppendingPathComponent: [[NSString stringWithFormat: @"%@ %d", name, i] stringByAppendingPathExtension: ext]];
+	for (int i = 1; [NSFileManager.defaultManager fileExistsAtPath: p]; i++) p = [dir stringByAppendingPathComponent: [[NSString stringWithFormat: @"%@ %d", name, i] stringByAppendingPathExtension: ext]];
 	return p;
 }
 
