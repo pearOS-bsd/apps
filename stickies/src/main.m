@@ -58,6 +58,9 @@ static NSMutableArray<SNNote *> *gNotes;
 @implementation SNWindow
 - (BOOL)canBecomeKeyWindow { return YES; }
 - (BOOL)canBecomeMainWindow { return YES; }
+/* a borderless window has no zoom button, so performZoom: is off for it: the note zooms by hand and the menu item stays on (it is the item the system hangs Fill, Center and Move & Resize on) */
+- (void)performZoom: (id)s { [self zoom: s]; }
+- (BOOL)validateMenuItem: (NSMenuItem *)i { if (i.action == @selector(performZoom:)) return YES; return [super validateMenuItem: i]; }
 @end
 
 @implementation SNNoteView
@@ -354,7 +357,7 @@ static void BuildMenus(SNAppDelegate *d) {
 	NSMenu *win = Sub(bar, @"Window"); NSApp.windowsMenu = win;
 	Item(win, @"Collapse", @selector(collapse:), @"m", CMD); Item(win, @"Collapse All", @selector(collapseAll:), @"m", CMD | OPT).alternate = YES;
 	Item(win, @"Minimize", @selector(performMiniaturize:), nil, 0); Item(win, @"Minimize All", @selector(minimizeAll:), nil, 0).alternate = YES;
-	Item(win, @"Zoom", @selector(zoomNote:), @"m", CMD | SHIFT); Item(win, @"Zoom All", @selector(zoomAll:), @"m", CMD | OPT | SHIFT).alternate = YES;
+	Item(win, @"Zoom", @selector(performZoom:), @"m", CMD | SHIFT); Item(win, @"Zoom All", @selector(zoomAll:), @"m", CMD | OPT | SHIFT).alternate = YES;
 	[win addItem: NSMenuItem.separatorItem];
 	Item(win, @"Float on Top", @selector(floatOnTop:), @"f", CMD | OPT); Item(win, @"Translucent", @selector(translucent:), @"t", CMD | OPT); Item(win, @"Use as Default", @selector(useAsDefault:), nil, 0);
 	[win addItem: NSMenuItem.separatorItem];
