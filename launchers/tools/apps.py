@@ -15,6 +15,6 @@ APPS = [
     fo("Computer", "Computer", "com.apple.finder.Open-Computer", "screen", "Computer"),
     fo("Network", "Network", "com.apple.finder.Open-Network", "globe", "Network"),
     fo("Recents", "Recents", "com.apple.finder.Open-Recents", "clock", "Recents"),
-    fo("iCloud Drive", "pCloud Drive", "com.apple.finder.Open-iCloudDrive", "cloud", "iCloud Drive"),
+    fo("iCloud Drive", "Pear Cloud Drive", "com.apple.finder.Open-iCloudDrive", "cloud", "iCloud Drive"),
     fo("All My Files", "All My Files", "com.apple.finder.Open-AllMyFiles", "grid", "All My Files"),
 ]

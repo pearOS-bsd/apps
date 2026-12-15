@@ -9,7 +9,7 @@ Eleven small applications macOS ships that only ask another program to do someth
 | Siri | Piri | `LSOpenCFURLRef(/System/Library/CoreServices/Siri.app)` |
 | Time Machine | Pime Machine | argv[1] 0 distributed `com.apple.peabody.show` (default), 1 opens `x-apple.systempreferences:com.apple.Time-Machine-Settings.extension`, 2 `com.apple.peabody.backupnow`, 3 cancels the running backup (`_CSBackup*`), 4 `com.apple.peabody.browseOtherDisks` |
 | About This Mac | About This Mac | XPC to `com.apple.systemprofiler`: `messagestring=showAboutThisMac`, `origin=spotlight-launcher`, then quits |
-| AirDrop, Computer, Network, Recents, iCloud Drive, All My Files (in Finder.app) | PearDrop, Computer, Network, Recents, pCloud Drive, All My Files | AppleScript `tell app "Finder" to «event fndrovir» "<name>"` |
+| AirDrop, Computer, Network, Recents, iCloud Drive, All My Files (in Finder.app) | PearDrop, Computer, Network, Recents, Pear Cloud Drive, All My Files | AppleScript `tell app "Finder" to «event fndrovir» "<name>"` |
 
 Identifiers, versions, executable names and paths are the Mac's, so programs that look for them find these.  The display and bundle names of Apple's trademarks are ours (`docs/development/DEFAULT-APPS.md`); `apple` as the second argument of the build keeps the Mac's names, to stand in for an original.  The icons are drawn by `tools/mkicon.py`; nothing of Apple's is used.
 
