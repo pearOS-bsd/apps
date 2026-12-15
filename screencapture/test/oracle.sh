@@ -36,7 +36,7 @@ t name_type -x -pd; where
 defaults write com.apple.screencapture include-date -bool false
 t nodate -x -pd; sleep 3; t nodate2 -x -pd; where
 defaults delete com.apple.screencapture include-date; defaults delete com.apple.screencapture name; defaults delete com.apple.screencapture type
-t twice -x -pd; t twice2 -x -pd; where
+t twice -x -pd; sleep 2; t twice2 -x -pd; where
 t file_arg -x -p explicit.png; ls explicit.png 2>/dev/null; where
 t clip_pref -x -c -R0,0,30,20; osascript -e 'clipboard info' 2>/dev/null | sed -E 's/, [0-9]+//g' 
 for k in location show-thumbnail target; do defaults delete com.apple.screencapture $k; done

@@ -124,6 +124,7 @@ int main(int argc, char **argv) {
 		NSString *type = nil;
 		uint32_t n = 0; CGDirectDisplayID ids[16];
 		CGGetActiveDisplayList(16, ids, &n);
+		opterr = 0;       /* the message names the tool, not the path it was run by */
 		while ((c = getopt(argc, argv, "abB:cCdD:EfF:gG:HiIJ:kl:mMnopPrR:sST:t:uUvV:wWxz:")) != -1) switch (c) {
 			case 'c': clip = YES; break;
 			case 'x': quiet = YES; break;
@@ -137,7 +138,7 @@ int main(int argc, char **argv) {
 			case 'T': { char *e; delay = (int)strtol(optarg, &e, 10); if (e == optarg || *e || delay < 0) return fail(@"-T requires a valid time"); break; }
 			case 'D': { display = atoi(optarg); if (display < 1 || display > (int)n) return fail(n == 1 ? @"Invalid display specified. Only 1 display, the only valid value is 1." : [NSString stringWithFormat: @"Invalid display specified. Must be a number from 1-%u", n]); break; }
 			case 'R': { double x, y, w, h; if (sscanf(optarg, "%lf,%lf,%lf,%lf", &x, &y, &w, &h) != 4) return fail(@"-R requires a valid rect (x,y,w,h)"); rect = CGRectMake(x, y, w, h); haveRect = YES; break; }
-			case '?': fputs(usage_text, stderr); return 1;
+			case '?': fprintf(stderr, "screencapture: illegal option -- %c\n", optopt); fputs(usage_text, stderr); return 1;
 			default: break;       /* -a -b -B -C -d -M -P -S -u -z ...: accepted, without effect here */
 		}
 		if (interactive) return fail(@"interactive and video capture are not written yet");
@@ -188,7 +189,6 @@ int main(int argc, char **argv) {
 				NSPasteboard *pb = NSPasteboard.generalPasteboard;
 				[pb clearContents];
 				[pb setData: [rep representationUsingType: NSBitmapImageFileTypePNG properties: @{}] forType: NSPasteboardTypePNG];
-				[pb setData: rep.TIFFRepresentation forType: NSPasteboardTypeTIFF];
 				break;
 			}
 			NSString *path;
