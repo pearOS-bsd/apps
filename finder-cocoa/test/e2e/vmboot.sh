@@ -16,7 +16,7 @@ if [ "$MACFW" != none ] && [ -d "$MACFW/System" ] && ! mdir -i "$CACHE" ::System
 	echo "vmboot: the cache disk has no Quick Look programs, copying $MACFW into it"; mcopy -s -o -i "$CACHE" "$MACFW/System" "$MACFW/usr" ::/ 2>&1 | tail -2
 fi
 screen -dmS dyldvm bash -c "cd $HOME/pearOS/iso && GL=1 WORK=$D SSH_KEY=$HOME/fbsd-vm/id_ed25519.pub SMBIOS=wsbsd-gl RAM=16384 CPUS=8 DISPLAY_OPT=egl-headless sh $RUN $ISO $CACHE > $D/qemu.out 2>&1"
-sleep 110; for k in p e a r ret; do python3 -I "$E2E_DIR/mon.py" "$D/monitor.sock" "sendkey $k"; done; sleep 55
+sleep 200; for k in p e a r ret; do python3 -I "$E2E_DIR/mon.py" "$D/monitor.sock" "sendkey $k"; done; sleep 55
 . "$E2E_DIR/lib.sh"; ensure_ssh || { echo "no ssh"; exit 1; }
 if [ -n "$FINDER" ]; then
 	scp -q $K -P 2224 "$FINDER" root@localhost:/tmp/Finder.cocoa && ssh $K -p 2224 root@localhost 'F=/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder; rm -f $F; cp /tmp/Finder.cocoa $F; chmod 755 $F; kill -9 $(pgrep -x Finder); sleep 40; pgrep -x Finder' < /dev/null
