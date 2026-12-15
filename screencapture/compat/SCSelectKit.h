@@ -13,6 +13,9 @@ enum { NSApplicationActivationPolicyAccessory = 1, NSEventTypeApplicationDefined
 @interface NSCursor : NSObject
 + (NSCursor *)crosshairCursor;
 @end
+@interface NSTimer (SCSelect)
++ (NSTimer *)scheduledTimerWithTimeInterval:(double)i repeats:(BOOL)r block:(void (^)(NSTimer *))b;
+@end
 @interface NSView (SCSelect)
 - (void)addCursorRect:(NSRect)rect cursor:(NSCursor *)cursor;
 @end

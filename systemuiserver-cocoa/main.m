@@ -6,6 +6,7 @@
 #import "compat/SUAppKit.h"
 #else
 #import <Cocoa/Cocoa.h>
+#include <xpc/xpc.h>
 #endif
 
 typedef int CGSConnectionID;
@@ -32,6 +33,33 @@ static void capture(unsigned i) {
 	@try { [t launch]; } @catch (id e) { NSLog(@"SystemUIServer: screencapture did not start: %@", e); }
 }
 
+/* The service of Screenshot.app and of the other programs that ask for a capture: com.apple.systemuiserver.screencapture, a message {message: 1, nowait: true, args: [...]} runs screencapture with the arguments
+ * (what macOS 26.7.2's Screenshot.app sends: "-uUpi").  Other message numbers (recording) are not written. */
+static void handle(xpc_object_t m) {
+	if (xpc_get_type(m) != XPC_TYPE_DICTIONARY) return;
+	xpc_object_t args = xpc_dictionary_get_value(m, "args");
+	if (xpc_dictionary_get_uint64(m, "message") == 1 && args && xpc_get_type(args) == XPC_TYPE_ARRAY) {
+		NSMutableArray *a = [NSMutableArray array];
+		for (size_t i = 0; i < xpc_array_get_count(args); i++) { const char *c = xpc_array_get_string(args, i); if (c) [a addObject: @(c)]; }
+		NSTask *t = [[NSTask alloc] init];
+		t.launchPath = @"/usr/sbin/screencapture";
+		t.arguments = a;
+		@try { [t launch]; } @catch (id e) { NSLog(@"SystemUIServer: screencapture did not start: %@", e); }
+	}
+	xpc_object_t reply = xpc_dictionary_create_reply(m);
+	if (reply) xpc_dictionary_send_reply(reply);
+}
+static xpc_connection_t listener;
+static void serve(void) {
+	listener = xpc_connection_create_mach_service("com.apple.systemuiserver.screencapture", dispatch_get_main_queue(), XPC_CONNECTION_MACH_SERVICE_LISTENER);
+	xpc_connection_set_event_handler(listener, ^(xpc_object_t peer) {
+		if (xpc_get_type(peer) != XPC_TYPE_CONNECTION) return;
+		xpc_connection_set_event_handler(peer, ^(xpc_object_t m) { handle(m); });
+		xpc_connection_resume(peer);
+	});
+	xpc_connection_resume(listener);
+}
+
 @interface SUApplication : NSApplication
 @end
 @implementation SUApplication
@@ -53,6 +81,7 @@ int main(void) {
 			if (err) { NSLog(@"SystemUIServer: hot key %d: error %d", keys[i].key, err); continue; }
 			NSLog(@"SystemUIServer: hot key %d registered", keys[i].key);
 		}
+		serve();
 		[NSApp run];
 	}
 	return 0;

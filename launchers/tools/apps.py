@@ -10,6 +10,7 @@ APPS = [
     a("Mission Control", "Pear Control", "System/Applications", "com.apple.exposelauncher", "1.2", "79.2.1", "missioncontrol.c", "windows", LSUIElement="1"),
     a("Siri", "Piri", "System/Applications", "com.apple.siri.launcher", "1.0", "79.2.1", "siri.c", "wave", LSUIElement=True, NSPrincipalClass="NSApplication"),
     a("Time Machine", "Pime Machine", "System/Applications", "com.apple.backup.launcher", "1.3", "79.2.1", "timemachine.c", "clock", LSUIElement="1"),
+    a("Screenshot", "Screenshot", "System/Applications/Utilities", "com.apple.screenshot.launcher", "1.0", "79.2.1", "screenshot.m", "screen", LSUIElement=True, NSPrincipalClass="NSApplication", MDItemKeywords="Grab"),
     a("About This Mac", "About This Mac", "System/Library/CoreServices/Applications", "com.apple.AboutThisMacLauncher", "1.0", "1", "aboutthismac.m", "info", LSUIElement=True, NSPrincipalClass="NSApplication"),
     fo("AirDrop", "PearDrop", "com.apple.finder.Open-AirDrop", "wave", "AirDrop"),
     fo("Computer", "Computer", "com.apple.finder.Open-Computer", "screen", "Computer"),

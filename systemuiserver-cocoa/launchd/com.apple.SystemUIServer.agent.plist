@@ -17,6 +17,10 @@
 		<key>LOGNAME</key><string>@USER@</string>
 		<key>WS_SOCKET</key><string>/var/run/WindowServer.sock</string>
 	</dict>
+	<key>MachServices</key>
+	<dict>
+		<key>com.apple.systemuiserver.screencapture</key><dict/>
+	</dict>
 	<key>StandardErrorPath</key><string>/var/log/SystemUIServer.log</string>
 </dict>
 </plist>

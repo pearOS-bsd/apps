@@ -42,9 +42,13 @@ exit 0
 == Time Machine 9
 distributed com.apple.peabody.show object 0x0 info (null) now 1
 exit 0
+== Screenshot -
+xpc connect com.apple.systemuiserver.screencapture flags 1
+xpc send {args=["-uUpi"] message=1 nowait=true}
+exit 0
 == About This Mac -
 xpc connect com.apple.systemprofiler flags 0
-xpc send messagestring=showAboutThisMac origin=spotlight-launcher
+xpc send {messagestring="showAboutThisMac" origin="spotlight-launcher"}
 exit 0
 == AirDrop -
 AppleScript tell app "Finder" to «event fndrovir» "AirDrop"
