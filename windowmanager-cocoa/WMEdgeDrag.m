@@ -31,12 +31,11 @@ static BOOL PrefBool(NSString *key, BOOL def)
 }
 static NSRect AppKitRect(WMRect r) { NSRect f = [[NSScreen mainScreen] frame]; return NSMakeRect(r.x + f.origin.x, f.origin.y + f.size.height - r.y - r.h, r.w, r.h); }
 
-/* the tile preview of the Mac: a rounded rectangle (radius 26) with a 3 point white outline (about 90 % white) over a lightly frosted fill, at the frame of the tile */
-static void ShowPreview(int pos, WMRect frame, uint32_t below)
+/* the preview window is made at start (WMEdgeDragStart) and not when the pointer first reaches an edge: the first one took 3 s to make and 1 s to order in on the VM, so the tile preview of the first drag after a
+ * start came after the button went up (e2e s36: the preview was not on the picture taken with the button down) */
+static void EnsurePreview(NSRect r)
 {
-	if (!pos) { if (gPreview && [gPreview isVisible]) { [NSAnimationContext runAnimationGroup: ^(NSAnimationContext *c) { c.duration = 0.15; [[gPreview animator] setAlphaValue: 0]; } completionHandler: ^{ if (gPreviewPos == 0) [gPreview orderOut: nil]; }]; } gPreviewPos = 0; return; }
-	NSRect r = AppKitRect(frame);
-	if (!gPreview) {
+	if (gPreview) return;
 		gPreview = [[NSWindow alloc] initWithContentRect: r styleMask: NSWindowStyleMaskBorderless backing: NSBackingStoreBuffered defer: NO];
 		gPreview.opaque = NO; gPreview.backgroundColor = [NSColor clearColor]; gPreview.hasShadow = NO; gPreview.ignoresMouseEvents = YES; gPreview.releasedWhenClosed = NO; gPreview.level = NSNormalWindowLevel;        /* the dragged window's level: ordered right under it */
 		NSVisualEffectView *ev = [[NSVisualEffectView alloc] initWithFrame: NSMakeRect(0, 0, r.size.width, r.size.height)];
@@ -47,7 +46,13 @@ static void ShowPreview(int pos, WMRect frame, uint32_t below)
 		ring.layer.borderColor = CGColorCreateGenericGray(1, 0.9); ring.layer.backgroundColor = CGColorCreateGenericGray(1, 0.10);
 		box.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; ring.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [box addSubview: ring];
 		gPreview.contentView = box; gPreview.alphaValue = 0;
-	}
+}
+/* the tile preview of the Mac: a rounded rectangle (radius 26) with a 3 point white outline (about 90 % white) over a lightly frosted fill, at the frame of the tile */
+static void ShowPreview(int pos, WMRect frame, uint32_t below)
+{
+	if (!pos) { if (gPreview && [gPreview isVisible]) { [NSAnimationContext runAnimationGroup: ^(NSAnimationContext *c) { c.duration = 0.15; [[gPreview animator] setAlphaValue: 0]; } completionHandler: ^{ if (gPreviewPos == 0) [gPreview orderOut: nil]; }]; } gPreviewPos = 0; return; }
+	NSRect r = AppKitRect(frame);
+	EnsurePreview(r);
 	BOOL was = gPreviewPos != 0; gPreviewPos = pos;
 	WMLog(@"preview: zone %d frame %@ (window %ld, was shown %d, below %u)", pos, NSStringFromRect(r), [[gPreview valueForKey: @"windowNumber"] longValue], (int)was, below);
 	if (was) { [NSAnimationContext runAnimationGroup: ^(NSAnimationContext *c) { c.duration = 0.2; [[gPreview animator] setFrame: r display: YES]; } completionHandler: nil]; }
@@ -137,4 +142,9 @@ void WMEdgeDragStart(void)
 	w->timer = [NSTimer timerWithTimeInterval: 0.03 target: w selector: @selector(tick:) userInfo: nil repeats: YES];
 	for (NSString *m in @[ NSDefaultRunLoopMode, NSEventTrackingRunLoopMode, NSModalPanelRunLoopMode ]) [[NSRunLoop currentRunLoop] addTimer: w->timer forMode: m];
 	WMLog(@"edge drag watch started");
+	/* a first preview that is already made and has been ordered in once (invisible, too small to take the keyboard) */
+	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+		EnsurePreview(NSMakeRect(0, 0, 80, 40)); [gPreview setFrame: NSMakeRect(0, 0, 80, 40) display: YES]; [gPreview orderFront: nil];
+		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ if (gPreviewPos == 0) [gPreview orderOut: nil]; WMLog(@"preview window made"); });
+	});
 }

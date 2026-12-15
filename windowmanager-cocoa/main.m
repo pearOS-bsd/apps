@@ -11,7 +11,8 @@ void WMLog(NSString *fmt, ...)
 {
 	if (!WMLogging) return;
 	va_list ap; va_start(ap, fmt); NSString *s = [[NSString alloc] initWithFormat: fmt arguments: ap]; va_end(ap);
-	fprintf(stderr, "WindowManager: %s\n", s.UTF8String); fflush(stderr);
+	struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts);       /* a time on every line: how long a spring takes is the question the log is asked */
+	fprintf(stderr, "WindowManager: %ld.%03ld %s\n", (long)ts.tv_sec % 1000, ts.tv_nsec / 1000000, s.UTF8String); fflush(stderr);
 }
 
 @interface WMDelegate : NSObject <NSApplicationDelegate> @end

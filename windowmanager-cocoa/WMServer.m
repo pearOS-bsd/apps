@@ -17,6 +17,8 @@
 @property NSRect untiled;        /* the frame it had before the first tile (the size it gets back when it is dragged away) */
 @property WMRect tileFrame;      /* the frame the tile gave it, top left origin (a divider that the user moves is found by comparing with it) */
 @property BOOL tagged;
+@property NSRect target;         /* the frame of the last tiling request (AppKit coordinates): where the spring is going */
+@property BOOL haveTarget;
 @property BOOL pending;          /* a resize request of ours is on its way to the client: the frames it announces meanwhile are the animation, not the user */
 @property (strong) NSString *reqID;
 @end
@@ -49,8 +51,10 @@ static NSRect ToCG(WMRect r) { return NSMakeRect(r.x, r.y, r.w, r.h); }
 static WMRect FromAppKit(NSRect r) { NSRect f = [[NSScreen mainScreen] frame]; return (WMRect){ r.origin.x - f.origin.x, f.origin.y + f.size.height - NSMaxY(r), r.size.width, r.size.height }; }
 
 /* asks the client of a window to give it that frame (CG coordinates, top left origin): _WMClientResizeWindowRequest of WindowManagement.framework, carried out by AppKit with the spring animation */
+static NSRect AppKitFromTop(NSRect r) { NSRect f = [[NSScreen mainScreen] frame]; return NSMakeRect(r.origin.x + f.origin.x, f.origin.y + f.size.height - (r.origin.y + r.size.height), r.size.width, r.size.height); }
 static void SendResize(WMWindow *w, NSRect frame, BOOL sizeOnly)
 {
+	if (!sizeOnly) { w.target = AppKitFromTop(frame); w.haveTarget = YES; }
 	NSString *rid = [[NSUUID UUID] UUIDString]; w.pending = YES; w.reqID = rid; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ if ([w.reqID isEqual: rid]) w.pending = NO; });
 	id client = w.conn.client; if (!client) { @try { client = w.conn.client = [w.conn.connection performSelector: NSSelectorFromString(@"remoteTarget")]; } @catch (id e) { WMLog(@"remoteTarget: %@", e); } }
 	if (!client) { WMLog(@"resize: window %@ has no client", w.uuid); return; }
@@ -89,7 +93,9 @@ void WMTileWindow(WMWindow *w, int pos, BOOL fromDrag)
 	}
 	if (!w.haveFrame) { WMLog(@"tile: no frame known for %@", w.uuid); return; }
 	if (!wm_tile_frame(pos, v, FromAppKit(w.frame), fromDrag, &out)) { WMLog(@"tile: position %d has no single frame", pos); return; }
-	if (!w.tile) w.untiled = w.frame;        /* "Return to Previous Size" / a drag away give this size back */
+	/* "Return to Previous Size" / a drag away give this size back.  The frame that the client announces while a spring runs is a step of the animation, and the last step lands 1 to 3 points off the target: the
+	 * untiled frame drifted by a point with every Return.  While our request is on its way the window is where the request sends it. */
+	if (!w.tile) w.untiled = (w.pending && w.haveTarget) ? w.target : w.frame;
 	w.tile = pos == WM_TILE_CENTER ? 0 : pos; w.tileFrame = out;
 	SendResize(w, ToCG(out), NO);
 	if (w.tile) PushTilingState(w, pos, w.untiled, v.w > 0 ? out.w / v.w : 1, YES);
@@ -188,7 +194,14 @@ static void FollowDivider(WMWindow *a, NSRect newFrame)
 			WMWindow *w = gWindows[u]; if (w) WMTileWindow(w, pos, NO); else WMLog(@"tiling request for an unknown window");
 		}
 		id cr = [a performSelector: NSSelectorFromString(@"clientResizeWindowResponseActionInfo")];
-		if (cr) { NSString *rid = [cr valueForKey: @"requestID"]; for (WMWindow *o in gWindows.allValues) if ([o.reqID isEqual: rid]) o.pending = NO; WMLog(@"client resize response %@", rid); }
+		if (cr) {
+			NSString *rid = [cr valueForKey: @"requestID"];
+			for (WMWindow *o in gWindows.allValues) if ([o.reqID isEqual: rid]) {
+				o.pending = NO;
+				if (o.haveTarget && fabs(o.frame.origin.x - o.target.origin.x) <= 3 && fabs(o.frame.origin.y - o.target.origin.y) <= 3 && fabs(o.frame.size.width - o.target.size.width) <= 3 && fabs(o.frame.size.height - o.target.size.height) <= 3) o.frame = o.target;       /* the spring ended on its target (the last announced step is a point or two off it) */
+			}
+			WMLog(@"client resize response %@", rid);
+		}
 		for (id f in [a performSelector: NSSelectorFromString(@"fences")])        /* the fence of the client's commit: nothing here waits for it */
 			if ([f respondsToSelector: NSSelectorFromString(@"invalidate")]) [f performSelector: NSSelectorFromString(@"invalidate")];
 	}
