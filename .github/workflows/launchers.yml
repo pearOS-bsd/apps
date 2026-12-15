@@ -1,0 +1,18 @@
+name: launchers
+# the launcher applications build on a Mac and ask the system for exactly what Apple's ask (test/expected.txt, recorded from macOS 26.7.2); the calls are intercepted, nothing is opened
+on:
+  push:
+    paths: ['launchers/**', '.github/workflows/launchers.yml']
+  pull_request:
+    paths: ['launchers/**', '.github/workflows/launchers.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: build (Mac names)
+        run: sh launchers/build.sh /tmp/l apple
+      - name: build (pearOS names)
+        run: sh launchers/build.sh /tmp/lp ours
+      - name: compare the calls
+        run: sh launchers/test/compare.sh /tmp/l

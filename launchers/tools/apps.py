@@ -1,0 +1,20 @@
+"""The launchers: path on a Mac, identifier, versions (Launch Services refuses an Apple identifier older than it knows), source, and our name.
+ours = the display and bundle name pearOS ships (trademarks of Apple get a name of our own, docs/development/DEFAULT-APPS.md); --names=apple keeps Apple's (to stand in for the original on a Mac)."""
+F = "System/Library/CoreServices/Finder.app/Contents/Applications"
+def a(mac, ours, path, ident, short, version, src, glyph, **extra):
+    return dict(mac=mac, ours=ours, path=path, id=ident, short=short, version=version, src=src, glyph=glyph, extra=extra)
+def fo(mac, ours, ident, glyph, target):
+    d = a(mac, ours, F, ident, "26.4", "1828.6.1", "finderopen.m", glyph, LSUIElement=True); d["target"] = target; return d
+APPS = [
+    a("Apps", "Apps", "System/Applications", "com.apple.apps.launcher", "1.0", "79.2.1", "apps.c", "grid", LSUIElement=True, NSPrincipalClass="NSApplication"),
+    a("Mission Control", "Pear Control", "System/Applications", "com.apple.exposelauncher", "1.2", "79.2.1", "missioncontrol.c", "windows", LSUIElement="1"),
+    a("Siri", "Piri", "System/Applications", "com.apple.siri.launcher", "1.0", "79.2.1", "siri.c", "wave", LSUIElement=True, NSPrincipalClass="NSApplication"),
+    a("Time Machine", "Pime Machine", "System/Applications", "com.apple.backup.launcher", "1.3", "79.2.1", "timemachine.c", "clock", LSUIElement="1"),
+    a("About This Mac", "About This Mac", "System/Library/CoreServices/Applications", "com.apple.AboutThisMacLauncher", "1.0", "1", "aboutthismac.m", "info", LSUIElement=True, NSPrincipalClass="NSApplication"),
+    fo("AirDrop", "PearDrop", "com.apple.finder.Open-AirDrop", "wave", "AirDrop"),
+    fo("Computer", "Computer", "com.apple.finder.Open-Computer", "screen", "Computer"),
+    fo("Network", "Network", "com.apple.finder.Open-Network", "globe", "Network"),
+    fo("Recents", "Recents", "com.apple.finder.Open-Recents", "clock", "Recents"),
+    fo("iCloud Drive", "pCloud Drive", "com.apple.finder.Open-iCloudDrive", "cloud", "iCloud Drive"),
+    fo("All My Files", "All My Files", "com.apple.finder.Open-AllMyFiles", "grid", "All My Files"),
+]
