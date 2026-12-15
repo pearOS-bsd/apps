@@ -1,0 +1,12 @@
+name: stickies
+# Stickies builds on a Mac and keeps its notes in the original's files (RTFD packages, .SavedStickiesState with the same keys)
+on:
+  push:
+    paths: ['stickies/**', '.github/workflows/stickies.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh stickies/build.sh /tmp/s
+      - run: /tmp/s/Stickies.app/Contents/MacOS/Stickies --selftest

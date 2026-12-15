@@ -50,6 +50,7 @@ static int ColorIndexFromDict(NSDictionary *d) {
 - (void)save;
 - (void)toggleCollapse;
 - (void)applyColor;
+- (void)closeNote;
 @end
 
 static NSMutableArray<SNNote *> *gNotes;
@@ -87,7 +88,7 @@ static NSMutableArray<SNNote *> *gNotes;
 - (void)mouseDown: (NSEvent *)e {
 	SNNote *n = self.note; NSPoint p = [self convertPoint: e.locationInWindow fromView: nil];
 	if (p.y > SPINE) return;
-	if (p.x >= 12 && p.x < 20) { [n.window performClose: nil]; return; }                  /* close box */
+	if (p.x >= 12 && p.x < 20) { [n closeNote]; return; }                  /* close box */
 	if (p.x >= self.bounds.size.width - 20 && p.x < self.bounds.size.width - 12) { [n toggleCollapse]; return; }        /* collapse box */
 	if (p.x >= self.bounds.size.width - 32 && p.x < self.bounds.size.width - 24) { [n.window zoom: nil]; return; }      /* zoom box */
 	if (e.clickCount == 2) { [n toggleCollapse]; return; }                                /* a double click on the spine collapses */
@@ -100,22 +101,28 @@ static NSMutableArray<SNNote *> *gNotes;
 - (instancetype)initWithUUID: (NSString *)uuid color: (int)color frame: (NSRect)frame {
 	if (!(self = [super init])) return nil;
 	self.uuid = uuid ?: NSUUID.UUID.UUIDString; self.color = color; self.expandedSize = frame.size;
-	self.window = [[SNWindow alloc] initWithContentRect: frame styleMask: NSWindowStyleMaskBorderless | NSWindowStyleMaskResizable backing: NSBackingStoreBuffered defer: NO];
-	self.window.releasedWhenClosed = NO; self.window.delegate = self; self.window.hasShadow = YES; self.window.minSize = NSMakeSize(120, 40);
+	self.window = [[SNWindow alloc] initWithContentRect: frame styleMask: NSWindowStyleMaskBorderless | NSWindowStyleMaskResizable | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable backing: NSBackingStoreBuffered defer: NO];
+	self.window.releasedWhenClosed = NO; self.window.collectionBehavior = NSWindowCollectionBehaviorFullScreenNone; self.window.delegate = self; self.window.hasShadow = YES; self.window.minSize = NSMakeSize(120, 40);
 	SNNoteView *v = [[SNNoteView alloc] initWithFrame: NSMakeRect(0, 0, frame.size.width, frame.size.height)]; v.note = self; v.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
 	self.scroll = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, SPINE, frame.size.width, frame.size.height - SPINE)]; self.scroll.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
 	self.scroll.hasVerticalScroller = YES; self.scroll.autohidesScrollers = YES; self.scroll.drawsBackground = NO; self.scroll.borderType = NSNoBorder;
 	NSTextView *t = [[NSTextView alloc] initWithFrame: NSMakeRect(0, 0, frame.size.width, 100)];
 	t.minSize = NSMakeSize(0, 0); t.maxSize = NSMakeSize(1e7, 1e7); t.verticallyResizable = YES; t.horizontallyResizable = NO; t.autoresizingMask = NSViewWidthSizable;
-	t.textContainer.widthTracksTextView = YES; t.textContainerInset = NSMakeSize(6, 6); t.richText = YES; t.importsGraphics = YES; t.allowsUndo = YES; t.usesFontPanel = YES; t.usesRuler = NO;
-	t.drawsBackground = NO; t.font = [NSFont fontWithName: @"Helvetica" size: 12]; t.delegate = self; t.automaticSpellingCorrectionEnabled = YES; t.continuousSpellCheckingEnabled = YES;
+	t.textContainer.widthTracksTextView = YES; t.textContainerInset = NSMakeSize(6, 6); t.richText = YES; t.importsGraphics = YES; t.allowsUndo = YES; t.usesFontPanel = YES; t.usesRuler = NO; t.usesFindBar = YES; t.incrementalSearchingEnabled = YES;
+	t.drawsBackground = NO; t.font = [NSFont fontWithName: @"Helvetica" size: 12]; t.delegate = self; BOOL spell = !getenv("SN_NO_SPELL");       /* SN_NO_SPELL: a system whose language identification data is missing (pearOS lab) */
+	if (!spell) { t.enabledTextCheckingTypes = 0; t.automaticQuoteSubstitutionEnabled = NO; t.automaticDashSubstitutionEnabled = NO; t.automaticLinkDetectionEnabled = NO; t.automaticDataDetectionEnabled = NO; t.automaticTextReplacementEnabled = NO; }
+	t.automaticSpellingCorrectionEnabled = spell; t.continuousSpellCheckingEnabled = spell; t.grammarCheckingEnabled = NO;
+	t.textColor = NSColor.blackColor; t.typingAttributes = @{ NSFontAttributeName: t.font, NSForegroundColorAttributeName: NSColor.blackColor };
+	self.window.appearance = [NSAppearance appearanceNamed: NSAppearanceNameAqua];       /* the paper is pastel whatever the system appearance */
 	self.text = t; self.scroll.documentView = t;
 	[v addSubview: self.scroll]; self.window.contentView = v;
+	self.window.initialFirstResponder = t;
 	[self applyColor];
 	return self;
 }
 - (void)applyColor { self.text.insertionPointColor = NSColor.blackColor; self.text.selectedTextAttributes = @{ NSBackgroundColorAttributeName: ColorOf(self.color, 3) }; [self.window.contentView setNeedsDisplay: YES]; self.window.backgroundColor = ColorOf(self.color, 1); }
-- (NSString *)titleFromText { NSString *s = self.text.string; NSRange r = [s rangeOfCharacterFromSet: NSCharacterSet.newlineCharacterSet]; NSString *l = r.location == NSNotFound ? s : [s substringToIndex: r.location]; return l.length ? [l stringByAppendingString: @"…"] : @"Untitled"; }
+/* the title (the Window menu, Mission Control): the first line, with an ellipsis when more text follows it */
+- (NSString *)titleFromText { NSString *s = self.text.string; NSRange r = [s rangeOfCharacterFromSet: NSCharacterSet.newlineCharacterSet]; NSString *l = r.location == NSNotFound ? s : [s substringToIndex: r.location]; if (!l.length) return @"Untitled"; BOOL more = r.location != NSNotFound && [[s substringFromIndex: r.location] stringByTrimmingCharactersInSet: NSCharacterSet.whitespaceAndNewlineCharacterSet].length > 0; return more ? [l stringByAppendingString: @"…"] : l; }
 - (void)textDidChange: (NSNotification *)n { self.window.title = [self titleFromText]; [self scheduleSave]; }
 - (void)scheduleSave { [NSObject cancelPreviousPerformRequestsWithTarget: self selector: @selector(save) object: nil]; [self performSelector: @selector(save) withObject: nil afterDelay: 1.0]; }
 - (void)windowDidBecomeKey: (NSNotification *)n { [self.window.contentView setNeedsDisplay: YES]; }
@@ -123,11 +130,21 @@ static NSMutableArray<SNNote *> *gNotes;
 - (void)windowDidMove: (NSNotification *)n { [self scheduleSave]; }
 - (void)windowDidResize: (NSNotification *)n { if (!self.collapsed) self.expandedSize = self.window.frame.size; [self scheduleSave]; }
 - (BOOL)windowShouldClose: (id)w {
+	if (self.text.string.length) {       /* the original asks before it throws a note with text away */
+		NSAlert *a = [[NSAlert alloc] init]; a.messageText = @"If you don’t save this note, its contents will be lost."; a.informativeText = @"Are you sure you want to discard this Stickies note?";
+		[a addButtonWithTitle: @"Save…"]; NSButton *del = [a addButtonWithTitle: @"Delete Note"]; del.hasDestructiveAction = YES; [a addButtonWithTitle: @"Cancel"];
+		NSModalResponse r = [a runModal];
+		if (r == NSAlertThirdButtonReturn) return NO;
+		if (r == NSAlertFirstButtonReturn) { NSSavePanel *p = [NSSavePanel savePanel]; p.nameFieldStringValue = [[self.window.title stringByReplacingOccurrencesOfString: @"…" withString: @""] stringByAppendingPathExtension: @"rtf"]; p.allowedContentTypes = @[ [UTType typeWithIdentifier: @"public.rtf"] ]; if ([p runModal] != NSModalResponseOK) return NO; [[self.text.textStorage RTFFromRange: NSMakeRange(0, self.text.textStorage.length) documentAttributes: @{ NSDocumentTypeDocumentAttribute: NSRTFTextDocumentType }] writeToURL: p.URL atomically: YES]; }
+	}
 	[gNotes removeObject: self];       /* a closed note is gone: its package is removed */
 	[[NSFileManager defaultManager] removeItemAtPath: [[StickiesDir() stringByAppendingPathComponent: self.uuid] stringByAppendingPathExtension: @"rtfd"] error: NULL];
 	[(id)NSApp.delegate performSelector: @selector(saveState)];
 	return YES;
 }
+/* a borderless window has no close button for performClose: the same steps by hand */
+- (void)closeNote { if ([self windowShouldClose: self.window]) [self.window close]; }
+- (NSRect)windowWillUseStandardFrame: (NSWindow *)w defaultFrame: (NSRect)f { f.origin.y += 6; f.size.height -= 6; return f; }       /* the original zooms to the screen without its lowest 6 points */
 - (void)toggleCollapse {
 	NSRect f = self.window.frame;
 	if (!self.collapsed) { self.expandedSize = f.size; self.expandFrameY = f.origin.y; self.collapsed = YES; self.scroll.hidden = YES; NSRect n = NSMakeRect(f.origin.x, NSMaxY(f) - SPINE, f.size.width, SPINE); self.window.minSize = NSMakeSize(120, SPINE); [self.window setFrame: n display: YES animate: YES]; }
@@ -160,7 +177,9 @@ static NSMutableArray<SNNote *> *gNotes;
 }
 @end
 
-@interface SNAppDelegate : NSObject <NSApplicationDelegate, NSMenuItemValidation>
+@interface SNAppDelegate : NSObject <NSApplicationDelegate, NSMenuItemValidation, NSMenuDelegate>
+@property (weak) NSMenu *windowMenu;
+@property (strong) NSArray *undoFrames, *redoFrames;
 - (void)saveState;
 @end
 
@@ -174,11 +193,22 @@ static SNNote *Front(void) { for (SNNote *n in gNotes) if (n.window == NSApp.key
 	[a writeToFile: [dir stringByAppendingPathComponent: @".SavedStickiesState"] atomically: YES];
 }
 - (SNNote *)newNoteWithColor: (int)color {
-	CGFloat n = gNotes.count; NSRect scr = NSScreen.mainScreen.visibleFrame;
-	NSRect f = NSMakeRect(69 + 24 * fmod(n, 8), NSMaxY(scr) - 53 - 200 - 24 * fmod(n, 8), 300, 200);
+	/* a new note goes right under the front one (the original: top left at the front note's bottom left), the top of the screen when that is no room */
+	NSRect scr = NSScreen.mainScreen.visibleFrame; SNNote *fr = Front();
+	NSRect f = NSMakeRect(69, NSMaxY(scr) - 23 - 200, 300, 200);
+	if (fr) { f.origin.x = fr.window.frame.origin.x; f.origin.y = fr.window.frame.origin.y - 200; if (f.origin.y < NSMinY(scr)) f.origin.y = NSMaxY(scr) - 23 - 200; }
 	SNNote *note = [[SNNote alloc] initWithUUID: nil color: color frame: f];
 	[gNotes addObject: note]; [note.window makeKeyAndOrderFront: nil]; [note.window makeFirstResponder: note.text]; note.window.title = @"Untitled"; [note save];
 	return note;
+}
+/* the service "Make Sticky" (NSServices in Info.plist, NSMessage makeStickyFromTextService): a new note with the text, rich text or RTFD on the pasteboard */
+- (void)makeStickyFromTextService: (NSPasteboard *)pb userData: (NSString *)ud error: (NSString **)err {
+	NSAttributedString *a = nil;
+	NSData *d = [pb dataForType: NSPasteboardTypeRTFD] ?: [pb dataForType: NSPasteboardTypeRTF];
+	if (d) a = [[NSAttributedString alloc] initWithData: d options: @{} documentAttributes: nil error: nil];
+	if (!a && [pb stringForType: NSPasteboardTypeString]) a = [[NSAttributedString alloc] initWithString: [pb stringForType: NSPasteboardTypeString] attributes: @{ NSFontAttributeName: [NSFont fontWithName: @"Helvetica" size: 12] }];
+	if (!a) { if (err) *err = @"The pasteboard has no text"; return; }
+	SNNote *n = [self newNoteWithColor: 0]; [n.text.textStorage setAttributedString: a]; [n textDidChange: nil];
 }
 - (void)newNote: (id)s { [self newNoteWithColor: Front() ? Front().color : 0]; }
 - (void)applicationDidFinishLaunching: (NSNotification *)n {
@@ -191,17 +221,47 @@ static SNNote *Front(void) { for (SNNote *n in gNotes) if (n.window == NSApp.key
 	if (!gNotes.count) { SNNote *a = [self newNoteWithColor: 0]; a.text.string = @"Make a note of it!"; a.window.title = @"Make a note of it!…"; [a save]; }
 	[gNotes.lastObject.window makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES];
 }
+- (void)applicationDidBecomeActive: (NSNotification *)n { if (getenv("SN_DEBUG")) NSLog(@"active: key %@ main %@ responder %@", NSApp.keyWindow, NSApp.mainWindow, NSApp.keyWindow.firstResponder); if (!NSApp.keyWindow && gNotes.count) { SNNote *f = Front(); [f.window makeKeyAndOrderFront: nil]; [f.window makeFirstResponder: f.text]; } }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed: (NSApplication *)a { return NO; }
 - (void)applicationWillTerminate: (NSNotification *)n { for (SNNote *x in gNotes) [x save]; [self saveState]; }
 - (BOOL)applicationShouldHandleReopen: (NSApplication *)a hasVisibleWindows: (BOOL)f { if (!f) [self newNote: nil]; return YES; }
 - (void)setColor: (NSMenuItem *)i { SNNote *n = Front(); n.color = (int)i.tag; [n applyColor]; [n scheduleSave]; }
+- (void)closeNote: (id)s { [Front() closeNote]; }
+- (void)zoomNote: (id)s { [Front().window zoom: nil]; }
 - (void)collapse: (id)s { [Front() toggleCollapse]; }
 - (void)collapseAll: (id)s { for (SNNote *n in [gNotes copy]) if (!n.collapsed) [n toggleCollapse]; }
-- (void)closeAll: (id)s { for (SNNote *n in [gNotes copy]) [n.window performClose: nil]; }
+- (void)closeAll: (id)s { for (SNNote *n in [gNotes copy]) [n closeNote]; }
 - (void)minimizeAll: (id)s { for (SNNote *n in gNotes) [n.window miniaturize: nil]; }
 - (void)zoomAll: (id)s { for (SNNote *n in gNotes) [n.window zoom: nil]; }
 - (void)floatOnTop: (id)s { SNNote *n = Front(); n.floating = !n.floating; [n scheduleSave]; }
 - (void)translucent: (id)s { SNNote *n = Front(); n.translucent = !n.translucent; [n scheduleSave]; }
+/* the notes at the end of the Window menu: the first line of each, in the order of the z order (back to front), the key one ticked */
+- (void)menuNeedsUpdate: (NSMenu *)m {
+	if (m != self.windowMenu) return;
+	for (NSMenuItem *i in [m.itemArray copy]) if (i.tag == 9000) [m removeItem: i];
+	NSArray *notes = [gNotes sortedArrayUsingComparator: ^NSComparisonResult(SNNote *x, SNNote *y) { return [@(y.zindex) compare: @(x.zindex)]; }];
+	for (SNNote *n in notes) { NSMenuItem *i = [m addItemWithTitle: n.window.title ?: @"Untitled" action: @selector(showNote:) keyEquivalent: @""]; i.target = self; i.tag = 9000; i.representedObject = n; i.state = n.window.isKeyWindow ? NSControlStateValueOn : NSControlStateValueOff; }
+}
+- (void)showNote: (NSMenuItem *)i { SNNote *n = i.representedObject; [n.window makeKeyAndOrderFront: nil]; }
+- (void)useAsDefault: (id)s { SNNote *n = Front(); if (!n) return; NSUserDefaults *d = NSUserDefaults.standardUserDefaults; [d setObject: @(n.color) forKey: @"DefaultColor"]; [d setObject: NSStringFromSize(n.window.frame.size) forKey: @"DefaultSize"]; [d setBool: n.floating forKey: @"DefaultFloating"]; [d setBool: n.translucent forKey: @"DefaultTranslucent"]; }
+- (NSArray *)frames { NSMutableArray *a = [NSMutableArray array]; for (SNNote *n in gNotes) [a addObject: @[ n, [NSValue valueWithRect: n.window.frame] ]]; return a; }
+- (void)restore: (NSArray *)fr { for (NSArray *p in fr) [[(SNNote *)p[0] window] setFrame: [p[1] rectValue] display: YES animate: YES]; }
+- (void)undoArrange: (id)s { if (!self.undoFrames) return; self.redoFrames = [self frames]; [self restore: self.undoFrames]; self.undoFrames = nil; }
+- (void)redoArrange: (id)s { if (!self.redoFrames) return; self.undoFrames = [self frames]; [self restore: self.redoFrames]; self.redoFrames = nil; }
+- (void)arrangeBy: (NSMenuItem *)i {
+	self.undoFrames = [self frames]; self.redoFrames = nil;
+	NSArray *sorted = [gNotes sortedArrayUsingComparator: ^NSComparisonResult(SNNote *x, SNNote *y) {
+		if ([i.title isEqualToString: @"Color"]) return [@(x.color) compare: @(y.color)];
+		if ([i.title isEqualToString: @"Content"]) return [x.text.string compare: y.text.string];
+		if ([i.title isEqualToString: @"Location on Screen"]) return [@(x.window.frame.origin.x) compare: @(y.window.frame.origin.x)];
+		return [@(x.zindex) compare: @(y.zindex)]; }];
+	NSRect scr = NSScreen.mainScreen.visibleFrame; CGFloat x = NSMinX(scr) + 20, y = NSMaxY(scr) - 20, rowH = 0;
+	for (SNNote *n in sorted) { NSSize sz = n.window.frame.size; if (x + sz.width > NSMaxX(scr) - 20) { x = NSMinX(scr) + 20; y -= rowH + 12; rowH = 0; } [n.window setFrameTopLeftPoint: NSMakePoint(x, y)]; x += sz.width + 12; if (sz.height > rowH) rowH = sz.height; }
+}
+- (void)arrangeInFront: (id)s { [self arrangeBy: nil]; }
+- (void)exportAllToNotes: (id)s {
+	for (SNNote *n in gNotes) { NSString *t = [n.text.string stringByReplacingOccurrencesOfString: @"\"" withString: @"\\\""]; NSAppleScript *a = [[NSAppleScript alloc] initWithSource: [NSString stringWithFormat: @"tell application \"Notes\" to make new note with properties {body:\"%@\"}", [t stringByReplacingOccurrencesOfString: @"\n" withString: @"<br>"]]]; [a executeAndReturnError: nil]; }
+}
 - (void)bringAllToFront: (id)s { for (SNNote *n in gNotes) [n.window orderFront: nil]; }
 - (void)strikethrough: (id)s { NSTextView *t = Front().text; NSRange r = t.selectedRange; if (!r.length) return; BOOL on = [[t.textStorage attribute: NSStrikethroughStyleAttributeName atIndex: r.location effectiveRange: NULL] intValue] == 0; [t.textStorage addAttribute: NSStrikethroughStyleAttributeName value: @(on ? NSUnderlineStyleSingle : 0) range: r]; }
 - (void)outline: (id)s { NSTextView *t = Front().text; NSRange r = t.selectedRange; if (!r.length) return; BOOL on = [[t.textStorage attribute: NSStrokeWidthAttributeName atIndex: r.location effectiveRange: NULL] floatValue] == 0; [t.textStorage addAttribute: NSStrokeWidthAttributeName value: @(on ? 3.0 : 0.0) range: r]; }
@@ -214,8 +274,11 @@ static SNNote *Front(void) { for (SNNote *n in gNotes) if (n.window == NSApp.key
 	if (a == @selector(setColor:)) { i.state = Front() && Front().color == i.tag ? NSControlStateValueOn : NSControlStateValueOff; return Front() != nil; }
 	if (a == @selector(floatOnTop:)) { i.state = Front().floating ? NSControlStateValueOn : NSControlStateValueOff; return Front() != nil; }
 	if (a == @selector(translucent:)) { i.state = Front().translucent ? NSControlStateValueOn : NSControlStateValueOff; return Front() != nil; }
+	if (a == @selector(closeNote:) || a == @selector(zoomNote:)) return Front() != nil;
 	if (a == @selector(collapse:)) { i.title = Front().collapsed ? @"Expand" : @"Collapse"; return Front() != nil; }
-	if (a == @selector(exportText:) || a == @selector(print:) || a == @selector(strikethrough:) || a == @selector(outline:)) return Front() != nil;
+	if (a == @selector(exportText:) || a == @selector(print:) || a == @selector(strikethrough:) || a == @selector(outline:) || a == @selector(useAsDefault:)) return Front() != nil;
+	if (a == @selector(undoArrange:)) return self.undoFrames != nil;
+	if (a == @selector(redoArrange:)) return self.redoFrames != nil;
 	return YES;
 }
 @end
@@ -244,7 +307,7 @@ static void BuildMenus(SNAppDelegate *d) {
 	NSMenu *file = Sub(bar, @"File");
 	Item(file, @"New Note", @selector(newNote:), @"n", CMD);
 	[file addItem: NSMenuItem.separatorItem];
-	Item(file, @"Close", @selector(performClose:), @"w", CMD); Item(file, @"Close All", @selector(closeAll:), @"w", CMD | OPT).alternate = YES;
+	Item(file, @"Close", @selector(closeNote:), @"w", CMD); Item(file, @"Close All", @selector(closeAll:), @"w", CMD | OPT).alternate = YES;
 	[file addItem: NSMenuItem.separatorItem];
 	Item(file, @"Import Text…", @selector(importText:), nil, 0); Item(file, @"Export Text…", @selector(exportText:), nil, 0);
 	[file addItem: NSMenuItem.separatorItem];
@@ -291,23 +354,46 @@ static void BuildMenus(SNAppDelegate *d) {
 	NSMenu *win = Sub(bar, @"Window"); NSApp.windowsMenu = win;
 	Item(win, @"Collapse", @selector(collapse:), @"m", CMD); Item(win, @"Collapse All", @selector(collapseAll:), @"m", CMD | OPT).alternate = YES;
 	Item(win, @"Minimize", @selector(performMiniaturize:), nil, 0); Item(win, @"Minimize All", @selector(minimizeAll:), nil, 0).alternate = YES;
-	Item(win, @"Zoom", @selector(performZoom:), @"m", CMD | SHIFT); Item(win, @"Zoom All", @selector(zoomAll:), @"m", CMD | OPT | SHIFT).alternate = YES;
+	Item(win, @"Zoom", @selector(zoomNote:), @"m", CMD | SHIFT); Item(win, @"Zoom All", @selector(zoomAll:), @"m", CMD | OPT | SHIFT).alternate = YES;
 	[win addItem: NSMenuItem.separatorItem];
 	Item(win, @"Float on Top", @selector(floatOnTop:), @"f", CMD | OPT); Item(win, @"Translucent", @selector(translucent:), @"t", CMD | OPT); Item(win, @"Use as Default", @selector(useAsDefault:), nil, 0);
 	[win addItem: NSMenuItem.separatorItem];
+	Item(win, @"Undo Arrange", @selector(undoArrange:), @"z", CMD | OPT); Item(win, @"Redo Arrange", @selector(redoArrange:), @"z", CMD | OPT | SHIFT);
 	NSMenu *ab = Sub(win, @"Arrange By"); Item(ab, @"Color", @selector(arrangeBy:), nil, 0); Item(ab, @"Content", @selector(arrangeBy:), nil, 0); Item(ab, @"Date", @selector(arrangeBy:), nil, 0); Item(ab, @"Location on Screen", @selector(arrangeBy:), nil, 0);
 	[ab addItem: NSMenuItem.separatorItem]; Item(ab, @"When Arranging", nil, nil, 0).enabled = NO; Item(ab, @"Collapse All", @selector(arrangeBy:), nil, 0).state = NSControlStateValueOn; Item(ab, @"Expand All", @selector(arrangeBy:), nil, 0); Item(ab, @"Don’t Collapse or Expand", @selector(arrangeBy:), nil, 0);
-	Item(win, @"Bring All to Front", @selector(bringAllToFront:), nil, 0); Item(win, @"Arrange in Front", @selector(arrangeInFront:), nil, 0);
+	Item(win, @"Arrange in Front", @selector(arrangeInFront:), nil, 0);
 	[win addItem: NSMenuItem.separatorItem];
+	win.delegate = (id)d; d.windowMenu = win;
 	NSMenu *help = Sub(bar, @"Help"); NSApp.helpMenu = help; Item(help, @"Stickies Help", @selector(help:), @"?", CMD);
 	for (NSMenuItem *i in bar.itemArray) for (NSMenuItem *j in i.submenu.itemArray) if (j.action && [d respondsToSelector: j.action]) j.target = d;
+	/* the font commands go to the font manager, as in a nib */
+	for (NSMenuItem *j in font.itemArray) if (j.action == @selector(addFontTrait:) || j.action == @selector(modifyFont:) || j.action == @selector(orderFrontFontPanel:)) j.target = NSFontManager.sharedFontManager;
+}
+
+/* --selftest: makes a note, saves it, reads the state back and checks it has the keys and values of the original's file; exit 0 when it does */
+static int SelfTest(void) {
+	setenv("STICKIES_DIR", [NSTemporaryDirectory() stringByAppendingPathComponent: NSUUID.UUID.UUIDString].UTF8String, 1);
+	[NSApplication sharedApplication]; gNotes = [NSMutableArray array];
+	SNAppDelegate *d = [SNAppDelegate new]; NSApp.delegate = d;
+	SNNote *n = [[SNNote alloc] initWithUUID: nil color: 3 frame: NSMakeRect(69, 487, 352, 260)]; [gNotes addObject: n]; n.text.string = @"Make a note of it!"; n.floating = YES;
+	[n save];
+	NSArray *st = [NSArray arrayWithContentsOfFile: [StickiesDir() stringByAppendingPathComponent: @".SavedStickiesState"]];
+	NSDictionary *e = st.firstObject; int bad = 0;
+	for (NSString *k in @[ @"ControlColor", @"ExpandedSize", @"ExpandFrameY", @"Floating", @"Frame", @"HighlightColor", @"SpellCheckingTypes", @"SpineColor", @"StickyColor", @"Translucent", @"UUID", @"ZOrder" ]) if (!e[k]) { fprintf(stderr, "missing key %s\n", k.UTF8String); bad++; }
+	if (ColorIndexFromDict(e[@"StickyColor"]) != 3 || ![e[@"Floating"] boolValue] || ![e[@"Frame"] isEqualToString: @"{{69, 487}, {352, 260}}"]) { fprintf(stderr, "wrong values: %s\n", [[e description] UTF8String]); bad++; }
+	NSString *rtf = [[[StickiesDir() stringByAppendingPathComponent: e[@"UUID"]] stringByAppendingPathExtension: @"rtfd"] stringByAppendingPathComponent: @"TXT.rtf"];
+	if (![[NSString stringWithContentsOfFile: rtf encoding: NSUTF8StringEncoding error: nil] containsString: @"Make a note of it!"]) { fprintf(stderr, "no TXT.rtf in the package\n"); bad++; }
+	printf(bad ? "selftest FAILED\n" : "selftest ok\n");
+	return bad ? 1 : 0;
 }
 
 int main(int argc, const char **argv) {
+	if (argc > 1 && !strcmp(argv[1], "--selftest")) return SelfTest();
 	@autoreleasepool {
+		[NSUserDefaults.standardUserDefaults registerDefaults: @{ @"NSFullScreenMenuItemEverywhere": @NO }];       /* the original sets it: no Enter Full Screen in the Window menu */
 		NSApplication *app = [NSApplication sharedApplication]; SNAppDelegate *d = [SNAppDelegate new]; app.delegate = d;
 		[app setActivationPolicy: NSApplicationActivationPolicyRegular];
-		BuildMenus(d);
+		BuildMenus(d); app.servicesProvider = d;
 		[app run];
 	}
 	return 0;

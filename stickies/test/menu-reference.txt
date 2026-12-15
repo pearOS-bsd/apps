@@ -1,3 +1,28 @@
+MENU "Stickies"
+  "About Stickies"
+  null disabled
+  "Services"
+    "No Services Apply" disabled
+    "Services Settings…"
+  null disabled
+  "Hide Stickies" key="H" mods=0
+  "Hide Others" key="H" mods=2
+  "Show All" disabled
+  null disabled
+  "Quit Stickies" key="Q" mods=0
+  "Quit and Keep Windows" key="Q" mods=2
+MENU "File"
+  "New Note" key="N" mods=0
+  null disabled
+  "Close" key="W" mods=0
+  "Close All" key="W" mods=2
+  null disabled
+  "Import Text…"
+  "Export Text…"
+  null disabled
+  "Export All to Notes…"
+  null disabled
+  "Print…" key="P" mods=0
 MENU "Edit"
   "Undo" key="Z" mods=0 disabled
   "Redo" key="Z" mods=1 disabled
