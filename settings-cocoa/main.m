@@ -144,6 +144,7 @@ static NSTextField *Label(NSString *s, CGFloat size, NSFontWeight w, NSColor *c)
 	[split addSubview: side]; [split addSubview: right];
 	[split setPosition: 230 ofDividerAtIndex: 0];
 	window.contentView = split;
+	window.initialFirstResponder = table;
 	[window center];
 }
 
@@ -186,9 +187,10 @@ static NSTextField *Label(NSString *s, CGFloat size, NSFontWeight w, NSColor *c)
 	SPPane *p = o;
 	NSTableCellView *v = [t makeViewWithIdentifier: @"pane" owner: self];
 	if (!v) {
-		v = [[NSTableCellView alloc] initWithFrame: NSMakeRect(0, 0, 200, 30)]; v.identifier = @"pane";
+		CGFloat w = MAX(120, t.bounds.size.width);
+		v = [[NSTableCellView alloc] initWithFrame: NSMakeRect(0, 0, w, 30)]; v.identifier = @"pane";
 		NSImageView *iv = [[NSImageView alloc] initWithFrame: NSMakeRect(8, 5, 20, 20)]; [v addSubview: iv]; v.imageView = iv;
-		NSTextField *tf = [NSTextField labelWithString: @""]; tf.frame = NSMakeRect(36, 6, 160, 17); tf.autoresizingMask = NSViewWidthSizable;
+		NSTextField *tf = [NSTextField labelWithString: @""]; tf.frame = NSMakeRect(36, 6, w - 44, 17); tf.autoresizingMask = NSViewWidthSizable;
 		tf.lineBreakMode = NSLineBreakByTruncatingTail; [v addSubview: tf]; v.textField = tf;
 	}
 	v.textField.stringValue = p.name; v.imageView.image = [self iconFor: p];
@@ -249,9 +251,15 @@ static NSMenuItem *Item(NSString *title, SEL action, NSString *key, id target)
 #ifndef SS_OPEN_HEADERS        /* the picture of the window is for the Mac CI; on pearOS the window server takes it */
 	const char *shot = getenv("SETTINGS_SHOT");
 	if (shot) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
-		NSView *v = self->window.contentView.superview ?: self->window.contentView;
-		NSBitmapImageRep *rep = [v bitmapImageRepForCachingDisplayInRect: v.bounds]; [v cacheDisplayInRect: v.bounds toBitmapImageRep: rep];
-		[[rep representationUsingType: NSBitmapImageFileTypePNG properties: @{}] writeToFile: @(shot) atomically: YES];
+		/* the window as the window server composes it (vibrancy, selection colours); the view's own drawing when screencapture is not allowed */
+		NSString *out = @(shot);
+		NSTask *t = [NSTask launchedTaskWithLaunchPath: @"/usr/sbin/screencapture" arguments: @[ @"-x", @"-o", @"-l", [NSString stringWithFormat: @"%ld", (long)self->window.windowNumber], out ]];
+		[t waitUntilExit];
+		if (![[NSFileManager defaultManager] fileExistsAtPath: out]) {
+			NSView *v = self->window.contentView.superview ?: self->window.contentView;
+			NSBitmapImageRep *rep = [v bitmapImageRepForCachingDisplayInRect: v.bounds]; [v cacheDisplayInRect: v.bounds toBitmapImageRep: rep];
+			[[rep representationUsingType: NSBitmapImageFileTypePNG properties: @{}] writeToFile: out atomically: YES];
+		}
 		[NSApp terminate: nil];
 	});
 #endif

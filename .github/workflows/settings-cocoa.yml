@@ -29,6 +29,12 @@ jobs:
           "out/System Settings.app/Contents/MacOS/System Settings" --dump | tee ours.txt
           out/settingspanes sidebar > tool.txt; diff ours.txt tool.txt
           plutil -p "/System/Applications/System Settings.app/Contents/Info.plist" | grep -E "CFBundle(Identifier|ShortVersionString|Version)\"" || true
+      - name: icons of the panes (what an appex declares, for the sidebar icons)
+        continue-on-error: true
+        run: |
+          E=/System/Library/ExtensionKit/Extensions
+          for n in GeneralSettings.appex AppearanceExtension.appex DisplaysExt.appex; do echo "== $n"; plutil -p "$E/$n/Contents/Info.plist" | grep -i -E "icon|CFBundle(Name|Display)" ; ls "$E/$n/Contents/Resources" | head -20; done
+          ls /System/Library/PreferencePanes 2>/dev/null | head -5
       - name: window (picture)
         continue-on-error: true
         run: |
