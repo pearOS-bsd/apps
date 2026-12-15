@@ -388,6 +388,10 @@ static NSArray<CCRow *> *bluetoothRows(void)
 		for (id d in paired) { if (rows.count >= 8) break; NSString *nm = ((id (*)(id, SEL))objc_msgSend)(d, sel_registerName("name")); BOOL on = ((BOOL (*)(id, SEL))objc_msgSend)(d, sel_registerName("isConnected"));
 			[rows addObject: [CCRow row: CCRowRadio title: nm ?: @"Device" on: on action: ^{ if (on) ((int (*)(id, SEL))objc_msgSend)(d, sel_registerName("closeConnection")); else ((int (*)(id, SEL))objc_msgSend)(d, sel_registerName("openConnection")); }]]; }
 	}
+	if (CCIsOn(CCBluetooth) && rows.count == 1 && !NSClassFromString(@"IOBluetoothDevice")) {      /* FreeBSD without IOBluetooth: the paired devices of hcsecd.conf, listed (connecting needs hccontrol / hcsecd: not done) */
+		char nm[16][64]; int n = ccp_bluetooth_devices(nm, 7); if (n) [rows addObject: [CCRow row: CCRowHeader title: @"My Devices" on: NO action: nil]];
+		for (int k = 0; k < n; k++) [rows addObject: [CCRow row: CCRowRadio title: [NSString stringWithUTF8String: nm[k]] on: NO action: ^{ CCOpenSettings(@"com.apple.BluetoothSettings"); }]];
+	}
 	[rows addObject: [CCRow row: CCRowLink title: @"Bluetooth Settings…" on: NO action: ^{ CCOpenSettings(@"com.apple.BluetoothSettings"); }]]; return rows;
 }
 /* Focus modes: DNDModeConfigurationService (same client identifier and entitlements as the assertion service) */

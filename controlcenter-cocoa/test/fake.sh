@@ -31,6 +31,20 @@ add_network) n=$(wc -l < $D/state.wpanets | tr -d ' '); printf '%s\t%s\tany\t[DI
 set_network|select_network|enable_network|remove_network|save_config) echo OK;;
 esac
 X
+cat > $d/hcsecd.conf <<'X'
+# paired devices
+device {
+	bdaddr	00:11:22:33:44:55;
+	name	"Magic Keyboard";
+	key	nokey;
+	pin	"0000";
+}
+device {
+	bdaddr	aa:bb:cc:dd:ee:ff;
+	name	"AirPods Pro";
+	key	nokey;
+}
+X
 chmod +x $d/*
 cat > $d/sndstat <<'X'
 Installed devices:

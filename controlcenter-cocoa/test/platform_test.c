@@ -20,6 +20,7 @@ int main(int argc, char **argv)
 		  CHECK(ccp_wifi_join("Home Net", "short", 1) == 0);                            /* not a WPA passphrase */
 		  CHECK(ccp_wifi_join("Home Net", "correct horse", 1) == 1);
 		  CHECK(ccp_wifi_join("Guest Open", NULL, 0) == 1); CHECK(ccp_wifi_join("x", "quote'in-it", 1) == 0); }
+		{ char nm[16][64]; CHECK(ccp_bluetooth_devices(nm, 16) == 2 && !strcmp(nm[0], "Magic Keyboard") && !strcmp(nm[1], "AirPods Pro")); }
 		CHECK(ccp_bluetooth_power() == 0); CHECK(ccp_bluetooth_set(1)); CHECK(ccp_bluetooth_power() == 1); CHECK(ccp_bluetooth_set(0)); CHECK(ccp_bluetooth_power() == 0);
 	} else {
 		{ char nm[16][64]; int cur; printf("sound outputs %d, wifi scan %d\n", ccp_sound_list(nm, 16, &cur), ccp_wifi_scan(nm, 16)); }

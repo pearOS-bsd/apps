@@ -155,3 +155,14 @@ int ccp_wifi_join(const char *ssid, const char *pass, int secured)
 	wpa(ifn, "save_config", NULL, 0); return 1;
 fail:	snprintf(c, sizeof c, "remove_network %d", id); wpa(ifn, c, NULL, 0); return 0;
 }
+/* Bluetooth: the paired devices of FreeBSD are the "device { bdaddr ...; name "..."; }" blocks of /etc/bluetooth/hcsecd.conf (what hcsecd(8) answers pairing requests from) */
+int ccp_bluetooth_devices(char names[][64], int max)
+{
+	char b[256]; FILE *f = fopen(P("/etc/bluetooth/hcsecd.conf", b, sizeof b), "r"); if (!f) return 0; char line[256]; int n = 0, in = 0;
+	while (fgets(line, sizeof line, f) && n < max) {
+		char *t = line; while (*t == ' ' || *t == '\t') t++;
+		if (!strncmp(t, "device", 6) && strchr(t, '{')) in = 1; else if (*t == '}') in = 0;
+		else if (in && !strncmp(t, "name", 4) && (t[4] == ' ' || t[4] == '\t')) { char *q = strchr(t, '"'), *e = q ? strrchr(q + 1, '"') : NULL; if (q && e && e > q + 1) { *e = 0; snprintf(names[n++], 64, "%s", q + 1); } }
+	}
+	fclose(f); return n;
+}

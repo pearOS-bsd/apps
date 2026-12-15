@@ -26,6 +26,7 @@ int  ccp_sound_set(int index);                   /* sysctl hw.snd.default_unit =
 int  ccp_wifi_scan(char names[][64], int max);   /* "ifconfig wlanN list scan": SSIDs, strongest first as printed; 0 when none or not allowed */
 int  ccp_wifi_scan_ex(char names[][64], int secured[], int max);   /* the same, and 1 in secured[i] when the network needs a key (CAPS has P) */
 int  ccp_wifi_join(const char *ssid, const char *passphrase, int secured);   /* wpa_cli: 1 selected, 0 failed, -2 needs a passphrase */
+int  ccp_bluetooth_devices(char names[][64], int max);   /* the paired devices of /etc/bluetooth/hcsecd.conf (names) */
 #ifdef __cplusplus
 }
 #endif
