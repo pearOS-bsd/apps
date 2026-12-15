@@ -36,6 +36,8 @@ for n in $SEL; do
 	if [ $CHECKS_FAILED = 0 ] && [ $CHECKS_TOTAL -gt 0 ]; then r=PASS; NPASS=$((NPASS + 1)); else r=FAIL; NFAIL=$((NFAIL + 1)); fi
 	echo "$r  s$n  $name  ($((CHECKS_TOTAL - CHECKS_FAILED))/$CHECKS_TOTAL checks)" | tee -a "$E2E_OUT/results.txt"
 	grep -A99 "== s$n " "$E2E_OUT/checks.txt" | grep FAIL | sed 's/^ */      /'
+	# FAILSTOP=1: stop at the first failing scenario and leave the VM exactly as it is (the state of the failure is the evidence)
+	[ -n "$FAILSTOP" ] && [ "$r" = FAIL ] && { echo "FAILSTOP: stopped after s$n, the VM is kept as it is"; break; }
 done
 P_END=$(finder_pid); echo "Finder pid at end: $P_END"
 [ "$P_END" = "$P_START" ] || echo "NOTE: the Finder was restarted during the run"
