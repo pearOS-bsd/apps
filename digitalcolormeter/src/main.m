@@ -104,16 +104,20 @@ static NSTextField *Label(NSString *s, NSRect f, CGFloat size, NSTextAlignment a
 	}
 }
 - (void)update {
+	static int dbg; BOOL log = getenv("DCM_DEBUG") && dbg++ < 3; if (log) NSLog(@"update start");
 	if (!self.lockPosition) {
 		CGEventRef e = CGEventCreate(NULL); CGPoint p = CGEventGetLocation(e); CFRelease(e);
 		if (!self.lockX) { CGPoint q = self.point; q.x = floor(p.x); self.point = q; }
 		if (!self.lockY) { CGPoint q = self.point; q.y = floor(p.y); self.point = q; }
 	}
+	if (log) NSLog(@"point %@", NSStringFromPoint(self.point));
 	int n = 120 / self.magnification; CGPoint p = self.point;
 	CGDirectDisplayID d = CGMainDisplayID(); uint32_t cnt = 0; CGGetDisplaysWithPoint(p, 1, &d, &cnt);
 	CGRect area = CGRectMake(p.x - n / 2, p.y - n / 2, n, n);
 	if (self.image) { CGImageRelease(self.image); self.image = NULL; }
+	if (log) NSLog(@"grab display %u", d);
 	self.image = GrabRect(d, area);
+	if (log) NSLog(@"grabbed %p", self.image);
 	/* the sampled square: apertureSize pixels around the point (the pixel at the middle for 1) */
 	NSColor *avg = nil;
 	if (self.image) {
@@ -123,7 +127,9 @@ static NSTextField *Label(NSString *s, NSRect f, CGFloat size, NSTextAlignment a
 		if (cntp) avg = [NSColor colorWithColorSpace: rep.colorSpace components: (CGFloat[]){ sum[0] / cntp, sum[1] / cntp, sum[2] / cntp, 1 } count: 4];
 	}
 	self.sample = avg;
+	if (log) NSLog(@"name");
 	self.name.stringValue = DisplayName(d);
+	if (log) NSLog(@"named");
 	[self show];
 	[self.mag setNeedsDisplay: YES];
 }
@@ -146,33 +152,35 @@ static NSTextField *Label(NSString *s, NSRect f, CGFloat size, NSTextAlignment a
 	}
 }
 - (void)buildWindow {
+	BOOL dbg = getenv("DCM_DEBUG") != NULL; if (dbg) NSLog(@"build 1");
 	NSRect f = NSMakeRect(453, 288, 409, 185);       /* the content: with the 32 point title bar the window is 409 x 217 */
 	self.window = [[NSWindow alloc] initWithContentRect: f styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable backing: NSBackingStoreBuffered defer: NO];
-	self.window.title = @"Digital Color Meter"; self.window.delegate = self; self.window.releasedWhenClosed = NO;
+	if (dbg) NSLog(@"build 2 window made"); self.window.title = @"Digital Color Meter"; self.window.delegate = self; self.window.releasedWhenClosed = NO;
 	[self.window setFrameAutosaveName: @"Digital Color Meter Window"];
-	NSView *root = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 409, 185)]; self.window.contentView = root;
+	if (dbg) NSLog(@"build 3 autosave done"); NSView *root = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 409, 185)]; self.window.contentView = root;
 	/* the positions are the ones the accessibility API gives, relative to the window's top left minus the title bar (32), corrected until the accessibility API of this program reports the original's numbers */
 	CGFloat H = 185;
 	#define TOPLEFT(x, y, w, h) NSMakeRect(x, H - (y) - (h), w, h)
 	self.mag = [[DCMMagnifier alloc] initWithFrame: TOPLEFT(12, 12, 120, 120)]; self.mag.c = self; [root addSubview: self.mag];
-	self.space = [[NSPopUpButton alloc] initWithFrame: TOPLEFT(144, 12, 245, 20) pullsDown: NO]; for (int i = 0; i < 8; i++) [self.space addItemWithTitle: kSpaceNames[i]];
+	if (dbg) NSLog(@"build 4 mag"); self.space = [[NSPopUpButton alloc] initWithFrame: TOPLEFT(144, 12, 245, 20) pullsDown: NO]; for (int i = 0; i < 8; i++) [self.space addItemWithTitle: kSpaceNames[i]];
 	self.space.target = self; self.space.action = @selector(spaceChanged:); [root addSubview: self.space];
 	self.swatch = [[DCMSwatch alloc] initWithFrame: TOPLEFT(146, 50, 68, 64)]; [root addSubview: self.swatch];
 	self.name = Label(@"", TOPLEFT(142, 137, 249, 28), 11, NSTextAlignmentLeft); self.name.textColor = NSColor.labelColor; [root addSubview: self.name];
-	self.aperture = [[NSSlider alloc] initWithFrame: TOPLEFT(34, 141, 76, 18)]; self.aperture.controlSize = NSControlSizeSmall; self.aperture.minValue = 1; self.aperture.maxValue = 10; self.aperture.integerValue = 1; self.aperture.numberOfTickMarks = 6; self.aperture.target = self; self.aperture.action = @selector(apertureChanged:); [root addSubview: self.aperture];
+	if (dbg) NSLog(@"build 5 popup, swatch"); self.aperture = [[NSSlider alloc] initWithFrame: TOPLEFT(34, 141, 76, 18)]; self.aperture.controlSize = NSControlSizeSmall; self.aperture.minValue = 1; self.aperture.maxValue = 10; self.aperture.integerValue = 1; self.aperture.numberOfTickMarks = 6; self.aperture.target = self; self.aperture.action = @selector(apertureChanged:); [root addSubview: self.aperture];
 	self.apertureLabel = Label(@"Aperture Size", TOPLEFT(32, 161, 80, 14), 11, NSTextAlignmentCenter); [root addSubview: self.apertureLabel];
-	self.l = [NSMutableArray array]; self.v = [NSMutableArray array];
+	if (dbg) NSLog(@"build 6 slider"); self.l = [NSMutableArray array]; self.v = [NSMutableArray array];
 	for (int i = 0; i < 3; i++) {
 		NSTextField *a = Label(@"", TOPLEFT(260, 53 + 21 * i, 17, 16), 13, NSTextAlignmentRight), *b = Label(@"", TOPLEFT(281, 53 + 21 * i, 27, 16), 13, NSTextAlignmentLeft);
 		[self.l addObject: a]; [self.v addObject: b]; [root addSubview: a]; [root addSubview: b];
 	}
 	self.magnification = 8; self.apertureSize = 1;
-	[self.space selectItemAtIndex: PrefInt(CFSTR("colorSpace"), 0)]; self.format = PrefInt(CFSTR("displayMode"), 0); self.showLocation = PrefInt(CFSTR("showMouseLocation"), 0); self.continuous = PrefInt(CFSTR("updateContinuously"), 0);
+	if (dbg) NSLog(@"build 7 labels"); [self.space selectItemAtIndex: PrefInt(CFSTR("colorSpace"), 0)]; self.format = PrefInt(CFSTR("displayMode"), 0); self.showLocation = PrefInt(CFSTR("showMouseLocation"), 0); self.continuous = PrefInt(CFSTR("updateContinuously"), 0);
 }
 - (void)spaceChanged: (id)s { SetPref(CFSTR("colorSpace"), (int)self.space.indexOfSelectedItem); [self show]; }
 - (void)apertureChanged: (id)s { self.apertureSize = self.aperture.intValue; }
 - (void)applicationDidFinishLaunching: (NSNotification *)n {
-	[self buildWindow]; [self.window makeKeyAndOrderFront: nil];
+	if (getenv("DCM_DEBUG")) NSLog(@"launching");
+	[self buildWindow]; if (getenv("DCM_DEBUG")) NSLog(@"built"); [self.window makeKeyAndOrderFront: nil]; if (getenv("DCM_DEBUG")) NSLog(@"shown");
 	/* without "Update Continuously" the picture follows the pointer only when it moves; with it, every 1/30 s */
 	__block CGPoint last = CGPointMake(-1, -1);
 	[NSTimer scheduledTimerWithTimeInterval: 1.0 / 30 repeats: YES block: ^(NSTimer *t) { CGEventRef e = CGEventCreate(NULL); CGPoint p = CGEventGetLocation(e); CFRelease(e); if (self.continuous || !CGPointEqualToPoint(p, last) || !self.image) { last = p; [self update]; } }];
