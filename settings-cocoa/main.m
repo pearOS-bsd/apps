@@ -232,8 +232,10 @@ static NSTextField *Label(NSString *s, CGFloat size, NSFontWeight w, NSColor *c)
 		SPPane *p = rows[(NSUInteger)r];
 		[self showPane: p]; if (!pendingURL) anchor = nil;
 		/* an application row (Passwords) opens the application when it is clicked, as in the real sidebar */
-		NSEventType et = NSApp.currentEvent.type;
-		if (p.isApplication && (et == NSEventTypeLeftMouseDown || et == NSEventTypeLeftMouseUp))
+		/* NSEventType 1 and 2 are left mouse down / up (the open header tree has the names only partly) */
+		id ev = [NSApp performSelector: NSSelectorFromString(@"currentEvent")];
+		NSUInteger et = ev ? (NSUInteger)(uintptr_t)[ev performSelector: NSSelectorFromString(@"type")] : 0; /* integer result comes back in the same register */
+		if (p.isApplication && (et == 1 || et == 2))
 			[[NSWorkspace sharedWorkspace] openURL: [NSURL fileURLWithPath: p.path]];
 	}
 }
