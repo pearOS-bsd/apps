@@ -31,6 +31,16 @@ add_network) n=$(wc -l < $D/state.wpanets | tr -d ' '); printf '%s\t%s\tany\t[DI
 set_network|select_network|enable_network|remove_network|save_config) echo OK;;
 esac
 X
+cat > $d/hccontrol <<'X'
+#!/bin/sh
+# hccontrol -n NODE COMMAND ...: logs to state.btlog; create_connection makes an ACL link (handle 42), disconnect removes it
+D=$(dirname "$0"); shift; shift; echo "$*" >> $D/state.btlog
+case "$1" in
+create_connection) printf '%s     42  ACL    0 MAST    NONE       0 0/12 OPEN\n' "$2" > $D/state.btlinks;;
+disconnect) if [ "$2" = 42 ]; then rm -f $D/state.btlinks; fi;;
+read_connection_list) echo "Remote BD_ADDR    Handle Type Mode Role Encrypt Pending Queue State"; cat $D/state.btlinks 2>/dev/null; true;;
+esac
+X
 cat > $d/hcsecd.conf <<'X'
 # paired devices
 device {

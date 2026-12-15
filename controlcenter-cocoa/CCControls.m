@@ -9,6 +9,7 @@
 #include "CCAudio.h"
 #import "CCBento.h"
 #import "CCChrono.h"
+#import "CCPassword.h"
 
 /* ---- catalog (the gallery of the real Edit Controls: categories and suggestions seen on 26.7.2; the sets inside a category are partly guessed) ---- */
 static const CCCatalogEntry kCatalog[] = {
@@ -344,6 +345,20 @@ BOOL CCWiFiJoin(id iface, id net, NSString *password, NSError **error)
 	if (!iface || !net) return NO;
 	return ((BOOL (*)(id, SEL, id, id, NSError **))objc_msgSend)(iface, sel_registerName("associateToNetwork:password:error:"), net, password, error);
 }
+/* A network that needs a password: ask in our panel, join with the answer; CoreWLAN reports a wrong password (the panel comes back with the reason), wpa_supplicant only accepts the configuration, so
+ * on FreeBSD the panel is not shown again (join returns 1 when wpa_supplicant took it, 0 when the passphrase is not a WPA one: then it asks again). */
+static void CCWiFiAskAndJoin(id iface, id net, NSString *ssid, NSString *problem)
+{
+	CCAskWiFiPassword(ssid, problem, ^(NSString *pw) { if (!pw) return;
+		dispatch_async(dispatch_get_global_queue(0, 0), ^{ NSError *err = nil; if (!CCWiFiJoin(iface, net, pw, &err)) { NSString *m = err.localizedDescription ?: @"The password is incorrect.";
+			dispatch_async(dispatch_get_main_queue(), ^{ CCWiFiAskAndJoin(iface, net, ssid, m); }); } }); });
+}
+static void CCWiFiAskAndJoinBSD(NSString *ssid, int secured, NSString *problem)
+{
+	CCAskWiFiPassword(ssid, problem, ^(NSString *pw) { if (!pw) return;
+		dispatch_async(dispatch_get_global_queue(0, 0), ^{ if (ccp_wifi_join([ssid UTF8String], [pw UTF8String], secured) != 1)
+			dispatch_async(dispatch_get_main_queue(), ^{ CCWiFiAskAndJoinBSD(ssid, secured, @"Could not join. A WPA password has 8 to 63 characters."); }); }); });
+}
 static NSSet *wifiKnownSSIDs(id iface)
 {
 	NSMutableSet *known = [NSMutableSet set]; id cfg = ((id (*)(id, SEL))objc_msgSend)(iface, sel_registerName("configuration"));
@@ -366,7 +381,7 @@ static NSArray<CCRow *> *wifiRows(void)
 				for (id n in list) { if (rows.count >= 10) break; NSString *s = ((id (*)(id, SEL))objc_msgSend)(n, sel_registerName("ssid")); BOOL known_ = [known containsObject: s], secured = wifiNetworkSecured(n);
 					[rows addObject: [CCRow row: CCRowRadio title: s on: [s isEqual: cur] action: ^{
 						if ([s isEqual: cur]) return;
-						dispatch_async(dispatch_get_global_queue(0, 0), ^{ NSError *err = nil; if (!CCWiFiJoin(i, n, nil, &err) && (secured && !known_)) dispatch_async(dispatch_get_main_queue(), ^{ CCOpenSettings(@"com.apple.wifi-settings-extension"); }); });
+						dispatch_async(dispatch_get_global_queue(0, 0), ^{ NSError *err = nil; if (!CCWiFiJoin(i, n, nil, &err) && (secured && !known_)) dispatch_async(dispatch_get_main_queue(), ^{ CCWiFiAskAndJoin(i, n, s, nil); }); });
 					}]]; }
 			};
 			add(kn, @"Known Network"); add(ot, @"Other Networks");
@@ -374,7 +389,7 @@ static NSArray<CCRow *> *wifiRows(void)
 			[rows addObject: [CCRow row: CCRowHeader title: @"Other Networks" on: NO action: nil]];
 			char nm[16][64]; int sec[16]; int n = ccp_wifi_scan_ex(nm, sec, 8);      /* FreeBSD: wpa_supplicant joins (ccp_wifi_join); a network that needs a passphrase opens the settings */
 			for (int k = 0; k < n; k++) { NSString *s = [NSString stringWithUTF8String: nm[k]]; int sc = sec[k];
-				[rows addObject: [CCRow row: CCRowRadio title: s on: NO action: ^{ dispatch_async(dispatch_get_global_queue(0, 0), ^{ if (ccp_wifi_join([s UTF8String], NULL, sc) == -2) dispatch_async(dispatch_get_main_queue(), ^{ CCOpenSettings(@"com.apple.wifi-settings-extension"); }); }); }]]; }
+				[rows addObject: [CCRow row: CCRowRadio title: s on: NO action: ^{ dispatch_async(dispatch_get_global_queue(0, 0), ^{ if (ccp_wifi_join([s UTF8String], NULL, sc) == -2) dispatch_async(dispatch_get_main_queue(), ^{ CCWiFiAskAndJoinBSD(s, sc, nil); }); }); }]]; }
 		}
 	}
 	[rows addObject: [CCRow row: CCRowLink title: @"Wi-Fi Settings…" on: NO action: ^{ CCOpenSettings(@"com.apple.wifi-settings-extension"); }]]; return rows;
@@ -388,9 +403,12 @@ static NSArray<CCRow *> *bluetoothRows(void)
 		for (id d in paired) { if (rows.count >= 8) break; NSString *nm = ((id (*)(id, SEL))objc_msgSend)(d, sel_registerName("name")); BOOL on = ((BOOL (*)(id, SEL))objc_msgSend)(d, sel_registerName("isConnected"));
 			[rows addObject: [CCRow row: CCRowRadio title: nm ?: @"Device" on: on action: ^{ if (on) ((int (*)(id, SEL))objc_msgSend)(d, sel_registerName("closeConnection")); else ((int (*)(id, SEL))objc_msgSend)(d, sel_registerName("openConnection")); }]]; }
 	}
-	if (CCIsOn(CCBluetooth) && rows.count == 1 && !NSClassFromString(@"IOBluetoothDevice")) {      /* FreeBSD without IOBluetooth: the paired devices of hcsecd.conf, listed (connecting needs hccontrol / hcsecd: not done) */
+	if (CCIsOn(CCBluetooth) && rows.count == 1 && !NSClassFromString(@"IOBluetoothDevice")) {      /* FreeBSD without IOBluetooth: the paired devices of hcsecd.conf, listed (a click connects or disconnects through hccontrol) */
 		char nm[16][64]; int n = ccp_bluetooth_devices(nm, 7); if (n) [rows addObject: [CCRow row: CCRowHeader title: @"My Devices" on: NO action: nil]];
-		for (int k = 0; k < n; k++) [rows addObject: [CCRow row: CCRowRadio title: [NSString stringWithUTF8String: nm[k]] on: NO action: ^{ CCOpenSettings(@"com.apple.BluetoothSettings"); }]];
+		char ad[16][18]; ccp_bluetooth_devices_ex(nm, ad, 7);      /* a row is on when hccontrol lists a link to the device; a click opens or closes the link (off the main thread) */
+		for (int k = 0; k < n; k++) { NSString *addr = [NSString stringWithUTF8String: ad[k]]; BOOL on = ad[k][0] && ccp_bluetooth_connected(ad[k]) > 0;
+			[rows addObject: [CCRow row: CCRowRadio title: [NSString stringWithUTF8String: nm[k]] on: on action: ^{ if (!addr.length) { CCOpenSettings(@"com.apple.BluetoothSettings"); return; }
+				dispatch_async(dispatch_get_global_queue(0, 0), ^{ ccp_bluetooth_connect([addr UTF8String], !on); }); }]]; }
 	}
 	[rows addObject: [CCRow row: CCRowLink title: @"Bluetooth Settings…" on: NO action: ^{ CCOpenSettings(@"com.apple.BluetoothSettings"); }]]; return rows;
 }

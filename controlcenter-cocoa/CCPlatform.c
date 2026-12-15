@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <math.h>
 #include <ctype.h>
 #include <unistd.h>
@@ -156,13 +157,41 @@ int ccp_wifi_join(const char *ssid, const char *pass, int secured)
 fail:	snprintf(c, sizeof c, "remove_network %d", id); wpa(ifn, c, NULL, 0); return 0;
 }
 /* Bluetooth: the paired devices of FreeBSD are the "device { bdaddr ...; name "..."; }" blocks of /etc/bluetooth/hcsecd.conf (what hcsecd(8) answers pairing requests from) */
-int ccp_bluetooth_devices(char names[][64], int max)
+int ccp_bluetooth_devices_ex(char names[][64], char addrs[][18], int max)
 {
-	char b[256]; FILE *f = fopen(P("/etc/bluetooth/hcsecd.conf", b, sizeof b), "r"); if (!f) return 0; char line[256]; int n = 0, in = 0;
+	char b[256]; FILE *f = fopen(P("/etc/bluetooth/hcsecd.conf", b, sizeof b), "r"); if (!f) return 0; char line[256], ad[18] = ""; int n = 0, in = 0;
 	while (fgets(line, sizeof line, f) && n < max) {
 		char *t = line; while (*t == ' ' || *t == '\t') t++;
-		if (!strncmp(t, "device", 6) && strchr(t, '{')) in = 1; else if (*t == '}') in = 0;
-		else if (in && !strncmp(t, "name", 4) && (t[4] == ' ' || t[4] == '\t')) { char *q = strchr(t, '"'), *e = q ? strrchr(q + 1, '"') : NULL; if (q && e && e > q + 1) { *e = 0; snprintf(names[n++], 64, "%s", q + 1); } }
+		if (!strncmp(t, "device", 6) && strchr(t, '{')) { in = 1; ad[0] = 0; } else if (*t == '}') in = 0;
+		else if (in && !strncmp(t, "bdaddr", 6) && (t[6] == ' ' || t[6] == '\t')) { t += 6; while (*t == ' ' || *t == '\t') t++; if (strlen(t) >= 17 && t[2] == ':' && t[5] == ':' && t[14] == ':') { memcpy(ad, t, 17); ad[17] = 0; } }
+		else if (in && !strncmp(t, "name", 4) && (t[4] == ' ' || t[4] == '\t')) { char *q = strchr(t, '"'), *e = q ? strrchr(q + 1, '"') : NULL; if (q && e && e > q + 1) { *e = 0; snprintf(names[n], 64, "%s", q + 1); if (addrs) snprintf(addrs[n], 18, "%s", ad); n++; } }
 	}
 	fclose(f); return n;
+}
+int ccp_bluetooth_devices(char names[][64], int max) { return ccp_bluetooth_devices_ex(names, NULL, max); }
+/* A connection is made with hccontrol(8) on the hci node (the netgraph node of type hci that ngctl lists, e.g. ubt0hci): create_connection <bdaddr> opens the ACL link, "read_connection_list" shows
+ * the links ("BD_ADDR Handle Type Mode Role Encrypt Pending Queue State"), disconnect <handle> closes one.  Profiles (HID: bthidd(8), audio) are the daemons' business, not this call's. */
+static int bt_node(char *node, size_t size)
+{
+	char o[2048]; if (!tool("/usr/sbin/ngctl") || runp("/usr/sbin/ngctl", "list 2>/dev/null", o, sizeof o) != 0) return 0;
+	char *save = NULL; for (char *l = strtok_r(o, "\n", &save); l; l = strtok_r(NULL, "\n", &save)) {
+		char *nm = strstr(l, "Name:"), *ty = strstr(l, "Type:"); if (!nm || !ty) continue; nm += 5; while (*nm == ' ') nm++; ty += 5; while (*ty == ' ') ty++;
+		if (!strncmp(ty, "hci", 3) && (ty[3] == ' ' || ty[3] == 0)) { size_t k = strcspn(nm, " "); if (k && k < size) { memcpy(node, nm, k); node[k] = 0; return 1; } } }
+	return 0;
+}
+static int bt_addr_ok(const char *a) { if (!a || strlen(a) != 17) return 0; for (int i = 0; i < 17; i++) if (i % 3 == 2 ? a[i] != ':' : !isxdigit((unsigned char)a[i])) return 0; return 1; }
+int ccp_bluetooth_connected(const char *addr)          /* the ACL handle (> 0) of a connected device, 0 not connected, -1 no controller */
+{
+	char nd[64], a[128], o[4096]; if (!bt_addr_ok(addr) || !bt_node(nd, sizeof nd) || !tool("/usr/sbin/hccontrol")) return -1;
+	snprintf(a, sizeof a, "-n %s read_connection_list 2>/dev/null", nd); if (runp("/usr/sbin/hccontrol", a, o, sizeof o) != 0) return -1;
+	char *save = NULL; for (char *l = strtok_r(o, "\n", &save); l; l = strtok_r(NULL, "\n", &save)) { while (*l == ' ') l++;
+		if (strncasecmp(l, addr, 17) == 0) { int h = atoi(l + 17); return h > 0 ? h : 0; } }
+	return 0;
+}
+int ccp_bluetooth_connect(const char *addr, int on)    /* 1 done (link opened / closed), 0 failed or no controller */
+{
+	char nd[64], a[128]; if (!bt_addr_ok(addr) || !bt_node(nd, sizeof nd) || !tool("/usr/sbin/hccontrol")) return 0;
+	if (on) { snprintf(a, sizeof a, "-n %s create_connection %s >/dev/null 2>&1", nd, addr); return runp("/usr/sbin/hccontrol", a, NULL, 0) == 0; }
+	int h = ccp_bluetooth_connected(addr); if (h < 0) return 0; if (h == 0) return 1;
+	snprintf(a, sizeof a, "-n %s disconnect %d >/dev/null 2>&1", nd, h); return runp("/usr/sbin/hccontrol", a, NULL, 0) == 0;
 }

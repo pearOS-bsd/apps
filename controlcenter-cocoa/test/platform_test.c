@@ -20,6 +20,11 @@ int main(int argc, char **argv)
 		  CHECK(ccp_wifi_join("Home Net", "short", 1) == 0);                            /* not a WPA passphrase */
 		  CHECK(ccp_wifi_join("Home Net", "correct horse", 1) == 1);
 		  CHECK(ccp_wifi_join("Guest Open", NULL, 0) == 1); CHECK(ccp_wifi_join("x", "quote'in-it", 1) == 0); }
+		{ char nm[16][64], ad[16][18]; CHECK(ccp_bluetooth_devices_ex(nm, ad, 16) == 2 && !strcmp(ad[0], "00:11:22:33:44:55") && !strcmp(ad[1], "aa:bb:cc:dd:ee:ff"));
+		  CHECK(ccp_bluetooth_connected("00:11:22:33:44:55") == -1);                          /* controller off: no hci node */
+		  CHECK(ccp_bluetooth_set(1)); CHECK(ccp_bluetooth_connected("00:11:22:33:44:55") == 0); CHECK(!ccp_bluetooth_connect("not-an-address", 1));
+		  CHECK(ccp_bluetooth_connect("00:11:22:33:44:55", 1)); CHECK(ccp_bluetooth_connected("00:11:22:33:44:55") == 42); CHECK(ccp_bluetooth_connected("aa:bb:cc:dd:ee:ff") == 0);
+		  CHECK(ccp_bluetooth_connect("00:11:22:33:44:55", 0)); CHECK(ccp_bluetooth_connected("00:11:22:33:44:55") == 0); CHECK(ccp_bluetooth_connect("00:11:22:33:44:55", 0)); CHECK(ccp_bluetooth_set(0)); }
 		{ char nm[16][64]; CHECK(ccp_bluetooth_devices(nm, 16) == 2 && !strcmp(nm[0], "Magic Keyboard") && !strcmp(nm[1], "AirPods Pro")); }
 		CHECK(ccp_bluetooth_power() == 0); CHECK(ccp_bluetooth_set(1)); CHECK(ccp_bluetooth_power() == 1); CHECK(ccp_bluetooth_set(0)); CHECK(ccp_bluetooth_power() == 0);
 	} else {
