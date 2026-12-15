@@ -26,15 +26,17 @@ t badopt -x -Z b.png
 t baddir -x -R0,0,64,64 /nonexistent/x.png
 t clipboard -x -c -R0,0,30,20; osascript -e 'clipboard info' 2>&1 | head -1 | cut -c1-200
 t delay -x -T1 -R0,0,16,16 d.png; facts d.png
-mkdir loc; defaults write com.apple.screencapture location "$D/loc"; : >mark; sleep 1
-where() { { ls loc 2>/dev/null | sed 's/^/loc: /'; find "$HOME/Desktop" -type f -newer mark 2>/dev/null | sed 's|.*/|Desktop: |'; } | sed -E 's/[0-9]{4}-[0-9]{2}-[0-9]{2}/DATE/; s/[0-9]{1,2}\.[0-9]{2}\.[0-9]{2}/TIME/; s/^/  made /'; rm -f loc/* ; find "$HOME/Desktop" -type f -newer mark -delete 2>/dev/null; : >mark; }
+# -p (what the hot keys use) writes to the preferences' location; the floating thumbnail delays the file, so it is off here
+mkdir loc; defaults write com.apple.screencapture location "$D/loc"; defaults write com.apple.screencapture show-thumbnail -bool false; defaults write com.apple.screencapture target file
+where() { sleep 7; ls loc | sed -E 's/[0-9]{4}-[0-9]{2}-[0-9]{2}/DATE/; s/[0-9]{1,2}\.[0-9]{2}\.[0-9]{2}/TIME/; s/^/  made /'; ls loc | grep AM\\\|PM | head -1 | od -An -tx1 | tr -d '\n' | grep -o 'e2 80 af' | head -1; rm -f loc/*; }
 t p_m -x -p -m; where
 t pd -x -pd; where
 defaults write com.apple.screencapture name Shot; defaults write com.apple.screencapture type jpg
-t pref_name_type -x -pd; where
+t name_type -x -pd; where
 defaults write com.apple.screencapture include-date -bool false
-t nodate -x -pd; t nodate2 -x -pd; where
+t nodate -x -pd; sleep 3; t nodate2 -x -pd; where
 defaults delete com.apple.screencapture include-date; defaults delete com.apple.screencapture name; defaults delete com.apple.screencapture type
-t pref_file_arg -x explicit.png; where
-defaults delete com.apple.screencapture location
-t desktop -x -pd; where
+t twice -x -pd; t twice2 -x -pd; where
+t file_arg -x -p explicit.png; ls explicit.png 2>/dev/null; where
+t clip_pref -x -c -R0,0,30,20; osascript -e 'clipboard info' 2>/dev/null | cut -c1-200
+for k in location show-thumbnail target; do defaults delete com.apple.screencapture $k; done
