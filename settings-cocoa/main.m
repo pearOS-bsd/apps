@@ -7,6 +7,7 @@
  * The panes come from LaunchServices/settings (SPRegistry), the same code as the `settingspanes` tool.
  *
  *   System Settings [-r ROOT] [URL ...]     ROOT is a directory that holds /System and /Applications (a test tree); URLs select a pane
+ *   System Settings [-r ROOT] --search TEXT  no window: the panes whose name or search terms contain TEXT
  *   System Settings [-r ROOT] --dump [URL]  no window: prints the sidebar like `settingspanes sidebar` (names, blank line between sections),
  *                                           or, with a URL, "<identifier><TAB><anchor or ->" like `settingspanes resolve`
  *   SETTINGS_SHOT=/path.png                 the window writes its picture there once it is on screen, then the program quits (CI)
@@ -29,7 +30,7 @@ static NSString *gSidebarPlist(void) { return [gRoot stringByAppendingString: @"
 /* The sections of the sidebar.  Without Sidebar.plist (it is an Apple file that macdeps fetches) every pane goes into one section, by name. */
 static NSArray<NSArray<SPPane *> *> *Sections(NSArray<SPPane *> *panes, BOOL *ordered)
 {
-	NSArray *s = SPSidebarSections(panes, gSidebarPlist());
+	NSArray *s = SPSidebarSectionsInRoot(panes, gSidebarPlist(), gRoot);
 	if (ordered) *ordered = s != nil;
 	if (s) return s;
 	return panes.count ? @[ [panes sortedArrayUsingComparator: ^NSComparisonResult(SPPane *a, SPPane *b) { return [a.name localizedCaseInsensitiveCompare: b.name]; }] ] : @[];
@@ -91,7 +92,7 @@ static int Dump(NSArray<NSString *> *urls)
 	NSString *t = [text stringByTrimmingCharactersInSet: NSCharacterSet.whitespaceCharacterSet];
 	for (NSArray<SPPane *> *s in sections) {
 		NSMutableArray *hit = [NSMutableArray array];
-		for (SPPane *p in s) if (!t.length || [p.name rangeOfString: t options: NSCaseInsensitiveSearch].length) [hit addObject: p];
+		for (SPPane *p in s) if (SPPaneMatches(p, t)) [hit addObject: p];
 		if (!hit.count) continue;
 		if (rows.count && !t.length) [rows addObject: [NSNull null]];
 		[rows addObjectsFromArray: hit];
@@ -193,6 +194,7 @@ static NSTextField *Label(NSString *s, CGFloat size, NSFontWeight w, NSColor *c)
 	if (anchor) [d appendFormat: @"\nanchor: %@", anchor];
 	[d appendFormat: @"\nattributes: %@", [[p.attributes.allKeys sortedArrayUsingSelector: @selector(compare:)] componentsJoinedByString: @", "]];
 	detail.stringValue = d;
+	if (p.isApplication) { note.stringValue = @"This row opens an application."; return; }
 	note.stringValue = @"The pane is not hosted yet: ExtensionKit and ViewBridge remote views come with milestone 4 (docs/development/SYSTEM-SETTINGS.md).";
 }
 
@@ -226,7 +228,14 @@ static NSTextField *Label(NSString *s, CGFloat size, NSFontWeight w, NSColor *c)
 - (void)tableViewSelectionDidChange:(NSNotification *)n
 {
 	NSInteger r = table.selectedRow;
-	if (r >= 0 && rows[(NSUInteger)r] != [NSNull null]) { [self showPane: rows[(NSUInteger)r]]; if (!pendingURL) anchor = nil; }
+	if (r >= 0 && rows[(NSUInteger)r] != [NSNull null]) {
+		SPPane *p = rows[(NSUInteger)r];
+		[self showPane: p]; if (!pendingURL) anchor = nil;
+		/* an application row (Passwords) opens the application when it is clicked, as in the real sidebar */
+		NSEventType et = NSApp.currentEvent.type;
+		if (p.isApplication && (et == NSEventTypeLeftMouseDown || et == NSEventTypeLeftMouseUp))
+			[[NSWorkspace sharedWorkspace] openURL: [NSURL fileURLWithPath: p.path]];
+	}
 }
 
 /* search */
@@ -297,11 +306,16 @@ static NSMenuItem *Item(NSString *title, SEL action, NSString *key, id target)
 int main(int argc, char **argv)
 {
 	@autoreleasepool {
-		BOOL dump = NO; NSString *url = nil; NSMutableArray *urls = [NSMutableArray array];
+		BOOL dump = NO; NSString *url = nil, *searchText = nil; NSMutableArray *urls = [NSMutableArray array];
 		for (int i = 1; i < argc; i++) {
 			if (!strcmp(argv[i], "-r") && i + 1 < argc) gRoot = @(argv[++i]);
 			else if (!strcmp(argv[i], "--dump")) dump = YES;
+			else if (!strcmp(argv[i], "--search") && i + 1 < argc) searchText = @(argv[++i]);
 			else if (!strncmp(argv[i], "x-apple.systempreferences:", 26)) { [urls addObject: @(argv[i])]; if (!url) url = @(argv[i]); }
+		}
+		if (searchText) {   /* no window: the panes the search field would list, like `settingspanes search` */
+			for (SPPane *p in SPPanesInDirectories(SPExtensionDirectories(gRoot))) if (SPPaneMatches(p, searchText)) printf("%s\n", p.name.UTF8String);
+			return 0;
 		}
 		if (dump) return Dump(urls);
 		NSApplication *app = [NSApplication sharedApplication];
