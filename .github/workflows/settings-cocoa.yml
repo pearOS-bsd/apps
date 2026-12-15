@@ -33,7 +33,7 @@ jobs:
         continue-on-error: true
         run: |
           E=/System/Library/ExtensionKit/Extensions
-          for n in GeneralSettings.appex AppearanceExtension.appex DisplaysExt.appex; do echo "== $n"; plutil -p "$E/$n/Contents/Info.plist" | grep -i -E "icon|CFBundle(Name|Display)" ; ls "$E/$n/Contents/Resources" | head -20; done
+          ls $E | grep -i -E 'general|dock|appear' | head; for n in $(ls $E | grep -i -E 'general|dock|appear' | head -3); do echo "== $n"; plutil -p "$E/$n/Contents/Info.plist" | grep -i -E "icon|CFBundle(Name|Display)" ; ls "$E/$n/Contents/Resources" | head -20; done
           ls /System/Library/PreferencePanes 2>/dev/null | head -5
       - name: window (picture)
         continue-on-error: true

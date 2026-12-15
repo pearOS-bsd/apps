@@ -26,3 +26,9 @@ static const CGFloat NSFontWeightBold = 0.4;
 @interface NSMenuItem (SSCompat)
 - (instancetype)initWithTitle:(NSString *)title action:(SEL)action keyEquivalent:(NSString *)key;
 @end
+@interface NSView (SSCompat)
+@property BOOL translatesAutoresizingMaskIntoConstraints;
+@end
+@interface NSWindow (SSCompat)
+@property (assign) NSView *initialFirstResponder;
+@end

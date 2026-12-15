@@ -101,6 +101,7 @@ static NSTextField *Label(NSString *s, CGFloat size, NSFontWeight w, NSColor *c)
 {
 	NSTextField *f = [NSTextField labelWithString: s];
 	f.font = [NSFont systemFontOfSize: size weight: w]; f.textColor = c; f.lineBreakMode = NSLineBreakByTruncatingTail;
+	f.translatesAutoresizingMaskIntoConstraints = YES;      /* labelWithString: turns it off; the frames below are the layout */
 	return f;
 }
 
@@ -138,7 +139,7 @@ static NSTextField *Label(NSString *s, CGFloat size, NSFontWeight w, NSColor *c)
 	detail = Label(@"", 12, NSFontWeightRegular, NSColor.secondaryLabelColor); detail.frame = NSMakeRect(24, 560 - 190, 500, 90);
 	detail.maximumNumberOfLines = 6; detail.lineBreakMode = NSLineBreakByTruncatingMiddle; detail.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
 	note = Label(@"", 12, NSFontWeightRegular, NSColor.tertiaryLabelColor); note.frame = NSMakeRect(24, 560 - 230, 500, 34);
-	note.maximumNumberOfLines = 2; note.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
+	note.maximumNumberOfLines = 2; note.lineBreakMode = NSLineBreakByWordWrapping; note.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
 	[right addSubview: heading]; [right addSubview: detail]; [right addSubview: note];
 
 	[split addSubview: side]; [split addSubview: right];
@@ -191,7 +192,7 @@ static NSTextField *Label(NSString *s, CGFloat size, NSFontWeight w, NSColor *c)
 		v = [[NSTableCellView alloc] initWithFrame: NSMakeRect(0, 0, w, 30)]; v.identifier = @"pane";
 		NSImageView *iv = [[NSImageView alloc] initWithFrame: NSMakeRect(8, 5, 20, 20)]; [v addSubview: iv]; v.imageView = iv;
 		NSTextField *tf = [NSTextField labelWithString: @""]; tf.frame = NSMakeRect(36, 6, w - 44, 17); tf.autoresizingMask = NSViewWidthSizable;
-		tf.lineBreakMode = NSLineBreakByTruncatingTail; [v addSubview: tf]; v.textField = tf;
+		tf.translatesAutoresizingMaskIntoConstraints = YES; tf.lineBreakMode = NSLineBreakByTruncatingTail; [v addSubview: tf]; v.textField = tf;
 	}
 	v.textField.stringValue = p.name; v.imageView.image = [self iconFor: p];
 	return v;
