@@ -32,3 +32,10 @@ static const CGFloat NSFontWeightBold = 0.4;
 @interface NSWindow (SSCompat)
 @property (assign) NSView *initialFirstResponder;
 @end
+#ifndef NSTableViewUniformColumnAutoresizingStyle
+typedef NSUInteger NSTableViewColumnAutoresizingStyle;
+@interface NSTableView (SSCompat2)
+@property NSTableViewColumnAutoresizingStyle columnAutoresizingStyle;
+- (id)viewAtColumn:(NSInteger)column row:(NSInteger)row makeIfNecessary:(BOOL)makeIfNecessary;
+@end
+#endif

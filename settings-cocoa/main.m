@@ -75,7 +75,6 @@ static int Dump(NSArray<NSString *> *urls)
 	NSMutableArray *rows;                        /* SPPane, or NSNull for the gap between two sections */
 	NSMutableDictionary<NSString *, NSImage *> *icons;
 	NSString *pendingURL, *anchor;
-	BOOL reloadPending;
 }
 
 - (void)loadPanes
@@ -113,9 +112,12 @@ static int Dump(NSArray<NSString *> *urls)
 		NSImage *n = [[NSImage alloc] initWithCGImage: image size: NSMakeSize(20, 20)];
 		dispatch_async(dispatch_get_main_queue(), ^{
 			self->icons[identifier] = n;
-			if (self->reloadPending) return;
-			self->reloadPending = YES;
-			dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 10), dispatch_get_main_queue(), ^{ self->reloadPending = NO; [self->table reloadData]; });
+			for (NSUInteger r = 0; r < self->rows.count; r++) {       /* the row that shows it, if any: no reload (it would drop the selection) */
+				id o = self->rows[r];
+				if (o == [NSNull null] || ![((SPPane *)o).identifier isEqualToString: identifier]) continue;
+				NSTableCellView *v = [self->table viewAtColumn: 0 row: (NSInteger)r makeIfNecessary: NO];
+				v.imageView.image = n;
+			}
 		});
 	});
 	return (NSImage *)[NSNull null];
@@ -149,10 +151,10 @@ static NSTextField *Label(NSString *s, CGFloat size, NSFontWeight w, NSColor *c)
 	NSScrollView *scroll = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 230, 560 - 44)];
 	scroll.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; scroll.hasVerticalScroller = YES; scroll.drawsBackground = NO; scroll.autohidesScrollers = YES;
 	table = [[NSTableView alloc] initWithFrame: scroll.bounds];
-	NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: @"pane"]; col.resizingMask = NSTableColumnAutoresizingMask;
+	NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: @"pane"]; col.resizingMask = NSTableColumnAutoresizingMask; col.width = 214;      /* the default width is 100: the rows would be clipped at it */
 	[table addTableColumn: col]; table.headerView = nil; table.backgroundColor = NSColor.clearColor;
 	table.selectionHighlightStyle = NSTableViewSelectionHighlightStyleSourceList; table.rowHeight = 30; table.intercellSpacing = NSMakeSize(0, 2);
-	table.dataSource = self; table.delegate = self; table.allowsEmptySelection = NO;
+	table.columnAutoresizingStyle = (NSTableViewColumnAutoresizingStyle)1 /* uniform */; table.dataSource = self; table.delegate = self; table.allowsEmptySelection = NO;
 	scroll.documentView = table;
 	[side addSubview: scroll]; [side addSubview: search];
 
