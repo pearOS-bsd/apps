@@ -1,0 +1,149 @@
+MENU "Edit"
+  "Undo" key="Z" mods=0 disabled
+  "Redo" key="Z" mods=1 disabled
+  null disabled
+  "Cut" key="X" mods=0 disabled
+  "Copy" key="C" mods=0 disabled
+  "Paste" key="V" mods=0 disabled
+  "Paste and Match Style" key="V" mods=3 disabled
+  "Delete" disabled
+  "Select All" key="A" mods=0
+  null disabled
+  "Add Link..." key="K" mods=0
+  null disabled
+  "Find"
+    "Find…" key="F" mods=0
+    "Find Next" key="G" mods=0
+    "Find Previous" key="G" mods=1
+    "Use Selection for Find" key="E" mods=0
+    "Jump to Selection" key="J" mods=0
+  "Spelling and Grammar"
+    "Show Spelling and Grammar" key=":" mods=0
+    "Check Document Now" key=";" mods=0
+    null disabled
+    "Check Spelling While Typing" mark=✓
+    "Check Grammar With Spelling"
+    "Correct Spelling Automatically" mark=✓
+  "Substitutions"
+    "Show Substitutions"
+    null disabled
+    "Smart Copy/Paste" mark=✓
+    "Smart Quotes" mark=✓
+    "Smart Dashes" mark=✓
+    "Smart Links"
+    "Data Detectors"
+    "Text Replacement" mark=✓
+  "Transformations"
+    "Make Upper Case"
+    "Make Lower Case"
+    "Capitalize"
+  "Speech"
+    "Start Speaking"
+    "Stop Speaking" disabled
+  null disabled
+  "AutoFill"
+    "Contact…"
+    "Passwords…"
+    "Credit Card…"
+  "Start Dictation…" key="D" mods=24
+  "Emoji & Symbols" key="E" mods=24
+MENU "Font"
+  "Show Fonts" key="T" mods=0
+  "Bold" key="B" mods=0
+  "Italic" key="I" mods=0
+  "Underline" key="U" mods=0
+  "Strikethrough"
+  "Outline"
+  null disabled
+  "Bigger" key="+" mods=0
+  "Smaller" key="-" mods=0
+  null disabled
+  "Kern"
+    "Use Default"
+    "Use None"
+    "Tighten"
+    "Loosen"
+  "Ligature"
+    "Use Default"
+    "Use None"
+    "Use All"
+  "Baseline"
+    "Use Default"
+    "Superscript"
+    "Subscript"
+    "Raise"
+    "Lower"
+  null disabled
+  "Show Colors" key="C" mods=1
+  null disabled
+  "Copy Style" key="C" mods=2
+  "Paste Style" key="V" mods=2
+MENU "Color"
+  "Yellow" key="1" mods=0 mark=✓
+  "Blue" key="2" mods=0
+  "Green" key="3" mods=0
+  "Pink" key="4" mods=0
+  "Purple" key="5" mods=0
+  "Gray" key="6" mods=0
+MENU "Window"
+  "Collapse" key="M" mods=0
+  "Collapse All" key="M" mods=2
+  "Minimize"
+  "Minimize All"
+  "Zoom" key="M" mods=1
+  "Zoom All" key="M" mods=3
+  "Fill" key="F" mods=28
+  "Center" key="C" mods=28
+  null disabled
+  "Move & Resize"
+    "Halves" disabled
+    "Left"
+    "Right"
+    "Top"
+    "Bottom"
+    null disabled
+    "Quarters" disabled
+    "Top Left"
+    "Top Right"
+    "Bottom Left"
+    "Bottom Right"
+    null disabled
+    "Arrange" disabled
+    "Left & Right"
+    "Left & Quarters"
+    "Right & Left"
+    "Right & Quarters"
+    "Top & Bottom"
+    "Top & Quarters"
+    "Bottom & Top"
+    "Bottom & Quarters"
+    "Quarters" disabled
+    null disabled
+    "Return to Previous Size" key="R" mods=28 disabled
+  "Full Screen Tile" disabled
+  null disabled
+  "Remove Window from Set" disabled
+  null disabled
+  "Float on Top" key="F" mods=2
+  "Translucent" key="T" mods=2
+  "Use as Default"
+  null disabled
+  "Undo Arrange" key="Z" mods=2 disabled
+  "Redo Arrange" key="Z" mods=3 disabled
+  "Arrange By"
+    "Color"
+    "Content"
+    "Date"
+    "Location on Screen"
+    null disabled
+    "When Arranging" disabled
+    "Collapse All" mark=✓
+    "Expand All"
+    "Don’t Collapse or Expand"
+  "Bring All to Front"
+  "Arrange in Front"
+  null disabled
+  "It’s easy to customize your notes.…"
+  "Make a note of it!…" mark=✓
+MENU "Help"
+  "Stickies Help" key="?" mods=0
