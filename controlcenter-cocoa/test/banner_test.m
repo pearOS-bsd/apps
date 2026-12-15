@@ -12,10 +12,12 @@ main(void)
 		return 2;
 	unsigned n = 0, bad = 0;
 	Protocol *apple = objc_getProtocol("OSDUIHelperProtocol");
-	static const char *want[] = {
+	char locked[96];
+	snprintf(locked, sizeof locked, "v48@0:8q16I24I28I32I36I40%s44", @encode(BOOL));
+	const char *want[] = {
 		"showImage:onDisplayID:priority:msecUntilFade:", "v36@0:8q16I24I28I32",
 		"showImage:onDisplayID:priority:msecUntilFade:withText:", "v44@0:8q16I24I28I32@36",
-		"showImage:onDisplayID:priority:msecUntilFade:filledChiclets:totalChiclets:locked:", "v48@0:8q16I24I28I32I36I40c44",
+		"showImage:onDisplayID:priority:msecUntilFade:filledChiclets:totalChiclets:locked:", locked,
 		"showImageAtPath:onDisplayID:priority:msecUntilFade:withText:", "v44@0:8@16I24I28I32@36",
 		"fadeClassicImageOnDisplay:", "v20@0:8I16",
 		"showFullScreenImage:onDisplayID:priority:msecToAnimate:", "v36@0:8q16I24I28I32",
