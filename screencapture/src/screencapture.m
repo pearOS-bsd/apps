@@ -1,5 +1,6 @@
 /* /usr/sbin/screencapture: the non-interactive part (whole screens, a rectangle, a window, to files or the clipboard), with the options, messages, file names, preference keys and file metadata of the
- * tool of macOS 26.  What Apple's tool does was recorded by test/oracle.sh on a macOS 26 machine; the two must print the same.  The interactive modes (-i -w -W -s -U) and video are not written yet.
+ * tool of macOS 26.  What Apple's tool does was recorded by test/oracle.sh on a macOS 26 machine; the two must print the same.  -i and -s drag out a rectangle (select.m); window selection (-w -W, the space key),
+ * the toolbar (-U) and video are not written yet.
  * Pictures are taken with the window-list calls of CoreGraphics (on pearOS they reach the window server as HWCaptureDesktop, request 30258, which it does not answer yet). */
 #ifdef OPEN_HEADERS
 #import "../compat/SCAppKit.h"
@@ -8,6 +9,7 @@
 #import <ImageIO/ImageIO.h>
 #endif
 #include <dlfcn.h>
+#import "select.h"
 #include <getopt.h>
 #include <sys/xattr.h>
 #include <time.h>
@@ -127,7 +129,7 @@ static NSString *defaultPath(NSString *ext, NSString *which) {
 
 int main(int argc, char **argv) {
 	@autoreleasepool {
-		BOOL clip = NO, quiet = NO, mainOnly = NO, noShadow = NO, noDPI = NO, defaults = NO, haveRect = NO, interactive = NO;
+		BOOL select = NO, clip = NO, quiet = NO, mainOnly = NO, noShadow = NO, noDPI = NO, defaults = NO, haveRect = NO, interactive = NO;
 		int delay = 0, display = 0, c;
 		uint32_t window = 0;
 		CGRect rect = CGRectZero;
@@ -142,7 +144,8 @@ int main(int argc, char **argv) {
 			case 'o': noShadow = YES; break;
 			case 'r': noDPI = YES; break;
 			case 'p': defaults = YES; break;
-			case 'i': case 'w': case 'W': case 's': case 'U': case 'v': interactive = YES; break;
+			case 'i': case 's': select = YES; break;
+			case 'w': case 'W': case 'U': case 'v': interactive = YES; break;
 			case 'l': window = (uint32_t)strtoul(optarg, NULL, 10); break;
 			case 't': type = @(optarg); break;
 			case 'T': { char *e; delay = (int)strtol(optarg, &e, 10); if (e == optarg || *e || delay < 0) return fail(@"-T requires a valid time"); break; }
@@ -151,12 +154,18 @@ int main(int argc, char **argv) {
 			case '?': fprintf(stderr, "screencapture: illegal option -- %c\n", optopt); fputs(usage_text, stderr); return 1;
 			default: break;       /* -a -b -B -C -d -M -P -S -u -z ...: accepted, without effect here */
 		}
-		if (interactive) return fail(@"interactive and video capture are not written yet");
+		if (interactive) return fail(@"window selection, the toolbar and video capture are not written yet");
 		if (!type) type = [pref(@"type") description] ?: @"png";
 		NSArray *files = @[];
 		for (int i = optind; i < argc && !defaults; i++) files = [files arrayByAddingObject: @(argv[i])];
 		if (!clip && !defaults && !files.count) return fail(@"no file specified");
 		if (delay) sleep(delay);
+		if (select) {
+			int control = 0;
+			if (!SCSelect(&rect, &control)) return 0;       /* cancelled: nothing is written */
+			haveRect = YES; window = 0;
+			if (control) clip = YES;
+		}
 
 		/* what to take: one rectangle, one window, or each display */
 		NSMutableArray *shots = [NSMutableArray array];       /* [image, rect] */
