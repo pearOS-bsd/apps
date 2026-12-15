@@ -2,9 +2,21 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- pearOS: the Mac's com.apple.SystemUIServer.agent for the console user (@USER@ is replaced by rc.d/wsbsd_macstack); here it only takes the screenshot hot keys -->
 	<key>Label</key><string>com.apple.SystemUIServer.agent</string>
-	<key>ProgramArguments</key><array><string>/System/Library/CoreServices/SystemUIServer.app/Contents/MacOS/SystemUIServer</string></array>
+	<key>ProgramArguments</key><array><string>/usr/libexec/pearos/SystemUIServer.app/Contents/MacOS/SystemUIServer</string></array>
+	<key>UserName</key><string>@USER@</string>
 	<key>RunAtLoad</key><true/>
-	<key>KeepAlive</key><true/>
+	<key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+	<key>ThrottleInterval</key><integer>1</integer>
+	<key>ProcessType</key><string>Interactive</string>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>HOME</key><string>/Users/@USER@</string>
+		<key>USER</key><string>@USER@</string>
+		<key>LOGNAME</key><string>@USER@</string>
+		<key>WS_SOCKET</key><string>/var/run/WindowServer.sock</string>
+	</dict>
+	<key>StandardErrorPath</key><string>/var/log/SystemUIServer.log</string>
 </dict>
 </plist>

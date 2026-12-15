@@ -20,4 +20,8 @@ for app in APPS:
         f.write("APPL????")
     icns(app["glyph"], c + "/Resources/AppIcon.icns")
     subprocess.run(compile_cmd + [os.path.join(here, "..", "src", app["src"]), c + "/MacOS/" + app["mac"], app.get("target", "")], check=True)
+# where the bundles of the Mac stand, and ours: the image removes the skeleton of a Mac name that ours replaces
+with open(os.path.join(out, "bundles.txt"), "w") as f:
+    for app in APPS:
+        f.write("%s/%s.app|%s/%s.app\n" % (app["path"], app["mac"], app["path"], app["mac"] if names == "apple" else app["ours"]))
 print(len(APPS), "bundles in", out)
