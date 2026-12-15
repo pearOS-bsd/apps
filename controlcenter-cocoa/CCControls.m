@@ -336,15 +336,46 @@ static NSArray<CCRow *> *soundRows(void)
 	else { char nm[16][64]; int dflt = -1, n = ccp_sound_list(nm, 16, &dflt); for (int i = 0; i < n; i++) { int k = i; [rows addObject: [CCRow row: CCRowRadio title: [NSString stringWithUTF8String: nm[i]] on: i == dflt action: ^{ ccp_sound_set(k); }]]; } }
 	[rows addObject: [CCRow row: CCRowLink title: @"Sound Settings…" on: NO action: ^{ CCOpenSettings(@"com.apple.Sound-Settings.extension"); }]]; return rows;
 }
+/* Joining a network from the page: CoreWLAN's -[CWInterface associateToNetwork:password:error:] (airportd answers; a remembered network joins without a password).  A network that needs a password
+ * the system does not have comes back with an error: the page then opens the Wi-Fi settings, where the password is typed (the real page asks in a sheet of its own: not drawn here). */
+static BOOL wifiNetworkSecured(id net) { return ((BOOL (*)(id, SEL, long))objc_msgSend)(net, sel_registerName("supportsSecurity:"), 0 /* kCWSecurityNone */) ? NO : YES; }
+BOOL CCWiFiJoin(id iface, id net, NSString *password, NSError **error)
+{
+	if (!iface || !net) return NO;
+	return ((BOOL (*)(id, SEL, id, id, NSError **))objc_msgSend)(iface, sel_registerName("associateToNetwork:password:error:"), net, password, error);
+}
+static NSSet *wifiKnownSSIDs(id iface)
+{
+	NSMutableSet *known = [NSMutableSet set]; id cfg = ((id (*)(id, SEL))objc_msgSend)(iface, sel_registerName("configuration"));
+	id profiles = cfg ? ((id (*)(id, SEL))objc_msgSend)(cfg, sel_registerName("networkProfiles")) : nil;
+	for (id p in profiles) { NSString *s = ((id (*)(id, SEL))objc_msgSend)(p, sel_registerName("ssid")); if (s) [known addObject: s]; }
+	return known;
+}
 static NSArray<CCRow *> *wifiRows(void)
 {
 	NSMutableArray *rows = [NSMutableArray arrayWithObject: [CCRow row: CCRowSwitch title: @"Wi-Fi" on: CCIsOn(CCWifi) action: ^{ CCPerform(CCWifi); }]];
 	if (CCIsOn(CCWifi)) {
-		[rows addObject: [CCRow row: CCRowHeader title: @"Other Networks" on: NO action: nil]];
 		id i = wifiInterface(); NSString *cur = i ? ((id (*)(id, SEL))objc_msgSend)(i, sel_registerName("ssid")) : nil;
-		if (i) { NSError *e = nil; NSSet *nets = ((id (*)(id, SEL, id, NSError **))objc_msgSend)(i, sel_registerName("scanForNetworksWithName:error:"), nil, &e);
-			for (id n in nets) { NSString *s = ((id (*)(id, SEL))objc_msgSend)(n, sel_registerName("ssid")); if (s.length && rows.count < 9) [rows addObject: [CCRow row: CCRowRadio title: s on: [s isEqual: cur] action: ^{ CCOpenSettings(@"com.apple.wifi-settings-extension"); }]]; } }
-		else { char nm[16][64]; int n = ccp_wifi_scan(nm, 8); for (int k = 0; k < n; k++) [rows addObject: [CCRow row: CCRowRadio title: [NSString stringWithUTF8String: nm[k]] on: NO action: ^{ CCOpenSettings(@"com.apple.wifi-settings-extension"); }]]; }
+		if (i) {
+			NSError *e = nil; NSSet *nets = ((id (*)(id, SEL, id, NSError **))objc_msgSend)(i, sel_registerName("scanForNetworksWithName:error:"), nil, &e), *known = wifiKnownSSIDs(i);
+			NSMutableArray *kn = [NSMutableArray array], *ot = [NSMutableArray array]; NSMutableSet *seen = [NSMutableSet set];
+			NSArray *byStrength = [[nets allObjects] sortedArrayUsingComparator: ^NSComparisonResult(id a, id b) { long x = ((long (*)(id, SEL))objc_msgSend)(a, sel_registerName("rssiValue")), y = ((long (*)(id, SEL))objc_msgSend)(b, sel_registerName("rssiValue")); return x > y ? NSOrderedAscending : x < y ? NSOrderedDescending : NSOrderedSame; }];
+			for (id n in byStrength) { NSString *s = ((id (*)(id, SEL))objc_msgSend)(n, sel_registerName("ssid")); if (!s.length || [seen containsObject: s]) continue; [seen addObject: s]; [([known containsObject: s] ? kn : ot) addObject: n]; }
+			void (^add)(NSArray *, NSString *) = ^(NSArray *list, NSString *header) {
+				if (!list.count) return; [rows addObject: [CCRow row: CCRowHeader title: header on: NO action: nil]];
+				for (id n in list) { if (rows.count >= 10) break; NSString *s = ((id (*)(id, SEL))objc_msgSend)(n, sel_registerName("ssid")); BOOL known_ = [known containsObject: s], secured = wifiNetworkSecured(n);
+					[rows addObject: [CCRow row: CCRowRadio title: s on: [s isEqual: cur] action: ^{
+						if ([s isEqual: cur]) return;
+						dispatch_async(dispatch_get_global_queue(0, 0), ^{ NSError *err = nil; if (!CCWiFiJoin(i, n, nil, &err) && (secured && !known_)) dispatch_async(dispatch_get_main_queue(), ^{ CCOpenSettings(@"com.apple.wifi-settings-extension"); }); });
+					}]]; }
+			};
+			add(kn, @"Known Network"); add(ot, @"Other Networks");
+		} else {
+			[rows addObject: [CCRow row: CCRowHeader title: @"Other Networks" on: NO action: nil]];
+			char nm[16][64]; int sec[16]; int n = ccp_wifi_scan_ex(nm, sec, 8);      /* FreeBSD: wpa_supplicant joins (ccp_wifi_join); a network that needs a passphrase opens the settings */
+			for (int k = 0; k < n; k++) { NSString *s = [NSString stringWithUTF8String: nm[k]]; int sc = sec[k];
+				[rows addObject: [CCRow row: CCRowRadio title: s on: NO action: ^{ dispatch_async(dispatch_get_global_queue(0, 0), ^{ if (ccp_wifi_join([s UTF8String], NULL, sc) == -2) dispatch_async(dispatch_get_main_queue(), ^{ CCOpenSettings(@"com.apple.wifi-settings-extension"); }); }); }]]; }
+		}
 	}
 	[rows addObject: [CCRow row: CCRowLink title: @"Wi-Fi Settings…" on: NO action: ^{ CCOpenSettings(@"com.apple.wifi-settings-extension"); }]]; return rows;
 }

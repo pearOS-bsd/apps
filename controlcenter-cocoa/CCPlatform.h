@@ -24,6 +24,8 @@ int  ccp_bluetooth_set(int on);
 int  ccp_sound_list(char names[][64], int max, int *current);   /* /dev/sndstat: "pcmN: <description> ..."; count, *current = index of the default unit (-1 unknown) */
 int  ccp_sound_set(int index);                   /* sysctl hw.snd.default_unit = N of that entry; 1 done */
 int  ccp_wifi_scan(char names[][64], int max);   /* "ifconfig wlanN list scan": SSIDs, strongest first as printed; 0 when none or not allowed */
+int  ccp_wifi_scan_ex(char names[][64], int secured[], int max);   /* the same, and 1 in secured[i] when the network needs a key (CAPS has P) */
+int  ccp_wifi_join(const char *ssid, const char *passphrase, int secured);   /* wpa_cli: 1 selected, 0 failed, -2 needs a passphrase */
 #ifdef __cplusplus
 }
 #endif

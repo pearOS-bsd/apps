@@ -64,4 +64,5 @@ typedef NS_ENUM(int, CCRowType) { CCRowSwitch, CCRowRadio, CCRowLink, CCRowHeade
 @end
 NSArray<CCRow *> *CCPageRows(CCKind k);                  /* nil when the control has no page */
 void CCOpenSettings(NSString *pane);                     /* x-apple.systempreferences:<pane> */
+BOOL CCWiFiJoin(id iface, id net, NSString *password, NSError **error);   /* -[CWInterface associateToNetwork:password:error:] */
 BOOL CCWiFiConnected(void);                              /* the menu-bar Wi-Fi item: wifi (connected) or wifi.exclamationmark */

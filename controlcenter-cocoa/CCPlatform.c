@@ -117,3 +117,41 @@ int ccp_wifi_scan(char names[][64], int max)
 	}
 	return n;
 }
+/* Wi-Fi scan with the security of each network: the CAPS column of "ifconfig wlanN list scan" has P when the network needs a key (privacy) */
+int ccp_wifi_scan_ex(char names[][64], int secured[], int max)
+{
+	char ifn[32], a[64], o[8192]; if (!ccp_wifi_interface(ifn, sizeof ifn)) return 0; snprintf(a, sizeof a, "%s list scan 2>/dev/null", ifn); if (runp("/sbin/ifconfig", a, o, sizeof o) != 0) return 0;
+	int n = 0; char *save = NULL; (void)strtok_r(o, "\n", &save);
+	for (char *l = strtok_r(NULL, "\n", &save); l && n < max; l = strtok_r(NULL, "\n", &save)) {
+		char *m = l; int cut = -1; for (; *m; m++) if (m[2] == ':' && isxdigit((unsigned char)m[0]) && isxdigit((unsigned char)m[1]) && m[5] == ':') { cut = (int)(m - l); break; }
+		if (cut <= 0) continue; int e = cut; while (e > 0 && l[e - 1] == ' ') e--; if (e <= 0) continue; if (e > 63) e = 63; memcpy(names[n], l, e); names[n][e] = 0;
+		char *t = l + cut + 17; int col = 0, sec = 0;                      /* after the BSSID: CHAN RATE S:N INT CAPS */
+		for (t = l + cut + 17; *t; ) { while (*t == ' ') t++; if (!*t) break; char *w = t; while (*t && *t != ' ') t++; if (col++ == 4) { for (char *c = w; c < t; c++) if (*c == 'P') sec = 1; break; } }
+		if (secured) secured[n] = sec; n++;
+	}
+	return n;
+}
+/* Joining through wpa_supplicant (wpa_cli): a network wpa_supplicant already knows is selected; else it is added (open: key_mgmt NONE, else a WPA passphrase).  Returns 1 selected, 0 refused or failed,
+ * -2 the network needs a passphrase and none was given.  The wlan interface and the supplicant on it come from the system (rc.conf wlans_*, wpa_supplicant_conf). */
+static void hex(const char *s, char *o) { for (; *s; s++, o += 2) sprintf(o, "%02x", (unsigned char)*s); *o = 0; }
+static int wpa(const char *ifn, const char *cmd, char *out, size_t size) { char a[768]; snprintf(a, sizeof a, "-i %s %s 2>/dev/null", ifn, cmd); return runp("/usr/sbin/wpa_cli", a, out, size); }
+int ccp_wifi_join(const char *ssid, const char *pass, int secured)
+{
+	char ifn[32], hx[140], o[1024], c[512]; if (!ssid || !*ssid || strlen(ssid) > 32 || !tool("/usr/sbin/wpa_cli") || !ccp_wifi_interface(ifn, sizeof ifn)) return 0;
+	if (pass && (strpbrk(pass, "\n\r'") || strlen(pass) < 8 || strlen(pass) > 63)) return 0;          /* WPA passphrases are 8..63 characters */
+	hex(ssid, hx);
+	if (wpa(ifn, "list_networks", o, sizeof o) == 0) {                      /* "id<TAB>ssid<TAB>bssid<TAB>flags" */
+		char *save = NULL; (void)strtok_r(o, "\n", &save);
+		for (char *l = strtok_r(NULL, "\n", &save); l; l = strtok_r(NULL, "\n", &save)) { int id = atoi(l); char *t = strchr(l, '\t'); if (!t) continue; char *e = strchr(t + 1, '\t'); if (e) *e = 0;
+			if (!strcmp(t + 1, ssid)) { snprintf(c, sizeof c, "select_network %d", id); if (wpa(ifn, c, o, sizeof o) == 0 && !strncmp(o, "OK", 2)) { snprintf(c, sizeof c, "enable_network %d", id); wpa(ifn, c, NULL, 0); return 1; } return 0; } }
+	}
+	if (secured && !pass) return -2;
+	if (wpa(ifn, "add_network", o, sizeof o) != 0 || !isdigit((unsigned char)o[0])) return 0;
+	int id = atoi(o);
+	snprintf(c, sizeof c, "set_network %d ssid %s", id, hx); if (wpa(ifn, c, o, sizeof o) || strncmp(o, "OK", 2)) goto fail;
+	if (secured || pass) snprintf(c, sizeof c, "set_network %d psk '\"%s\"'", id, pass); else snprintf(c, sizeof c, "set_network %d key_mgmt NONE", id);
+	if (wpa(ifn, c, o, sizeof o) || strncmp(o, "OK", 2)) goto fail;
+	snprintf(c, sizeof c, "select_network %d", id); if (wpa(ifn, c, o, sizeof o) || strncmp(o, "OK", 2)) goto fail;
+	wpa(ifn, "save_config", NULL, 0); return 1;
+fail:	snprintf(c, sizeof c, "remove_network %d", id); wpa(ifn, c, NULL, 0); return 0;
+}

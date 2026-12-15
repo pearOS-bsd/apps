@@ -13,7 +13,13 @@ int main(int argc, char **argv)
 		CHECK(fabs(ccp_volume_get() - 0.50) < 0.01); CHECK(ccp_volume_set(0.8)); CHECK(fabs(ccp_volume_get() - 0.80) < 0.01);
 		CHECK(fabs(ccp_brightness_get() - 0.80) < 0.01); CHECK(ccp_brightness_set(0.3)); CHECK(fabs(ccp_brightness_get() - 0.30) < 0.01);
 		CHECK(ccp_wifi_interface(ifn, sizeof ifn) && !strcmp(ifn, "wlan0")); CHECK(ccp_wifi_power() == 0); CHECK(ccp_wifi_set(1)); CHECK(ccp_wifi_power() == 1); CHECK(ccp_wifi_set(0)); CHECK(ccp_wifi_power() == 0);
-		{ char nm[16][64]; int cur; CHECK(ccp_sound_list(nm, 16, &cur) == 2); CHECK(!strcmp(nm[0], "Intel HDA Speakers") && !strcmp(nm[1], "USB Headset") && cur == 0); CHECK(ccp_wifi_scan(nm, 16) == 2); CHECK(!strcmp(nm[0], "Home Net") && !strcmp(nm[1], "Cafe")); }
+		{ char nm[16][64]; int cur; CHECK(ccp_sound_list(nm, 16, &cur) == 2); CHECK(!strcmp(nm[0], "Intel HDA Speakers") && !strcmp(nm[1], "USB Headset") && cur == 0); CHECK(ccp_wifi_scan(nm, 16) == 3); CHECK(!strcmp(nm[0], "Home Net") && !strcmp(nm[1], "Cafe")); }
+		{ char nm[16][64]; int sec[16], n = ccp_wifi_scan_ex(nm, sec, 16); CHECK(n == 3 && sec[0] == 1 && sec[1] == 1 && !strcmp(nm[2], "Guest Open") && sec[2] == 0);
+		  CHECK(ccp_wifi_join("Cafe", NULL, 1) == 1);                                   /* known to the supplicant: selected, no passphrase */
+		  CHECK(ccp_wifi_join("Home Net", NULL, 1) == -2);                              /* secured and unknown: a passphrase is needed */
+		  CHECK(ccp_wifi_join("Home Net", "short", 1) == 0);                            /* not a WPA passphrase */
+		  CHECK(ccp_wifi_join("Home Net", "correct horse", 1) == 1);
+		  CHECK(ccp_wifi_join("Guest Open", NULL, 0) == 1); CHECK(ccp_wifi_join("x", "quote'in-it", 1) == 0); }
 		CHECK(ccp_bluetooth_power() == 0); CHECK(ccp_bluetooth_set(1)); CHECK(ccp_bluetooth_power() == 1); CHECK(ccp_bluetooth_set(0)); CHECK(ccp_bluetooth_power() == 0);
 	} else {
 		{ char nm[16][64]; int cur; printf("sound outputs %d, wifi scan %d\n", ccp_sound_list(nm, 16, &cur), ccp_wifi_scan(nm, 16)); }
