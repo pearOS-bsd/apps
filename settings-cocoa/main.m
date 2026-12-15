@@ -12,7 +12,11 @@
  *   SETTINGS_SHOT=/path.png                 the window writes its picture there once it is on screen, then the program quits (CI)
  */
 #ifdef SS_OPEN_HEADERS
-#import <AppKit/AppKit.h>
+/* pearOS build: the open header tree has no AppKit; the Finder's compat headers declare what it uses, SSAppKit.h the rest of this program */
+#import "compat/FCAppKit.h"
+#import "compat/FCChrome.h"
+#import "compat/FCParity.h"
+#import "compat/SSAppKit.h"
 #else
 #import <Cocoa/Cocoa.h>
 #endif
@@ -242,6 +246,7 @@ static NSMenuItem *Item(NSString *title, SEL action, NSString *key, id target)
 	else for (NSUInteger i = 0; i < rows.count; i++) if (rows[i] != [NSNull null]) { [self select: rows[i] anchor: nil]; break; }
 	if (!rows.count) { heading.stringValue = @"No settings panes"; note.stringValue = [NSString stringWithFormat: @"No extension of %@ was found below %@/System/Library/ExtensionKit/Extensions.", SPExtensionPointSettingsUI, gRoot.length ? gRoot : @""]; }
 	[window makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES];
+#ifndef SS_OPEN_HEADERS        /* the picture of the window is for the Mac CI; on pearOS the window server takes it */
 	const char *shot = getenv("SETTINGS_SHOT");
 	if (shot) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
 		NSView *v = self->window.contentView.superview ?: self->window.contentView;
@@ -249,6 +254,7 @@ static NSMenuItem *Item(NSString *title, SEL action, NSString *key, id target)
 		[[rep representationUsingType: NSBitmapImageFileTypePNG properties: @{}] writeToFile: @(shot) atomically: YES];
 		[NSApp terminate: nil];
 	});
+#endif
 }
 - (void)setPendingURL:(NSString *)u { pendingURL = u; }
 @end
