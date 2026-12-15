@@ -1,0 +1,11 @@
+name: systemuiserver
+# the screenshot hot key agent builds on a Mac (what it does at run time needs a window server: docs/development/DEFAULT-APPS.md)
+on:
+  push:
+    paths: ['systemuiserver-cocoa/**', '.github/workflows/systemuiserver.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh systemuiserver-cocoa/build.sh /tmp/su

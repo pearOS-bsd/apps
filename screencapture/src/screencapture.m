@@ -1,11 +1,16 @@
 /* /usr/sbin/screencapture: the non-interactive part (whole screens, a rectangle, a window, to files or the clipboard), with the options, messages, file names, preference keys and file metadata of the
  * tool of macOS 26.  What Apple's tool does was recorded by test/oracle.sh on a macOS 26 machine; the two must print the same.  The interactive modes (-i -w -W -s -U) and video are not written yet.
  * Pictures are taken with the window-list calls of CoreGraphics (on pearOS they reach the window server as HWCaptureDesktop, request 30258, which it does not answer yet). */
+#ifdef OPEN_HEADERS
+#import "../compat/SCAppKit.h"
+#else
 #import <AppKit/AppKit.h>
 #import <ImageIO/ImageIO.h>
+#endif
 #include <dlfcn.h>
 #include <getopt.h>
 #include <sys/xattr.h>
+#include <time.h>
 #include <unistd.h>
 
 static const char *usage_text =
@@ -103,15 +108,20 @@ static NSString *defaultPath(NSString *ext, NSString *which) {
 		NSDateFormatter *f = [NSDateFormatter new];
 		f.locale = [NSLocale localeWithLocaleIdentifier: @"en_US_POSIX"];
 		f.dateFormat = @"yyyy-MM-dd";
-		NSString *day = [f stringFromDate: NSDate.date];
-		f.locale = NSLocale.currentLocale;
+		NSString *day = [f stringFromDate: [NSDate date]];
+		f.locale = [NSLocale currentLocale];
 		f.dateFormat = [NSDateFormatter dateFormatFromTemplate: @"jmmss" options: 0 locale: f.locale];
-		NSString *time = [[f stringFromDate: NSDate.date] stringByReplacingOccurrencesOfString: @":" withString: @"."];
-		name = [NSString stringWithFormat: @"%@ %@ at %@", name, day, time];
+		NSString *clock = [[f stringFromDate: [NSDate date]] stringByReplacingOccurrencesOfString: @":" withString: @"."];
+		if (!day.length || !clock.length) {       /* a system whose date formatter gives nothing (pearOS: ICU data): the 24 hour form */
+			char d[16], t[16]; time_t now = 0; time(&now); struct tm tm; localtime_r(&now, &tm);
+			strftime(d, sizeof d, "%Y-%m-%d", &tm); strftime(t, sizeof t, "%H.%M.%S", &tm);
+			day = @(d); clock = @(t);
+		}
+		name = [NSString stringWithFormat: @"%@ %@ at %@", name, day, clock];
 	}
 	if (which) name = [name stringByAppendingFormat: @" (%@)", which];
 	NSString *p = [dir stringByAppendingPathComponent: [name stringByAppendingPathExtension: ext]];
-	for (int i = 1; [NSFileManager.defaultManager fileExistsAtPath: p]; i++) p = [dir stringByAppendingPathComponent: [[NSString stringWithFormat: @"%@ %d", name, i] stringByAppendingPathExtension: ext]];
+	for (int i = 1; [[NSFileManager defaultManager] fileExistsAtPath: p]; i++) p = [dir stringByAppendingPathComponent: [[NSString stringWithFormat: @"%@ %d", name, i] stringByAppendingPathExtension: ext]];
 	return p;
 }
 
@@ -162,6 +172,10 @@ int main(int argc, char **argv) {
 		} else if (haveRect) {
 			kind = @"selection";
 			CGImageRef img = grab(rect, 1, 0, 0);       /* kCGWindowListOptionOnScreenOnly */
+			if (!img) {       /* pearOS: the window server answers the display capture, not yet the window list's: the same rectangle of the display */
+				CGImageRef (*part)(uint32_t, CGRect) = (CGImageRef (*)(uint32_t, CGRect))dlsym(RTLD_DEFAULT, "CGDisplayCreateImageForRect");
+				if (part) img = part(CGMainDisplayID(), rect);
+			}
 			if (!img) return fail(@"Unable to capture rect image.");
 			[shots addObject: @[ CFBridgingRelease(img), [NSValue valueWithRect: rect] ]];
 		} else {
@@ -170,6 +184,10 @@ int main(int argc, char **argv) {
 				if (display ? i != (uint32_t)display - 1 : (mainOnly && ids[i] != CGMainDisplayID())) continue;
 				CGRect b = CGDisplayBounds(ids[i]);
 				CGImageRef img = grab(b, 1, 0, 0);
+				if (!img) {       /* pearOS: see above */
+					CGImageRef (*whole)(uint32_t) = (CGImageRef (*)(uint32_t))dlsym(RTLD_DEFAULT, "CGDisplayCreateImage");
+					if (whole) img = whole(ids[i]);
+				}
 				if (!img) return fail(@"Unable to capture desktop image.");
 				[shots addObject: @[ CFBridgingRelease(img), [NSValue valueWithRect: b] ]];
 			}
@@ -186,7 +204,7 @@ int main(int argc, char **argv) {
 			double dpi = noDPI || r.size.width <= 0 || window ? 72 : 72 * CGImageGetWidth(img) / r.size.width;
 			if (clip) {
 				NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithCGImage: img];
-				NSPasteboard *pb = NSPasteboard.generalPasteboard;
+				NSPasteboard *pb = [NSPasteboard generalPasteboard];
 				[pb clearContents];
 				[pb setData: [rep representationUsingType: NSBitmapImageFileTypePNG properties: @{}] forType: NSPasteboardTypePNG];
 				break;
