@@ -1,0 +1,11 @@
+name: screencapture
+on:
+  push:
+    paths: ['screencapture/**', '.github/workflows/screencapture.yml']
+jobs:
+  mac:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: what Apple's screencapture does
+        run: sw_vers; sh screencapture/test/oracle.sh /usr/sbin/screencapture /tmp/apple
