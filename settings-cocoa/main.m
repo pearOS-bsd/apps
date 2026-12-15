@@ -21,6 +21,7 @@
 #import <Cocoa/Cocoa.h>
 #endif
 #import "SPRegistry.h"
+#import "../dock-cocoa/DockIcons.h"
 
 static NSString *gRoot = @"";
 static NSString *gSidebarPlist(void) { return [gRoot stringByAppendingString: @"/System/Applications/System Settings.app/Contents/Resources/Sidebar.plist"]; }
@@ -52,6 +53,18 @@ static int Dump(NSArray<NSString *> *urls)
 	return 0;
 }
 
+/* a row: the icon at the left, the name after it, sized to the row */
+@interface SSCell : NSTableCellView
+@end
+@implementation SSCell
+- (void)layout
+{
+	[super layout];
+	self.imageView.frame = NSMakeRect(8, 5, 20, 20);
+	self.textField.frame = NSMakeRect(36, 6, MAX(20, NSWidth(self.bounds) - 44), 17);
+}
+@end
+
 @interface SSController : NSObject <NSApplicationDelegate, NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate, NSWindowDelegate>
 @end
 
@@ -62,6 +75,7 @@ static int Dump(NSArray<NSString *> *urls)
 	NSMutableArray *rows;                        /* SPPane, or NSNull for the gap between two sections */
 	NSMutableDictionary<NSString *, NSImage *> *icons;
 	NSString *pendingURL, *anchor;
+	BOOL reloadPending;
 }
 
 - (void)loadPanes
@@ -86,15 +100,25 @@ static int Dump(NSArray<NSString *> *urls)
 	[table reloadData];
 }
 
+/* The icon of a pane is the icon of its bundle through IconServices (ISBundleIcon: what ExtensionFoundation's identity.icon is), asked for the way the Dock does (apps/dock-cocoa/DockIcons).
+ * IconServices answers a cold request later: the row has no image until then and the table is reloaded once the answers are in. */
 - (NSImage *)iconFor:(SPPane *)p
 {
 	NSImage *i = icons[p.identifier];
-	if (!i) {
-		i = [[NSWorkspace sharedWorkspace] iconForFile: p.path];
-		i = [i copy]; i.size = NSMakeSize(20, 20);
-		icons[p.identifier] = i;
-	}
-	return i;
+	if (i) return i;
+	icons[p.identifier] = (NSImage *)[NSNull null];
+	NSString *identifier = p.identifier;
+	DockLoadBundleIcon(p.path, 20, 2, ^(CGImageRef image) {
+		if (!image) return;
+		NSImage *n = [[NSImage alloc] initWithCGImage: image size: NSMakeSize(20, 20)];
+		dispatch_async(dispatch_get_main_queue(), ^{
+			self->icons[identifier] = n;
+			if (self->reloadPending) return;
+			self->reloadPending = YES;
+			dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 10), dispatch_get_main_queue(), ^{ self->reloadPending = NO; [self->table reloadData]; });
+		});
+	});
+	return (NSImage *)[NSNull null];
 }
 
 static NSTextField *Label(NSString *s, CGFloat size, NSFontWeight w, NSColor *c)
@@ -189,12 +213,12 @@ static NSTextField *Label(NSString *s, CGFloat size, NSFontWeight w, NSColor *c)
 	NSTableCellView *v = [t makeViewWithIdentifier: @"pane" owner: self];
 	if (!v) {
 		CGFloat w = MAX(120, t.bounds.size.width);
-		v = [[NSTableCellView alloc] initWithFrame: NSMakeRect(0, 0, w, 30)]; v.identifier = @"pane";
+		v = [[SSCell alloc] initWithFrame: NSMakeRect(0, 0, w, 30)]; v.identifier = @"pane";
 		NSImageView *iv = [[NSImageView alloc] initWithFrame: NSMakeRect(8, 5, 20, 20)]; [v addSubview: iv]; v.imageView = iv;
 		NSTextField *tf = [NSTextField labelWithString: @""]; tf.frame = NSMakeRect(36, 6, w - 44, 17); tf.autoresizingMask = NSViewWidthSizable;
 		tf.translatesAutoresizingMaskIntoConstraints = YES; tf.lineBreakMode = NSLineBreakByTruncatingTail; [v addSubview: tf]; v.textField = tf;
 	}
-	v.textField.stringValue = p.name; v.imageView.image = [self iconFor: p];
+	v.textField.stringValue = p.name; NSImage *icon = [self iconFor: p]; v.imageView.image = icon == (NSImage *)[NSNull null] ? nil : icon;
 	return v;
 }
 - (void)tableViewSelectionDidChange:(NSNotification *)n
@@ -251,7 +275,7 @@ static NSMenuItem *Item(NSString *title, SEL action, NSString *key, id target)
 	[window makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES];
 #ifndef SS_OPEN_HEADERS        /* the picture of the window is for the Mac CI; on pearOS the window server takes it */
 	const char *shot = getenv("SETTINGS_SHOT");
-	if (shot) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+	if (shot) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
 		/* the window as the window server composes it (vibrancy, selection colours); the view's own drawing when screencapture is not allowed */
 		NSString *out = @(shot);
 		NSTask *t = [NSTask launchedTaskWithLaunchPath: @"/usr/sbin/screencapture" arguments: @[ @"-x", @"-o", @"-l", [NSString stringWithFormat: @"%ld", (long)self->window.windowNumber], out ]];

@@ -2,9 +2,9 @@ name: settings-cocoa
 # our System Settings (one source on the real AppKit); the pane registry is LaunchServices/settings
 on:
   push:
-    paths: ['settings-cocoa/**', '.github/workflows/settings-cocoa.yml']
+    paths: ['settings-cocoa/**', 'dock-cocoa/DockIcons.*', '.github/workflows/settings-cocoa.yml']
   pull_request:
-    paths: ['settings-cocoa/**', '.github/workflows/settings-cocoa.yml']
+    paths: ['settings-cocoa/**', 'dock-cocoa/DockIcons.*', '.github/workflows/settings-cocoa.yml']
 jobs:
   mac:
     runs-on: macos-latest
