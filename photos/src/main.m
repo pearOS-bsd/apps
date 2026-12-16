@@ -99,7 +99,7 @@
 
 @interface PApp : NSObject <NSApplicationDelegate, NSWindowDelegate, NSToolbarDelegate, NSOutlineViewDataSource, NSOutlineViewDelegate, NSCollectionViewDataSource, NSCollectionViewDelegateFlowLayout, NSSplitViewDelegate, NSMenuItemValidation>
 @property (strong) Library *lib; @property (strong) NSWindow *win; @property (strong) NSOutlineView *side; @property (strong) NSArray<SideItem *> *roots; @property (strong) GridView *grid; @property (strong) NSScrollView *gridScroll; @property (strong) NSView *content;
-@property (strong) NSArray<NSArray<Asset *> *> *sections; @property (strong) NSArray<NSDate *> *sectionDays; @property (strong) SideItem *cur; @property (assign) int mode; @property (assign) CGFloat cell; @property (copy) NSString *query;
+@property (strong) NSArray<NSArray<Asset *> *> *sections; @property (strong) NSArray *sectionDays; @property (strong) SideItem *cur; @property (assign) int mode; @property (assign) CGFloat cell; @property (copy) NSString *query;
 @property (strong) NSView *viewer; @property (strong) NSImageView *big; @property (strong) NSArray<Asset *> *flat; @property (assign) NSInteger viewIdx; @property (strong) NSTextField *empty; @property (strong) NSSegmentedControl *seg;
 @end
 @implementation PApp
@@ -201,10 +201,10 @@
 - (void)newAlbum: (id)s { NSAlert *a = [NSAlert new]; a.messageText = @"New Album"; NSTextField *t = [[NSTextField alloc] initWithFrame: NSMakeRect(0, 0, 260, 24)]; t.stringValue = @"Untitled Album"; a.accessoryView = t; [a addButtonWithTitle: @"OK"]; [a addButtonWithTitle: @"Cancel"]; a.window.initialFirstResponder = t;
 	if ([a runModal] != NSAlertFirstButtonReturn || !t.stringValue.length) return; NSArray *sel = [self selected]; Album *al = [self.lib newAlbum: t.stringValue]; if (al && sel.count) [self.lib add: sel to: al]; [self rebuildSide]; }
 - (void)addToAlbum: (NSMenuItem *)i { [self.lib add: [self selected] to: i.representedObject]; }
-- (void)toggleFav: (id)s { NSArray *sel = [self selected]; BOOL on = !sel.firstObject.fav; for (Asset *a in sel) { a.fav = on; [self.lib set: @"ZFAVORITE" to: on for: a]; } [self refresh]; if (self.viewer) [self showViewer]; }
+- (void)toggleFav: (id)s { NSArray<Asset *> *sel = [self selected]; BOOL on = !sel.firstObject.fav; for (Asset *a in sel) { a.fav = on; [self.lib set: @"ZFAVORITE" to: on for: a]; } [self refresh]; if (self.viewer) [self showViewer]; }
 - (void)trash: (id)s { NSArray *sel = [self selected]; BOOL restore = self.cur.kind == 4; for (Asset *a in sel) [self.lib set: @"ZTRASHEDSTATE" to: !restore for: a]; [self.lib reload]; if (self.viewer) { [self closeViewer]; return; } [self refresh]; }
 - (void)eraseAll: (id)s { [self.lib eraseTrashed]; [self refresh]; }
-- (void)setMode: (NSSegmentedControl *)c { self.mode = (int)c.selectedSegment; [self refresh]; }
+- (void)chooseMode: (NSSegmentedControl *)c { self.mode = (int)c.selectedSegment; [self refresh]; }
 - (void)zoom: (NSSlider *)s { self.cell = s.doubleValue; [self.grid.collectionViewLayout invalidateLayout]; }
 - (void)search: (NSSearchField *)f { self.query = f.stringValue; [self refresh]; }
 - (void)toggleSidebar: (id)s { [(NSSplitView *)self.win.contentView.subviews.firstObject.superview setPosition: [self.win.contentView.subviews.firstObject isHidden] ? 220 : 0 ofDividerAtIndex: 0]; }
@@ -217,10 +217,10 @@
 - (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers: (NSToolbar *)t { return @[NSToolbarToggleSidebarItemIdentifier, NSToolbarSidebarTrackingSeparatorItemIdentifier, @"back", NSToolbarFlexibleSpaceItemIdentifier, @"mode", @"zoom", NSToolbarFlexibleSpaceItemIdentifier, @"fav", @"trash", @"search"]; }
 - (NSToolbarItem *)toolbar: (NSToolbar *)t itemForItemIdentifier: (NSToolbarItemIdentifier)ident willBeInsertedIntoToolbar: (BOOL)f {
 	NSToolbarItem *i = [[NSToolbarItem alloc] initWithItemIdentifier: ident];
-	if ([ident isEqualToString: @"mode"]) { self.seg = [NSSegmentedControl segmentedControlWithLabels: @[@"Years", @"Months", @"Days", @"All Photos"] trackingMode: NSSegmentSwitchTrackingSelectOne target: self action: @selector(setMode:)]; self.seg.selectedSegment = self.mode; i.view = self.seg; i.label = @"View"; }
+	if ([ident isEqualToString: @"mode"]) { self.seg = [NSSegmentedControl segmentedControlWithLabels: @[@"Years", @"Months", @"Days", @"All Photos"] trackingMode: NSSegmentSwitchTrackingSelectOne target: self action: @selector(chooseMode:)]; self.seg.selectedSegment = self.mode; i.view = self.seg; i.label = @"View"; }
 	else if ([ident isEqualToString: @"zoom"]) { NSSlider *s = [NSSlider sliderWithValue: self.cell minValue: 70 maxValue: 300 target: self action: @selector(zoom:)]; s.frame = NSMakeRect(0, 0, 110, 20); i.view = s; i.label = @"Zoom"; }
 	else if ([ident isEqualToString: @"search"]) { NSSearchToolbarItem *s = [[NSSearchToolbarItem alloc] initWithItemIdentifier: ident]; s.searchField.target = self; s.searchField.action = @selector(search:); s.searchField.placeholderString = @"Search"; return s; }
-	else { NSDictionary *m = @{ @"back": @[@"chevron.left", @"Back", @"back:"], @"fav": @[@"heart", @"Favorite", @"toggleFav:"], @"trash": @[@"trash", @"Delete", @"trash:"] }[ident]; if (m) { i.image = [NSImage imageWithSystemSymbolName: m[0] accessibilityDescription: m[1]]; i.label = m[1]; i.target = self; i.action = NSSelectorFromString(m[2]); } }
+	else { NSArray *m = @{ @"back": @[@"chevron.left", @"Back", @"back:"], @"fav": @[@"heart", @"Favorite", @"toggleFav:"], @"trash": @[@"trash", @"Delete", @"trash:"] }[ident]; if (m) { i.image = [NSImage imageWithSystemSymbolName: m[0] accessibilityDescription: m[1]]; i.label = m[1]; i.target = self; i.action = NSSelectorFromString(m[2]); } }
 	return i;
 }
 - (void)buildMenus {
