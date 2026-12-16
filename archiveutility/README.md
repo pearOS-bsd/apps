@@ -5,3 +5,5 @@ Archive Utility (`com.apple.archiveutility`, 10.15 / 176.6.1) as a program on th
     sh build.sh OUTDIR ; sh test/functional.sh PATH.app      # macOS
 
 Compared with the original on the Mac VM (2026-12-16): the functional run (a zip and a tar.gz in a temp folder) leaves the same files in both (`d`, `d 2` with `a.txt`, `b.txt`); the Settings window has the same labels, pop-ups and check boxes at the same size.  Differences: the original does not expand a lone `.gz` through `open` in that run and ours does; no progress window or Cancel; creating archives (the lower half of the Settings window is stored but nothing uses it; the Finder's Compress does the work on macOS); Keep expanding is stored but nested archives are not expanded again; no Help book.
+
+CI: the build-only workflow (`.github/workflows/archiveutility.yml`) waits for a hosted macOS runner; the build and the comparison were done on the Mac VM.

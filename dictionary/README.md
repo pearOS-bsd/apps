@@ -5,3 +5,5 @@ Dictionary (`com.apple.Dictionary`, 2.3.0 / 294) as a program on the Mac's AppKi
     sh build.sh OUTDIR ; sh test/shot.sh "Dictionary"|PATH out.png     # macOS
 
 Compared with the original on the Mac VM (2026-12-16): same window position and size, same toolbar order, same source bar and start page text ("Type a word to look up in…" / "New Oxford American Dictionary").  Differences: definitions are shown as plain text, not the dictionaries' styled HTML pages (no WebKit view); the source buttons' look; no Settings window, no pronunciation, no hyperlinks inside definitions, no history menu.  On pearOS the DictionaryServices calls need the system's `DictionaryServices` and its data (not available in the lab stack).
+
+CI: the build-only workflow (`.github/workflows/dictionary.yml`) waits for a hosted macOS runner; the build and the comparison were done on the Mac VM.
