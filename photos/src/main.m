@@ -211,7 +211,7 @@
 - (BOOL)splitView: (NSSplitView *)sv canCollapseSubview: (NSView *)v { return v == sv.subviews.firstObject; }
 - (CGFloat)splitView: (NSSplitView *)sv constrainMinCoordinate: (CGFloat)p ofSubviewAt: (NSInteger)i { return 160; }
 - (CGFloat)splitView: (NSSplitView *)sv constrainMaxCoordinate: (CGFloat)p ofSubviewAt: (NSInteger)i { return 320; }
-- (BOOL)validateMenuItem: (NSMenuItem *)i { if (i.action == @selector(toggleFav:)) { Asset *a = [self selected].firstObject; i.title = a.fav ? @"Unfavorite" : @"Favorite"; return a != nil; } if (i.action == @selector(trash:)) { i.title = self.cur.kind == 4 ? @"Recover" : @"Delete"; return [self selected].count > 0; } if (i.action == @selector(addToAlbum:)) return [self selected].count > 0; return YES; }
+- (BOOL)validateMenuItem: (NSMenuItem *)i { if (i.action == @selector(toggleFav:)) { Asset *a = [self selected].firstObject; i.title = a.fav ? @"Unfavorite Photo" : @"Favorite Photo"; return a != nil; } if (i.action == @selector(trash:)) { i.title = self.cur.kind == 4 ? @"Recover Photo" : @"Delete Photo"; return [self selected].count > 0; } if (i.action == @selector(addToAlbum:)) return [self selected].count > 0; return YES; }
 - (BOOL)validateToolbarItem: (NSToolbarItem *)t { return YES; }
 - (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers: (NSToolbar *)t { return @[NSToolbarToggleSidebarItemIdentifier, NSToolbarSidebarTrackingSeparatorItemIdentifier, NSToolbarFlexibleSpaceItemIdentifier, @"back", @"mode", @"zoom", @"fav", @"trash", @"search"]; }
 - (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers: (NSToolbar *)t { return @[NSToolbarToggleSidebarItemIdentifier, NSToolbarSidebarTrackingSeparatorItemIdentifier, @"back", NSToolbarFlexibleSpaceItemIdentifier, @"mode", @"zoom", NSToolbarFlexibleSpaceItemIdentifier, @"fav", @"trash", @"search"]; }
@@ -226,16 +226,22 @@
 - (void)buildMenus {
 	NSMenu *bar = [NSMenu new]; NSApp.mainMenu = bar;
 	#define ITEM(menu, title, sel, key, tgt) ({ NSMenuItem *_i = [menu addItemWithTitle: title action: sel keyEquivalent: key]; _i.target = tgt; _i; })
+	NSEventModifierFlags opt = NSEventModifierFlagCommand | NSEventModifierFlagOption, sh = NSEventModifierFlagCommand | NSEventModifierFlagShift;
 	NSMenu *app = [self sub: @"Photos" of: bar]; ITEM(app, @"About Photos", @selector(orderFrontStandardAboutPanel:), @"", NSApp); [app addItem: NSMenuItem.separatorItem];
+	ITEM(app, @"Settings…", @selector(noop:), @",", self); [app addItem: NSMenuItem.separatorItem]; ITEM(app, @"Erase Deleted Items", @selector(eraseAll:), @"", self); [app addItem: NSMenuItem.separatorItem];
 	NSMenu *sv = [NSMenu new]; ITEM(app, @"Services", nil, @"", nil).submenu = sv; NSApp.servicesMenu = sv; [app addItem: NSMenuItem.separatorItem];
-	ITEM(app, @"Hide Photos", @selector(hide:), @"h", NSApp); ITEM(app, @"Hide Others", @selector(hideOtherApplications:), @"h", NSApp).keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption; ITEM(app, @"Show All", @selector(unhideAllApplications:), @"", NSApp); [app addItem: NSMenuItem.separatorItem]; ITEM(app, @"Quit Photos", @selector(terminate:), @"q", NSApp);
-	NSMenu *f = [self sub: @"File" of: bar]; ITEM(f, @"New Album", @selector(newAlbum:), @"n", self); [f addItem: NSMenuItem.separatorItem]; ITEM(f, @"Import…", @selector(importFiles:), @"i", self).keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagShift; [f addItem: NSMenuItem.separatorItem]; ITEM(f, @"Close Window", @selector(performClose:), @"w", nil);
-	NSMenu *e = [self sub: @"Edit" of: bar]; ITEM(e, @"Select All", @selector(selectAll:), @"a", nil); [e addItem: NSMenuItem.separatorItem]; ITEM(e, @"Delete", @selector(trash:), @"\b", self); ITEM(e, @"Delete All Permanently", @selector(eraseAll:), @"", self);
-	NSMenu *im = [self sub: @"Image" of: bar]; ITEM(im, @"Favorite", @selector(toggleFav:), @".", self);
-	NSMenu *v = [self sub: @"View" of: bar]; ITEM(v, @"Show Sidebar", @selector(toggleSidebar:), @"s", self).keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption; ITEM(v, @"Next Photo", @selector(nextPic:), @"]", self); ITEM(v, @"Previous Photo", @selector(prevPic:), @"[", self); ITEM(v, @"Enter Full Screen", @selector(toggleFullScreen:), @"f", nil).keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagControl;
-	NSMenu *w = [self sub: @"Window" of: bar]; ITEM(w, @"Minimize", @selector(performMiniaturize:), @"m", nil); ITEM(w, @"Zoom", @selector(performZoom:), @"", nil); NSApp.windowsMenu = w;
+	ITEM(app, @"Hide Photos", @selector(hide:), @"h", NSApp); ITEM(app, @"Hide Others", @selector(hideOtherApplications:), @"h", NSApp).keyEquivalentModifierMask = opt; ITEM(app, @"Show All", @selector(unhideAllApplications:), @"", NSApp); [app addItem: NSMenuItem.separatorItem]; ITEM(app, @"Quit Photos", @selector(terminate:), @"q", NSApp);
+	NSMenu *f = [self sub: @"File" of: bar]; ITEM(f, @"New Album", @selector(newAlbum:), @"n", self); [f addItem: NSMenuItem.separatorItem]; ITEM(f, @"Import…", @selector(importFiles:), @"i", self).keyEquivalentModifierMask = sh; [f addItem: NSMenuItem.separatorItem]; ITEM(f, @"Close", @selector(performClose:), @"w", nil);
+	NSMenu *e = [self sub: @"Edit" of: bar]; ITEM(e, @"Undo", @selector(undo:), @"z", nil); ITEM(e, @"Redo", @selector(redo:), @"Z", nil); [e addItem: NSMenuItem.separatorItem]; ITEM(e, @"Cut", @selector(cut:), @"x", nil); ITEM(e, @"Copy", @selector(copy:), @"c", nil); ITEM(e, @"Paste", @selector(paste:), @"v", nil); ITEM(e, @"Select All", @selector(selectAll:), @"a", nil); ITEM(e, @"Deselect All", @selector(deselectAll:), @"A", nil);
+	NSMenu *im = [self sub: @"Image" of: bar]; ITEM(im, @"Favorite Photo", @selector(toggleFav:), @".", self); [im addItem: NSMenuItem.separatorItem]; ITEM(im, @"Delete Photo", @selector(trash:), @"\b", self);
+	NSMenu *v = [self sub: @"View" of: bar]; ITEM(v, @"Zoom In", @selector(zoomIn:), @"+", self); ITEM(v, @"Zoom Out", @selector(zoomOut:), @"-", self); [v addItem: NSMenuItem.separatorItem]; ITEM(v, @"Show Sidebar", @selector(toggleSidebar:), @"s", self).keyEquivalentModifierMask = opt; ITEM(v, @"Enter Full Screen", @selector(toggleFullScreen:), @"f", nil).keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagControl; [v addItem: NSMenuItem.separatorItem]; ITEM(v, @"Next Photo", @selector(nextPic:), @"]", self); ITEM(v, @"Previous Photo", @selector(prevPic:), @"[", self);
+	NSMenu *w = [self sub: @"Window" of: bar]; ITEM(w, @"Minimize", @selector(performMiniaturize:), @"m", nil); ITEM(w, @"Zoom", @selector(performZoom:), @"", nil); [w addItem: NSMenuItem.separatorItem]; ITEM(w, @"Bring All to Front", @selector(arrangeInFront:), @"", NSApp); NSApp.windowsMenu = w;
 	NSMenu *h = [self sub: @"Help" of: bar]; NSApp.helpMenu = h; ITEM(h, @"Photos Help", @selector(showHelp:), @"?", NSApp);
 }
+- (void)noop: (id)s {}
+- (void)deselectAll: (id)s { [self.grid deselectAll: nil]; }
+- (void)zoomIn: (id)s { self.cell = MIN(300, self.cell + 30); [self.grid.collectionViewLayout invalidateLayout]; }
+- (void)zoomOut: (id)s { self.cell = MAX(70, self.cell - 30); [self.grid.collectionViewLayout invalidateLayout]; }
 - (NSMenu *)sub: (NSString *)t of: (NSMenu *)bar { NSMenuItem *i = [bar addItemWithTitle: t action: nil keyEquivalent: @""]; NSMenu *m = [[NSMenu alloc] initWithTitle: t]; i.submenu = m; return m; }
 @end
 
