@@ -3,6 +3,7 @@
  * ~/Library/Calendars/<UUID>.calendar/Events/ as the original's local ("On My Mac") store keeps them; CAL_DIR puts them elsewhere.
  * Needs no daemon (calaccessd, CalendarAgent are not used: no iCloud, no CalDAV accounts, no alerts).  Written for pearOS. */
 #import <Cocoa/Cocoa.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 #pragma mark Model
 
