@@ -43,10 +43,10 @@ static NSMutableArray<NSString *> *Places(void) {
 }
 @end
 
-@interface WXApp : NSObject <NSApplicationDelegate, NSToolbarDelegate, NSSearchFieldDelegate>
+@interface WXApp : NSObject <NSApplicationDelegate, NSSearchFieldDelegate>
 @end
 @implementation WXApp {
-	NSWindow *_win; NSMutableArray<NSString *> *_places; NSInteger _sel; WXFlip *_list; NSScrollView *_side, *_main; NSTextField *_city, *_temp, *_cond, *_hl, *_foot; NSSearchField *_search; NSNumber *_fahr;
+	NSWindow *_win; NSView *_bg, *_panel; NSMutableArray<NSString *> *_places; NSInteger _sel; WXFlip *_list; NSScrollView *_side, *_main; NSTextField *_city, *_temp, *_cond, *_hl, *_foot; NSSearchField *_search; NSNumber *_fahr;
 }
 - (void)applicationDidFinishLaunching: (NSNotification *)n {
 	_places = Places(); _sel = 0; _fahr = @([[NSUserDefaults.standardUserDefaults stringForKey: @"TemperatureUnit"] isEqual: @"F"]);
@@ -55,8 +55,8 @@ static NSMutableArray<NSString *> *Places(void) {
 		"Edit\n  Undo\n  Redo\n  ---\n  Cut\n  Copy\n  Paste\n  Paste and Match Style\n  Delete\n  Select All\n  ---\n  Search\n  ---\n  AutoFill\n    Contact…\n    Passwords…\n    Credit Card…\n  Start Dictation…\n  Emoji & Symbols\n"
 		"View\n  Fahrenheit\n  Celsius\n  ---\n  Precipitation Map\n  Temperature Map\n  Air Quality Map\n  Wind Map\n  ---\n  Default Zoom\n  Zoom In\n  Zoom Out\n  ---\n  Go to Current Location\n  ---\n  Expand Map\n  ---\n  Hide Sidebar\n  Enter Full Screen\n"
 		"Window\n  Minimize\n  Zoom\n  ---\n  Bring All to Front\n"
-		"Help\n  Weather Help\n", self, @{@"Fahrenheit": @[@"setFahrenheit:", @"", @0], @"Celsius": @[@"setCelsius:", @"", @0]});
-	[self buildWindow]; [self refresh]; [_win makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES];
+		"Help\n  Weather Help\n", self, @{@"Fahrenheit": @[@"setFahrenheit:", @"", @0], @"Hide Sidebar": @[@"toggleSidebar:", @"s", @(NSEventModifierFlagControl | NSEventModifierFlagCommand)], @"Celsius": @[@"setCelsius:", @"", @0]});
+	[self buildWindow]; [self refresh]; [_win makeKeyAndOrderFront: nil]; [_win makeFirstResponder: nil]; [NSApp activateIgnoringOtherApps: YES];
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed: (NSApplication *)a { return YES; }
 - (void)setFahrenheit: (id)s { [NSUserDefaults.standardUserDefaults setObject: @"F" forKey: @"TemperatureUnit"]; }
@@ -68,30 +68,28 @@ static NSMutableArray<NSString *> *Places(void) {
 - (void)buildWindow {
 	_win = [[NSWindow alloc] initWithContentRect: NSMakeRect(168, 80, 1048, 640) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing: NSBackingStoreBuffered defer: NO];
 	_win.title = @"Weather"; _win.titleVisibility = NSWindowTitleHidden; _win.titlebarAppearsTransparent = YES; _win.minSize = NSMakeSize(700, 420); _win.releasedWhenClosed = NO; _win.restorable = NO; _win.appearance = [NSAppearance appearanceNamed: NSAppearanceNameDarkAqua];
-	NSSplitViewController *sc = [NSSplitViewController new];
-	NSViewController *sv = [NSViewController new]; NSView *sroot = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 280, 640)];
-	_search = [[NSSearchField alloc] initWithFrame: NSMakeRect(24, 52, 240, 36)]; _search.placeholderString = @"Search"; _search.delegate = self; _search.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin; [sroot addSubview: _search];
-	_side = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 96, 280, 544)]; _side.drawsBackground = NO; _side.hasVerticalScroller = NO; _side.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [sroot addSubview: _side];
-	sroot.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; sv.view = sroot;
-	NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sv]; si.minimumThickness = 240; si.maximumThickness = 340; si.preferredThicknessFraction = 0.25; [sc addSplitViewItem: si];
-	NSViewController *dc = [NSViewController new]; _main = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 768, 640)]; _main.drawsBackground = NO; _main.hasVerticalScroller = YES; _main.scrollerStyle = NSScrollerStyleOverlay;
-	NSView *bg = [[NSView alloc] initWithFrame: _main.frame]; bg.wantsLayer = YES; CAGradientLayer *gl = [CAGradientLayer layer]; gl.colors = @[(id)[NSColor colorWithRed: 0.30 green: 0.33 blue: 0.37 alpha: 1].CGColor, (id)[NSColor colorWithRed: 0.11 green: 0.13 blue: 0.15 alpha: 1].CGColor]; bg.layer = gl; _main.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; _main.frame = bg.bounds; [bg addSubview: _main]; dc.view = bg;
-	NSSplitViewItem *di = [NSSplitViewItem splitViewItemWithViewController: dc]; di.minimumThickness = 420; [sc addSplitViewItem: di];
-	_win.contentViewController = sc; [_win setFrame: NSMakeRect(168, 800 - 80 - 640, 1048, 640) display: NO];
-	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"main"]; tb.displayMode = NSToolbarDisplayModeIconOnly; tb.delegate = self; _win.toolbar = tb; _win.toolbarStyle = NSWindowToolbarStyleUnified;
+	/* plain views, not a split view controller: the content must run under the title bar, as the original's does */
+	NSView *bg = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 1048, 640)]; bg.wantsLayer = YES; CAGradientLayer *gl = [CAGradientLayer layer]; gl.colors = @[(id)[NSColor colorWithRed: 0.30 green: 0.33 blue: 0.37 alpha: 1].CGColor, (id)[NSColor colorWithRed: 0.11 green: 0.13 blue: 0.15 alpha: 1].CGColor]; bg.layer = gl; _win.contentView = bg; _bg = bg;
+	_main = [[NSScrollView alloc] initWithFrame: NSMakeRect(280, 0, 768, 640)]; _main.drawsBackground = NO; _main.hasVerticalScroller = YES; _main.scrollerStyle = NSScrollerStyleOverlay; _main.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; _main.automaticallyAdjustsContentInsets = NO; _main.contentInsets = NSEdgeInsetsZero; _main.contentView.drawsBackground = NO; [bg addSubview: _main];
+	NSVisualEffectView *sv = [[NSVisualEffectView alloc] initWithFrame: NSMakeRect(8, 8, 272, 624)]; sv.material = NSVisualEffectMaterialSidebar; sv.blendingMode = NSVisualEffectBlendingModeWithinWindow; sv.state = NSVisualEffectStateActive; sv.wantsLayer = YES; sv.layer.cornerRadius = 22; sv.layer.masksToBounds = YES; sv.autoresizingMask = NSViewHeightSizable | NSViewMaxXMargin; [bg addSubview: sv]; _panel = sv;
+	/* inside the panel (272 x 624): the Sidebar button at the top right, the search field (240 x 36), then the cards */
+	NSButton *tg = [NSButton buttonWithImage: [NSImage imageWithSystemSymbolName: @"sidebar.left" accessibilityDescription: @"Sidebar"] target: self action: @selector(toggleSidebar:)]; tg.bordered = NO; tg.frame = NSMakeRect(228, 572, 44, 52); tg.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin; [sv addSubview: tg];
+	_search = [[NSSearchField alloc] initWithFrame: NSMakeRect(16, 484, 240, 36)]; _search.placeholderString = @"Search"; _search.delegate = self; _search.autoresizingMask = NSViewMinYMargin; [sv addSubview: _search];
+	_side = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 272, 480)]; _side.drawsBackground = NO; _side.hasVerticalScroller = NO; _side.autoresizingMask = NSViewHeightSizable; _side.automaticallyAdjustsContentInsets = NO; _side.contentInsets = NSEdgeInsetsZero; _side.contentView.drawsBackground = NO; [sv addSubview: _side];
 }
-- (NSArray *)toolbarDefaultItemIdentifiers: (NSToolbar *)t { return @[NSToolbarToggleSidebarItemIdentifier]; }
-- (NSArray *)toolbarAllowedItemIdentifiers: (NSToolbar *)t { return [self toolbarDefaultItemIdentifiers: t]; }
+- (void)toggleSidebar: (id)s {
+	BOOL hide = !_panel.hidden; _panel.hidden = hide; NSRect b = _bg.bounds; _main.frame = NSMakeRect(hide ? 0 : 280, 0, NSWidth(b) - (hide ? 0 : 280), NSHeight(b));
+}
 - (void)controlTextDidEndEditing: (NSNotification *)n {
 	NSString *t = [_search.stringValue stringByTrimmingCharactersInSet: NSCharacterSet.whitespaceCharacterSet]; if (!t.length || [_places containsObject: t]) return;
 	[_places addObject: t]; [NSUserDefaults.standardUserDefaults setObject: _places forKey: @"LocationNames"]; _search.stringValue = @""; _sel = _places.count - 1; [self refresh];
 }
 - (void)pick: (WXCard *)c { _sel = c.tag; [self refresh]; }
 - (void)refresh {
-	_list = [[WXFlip alloc] initWithFrame: NSMakeRect(0, 0, 280, 8 + _places.count * 104)];
-	for (NSUInteger i = 0; i < _places.count; i++) { WXCard *c = [[WXCard alloc] initWithFrame: NSMakeRect(18, 8 + i * 104, 252, 96)]; c.bordered = NO; c.title = @""; c.place = _places[i]; c.tag = i; c.on = (NSInteger)i == _sel; c.target = self; c.action = @selector(pick:); c.toolTip = _places[i]; [_list addSubview: c]; }
+	_list = [[WXFlip alloc] initWithFrame: NSMakeRect(0, 0, 272, 8 + _places.count * 104)];
+	for (NSUInteger i = 0; i < _places.count; i++) { WXCard *c = [[WXCard alloc] initWithFrame: NSMakeRect(10, 4 + i * 104, 252, 96)]; c.bordered = NO; c.title = @""; c.place = _places[i]; c.tag = i; c.on = (NSInteger)i == _sel; c.target = self; c.action = @selector(pick:); c.toolTip = _places[i]; [_list addSubview: c]; }
 	_side.documentView = _list;
-	CGFloat W = 768; WXFlip *d = [[WXFlip alloc] initWithFrame: NSMakeRect(0, 0, W, 1210)];
+	CGFloat W = 768; WXFlip *d = [[WXFlip alloc] initWithFrame: NSMakeRect(0, 0, W, 1262)]; WXFlip *outer = d; d = [[WXFlip alloc] initWithFrame: NSMakeRect(0, 52, W, 1210)]; [outer addSubview: d];
 	NSString *p = _places.count ? _places[_sel] : @"";
 	[d addSubview: [self label: p font: [NSFont systemFontOfSize: 28] alpha: 1 frame: NSMakeRect(0, 21, W, 34)]];
 	[d addSubview: [self label: @"--°" font: [NSFont systemFontOfSize: 80 weight: NSFontWeightThin] alpha: 1 frame: NSMakeRect(0, 52, W, 92)]];
@@ -116,7 +114,7 @@ static NSMutableArray<NSString *> *Places(void) {
 	NSArray *small = @[@[@"UV Index", @"sun.max.fill", @392, @680], @[@"Sunrise", @"sunrise.fill", @552, @680], @[@"Wind", @"wind", @72, @840], @[@"Precipitation", @"drop.fill", @232, @840], @[@"Feels Like", @"thermometer.medium", @392, @840], @[@"Moon", @"moon.fill", @552, @840], @[@"Visibility", @"eye.fill", @72, @1000], @[@"Humidity", @"humidity.fill", @232, @1000], @[@"Pressure", @"gauge.medium", @392, @1000], @[@"Averages", @"chart.line.uptrend.xyaxis", @552, @1000]];
 	for (NSArray *s in small) [d addSubview: [[WXPanel alloc] initWithFrame: NSMakeRect([s[2] doubleValue], [s[3] doubleValue], 145, 145) title: s[0] symbol: s[1]]];
 	[d addSubview: [self label: [@"Weather for " stringByAppendingString: p] font: [NSFont systemFontOfSize: 11] alpha: 0.6 frame: NSMakeRect(0, 1176, W, 14)]];
-	_main.documentView = d; _main.documentView.frame = NSMakeRect(0, 0, NSWidth(_main.frame), 1210);
+	_main.documentView = outer; outer.frame = NSMakeRect(0, 0, NSWidth(_main.frame), 1262); d.frame = NSMakeRect(0, 52, NSWidth(_main.frame), 1210);
 }
 @end
 
