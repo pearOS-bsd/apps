@@ -58,10 +58,10 @@ static NSArray<FBFamily *> *AllFamilies(void) {
 
 #pragma mark Controller
 
-@interface FBController : NSObject <NSOutlineViewDataSource, NSOutlineViewDelegate, NSCollectionViewDataSource, NSSearchFieldDelegate, NSToolbarDelegate, NSApplicationDelegate>
+@interface FBController : NSObject <NSOutlineViewDataSource, NSOutlineViewDelegate, NSCollectionViewDataSource, NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate, NSToolbarDelegate, NSApplicationDelegate>
 @property (strong) NSWindow *window; @property (strong) NSOutlineView *outline; @property (strong) NSCollectionView *grid; @property (strong) NSSplitView *split;
 @property (strong) NSArray<FBSource *> *sources; @property (strong) NSArray<FBFamily *> *shown; @property (copy) NSString *query; @property (strong) FBSource *current;
-@property (strong) NSTextField *title_, *subtitle; @property (strong) NSSlider *slider; @property (strong) NSSegmentedControl *mode;
+@property (strong) NSScrollView *gridScroll; @property (strong) NSTableView *rows; @property (strong) NSTextField *title_, *subtitle; @property (strong) NSSlider *slider; @property (strong) NSSegmentedControl *mode;
 @end
 
 static NSString *const kTile = @"tile";
@@ -93,6 +93,8 @@ static NSString *const kTile = @"tile";
 	[side addSubview: ss]; ss.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; ss.frame = NSMakeRect(0, 0, 158, 590);
 	NSCollectionView *g = [[NSCollectionView alloc] initWithFrame: NSMakeRect(0, 0, 780, 650)]; NSCollectionViewFlowLayout *lay = [NSCollectionViewFlowLayout new]; lay.itemSize = NSMakeSize(117, 143); lay.minimumInteritemSpacing = 8; lay.minimumLineSpacing = 24; lay.sectionInset = NSEdgeInsetsMake(27, 27, 14, 27); g.collectionViewLayout = lay; g.dataSource = self; g.selectable = YES; g.backgroundColors = @[ NSColor.textBackgroundColor ]; [g registerClass: FBTile.class forItemWithIdentifier: kTile]; self.grid = g;
 	NSScrollView *gs = [[NSScrollView alloc] initWithFrame: NSMakeRect(158, 0, 842, 650)]; gs.documentView = g; gs.hasVerticalScroller = YES; gs.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+	self.gridScroll = gs; gs.automaticallyAdjustsContentInsets = NO; gs.contentInsets = NSEdgeInsetsMake(52, 0, 0, 0); NSTableView *tv = [[NSTableView alloc] initWithFrame: NSMakeRect(0, 0, 842, 650)]; tv.headerView = nil; tv.dataSource = self; tv.delegate = self; tv.style = NSTableViewStyleInset; tv.usesAlternatingRowBackgroundColors = NO;
+	NSTableColumn *tc = [[NSTableColumn alloc] initWithIdentifier: @"row"]; tc.resizingMask = NSTableColumnAutoresizingMask; tc.width = 820; [tv addTableColumn: tc]; tv.columnAutoresizingStyle = NSTableViewUniformColumnAutoresizingStyle; self.rows = tv;
 	NSSplitView *sp = [[NSSplitView alloc] initWithFrame: NSMakeRect(0, 0, 1000, 650)]; sp.vertical = YES; sp.dividerStyle = NSSplitViewDividerStyleThin; [sp addSubview: side]; [sp addSubview: gs]; sp.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [sp setPosition: 158 ofDividerAtIndex: 0]; self.split = sp; w.contentView = sp;
 	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"FBToolbar"]; tb.delegate = self; tb.displayMode = NSToolbarDisplayModeIconOnly; w.toolbar = tb; w.toolbarStyle = NSWindowToolbarStyleUnified;
 	for (FBSource *h in self.sources) [o expandItem: h];
@@ -106,7 +108,7 @@ static NSString *const kTile = @"tile";
 		if (self.query.length && [f.name rangeOfString: self.query options: NSCaseInsensitiveSearch].location == NSNotFound) continue;
 		[r addObject: f];
 	}
-	self.shown = r; [self.grid reloadData];
+	self.shown = r; [self.grid reloadData]; [self.rows reloadData];
 	self.title_.stringValue = s.title; self.subtitle.stringValue = [NSString stringWithFormat: @"%lu typefaces", (unsigned long)[self typefaceCount]];
 }
 - (NSUInteger)typefaceCount { NSUInteger n = 0; for (FBFamily *f in self.shown) n += f.styles; return n; }
@@ -129,6 +131,20 @@ static NSString *const kTile = @"tile";
 #pragma mark grid
 - (NSInteger)collectionView: (NSCollectionView *)c numberOfItemsInSection: (NSInteger)s { return self.shown.count; }
 - (NSCollectionViewItem *)collectionView: (NSCollectionView *)c itemForRepresentedObjectAtIndexPath: (NSIndexPath *)p { NSCollectionViewItem *it = [c makeItemWithIdentifier: kTile forIndexPath: p]; it.representedObject = self.shown[p.item]; return it; }
+#pragma mark rows (Sample and List)
+- (NSInteger)numberOfRowsInTableView: (NSTableView *)t { return self.shown.count; }
+- (CGFloat)tableView: (NSTableView *)t heightOfRow: (NSInteger)r { return self.mode.selectedSegment == 1 ? 64 : 24; }
+- (NSView *)tableView: (NSTableView *)t viewForTableColumn: (NSTableColumn *)c row: (NSInteger)r {
+	FBFamily *f = self.shown[r]; BOOL sample = self.mode.selectedSegment == 1; NSTableCellView *v = [[NSTableCellView alloc] initWithFrame: NSMakeRect(0, 0, 800, sample ? 64 : 24)];
+	NSTextField *n = [NSTextField labelWithString: f.name]; n.font = [NSFont systemFontOfSize: 13]; n.translatesAutoresizingMaskIntoConstraints = NO; [v addSubview: n];
+	NSTextField *k = [NSTextField labelWithString: f.styles == 1 ? @"1 style" : [NSString stringWithFormat: @"%lu styles", (unsigned long)f.styles]]; k.font = [NSFont systemFontOfSize: 11]; k.textColor = NSColor.secondaryLabelColor; k.translatesAutoresizingMaskIntoConstraints = NO; [v addSubview: k];
+	if (sample) {
+		NSFont *font = [NSFont fontWithName: f.name size: 28] ?: [NSFont systemFontOfSize: 28]; NSTextField *x = [NSTextField labelWithString: @"The quick brown fox jumps over the lazy dog"]; x.font = font; x.translatesAutoresizingMaskIntoConstraints = NO; x.lineBreakMode = NSLineBreakByTruncatingTail; [v addSubview: x];
+		[NSLayoutConstraint activateConstraints: @[ [n.leadingAnchor constraintEqualToAnchor: v.leadingAnchor constant: 12], [n.topAnchor constraintEqualToAnchor: v.topAnchor constant: 4], [k.leadingAnchor constraintEqualToAnchor: n.trailingAnchor constant: 8], [k.lastBaselineAnchor constraintEqualToAnchor: n.lastBaselineAnchor], [x.leadingAnchor constraintEqualToAnchor: v.leadingAnchor constant: 12], [x.trailingAnchor constraintEqualToAnchor: v.trailingAnchor constant: -12], [x.bottomAnchor constraintEqualToAnchor: v.bottomAnchor constant: -4] ]];
+	} else [NSLayoutConstraint activateConstraints: @[ [n.leadingAnchor constraintEqualToAnchor: v.leadingAnchor constant: 12], [n.centerYAnchor constraintEqualToAnchor: v.centerYAnchor], [k.trailingAnchor constraintEqualToAnchor: v.trailingAnchor constant: -12], [k.centerYAnchor constraintEqualToAnchor: v.centerYAnchor] ]];
+	return v;
+}
+- (void)modeChanged: (NSSegmentedControl *)m { self.gridScroll.documentView = m.selectedSegment == 0 ? (NSView *)self.grid : (NSView *)self.rows; [self.rows reloadData]; [self.rows sizeLastColumnToFit]; [self.gridScroll.contentView scrollToPoint: NSMakePoint(0, -52)]; [self.gridScroll reflectScrolledClipView: self.gridScroll.contentView]; self.slider.enabled = m.selectedSegment == 0; }
 #pragma mark search, toolbar
 - (void)controlTextDidChange: (NSNotification *)n { self.query = [n.object stringValue]; [self reload]; }
 - (void)toggleSidebar: (id)s { [self.split setPosition: [self.split isSubviewCollapsed: self.split.subviews[0]] ? 158 : 0 ofDividerAtIndex: 0]; }
@@ -141,8 +157,8 @@ static NSString *const kTile = @"tile";
 	else if ([i isEqual: @"title"]) {
 		self.title_ = [NSTextField labelWithString: @"All Fonts"]; self.title_.font = [NSFont systemFontOfSize: 13 weight: NSFontWeightBold]; self.subtitle = [NSTextField labelWithString: @""]; self.subtitle.font = [NSFont systemFontOfSize: 11]; self.subtitle.textColor = NSColor.secondaryLabelColor;
 		NSStackView *st = [NSStackView stackViewWithViews: @[ self.title_, self.subtitle ]]; st.orientation = NSUserInterfaceLayoutOrientationVertical; st.alignment = NSLayoutAttributeLeading; st.spacing = 0; it.view = st; }
-	else if ([i isEqual: @"mode"]) { NSSegmentedControl *m = [NSSegmentedControl segmentedControlWithImages: @[ [NSImage imageWithSystemSymbolName: @"square.grid.2x2" accessibilityDescription: @"Grid"], [NSImage imageWithSystemSymbolName: @"rectangle.grid.1x2" accessibilityDescription: @"Sample"], [NSImage imageWithSystemSymbolName: @"list.bullet" accessibilityDescription: @"List"] ] trackingMode: NSSegmentSwitchTrackingSelectOne target: self action: nil]; m.selectedSegment = 0; self.mode = m; it.view = m; it.label = @"View"; }
-	else if ([i isEqual: @"size"]) { NSSlider *s = [NSSlider sliderWithValue: 1 minValue: 0.6 maxValue: 2 target: self action: @selector(sizeChanged:)]; s.controlSize = NSControlSizeSmall; [s.widthAnchor constraintEqualToConstant: 110].active = YES; self.slider = s; it.view = s; it.label = @"Size"; }
+	else if ([i isEqual: @"mode"]) { NSSegmentedControl *m = [NSSegmentedControl segmentedControlWithImages: @[ [NSImage imageWithSystemSymbolName: @"square.grid.2x2" accessibilityDescription: @"Grid"], [NSImage imageWithSystemSymbolName: @"rectangle.grid.1x2" accessibilityDescription: @"Sample"], [NSImage imageWithSystemSymbolName: @"list.bullet" accessibilityDescription: @"List"] ] trackingMode: NSSegmentSwitchTrackingSelectOne target: self action: @selector(modeChanged:)]; m.selectedSegment = 0; self.mode = m; it.view = m; it.label = @"View"; }
+	else if ([i isEqual: @"size"]) { NSSlider *s = [NSSlider sliderWithValue: 1 minValue: 0.6 maxValue: 2 target: self action: @selector(sizeChanged:)]; s.controlSize = NSControlSizeSmall; [s.widthAnchor constraintEqualToConstant: 110].active = YES; self.slider = s; NSTextField *sm = [NSTextField labelWithString: @"A"], *lg = [NSTextField labelWithString: @"A"]; sm.font = [NSFont systemFontOfSize: 9]; lg.font = [NSFont systemFontOfSize: 13]; NSStackView *st = [NSStackView stackViewWithViews: @[ sm, s, lg ]]; st.spacing = 6; st.alignment = NSLayoutAttributeCenterY; it.view = st; it.label = @"Size"; }
 	else if ([i isEqual: @"filter"]) { it.image = [NSImage imageWithSystemSymbolName: @"line.3.horizontal.decrease.circle" accessibilityDescription: @"Filter"]; it.label = @"Filter"; }
 	else if ([i isEqual: @"info"]) { it.image = [NSImage imageWithSystemSymbolName: @"info.circle" accessibilityDescription: @"Info"]; it.label = @"Info"; }
 	else if ([i isEqual: @"search"]) { NSSearchField *sf = [[NSSearchField alloc] initWithFrame: NSMakeRect(0, 0, 200, 28)]; sf.placeholderString = @"Search"; sf.delegate = self; [sf.widthAnchor constraintEqualToConstant: 200].active = YES; it.view = sf; it.label = @"Search"; }
