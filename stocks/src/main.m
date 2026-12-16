@@ -14,6 +14,9 @@ static NSString *NameOf(NSString *s) {
 }
 static NSString *Shown(NSString *s) { return [s hasPrefix: @"^"] ? [s substringFromIndex: 1] : s; }
 
+@interface STFlip : NSView @end
+@implementation STFlip - (BOOL)isFlipped { return YES; } @end
+
 @interface STChart : NSView @property (copy) NSString *range; @end
 @implementation STChart
 - (void)drawRect: (NSRect)r {
@@ -24,10 +27,10 @@ static NSString *Shown(NSString *s) { return [s hasPrefix: @"^"] ? [s substringF
 }
 @end
 
-@interface STApp : NSObject <NSApplicationDelegate, NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate>
+@interface STApp : NSObject <NSApplicationDelegate, NSSearchFieldDelegate>
 @end
 @implementation STApp {
-	NSWindow *_win; NSTableView *_table; NSTextField *_sym, *_name, *_price; NSSegmentedControl *_range; STChart *_chart; NSMutableArray<NSString *> *_list; NSMutableArray<NSTextField *> *_vals; NSSplitView *_split; NSSearchField *_search; NSView *_welcome;
+	NSWindow *_win; NSView *_bg, *_panel; NSScrollView *_side, *_main; NSTableView *_table; NSTextField *_sym, *_name, *_price; NSSegmentedControl *_range; STChart *_chart; NSMutableArray<NSString *> *_list; NSMutableArray<NSTextField *> *_vals; NSSplitView *_split; NSSearchField *_search; NSView *_welcome;
 }
 - (void)applicationDidFinishLaunching: (NSNotification *)n {
 	_list = [Watch() mutableCopy]; [self buildMenu]; [self buildWindow];
@@ -40,53 +43,57 @@ static NSString *Shown(NSString *s) { return [s hasPrefix: @"^"] ? [s substringF
 "Edit\n  Undo\n  Redo\n  ---\n  Cut\n  Copy\n  Paste\n  Paste and Match Style\n  Delete\n  Select All\n  ---\n  Copy Link\n  ---\n  Search\n  ---\n  Spelling and Grammar\n    Show Spelling and Grammar\n    Check Document Now\n    ---\n    Check Spelling While Typing\n    Check Grammar With Spelling\n    Correct Spelling Automatically\n  Speech\n    Start Speaking\n    Stop Speaking\n  ---\n  AutoFill\n    Contact…\n    Passwords…\n    Credit Card…\n  Start Dictation…\n  Emoji & Symbols\n"
 "View\n  Show Tab Bar\n  Show All Tabs\n  ---\n  Refresh\n  ---\n  Hide Sidebar\n  ---\n  Back\n  ---\n  Previous Story\n  Next Story\n  ---\n  Show Previous Watchlist\n  Show Next Watchlist\n  ---\n  Go to Favorite Watchlist\n    My Symbols\n  ---\n  Sort Watchlist By\n    Manual\n    Price Change\n    Percentage Change\n    Market Cap\n    Symbol\n    Name\n  Watchlist Shows\n    Price Change\n    Percentage Change\n    Market Cap\n    ---\n    Currency\n  ---\n  Actual Size\n  Zoom In\n  Make Text Bigger\n  Zoom Out\n  Make Text Smaller\n  ---\n  Hide Toolbar\n  Customize Toolbar…\n  ---\n  Enter Full Screen\n"
 "Window\n  Minimize\n  Zoom\n  ---\n  Bring All to Front\n"
-"Help\n  Stocks Help\n  ---\n  About Stocks & Privacy\n", self, @{@"Delete": @[@"remove:", @"", @0]});
+"Help\n  Stocks Help\n  ---\n  About Stocks & Privacy\n", self, @{@"Hide Sidebar": @[@"toggleSidebar:", @"s", @(NSEventModifierFlagControl | NSEventModifierFlagCommand)]});
 }
 - (void)buildWindow {
 	_win = [[NSWindow alloc] initWithContentRect: NSMakeRect(128, 71, 1024, 698) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing: NSBackingStoreBuffered defer: NO];
-	_win.title = @"Stocks"; _win.minSize = NSMakeSize(560, 400); [_win center]; _win.releasedWhenClosed = NO; _win.restorable = NO; _win.titlebarAppearsTransparent = YES;
-	NSSplitViewController *sc = [NSSplitViewController new];
-	// sidebar
-	NSViewController *sv = [NSViewController new]; NSScrollView *ss = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 280, 600)];
-	_table = [[NSTableView alloc] initWithFrame: ss.bounds]; _table.headerView = nil; _table.rowHeight = 56; _table.style = NSTableViewStyleSourceList;
-	NSTableColumn *c = [[NSTableColumn alloc] initWithIdentifier: @"c"]; c.resizingMask = NSTableColumnAutoresizingMask; [_table addTableColumn: c]; _table.dataSource = self; _table.delegate = self; ss.documentView = _table; ss.drawsBackground = NO; sv.view = ss;
-	NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sv]; si.minimumThickness = 240; si.maximumThickness = 400; [sc addSplitViewItem: si];
-	// detail
-	NSViewController *dc = [NSViewController new]; NSView *dv = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 540, 600)]; dc.view = dv;
-	_sym = [NSTextField labelWithString: @""]; _sym.font = [NSFont systemFontOfSize: 26 weight: NSFontWeightBold];
-	_name = [NSTextField labelWithString: @""]; _name.textColor = NSColor.secondaryLabelColor;
-	_price = [NSTextField labelWithString: @"-"]; _price.font = [NSFont systemFontOfSize: 26 weight: NSFontWeightMedium]; _price.alignment = NSTextAlignmentRight;
-	_range = [NSSegmentedControl segmentedControlWithLabels: @[@"1D", @"1W", @"1M", @"3M", @"6M", @"1Y", @"2Y", @"5Y", @"10Y", @"MAX"] trackingMode: NSSegmentSwitchTrackingSelectOne target: self action: @selector(rangeChanged:)]; _range.selectedSegment = 0;
-	_chart = [[STChart alloc] initWithFrame: NSZeroRect];
-	NSArray *keys = @[@"Open", @"High", @"Low", @"Volume", @"P/E", @"Mkt Cap", @"52W High", @"52W Low", @"Avg Vol", @"Yield"]; NSMutableArray *grid = [NSMutableArray array]; _vals = [NSMutableArray array];
-	NSMutableArray *rows = [NSMutableArray array];
-	for (NSUInteger i = 0; i < keys.count; i += 2) {
-		NSMutableArray *row = [NSMutableArray array];
-		for (NSUInteger k = i; k < i + 2; k++) { NSTextField *l = [NSTextField labelWithString: keys[k]]; l.textColor = NSColor.secondaryLabelColor; l.font = [NSFont systemFontOfSize: 12]; NSTextField *v = [NSTextField labelWithString: @"-"]; v.font = [NSFont systemFontOfSize: 12]; v.alignment = NSTextAlignmentRight; [_vals addObject: v]; [row addObject: l]; [row addObject: v]; }
-		[rows addObject: row];
+	_win.title = @"Stocks"; _win.titleVisibility = NSWindowTitleHidden; _win.titlebarAppearsTransparent = YES; _win.minSize = NSMakeSize(640, 400); _win.releasedWhenClosed = NO; _win.restorable = NO;
+	/* plain views (a floating sidebar panel of 330 x 682 at 8 points from the edges, the news column on the right), as the original's accessibility tree and picture show */
+	NSView *bg = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 1024, 698)]; _win.contentView = bg; _bg = bg;
+	_main = [[NSScrollView alloc] initWithFrame: NSMakeRect(346, 0, 678, 698)]; _main.drawsBackground = NO; _main.hasVerticalScroller = YES; _main.scrollerStyle = NSScrollerStyleOverlay; _main.automaticallyAdjustsContentInsets = NO; _main.contentInsets = NSEdgeInsetsZero; _main.contentView.drawsBackground = NO; _main.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [bg addSubview: _main];
+	NSVisualEffectView *sv = [[NSVisualEffectView alloc] initWithFrame: NSMakeRect(8, 8, 330, 682)]; sv.material = NSVisualEffectMaterialSidebar; sv.blendingMode = NSVisualEffectBlendingModeWithinWindow; sv.state = NSVisualEffectStateActive; sv.wantsLayer = YES; sv.layer.cornerRadius = 22; sv.layer.masksToBounds = YES; sv.autoresizingMask = NSViewHeightSizable | NSViewMaxXMargin; [bg addSubview: sv]; _panel = sv;
+	_search = [[NSSearchField alloc] initWithFrame: NSMakeRect(10, 592, 310, 36)]; _search.placeholderString = @"Stocks"; _search.delegate = self; _search.autoresizingMask = NSViewMinYMargin; [sv addSubview: _search];
+	NSPopUpButton *more = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(276, 642, 48, 28) pullsDown: YES]; more.bordered = NO; more.autoresizingMask = NSViewMinYMargin | NSViewMinXMargin; [more addItemWithTitle: @""]; more.itemArray.firstObject.image = [NSImage imageWithSystemSymbolName: @"ellipsis" accessibilityDescription: @"More"]; for (NSString *t in @[@"New Watchlist", @"Manage Watchlists", @"Sort Watchlist By", @"Watchlist Shows"]) [more addItemWithTitle: t]; [sv addSubview: more];
+	_side = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 40, 330, 546)]; _side.drawsBackground = NO; _side.hasVerticalScroller = YES; _side.automaticallyAdjustsContentInsets = NO; _side.contentInsets = NSEdgeInsetsZero; _side.contentView.drawsBackground = NO; _side.autoresizingMask = NSViewHeightSizable; [sv addSubview: _side];
+	[self refresh]; if (![NSUserDefaults.standardUserDefaults boolForKey: @"WelcomeShown"]) [self showWelcome]; [_win setFrame: NSMakeRect(128, 800 - 31 - 698, 1024, 698) display: NO]; [_win makeFirstResponder: nil];
+}
+- (NSTextField *)label: (NSString *)t font: (NSFont *)f color: (NSColor *)c frame: (NSRect)r { NSTextField *x = [NSTextField labelWithString: t]; x.font = f; if (c) x.textColor = c; x.frame = r; return x; }
+- (void)refresh {
+	NSView *l = [[STFlip alloc] initWithFrame: NSMakeRect(0, 0, 330, 70 + _list.count * 61)];
+	NSView *news = [[STFlip alloc] initWithFrame: NSMakeRect(8, 6, 314, 58)]; news.wantsLayer = YES; news.layer.cornerRadius = 14; news.layer.backgroundColor = [NSColor colorWithWhite: 0.5 alpha: 0.25].CGColor; news.layer.borderWidth = 3; news.layer.borderColor = NSColor.controlAccentColor.CGColor; [l addSubview: news];
+	[news addSubview: [self label: @"Business News" font: [NSFont systemFontOfSize: 15 weight: NSFontWeightBold] color: nil frame: NSMakeRect(14, 11, 250, 20)]]; [news addSubview: [self label: @"From the news sources of your choice" font: [NSFont systemFontOfSize: 11] color: NSColor.secondaryLabelColor frame: NSMakeRect(14, 33, 280, 15)]];
+	for (NSUInteger i = 0; i < _list.count; i++) {
+		NSString *s = _list[i]; CGFloat y = 70 + i * 61; NSView *r = [[STFlip alloc] initWithFrame: NSMakeRect(0, y, 330, 61)];
+		[r addSubview: [self label: Shown(s) font: [NSFont systemFontOfSize: 15 weight: NSFontWeightBold] color: nil frame: NSMakeRect(24, 10, 140, 20)]];
+		NSTextField *nm = [self label: NameOf(s) font: [NSFont systemFontOfSize: 11] color: NSColor.secondaryLabelColor frame: NSMakeRect(24, 32, 140, 15)]; nm.lineBreakMode = NSLineBreakByTruncatingTail; [r addSubview: nm];
+		NSTextField *p = [self label: @"-" font: [NSFont systemFontOfSize: 15 weight: NSFontWeightSemibold] color: nil frame: NSMakeRect(214, 9, 100, 20)]; p.alignment = NSTextAlignmentRight; [r addSubview: p];
+		NSView *pill = [[STFlip alloc] initWithFrame: NSMakeRect(233, 32, 61, 20)]; pill.wantsLayer = YES; pill.layer.cornerRadius = 5; pill.layer.backgroundColor = [NSColor colorWithWhite: 0.5 alpha: 0.5].CGColor; NSTextField *pc = [self label: @"-" font: [NSFont systemFontOfSize: 12 weight: NSFontWeightBold] color: NSColor.whiteColor frame: NSMakeRect(0, 2, 61, 16)]; pc.alignment = NSTextAlignmentCenter; [pill addSubview: pc]; [r addSubview: pill];
+		NSBox *line = [[NSBox alloc] initWithFrame: NSMakeRect(24, 60, 282, 1)]; line.boxType = NSBoxSeparator; [r addSubview: line]; [l addSubview: r];
 	}
-	NSGridView *g = [NSGridView gridViewWithViews: rows]; g.rowSpacing = 6; g.columnSpacing = 12; [g columnAtIndex: 1].xPlacement = NSGridCellPlacementTrailing; [g columnAtIndex: 3].xPlacement = NSGridCellPlacementTrailing; g.translatesAutoresizingMaskIntoConstraints = NO; (void)grid;
-	for (NSView *v in @[_sym, _name, _price, _range, _chart]) { v.translatesAutoresizingMaskIntoConstraints = NO; [dv addSubview: v]; } [dv addSubview: g];
-	[NSLayoutConstraint activateConstraints: @[
-		[_sym.leadingAnchor constraintEqualToAnchor: dv.leadingAnchor constant: 24], [_sym.topAnchor constraintEqualToAnchor: dv.topAnchor constant: 52],
-		[_name.leadingAnchor constraintEqualToAnchor: _sym.leadingAnchor], [_name.topAnchor constraintEqualToAnchor: _sym.bottomAnchor constant: 2],
-		[_price.trailingAnchor constraintEqualToAnchor: dv.trailingAnchor constant: -24], [_price.centerYAnchor constraintEqualToAnchor: _sym.centerYAnchor],
-		[_range.centerXAnchor constraintEqualToAnchor: dv.centerXAnchor], [_range.topAnchor constraintEqualToAnchor: _name.bottomAnchor constant: 16],
-		[_chart.leadingAnchor constraintEqualToAnchor: dv.leadingAnchor constant: 24], [_chart.trailingAnchor constraintEqualToAnchor: dv.trailingAnchor constant: -24], [_chart.topAnchor constraintEqualToAnchor: _range.bottomAnchor constant: 12], [_chart.heightAnchor constraintEqualToConstant: 240],
-		[g.leadingAnchor constraintEqualToAnchor: dv.leadingAnchor constant: 24], [g.trailingAnchor constraintEqualToAnchor: dv.trailingAnchor constant: -24], [g.topAnchor constraintEqualToAnchor: _chart.bottomAnchor constant: 16]]];
-	NSSplitViewItem *di = [NSSplitViewItem splitViewItemWithViewController: dc]; di.minimumThickness = 320; [sc addSplitViewItem: di];
-	_win.contentViewController = sc; [_win setFrame: NSMakeRect(128, 800 - 31 - 698, 1024, 698) display: NO];
-	// toolbar
-	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"main"]; tb.displayMode = NSToolbarDisplayModeIconOnly; tb.delegate = (id)self; _win.toolbar = tb; _win.toolbarStyle = NSWindowToolbarStyleUnified;
-	[_table selectRowIndexes: [NSIndexSet indexSetWithIndex: 0] byExtendingSelection: NO];
-	if (![NSUserDefaults.standardUserDefaults boolForKey: @"WelcomeShown"]) [self showWelcome];
+	_side.documentView = l;
+	CGFloat W = 678; NSView *d = [[STFlip alloc] initWithFrame: NSMakeRect(0, 0, W, 90 + MAX(1, _list.count) * 434)];
+	NSTextField *h = [self label: @"Stocks" font: [NSFont systemFontOfSize: 28 weight: NSFontWeightHeavy] color: nil frame: NSMakeRect(32, 60, 120, 36)]; [d addSubview: h];
+	NSDateFormatter *f = [NSDateFormatter new]; f.dateFormat = @"MMMM d"; [d addSubview: [self label: [f stringFromDate: NSDate.date] font: [NSFont systemFontOfSize: 28 weight: NSFontWeightHeavy] color: NSColor.tertiaryLabelColor frame: NSMakeRect(130, 60, 300, 36)]];
+	for (NSUInteger i = 0; i < _list.count; i++) { CGFloat y = 132 + i * 434; NSString *s = _list[i];
+		[d addSubview: [self label: Shown(s) font: [NSFont systemFontOfSize: 20 weight: NSFontWeightBold] color: nil frame: NSMakeRect(32, y, 140, 26)]];
+		NSTextField *nm = [self label: NameOf(s) font: [NSFont systemFontOfSize: 20] color: NSColor.secondaryLabelColor frame: NSMakeRect(32 + [Shown(s) sizeWithAttributes: @{NSFontAttributeName: [NSFont systemFontOfSize: 20 weight: NSFontWeightBold]}].width + 10, y, 400, 26)]; [d addSubview: nm];
+		[d addSubview: [self label: @"-" font: [NSFont systemFontOfSize: 12 weight: NSFontWeightSemibold] color: nil frame: NSMakeRect(32, y + 28, 100, 16)]]; [d addSubview: [self label: @"No quotes available" font: [NSFont systemFontOfSize: 11] color: NSColor.secondaryLabelColor frame: NSMakeRect(32, y + 44, 200, 14)]];
+		NSTextField *nn = [self label: @"No news available" font: [NSFont systemFontOfSize: 13] color: NSColor.secondaryLabelColor frame: NSMakeRect(32, y + 120, 300, 18)]; [d addSubview: nn];
+		NSBox *line = [[NSBox alloc] initWithFrame: NSMakeRect(32, y + 366, W - 64, 1)]; line.boxType = NSBoxSeparator; [d addSubview: line];
+		[d addSubview: [self label: [NSString stringWithFormat: @"MORE  %@", Shown(s)] font: [NSFont systemFontOfSize: 11 weight: NSFontWeightBold] color: NSColor.secondaryLabelColor frame: NSMakeRect(W - 32 - 160, y + 378, 160, 14)]]; }
+	_main.documentView = d;
+}
+- (void)toggleSidebar: (id)s { BOOL hide = !_panel.hidden; _panel.hidden = hide; NSRect b = _bg.bounds; _main.frame = NSMakeRect(hide ? 0 : 346, 0, NSWidth(b) - (hide ? 0 : 346), NSHeight(b)); }
+- (void)controlTextDidEndEditing: (NSNotification *)n {
+	NSString *t = [_search.stringValue.uppercaseString stringByTrimmingCharactersInSet: NSCharacterSet.whitespaceCharacterSet]; if (!t.length || [_list containsObject: t]) return;
+	[_list addObject: t]; [NSUserDefaults.standardUserDefaults setObject: _list forKey: @"WatchlistSymbols"]; _search.stringValue = @""; [self refresh];
 }
 - (void)showWelcome {
 	/* positions are the original's, read with the accessibility API (window 1024 x 698): y here counts from the bottom */
-	NSView *c = _win.contentView; NSView *w = [[NSView alloc] initWithFrame: c.bounds]; w.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; w.wantsLayer = YES; w.layer.backgroundColor = NSColor.windowBackgroundColor.CGColor; _welcome = w;
+	NSView *c = _win.contentView; NSView *w = [[NSView alloc] initWithFrame: c.bounds]; w.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; w.wantsLayer = YES; w.layer.backgroundColor = NSColor.windowBackgroundColor.CGColor; _welcome = w; _panel.hidden = YES; _main.hidden = YES;
 	NSColor *blue = [NSColor colorWithRed: 0.2 green: 0.62 blue: 1 alpha: 1];
 	NSTextField *a = [NSTextField labelWithString: @"Welcome to"], *b = [NSTextField labelWithString: @"Stocks"]; a.font = b.font = [NSFont systemFontOfSize: 56 weight: NSFontWeightHeavy]; b.textColor = blue; a.alignment = b.alignment = NSTextAlignmentCenter; a.frame = NSMakeRect(337, 565, 350, 66); b.frame = NSMakeRect(337, 499, 350, 66); [w addSubview: a]; [w addSubview: b];
-	NSArray *rows = @[@[@"chart.line.uptrend.xyaxis", @"Market Data", @"View stock quotes, interactive charts, and other financial metrics.", @466, @422], @[@"newspaper", @"Business News", @"Read the latest stories driving the market.", @385, @363], @[@"laptopcomputer.and.iphone", @"On All Your Devices", @"Use iCloud to view your symbols and watchlists across your devices.", @307, @263]];
+	NSArray *rows = @[@[@"chart.line.uptrend.xyaxis", @"Market Data", @"View stock quotes, interactive charts, and other financial metrics.", @466, @422], @[@"newspaper", @"Business News", @"Read the latest stories driving the market.", @385, @341], @[@"laptopcomputer.and.iphone", @"On All Your Devices", @"Use iCloud to view your symbols and watchlists across your devices.", @307, @263]];
 	for (NSArray *r in rows) {
 		NSImageView *iv = [NSImageView imageViewWithImage: [NSImage imageWithSystemSymbolName: r[0] accessibilityDescription: nil]]; iv.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize: 44 weight: NSFontWeightLight]; iv.contentTintColor = blue; iv.frame = NSMakeRect(250, [r[3] doubleValue] - 20, 90, 70); [w addSubview: iv];
 		NSTextField *t = [NSTextField labelWithString: r[1]]; t.font = [NSFont systemFontOfSize: 17 weight: NSFontWeightSemibold]; t.frame = NSMakeRect(365, [r[3] doubleValue], 303, 22); [w addSubview: t];
@@ -96,33 +103,7 @@ static NSString *Shown(NSString *s) { return [s hasPrefix: @"^"] ? [s substringF
 	NSButton *go = [NSButton buttonWithTitle: @"Continue" target: self action: @selector(dismissWelcome:)]; go.bezelStyle = NSBezelStyleRounded; go.keyEquivalent = @"\r"; go.frame = NSMakeRect(332, 40, 360, 35); go.controlSize = NSControlSizeLarge; [w addSubview: go];
 	[c addSubview: w];
 }
-- (void)dismissWelcome: (id)s { [NSUserDefaults.standardUserDefaults setBool: YES forKey: @"WelcomeShown"]; [_welcome removeFromSuperview]; _welcome = nil; }
-- (NSArray *)toolbarDefaultItemIdentifiers: (NSToolbar *)t { return @[NSToolbarToggleSidebarItemIdentifier, NSToolbarSidebarTrackingSeparatorItemIdentifier, NSToolbarFlexibleSpaceItemIdentifier, @"search", @"add"]; }
-- (NSArray *)toolbarAllowedItemIdentifiers: (NSToolbar *)t { return [self toolbarDefaultItemIdentifiers: t]; }
-- (NSToolbarItem *)toolbar: (NSToolbar *)t itemForItemIdentifier: (NSString *)i willBeInsertedIntoToolbar: (BOOL)f {
-	if ([i isEqual: @"search"]) { NSSearchToolbarItem *s = [[NSSearchToolbarItem alloc] initWithItemIdentifier: i]; _search = s.searchField; _search.placeholderString = @"Search"; _search.delegate = self; s.label = @"Search"; return s; }
-	if ([i isEqual: @"add"]) { NSToolbarItem *a = [[NSToolbarItem alloc] initWithItemIdentifier: i]; a.image = [NSImage imageWithSystemSymbolName: @"plus" accessibilityDescription: nil]; a.label = @"Add"; a.target = self; a.action = @selector(addSymbol:); return a; }
-	return nil;
-}
-- (void)addSymbol: (id)s { [_win makeFirstResponder: _search]; }
-- (void)controlTextDidEndEditing: (NSNotification *)n {
-	NSString *t = [_search.stringValue.uppercaseString stringByTrimmingCharactersInSet: NSCharacterSet.whitespaceCharacterSet]; if (!t.length || [_list containsObject: t]) return;
-	[_list addObject: t]; [NSUserDefaults.standardUserDefaults setObject: _list forKey: @"WatchlistSymbols"]; _search.stringValue = @""; [_table reloadData];
-}
-- (void)remove: (id)s { NSInteger r = _table.selectedRow; if (r < 0) return; [_list removeObjectAtIndex: r]; [NSUserDefaults.standardUserDefaults setObject: _list forKey: @"WatchlistSymbols"]; [_table reloadData]; [self tableViewSelectionDidChange: nil]; }
-- (void)rangeChanged: (id)s { _chart.needsDisplay = YES; }
-- (NSInteger)numberOfRowsInTableView: (NSTableView *)t { return _list.count; }
-- (NSView *)tableView: (NSTableView *)t viewForTableColumn: (NSTableColumn *)c row: (NSInteger)r {
-	NSString *s = _list[r]; NSTableCellView *v = [[NSTableCellView alloc] initWithFrame: NSMakeRect(0, 0, 280, 56)];
-	NSTextField *a = [NSTextField labelWithString: Shown(s)], *b = [NSTextField labelWithString: NameOf(s)], *p = [NSTextField labelWithString: @"-"];
-	a.font = [NSFont systemFontOfSize: 15 weight: NSFontWeightSemibold]; b.font = [NSFont systemFontOfSize: 11]; b.textColor = NSColor.secondaryLabelColor; b.lineBreakMode = NSLineBreakByTruncatingTail; p.font = [NSFont systemFontOfSize: 15]; p.alignment = NSTextAlignmentRight;
-	a.frame = NSMakeRect(12, 30, 130, 20); b.frame = NSMakeRect(12, 10, 140, 15); p.frame = NSMakeRect(170, 30, 98, 20);
-	NSTextField *ch = [NSTextField labelWithString: @"-"]; ch.font = [NSFont systemFontOfSize: 12]; ch.alignment = NSTextAlignmentCenter; ch.textColor = NSColor.secondaryLabelColor; ch.frame = NSMakeRect(188, 8, 80, 18);
-	[v addSubview: a]; [v addSubview: b]; [v addSubview: p]; [v addSubview: ch]; return v;
-}
-- (void)tableViewSelectionDidChange: (NSNotification *)n {
-	NSInteger r = _table.selectedRow; NSString *s = r >= 0 ? _list[r] : nil; _sym.stringValue = s ? Shown(s) : @""; _name.stringValue = s ? NameOf(s) : @""; _price.stringValue = s ? @"-" : @"";
-}
+- (void)dismissWelcome: (id)s { [NSUserDefaults.standardUserDefaults setBool: YES forKey: @"WelcomeShown"]; [_welcome removeFromSuperview]; _welcome = nil; _panel.hidden = NO; _main.hidden = NO; }
 @end
 
 int main(int argc, char **argv) {
