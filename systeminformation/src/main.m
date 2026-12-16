@@ -271,7 +271,7 @@ static void Items(NSMenu *m, const MI *a, int n) {
 	[sv addSplitViewItem: si]; [sv addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: detVC]];
 	self.win.contentViewController = sv; [self.win setContentSize: NSMakeSize(910, 570)]; [self.win center];
 	[self.side reloadData]; [self.side expandItem: nil expandChildren: YES]; [self.side selectRowIndexes: [NSIndexSet indexSetWithIndex: 1] byExtendingSelection: NO];
-	[self.win makeKeyAndOrderFront: nil]; { NSRect f = self.win.frame; f.origin.y += f.size.height - 602; f.size = NSMakeSize(910, 602); [self.win setFrame: f display: YES]; } [NSApp activateIgnoringOtherApps: YES];
+	[self.win makeKeyAndOrderFront: nil]; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ NSRect f = self.win.frame; f.origin.y += f.size.height - 602; f.size = NSMakeSize(910, 602); [self.win setFrame: f display: YES]; }); [NSApp activateIgnoringOtherApps: YES];
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed: (NSApplication *)a { return YES; }
 @end
