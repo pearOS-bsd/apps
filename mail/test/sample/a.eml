@@ -1,0 +1,23 @@
+From: Ada Lovelace <ada@example.org>
+To: Test User <user@example.org>
+Subject: =?UTF-8?B?UmU6IE5vdGVzIG9uIHRoZSBBbmFseXRpY2FsIEVuZ2luZQ==?=
+Date: Tue, 15 Dec 2026 09:30:00 +0000
+Message-ID: <a1@example.org>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="B1"
+
+--B1
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+Hello,
+
+The engine could compose elaborate and scientific pieces of music =E2=80=94
+to any degree of complexity.
+
+Ada
+--B1
+Content-Type: text/html; charset=utf-8
+
+<p>Hello,</p><p>The engine could compose...</p>
+--B1--
