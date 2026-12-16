@@ -160,20 +160,29 @@ static void Items(NSMenu *m, const MI *a, int n) {
 		it.keyEquivalentModifierMask = a[i].key[0] ? f : 0;
 	}
 }
+static NSMenu *Stub(NSMenu *m, NSString *t, NSArray *items) { NSMenu *s = Sub(m, t); for (NSString *i in items) { if ([i isEqual: @"-"]) [s addItem: NSMenuItem.separatorItem]; else [s addItemWithTitle: i action: nil keyEquivalent: @""].enabled = NO; } return s; }
 - (void)buildMenus {
 	NSMenu *bar = [NSMenu new]; NSApp.mainMenu = bar;
 	NSMenu *app = Sub(bar, @"Keychain Access"), *file = Sub(bar, @"File"), *edit = Sub(bar, @"Edit"), *view = Sub(bar, @"View"), *win = Sub(bar, @"Window"), *help = Sub(bar, @"Help");
-	{ MI a[] = { { "About Keychain Access", "", 0, "orderFrontStandardAboutPanel:" }, { 0 }, { "Settings…", ",", 0, "notAvailable:" }, { 0 } }; Items(app, a, 4); }
+	{ MI a[] = { { "About Keychain Access", "", 0, "orderFrontStandardAboutPanel:" }, { 0 }, { "Settings\u2026", ",", 0, "notAvailable:" }, { 0 } }; Items(app, a, 4); }
+	Stub(app, @"Certificate Assistant", @[ @"Open\u2026", @"Create a Certificate\u2026", @"Create a Certificate Authority\u2026", @"Create a Certificate for Someone Else as a Certificate Authority\u2026", @"Set the default Certificate Authority", @"Evaluate a Certificate\u2026" ]);
+	{ MI a[] = { { "Ticket Viewer", "", 0, "notAvailable:" }, { 0 } }; Items(app, a, 2); }
 	NSApp.servicesMenu = Sub(app, @"Services");
 	{ MI a[] = { { 0 }, { "Hide Keychain Access", "h", 0, "hide:" }, { "Hide Others", "h", 2, "hideOtherApplications:" }, { "Show All", "", 0, "unhideAllApplications:" }, { 0 }, { "Quit Keychain Access", "q", 0, "terminate:" } }; Items(app, a, 6); }
-	{ MI a[] = { { "New Password Item…", "n", 0, "notAvailable:" }, { "New Secure Note Item…", "n", 1, "notAvailable:" }, { "New Keychain…", "n", 2, "notAvailable:" }, { 0 }, { "Import Items…", "i", 1, "notAvailable:" }, { "Export Items…", "e", 1, "notAvailable:" },
-		{ 0 }, { "Close", "w", 0, "performClose:" }, { "Get Info", "i", 0, "getInfo:" }, { 0 }, { "Lock Keychain", "l", 0, "lockKeychain:" }, { "Lock All Keychains", "l", 2, "lockAll:" }, { 0 }, { "Refresh", "r", 0, "refresh:" } }; Items(file, a, 14); }
-	{ MI a[] = { { "Undo", "z", 0, "undo:" }, { "Redo", "z", 1, "redo:" }, { 0 }, { "Cut", "x", 0, "cut:" }, { "Copy", "c", 0, "copy:" }, { "Paste", "v", 0, "paste:" }, { "Select All", "a", 0, "selectAll:" } }; Items(edit, a, 7); }
-	{ MI a[] = { { "Hide Sidebar", "s", 2, "toggleSidebar:" }, { "Enter Full Screen", "f", 4, "toggleFullScreen:" } }; Items(view, a, 2); }
-	{ MI a[] = { { "Minimize", "m", 0, "performMiniaturize:" }, { "Zoom", "", 0, "performZoom:" }, { 0 }, { "Bring All to Front", "", 0, "arrangeInFront:" } }; Items(win, a, 4); }
+	{ MI a[] = { { "New Password Item\u2026", "n", 0, "notAvailable:" }, { "New Keychain\u2026", "n", 2, "notAvailable:" }, { "New Identity Preference\u2026", "", 0, "notAvailable:" }, { 0 }, { "Import Items\u2026", "i", 1, "notAvailable:" }, { "Export Items\u2026", "e", 1, "notAvailable:" },
+		{ 0 }, { "Add Keychain...", "a", 1, "notAvailable:" }, { "Delete Keychain", "", 0, "notAvailable:" }, { 0 }, { "Close", "w", 0, "performClose:" }, { "Close All", "w", 2, "closeAll:" }, { 0 }, { "Go There", "", 0, "notAvailable:" }, { "Get Info", "i", 0, "getInfo:" }, { 0 }, { "Lock \u201cKeychain\u201d", "l", 0, "lockKeychain:" } }; Items(file, a, 17); }
+	{ MI a[] = { { "Undo", "z", 0, "undo:" }, { "Redo", "z", 1, "redo:" }, { 0 }, { "Cut", "x", 0, "cut:" }, { "Copy", "c", 0, "copy:" }, { "Copy Password to Clipboard", "c", 2, "notAvailable:" }, { "Paste", "v", 0, "paste:" }, { "Delete", "", 0, "delete:" }, { "Select All", "a", 0, "selectAll:" }, { 0 },
+		{ "\u201cKeychain\u201d Settings\u2026", "", 0, "notAvailable:" }, { "Change \u201cKeychain\u201d Password\u2026", "", 0, "notAvailable:" }, { 0 } }; Items(edit, a, 13); }
+	Stub(edit, @"Find", @[ @"Find\u2026", @"Find Next", @"Find Previous" ]);
+	{ MI a[] = { { 0 }, { "AutoFill", "", 0, "notAvailable:" }, { "Start Dictation\u2026", "", 0, "notAvailable:" }, { "Emoji & Symbols", "", 0, "orderFrontCharacterPalette:" } }; Items(edit, a, 4); }
+	Stub(view, @"Sort By", @[ @"Name", @"Kind", @"Date Modified", @"Date Expires", @"Keychain" ]);
+	{ MI a[] = { { 0 }, { "Show Expired Certificates", "", 0, "notAvailable:" }, { 0 }, { "Hide Summary", "", 0, "notAvailable:" }, { "Show Invisible Items", "", 0, "notAvailable:" }, { 0 }, { "Show Sidebar", "s", 2, "toggleSidebar:" }, { "Enter Full Screen", "f", 4, "toggleFullScreen:" } }; Items(view, a, 8); }
+	{ MI a[] = { { "Minimize", "m", 0, "performMiniaturize:" }, { "Minimize All", "m", 2, "miniaturizeAll:" }, { "Zoom", "", 0, "performZoom:" }, { "Zoom All", "", 0, "zoomAll:" }, { 0 }, { "Bring All to Front", "", 0, "arrangeInFront:" } }; Items(win, a, 6); }
 	NSApp.windowsMenu = win; NSApp.helpMenu = help;
-	{ MI a[] = { { "Keychain Access Help", "?", 0, "showHelp:" } }; Items(help, a, 1); }
+	{ MI a[] = { { "Keychain Access Help", "", 0, "showHelp:" } }; Items(help, a, 1); }
 }
+- (void)closeAll: (id)s { for (NSWindow *w in NSApp.windows) [w performClose: nil]; }
+- (void)zoomAll: (id)s { for (NSWindow *w in NSApp.windows) [w performZoom: nil]; }
 - (void)applicationDidFinishLaunching: (NSNotification *)n {
 	self.sideItems = @[ @[ @"hdr", @"Default Keychains" ], @[ @"kc", @"login" ], @[ @"kc", @"Local Items" ], @[ @"hdr", @"System Keychains" ], @[ @"kc", @"System" ], @[ @"kc", @"System Roots" ],
 		@[ @"hdr", @"Category" ], @[ @"cat", @"All Items", @0 ], @[ @"cat", @"Passwords", @1 ], @[ @"cat", @"Secure Notes", @2 ], @[ @"cat", @"My Certificates", @3 ], @[ @"cat", @"Keys", @4 ], @[ @"cat", @"Certificates", @5 ] ];
@@ -201,7 +210,7 @@ static void Items(NSMenu *m, const MI *a, int n) {
 	self.win.contentViewController = sv; [self.win setContentSize: NSMakeSize(880, 560)]; [self.win center];
 	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"KeychainAccessToolbar"]; tb.delegate = (id)self; tb.displayMode = NSToolbarDisplayModeIconOnly; self.win.toolbar = tb;
 	[self.side reloadData]; [self.side selectRowIndexes: [NSIndexSet indexSetWithIndex: 1] byExtendingSelection: NO];
-	[self reload]; [self.win makeKeyAndOrderFront: nil];
+	[self reload]; [self.win makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES];
 }
 - (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers: (NSToolbar *)t { return @[ @"lock", @"add", @"info", NSToolbarFlexibleSpaceItemIdentifier, @"search" ]; }
 - (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers: (NSToolbar *)t { return @[ @"lock", @"add", @"info", NSToolbarFlexibleSpaceItemIdentifier, @"search" ]; }
