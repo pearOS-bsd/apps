@@ -171,34 +171,44 @@ static NSTextField *Label(NSString *s, CGFloat size, NSFontWeight w, NSColor *c)
 - (void)showNode: (DUNode *)n {
 	for (NSView *v in [self.detail.subviews copy]) [v removeFromSuperview];
 	if (!n) return;
-	NSTextField *title = Label(n.name, 20, NSFontWeightBold, nil), *sub = Label([NSString stringWithFormat: @"%@%@%@", n.kind, n.fs.length ? @" • " : @"", n.fs], 13, NSFontWeightRegular, NSColor.secondaryLabelColor);
+	NSColor *g2 = NSColor.secondaryLabelColor;
+	NSTextField *title = Label(n.name, 20, NSFontWeightBold, nil), *sub = Label([NSString stringWithFormat: @"%@%@%@", n.kind, n.fs.length ? @" \u2022 " : @"", n.fs], 13, NSFontWeightRegular, g2);
+	NSTextField *cap = Label(Bytes(n.size), 16, NSFontWeightRegular, g2), *shared = Label(@"", 9, NSFontWeightRegular, g2);
+	NSBox *capBox = [NSBox new]; capBox.boxType = NSBoxCustom; capBox.cornerRadius = 4; capBox.borderColor = NSColor.separatorColor; capBox.fillColor = NSColor.clearColor; capBox.borderWidth = 1; capBox.titlePosition = NSNoTitle; capBox.contentViewMargins = NSMakeSize(14, 6);
+	cap.alignment = NSTextAlignmentCenter; capBox.contentView = cap;
 	DUBar *bar = [DUBar new]; bar.used = n.size ? (double)n.used / n.size : 0;
-	NSTextField *u = Label([NSString stringWithFormat: @"Used  %@", Bytes(n.used)], 11, NSFontWeightRegular, NSColor.secondaryLabelColor), *f = Label([NSString stringWithFormat: @"Free  %@", Bytes(n.avail)], 11, NSFontWeightRegular, NSColor.secondaryLabelColor);
-	NSGridView *g = [NSGridView gridViewWithNumberOfColumns: 4 rows: 0]; g.columnSpacing = 8; g.rowSpacing = 6;
+	NSTextField *(^leg)(NSString *, NSString *) = ^NSTextField *(NSString *a, NSString *b) { NSTextField *t = [NSTextField labelWithString: [NSString stringWithFormat: @"%@\n%@", a, b]]; t.font = [NSFont systemFontOfSize: 11]; t.textColor = g2; return t; };
+	NSTextField *u = leg(@"Used", Bytes(n.used)), *f = leg(@"Free", Bytes(n.avail));
+	NSBox *tbl = [NSBox new]; tbl.boxType = NSBoxCustom; tbl.cornerRadius = 4; tbl.borderColor = NSColor.separatorColor; tbl.fillColor = NSColor.clearColor; tbl.titlePosition = NSNoTitle; tbl.contentViewMargins = NSZeroSize;
+	NSGridView *g = [NSGridView gridViewWithNumberOfColumns: 4 rows: 0]; g.columnSpacing = 10; g.rowSpacing = 12; g.translatesAutoresizingMaskIntoConstraints = NO;
 	NSArray *rows = [self rowsFor: n];
 	for (NSUInteger i = 0; i + 1 < rows.count; i += 2) {
-		NSTextField *l1 = Label([rows[i][0] stringByAppendingString: @":"], 12, NSFontWeightRegular, NSColor.secondaryLabelColor), *v1 = Label(rows[i][1], 12, NSFontWeightRegular, nil);
-		NSTextField *l2 = Label([rows[i + 1][0] stringByAppendingString: @":"], 12, NSFontWeightRegular, NSColor.secondaryLabelColor), *v2 = Label(rows[i + 1][1], 12, NSFontWeightRegular, nil);
-		l1.alignment = l2.alignment = NSTextAlignmentRight; [g addRowWithViews: @[ l1, v1, l2, v2 ]];
+		NSTextField *l1 = Label([rows[i][0] stringByAppendingString: @":"], 12, NSFontWeightRegular, g2), *v1 = Label(rows[i][1], 12, NSFontWeightRegular, nil);
+		NSTextField *l2 = Label([rows[i + 1][0] stringByAppendingString: @":"], 12, NSFontWeightRegular, g2), *v2 = Label(rows[i + 1][1], 12, NSFontWeightRegular, nil);
+		v1.alignment = v2.alignment = NSTextAlignmentRight; [g addRowWithViews: @[ l1, v1, l2, v2 ]];
 	}
-	[g columnAtIndex: 0].width = 110; [g columnAtIndex: 1].width = 170; [g columnAtIndex: 2].width = 90;
-	for (NSView *v in @[ title, sub, bar, u, f, g ]) { v.translatesAutoresizingMaskIntoConstraints = NO; [self.detail addSubview: v]; }
-	CGFloat m = 24;
+	[g columnAtIndex: 1].xPlacement = NSGridCellPlacementTrailing; [g columnAtIndex: 3].xPlacement = NSGridCellPlacementTrailing;
+	[tbl.contentView addSubview: g];
+	[NSLayoutConstraint activateConstraints: @[ [g.leadingAnchor constraintEqualToAnchor: tbl.contentView.leadingAnchor constant: 10], [g.trailingAnchor constraintEqualToAnchor: tbl.contentView.trailingAnchor constant: -10], [g.topAnchor constraintEqualToAnchor: tbl.contentView.topAnchor constant: 10], [g.bottomAnchor constraintEqualToAnchor: tbl.contentView.bottomAnchor constant: -10] ]];
+	(void)shared;
+	for (NSView *v in @[ title, sub, capBox, bar, u, f, tbl ]) { v.translatesAutoresizingMaskIntoConstraints = NO; [self.detail addSubview: v]; }
+	CGFloat m = 32;
 	[NSLayoutConstraint activateConstraints: @[
-		[title.topAnchor constraintEqualToAnchor: self.detail.topAnchor constant: m], [title.leadingAnchor constraintEqualToAnchor: self.detail.leadingAnchor constant: m], [title.trailingAnchor constraintLessThanOrEqualToAnchor: self.detail.trailingAnchor constant: -m],
+		[title.topAnchor constraintEqualToAnchor: self.detail.topAnchor constant: 52], [title.leadingAnchor constraintEqualToAnchor: self.detail.leadingAnchor constant: 110], [title.trailingAnchor constraintLessThanOrEqualToAnchor: capBox.leadingAnchor constant: -12],
 		[sub.topAnchor constraintEqualToAnchor: title.bottomAnchor constant: 2], [sub.leadingAnchor constraintEqualToAnchor: title.leadingAnchor],
-		[bar.topAnchor constraintEqualToAnchor: sub.bottomAnchor constant: 22], [bar.leadingAnchor constraintEqualToAnchor: title.leadingAnchor], [bar.trailingAnchor constraintEqualToAnchor: self.detail.trailingAnchor constant: -m], [bar.heightAnchor constraintEqualToConstant: 18],
-		[u.topAnchor constraintEqualToAnchor: bar.bottomAnchor constant: 6], [u.leadingAnchor constraintEqualToAnchor: bar.leadingAnchor],
-		[f.topAnchor constraintEqualToAnchor: bar.bottomAnchor constant: 6], [f.trailingAnchor constraintEqualToAnchor: bar.trailingAnchor],
-		[g.topAnchor constraintEqualToAnchor: u.bottomAnchor constant: 28], [g.leadingAnchor constraintEqualToAnchor: title.leadingAnchor] ]];
+		[capBox.topAnchor constraintEqualToAnchor: self.detail.topAnchor constant: 52], [capBox.trailingAnchor constraintEqualToAnchor: self.detail.trailingAnchor constant: -m],
+		[bar.topAnchor constraintEqualToAnchor: self.detail.topAnchor constant: 150], [bar.leadingAnchor constraintEqualToAnchor: self.detail.leadingAnchor constant: m], [bar.trailingAnchor constraintEqualToAnchor: self.detail.trailingAnchor constant: -m], [bar.heightAnchor constraintEqualToConstant: 24],
+		[u.topAnchor constraintEqualToAnchor: bar.bottomAnchor constant: 8], [u.leadingAnchor constraintEqualToAnchor: bar.leadingAnchor],
+		[f.topAnchor constraintEqualToAnchor: bar.bottomAnchor constant: 8], [f.centerXAnchor constraintEqualToAnchor: bar.centerXAnchor constant: 150],
+		[tbl.topAnchor constraintEqualToAnchor: u.bottomAnchor constant: 28], [tbl.leadingAnchor constraintEqualToAnchor: bar.leadingAnchor], [tbl.trailingAnchor constraintEqualToAnchor: bar.trailingAnchor] ]];
 }
 #pragma mark toolbar
-static NSArray *kTool(void) { return @[ @"View", @"Volume", @"First Aid", @"Partition", @"Erase", @"Restore", @"Mount", @"Info" ]; }
+static NSArray *kTool(void) { return @[ @"View", @"Volume", @"First Aid", @"Partition", @"Erase", @"Restore", @"Unmount", @"Info" ]; }
 - (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers: (NSToolbar *)t { return [kTool() arrayByAddingObjectsFromArray: @[ NSToolbarFlexibleSpaceItemIdentifier, NSToolbarSpaceItemIdentifier ]]; }
-- (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers: (NSToolbar *)t { return @[ @"View", NSToolbarFlexibleSpaceItemIdentifier, @"Volume", @"First Aid", @"Partition", @"Erase", @"Restore", @"Mount", @"Info" ]; }
+- (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers: (NSToolbar *)t { return @[ @"View", NSToolbarFlexibleSpaceItemIdentifier, @"Volume", @"First Aid", @"Partition", @"Erase", @"Restore", @"Unmount", @"Info" ]; }
 - (NSToolbarItem *)toolbar: (NSToolbar *)t itemForItemIdentifier: (NSToolbarItemIdentifier)ident willBeInsertedIntoToolbar: (BOOL)flag {
 	NSToolbarItem *it = [[NSToolbarItem alloc] initWithItemIdentifier: ident]; it.label = ident; it.paletteLabel = ident; it.toolTip = ident;
-	NSDictionary *sym = @{ @"View": @"sidebar.left", @"Volume": @"plus.circle", @"First Aid": @"stethoscope", @"Partition": @"chart.pie", @"Erase": @"eraser", @"Restore": @"arrow.counterclockwise", @"Mount": @"eject", @"Info": @"info.circle" };
+	NSDictionary *sym = @{ @"View": @"sidebar.left", @"Volume": @"plus.circle", @"First Aid": @"stethoscope", @"Partition": @"chart.pie", @"Erase": @"eraser", @"Restore": @"arrow.counterclockwise", @"Unmount": @"eject", @"Info": @"info.circle" };
 	if (@available(macOS 11.0, *)) it.image = [NSImage imageWithSystemSymbolName: sym[ident] accessibilityDescription: ident];
 	it.target = self; it.action = @selector(toolAction:); it.tag = (NSInteger)[kTool() indexOfObject: ident]; return it;
 }
@@ -209,7 +219,9 @@ static NSArray *kTool(void) { return @[ @"View", @"Volume", @"First Aid", @"Part
 }
 - (void)toggleView: (id)s { self.showAll = !self.showAll; [self rebuild]; }
 - (BOOL)validateMenuItem: (NSMenuItem *)m {
-	if (m.action == @selector(toggleView:)) { m.title = self.showAll ? @"Show Only Volumes" : @"Show All Devices"; return YES; }
+	if (m.action == @selector(showOnlyVolumes:)) { m.state = self.showAll ? NSControlStateValueOff : NSControlStateValueOn; return YES; }
+	if (m.action == @selector(showAllDevices:)) { m.state = self.showAll ? NSControlStateValueOn : NSControlStateValueOff; return YES; }
+	if (m.action == @selector(toggleView:)) return YES;
 	if (m.action == @selector(getInfo:)) return self.selected != nil;
 	if (m.action == @selector(notAvailable:)) return NO;
 	return YES;
@@ -239,23 +251,32 @@ static void Items(NSMenu *m, const MI *a, int n) {
 		it.keyEquivalentModifierMask = a[i].key[0] ? f : 0;
 	}
 }
+static NSMenu *Stub(NSMenu *m, NSString *t, NSArray *items) { NSMenu *s = Sub(m, t); for (NSString *i in items) { if ([i isEqual: @"-"]) [s addItem: NSMenuItem.separatorItem]; else [s addItemWithTitle: i action: nil keyEquivalent: @""].enabled = NO; } return s; }
 - (void)buildMenus {
 	NSMenu *bar = [NSMenu new]; NSApp.mainMenu = bar;
-	NSMenu *app = Sub(bar, @"Disk Utility"); NSMenu *file = Sub(bar, @"File"), *edit = Sub(bar, @"Edit"), *view = Sub(bar, @"View"), *win = Sub(bar, @"Window"), *help = Sub(bar, @"Help");
-	{ MI a[] = { { "About Disk Utility", "", 0, "orderFrontStandardAboutPanel:" }, { 0 }, { "Settings…", ",", 0, "notAvailable:" }, { 0 } }; Items(app, a, 4); }
-	NSMenu *svc = Sub(app, @"Services"); NSApp.servicesMenu = svc;
+	NSMenu *app = Sub(bar, @"Disk Utility"), *file = Sub(bar, @"File"), *edit = Sub(bar, @"Edit"), *img = Sub(bar, @"Images"), *view = Sub(bar, @"View"), *win = Sub(bar, @"Window"), *help = Sub(bar, @"Help");
+	{ MI a[] = { { "About Disk Utility", "", 0, "orderFrontStandardAboutPanel:" }, { 0 } }; Items(app, a, 2); }
+	NSApp.servicesMenu = Sub(app, @"Services");
 	{ MI a[] = { { 0 }, { "Hide Disk Utility", "h", 0, "hide:" }, { "Hide Others", "h", 2, "hideOtherApplications:" }, { "Show All", "", 0, "unhideAllApplications:" }, { 0 }, { "Quit Disk Utility", "q", 0, "terminate:" } }; Items(app, a, 6); }
-	NSMenu *ni = Sub(file, @"New Image"); { MI a[] = { { "Blank Image…", "n", 0, "notAvailable:" }, { "Image from Folder…", "n", 1, "notAvailable:" } }; Items(ni, a, 2); }
-	{ MI a[] = { { 0 }, { "Open Disk Image…", "o", 0, "openImage:" }, { 0 }, { "Close", "w", 0, "performClose:" }, { "Get Info", "i", 0, "getInfo:" }, { "Refresh", "r", 0, "refresh:" } }; Items(file, a, 6); }
-	{ MI a[] = { { "Undo", "z", 0, "undo:" }, { "Redo", "z", 1, "redo:" }, { 0 }, { "Cut", "x", 0, "cut:" }, { "Copy", "c", 0, "copy:" }, { "Paste", "v", 0, "paste:" }, { "Select All", "a", 0, "selectAll:" } }; Items(edit, a, 7); }
-	{ MI a[] = { { "Show All Devices", "2", 0, "toggleView:" }, { 0 }, { "Hide Sidebar", "s", 2, "toggleSidebar:" }, { "Enter Full Screen", "f", 4, "toggleFullScreen:" } }; Items(view, a, 4); }
-	{ MI a[] = { { "Minimize", "m", 0, "performMiniaturize:" }, { "Zoom", "", 0, "performZoom:" }, { 0 }, { "Bring All to Front", "", 0, "arrangeInFront:" } }; Items(win, a, 4); }
+	NSMenu *ni = Sub(file, @"New Image"); { MI a[] = { { "Blank Image\u2026", "n", 0, "notAvailable:" }, { "Image from Folder\u2026", "n", 1, "notAvailable:" } }; Items(ni, a, 2); }
+	{ MI a[] = { { "Open Disk Image\u2026", "o", 0, "openImage:" }, { "Close", "w", 0, "performClose:" }, { "Close All", "w", 2, "closeAll:" }, { 0 }, { "Get Info", "i", 0, "getInfo:" }, { "Show in Finder", "", 0, "notAvailable:" }, { 0 }, { "Run First Aid...", "", 0, "notAvailable:" }, { 0 },
+		{ "Rename", "", 0, "notAvailable:" }, { "Unmount", "", 0, "notAvailable:" }, { "Eject", "e", 0, "notAvailable:" }, { "Enable Journaling", "j", 0, "notAvailable:" }, { "Change Password...", "", 0, "notAvailable:" }, { 0 },
+		{ "RAID Assistant...", "", 0, "notAvailable:" }, { "Restore...", "", 0, "notAvailable:" }, { "Partition...", "", 0, "notAvailable:" }, { "Erase...", "", 0, "notAvailable:" }, { "Convert to APFS\u2026", "", 0, "notAvailable:" }, { 0 }, { "Add APFS Volume\u2026", "", 0, "notAvailable:" }, { "Delete APFS Volume\u2026", "", 0, "notAvailable:" } }; Items(file, a, 23); }
+	{ MI a[] = { { "Undo", "z", 0, "undo:" }, { "Redo", "z", 1, "redo:" }, { 0 }, { "Cut", "x", 0, "cut:" }, { "Copy", "c", 0, "copy:" }, { "Paste", "v", 0, "paste:" }, { "Delete", "", 0, "delete:" }, { "Select All", "a", 0, "selectAll:" }, { 0 } }; Items(edit, a, 9); }
+	Stub(edit, @"Find", @[ @"Find\u2026", @"Find Next", @"Find Previous" ]); Stub(edit, @"Spelling and Grammar", @[ @"Show Spelling and Grammar", @"Check Document Now" ]); Stub(edit, @"Substitutions", @[ @"Show Substitutions" ]); Stub(edit, @"Transformations", @[ @"Make Upper Case", @"Make Lower Case", @"Capitalize" ]); Stub(edit, @"Speech", @[ @"Start Speaking", @"Stop Speaking" ]);
+	{ MI a[] = { { 0 }, { "AutoFill", "", 0, "notAvailable:" }, { "Start Dictation\u2026", "", 0, "notAvailable:" }, { "Emoji & Symbols", "", 0, "orderFrontCharacterPalette:" } }; Items(edit, a, 4); }
+	{ MI a[] = { { "Convert...", "", 0, "notAvailable:" }, { "Resize...", "", 0, "notAvailable:" }, { 0 }, { "Scan Image For Restore...", "", 0, "notAvailable:" } }; Items(img, a, 4); }
+	{ MI a[] = { { "Show Only Volumes", "", 0, "showOnlyVolumes:" }, { "Show All Devices", "", 0, "showAllDevices:" }, { 0 }, { "Show APFS Snapshots", "", 0, "notAvailable:" }, { 0 }, { "Hide Sidebar", "s", 0, "toggleSidebar:" }, { 0 }, { "Hide Toolbar", "t", 2, "toggleToolbarShown:" }, { "Customize Toolbar\u2026", "", 0, "runToolbarCustomizationPalette:" }, { "Enter Full Screen", "f", 4, "toggleFullScreen:" } }; Items(view, a, 10); }
+	{ MI a[] = { { "Minimize", "m", 0, "performMiniaturize:" }, { "Minimize All", "m", 2, "miniaturizeAll:" }, { 0 }, { "Bring All to Front", "", 0, "arrangeInFront:" } }; Items(win, a, 4); }
 	NSApp.windowsMenu = win; NSApp.helpMenu = help;
 	{ MI a[] = { { "Disk Utility Help", "?", 0, "showHelp:" } }; Items(help, a, 1); }
 }
+- (void)closeAll: (id)s { for (NSWindow *w in NSApp.windows) [w performClose: nil]; }
+- (void)showOnlyVolumes: (id)s { if (self.showAll) [self toggleView: nil]; }
+- (void)showAllDevices: (id)s { if (!self.showAll) [self toggleView: nil]; }
 - (void)applicationDidFinishLaunching: (NSNotification *)n {
 	[self buildMenus];
-	self.win = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 900, 600) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing: NSBackingStoreBuffered defer: NO];
+	self.win = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 1107, 600) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing: NSBackingStoreBuffered defer: NO];
 	self.win.title = @"Disk Utility"; self.win.minSize = NSMakeSize(640, 400); self.win.releasedWhenClosed = NO;
 	self.win.frameAutosaveName = @"DiskUtilityMainWindow";
 	NSSplitViewController *sv = [NSSplitViewController new];
@@ -266,9 +287,9 @@ static void Items(NSMenu *m, const MI *a, int n) {
 	NSViewController *detVC = [NSViewController new]; self.detail = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 640, 600)]; detVC.view = self.detail;
 	NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sideVC]; si.minimumThickness = 180; si.maximumThickness = 320;
 	[sv addSplitViewItem: si]; [sv addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: detVC]];
-	self.win.contentViewController = sv; [self.win setContentSize: NSMakeSize(900, 600)];
+	self.win.contentViewController = sv; [self.win setContentSize: NSMakeSize(1107, 600)];
 	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"DiskUtilityToolbar"]; tb.delegate = self; tb.displayMode = NSToolbarDisplayModeIconAndLabel; self.win.toolbar = tb;
-	[self rebuild]; [self.win center]; [self.win makeKeyAndOrderFront: nil];
+	self.win.toolbarStyle = NSWindowToolbarStyleUnified; [self rebuild]; [self.win center]; [self.win makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES];
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed: (NSApplication *)a { return YES; }
 @end
