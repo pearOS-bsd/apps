@@ -1,0 +1,10 @@
+name: bootcampassistant
+on:
+  push:
+    paths: ['bootcampassistant/**', '.github/workflows/bootcampassistant.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh bootcampassistant/build.sh /tmp/a

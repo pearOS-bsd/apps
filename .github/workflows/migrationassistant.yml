@@ -1,0 +1,10 @@
+name: migrationassistant
+on:
+  push:
+    paths: ['migrationassistant/**', '.github/workflows/migrationassistant.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh migrationassistant/build.sh /tmp/a
