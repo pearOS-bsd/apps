@@ -2,10 +2,6 @@
  * Written for pearOS (docs/development/DEFAULT-APPS.md). */
 #import <Cocoa/Cocoa.h>
 
-@interface AppDel : NSObject <NSApplicationDelegate> @property (strong) NSWindow *window; @end
-@implementation AppDel
-static NSTextField *L(NSString *t, NSFont *f, NSColor *c, NSRect r) { NSTextField *x = [NSTextField wrappingLabelWithString: t]; x.font = f; x.textColor = c; x.frame = r; return x; }
-static NSRect Frame(CGFloat x, CGFloat top, CGFloat w, CGFloat h) { return NSMakeRect(x, NSScreen.screens.firstObject.frame.size.height - top - h, w, h); }
 @interface Diamonds : NSView @end
 @implementation Diamonds
 - (void)drawRect: (NSRect)r {
@@ -13,6 +9,11 @@ static NSRect Frame(CGFloat x, CGFloat top, CGFloat w, CGFloat h) { return NSMak
 		NSGradient *g = [[NSGradient alloc] initWithStartingColor: [NSColor colorWithWhite: i == 0 ? 0.55 : 0.85 alpha: 1] endingColor: [NSColor colorWithWhite: i == 0 ? 0.15 : 0.55 alpha: 1]]; [g drawInBezierPath: p angle: 270]; [[NSColor colorWithWhite: 0.25 alpha: 1] set]; [p stroke]; }
 }
 @end
+@interface AppDel : NSObject <NSApplicationDelegate> @property (strong) NSWindow *window; @end
+@implementation AppDel
+static NSTextField *L(NSString *t, NSFont *f, NSColor *c, NSRect r) { NSTextField *x = [NSTextField wrappingLabelWithString: t]; x.font = f; x.textColor = c; x.frame = r; return x; }
+static NSRect Frame(CGFloat x, CGFloat top, CGFloat w, CGFloat h) { return NSMakeRect(x, NSScreen.screens.firstObject.frame.size.height - top - h, w, h); }
+
 - (void)openHelp: (id)s { [NSApp showHelp: nil]; }
 - (void)applicationDidFinishLaunching: (NSNotification *)n {
 	NSWindow *w = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 783, 526) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable backing: NSBackingStoreBuffered defer: NO]; w.title = @"Boot Camp Assistant"; w.releasedWhenClosed = NO; w.restorable = NO; [w setFrame: Frame(55, 132, 783, 558) display: NO]; self.window = w;
