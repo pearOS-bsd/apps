@@ -117,7 +117,9 @@ class VNC:
         for m in reversed(mods): self.keyev(m, 0)
         self.settle()
 
-    def dragshot(self, x1, y1, x2, y2, out, hold=2.0, mods=()):
+    # hold 5 s: the tile preview of the window manager is ordered in about 0.5 s after the pointer reaches the edge, but on the loaded VM the compositor shows it seconds later (e2e s36: c-2 of 20261216, the picture
+    # at 2 s had the dragged window and no preview although the log says "preview: ordered")
+    def dragshot(self, x1, y1, x2, y2, out, hold=5.0, mods=()):
         """press at 1, move to 2, keep the button down (the pointer wiggles by 1 px so that the guest keeps handling input), save a screenshot taken while the button is still down, release"""
         for m in mods: self.keyev(m, 1)
         self.pointer(x1, y1, 0); time.sleep(0.2); self.pointer(x1, y1, 1); time.sleep(0.25)
