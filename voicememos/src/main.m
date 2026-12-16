@@ -85,6 +85,10 @@ static NSString *Dur(double d) { int s = (int)d; return s >= 3600 ? [NSString st
 "Window\n  Minimize\n  Zoom\n  ---\n  Bring All to Front\n"
 "Help\n  Voice Memos Help\n", self, @{@"Start New Recording": @[@"newRec:", @"n", @(NSEventModifierFlagCommand)], @"Play/Pause Recording": @[@"playPause:", @" ", @0], @"Jump Backward 15s": @[@"skipBack:", @"", @0], @"Jump Forward 15s": @[@"skipFwd:", @"", @0]});
 }
+- (NSButton *)symbol: (NSString *)s sel: (SEL)a size: (CGFloat)sz {
+	NSButton *b = [NSButton buttonWithImage: [NSImage imageWithSystemSymbolName: s accessibilityDescription: nil] target: self action: a];
+	b.bordered = NO; b.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize: sz weight: NSFontWeightRegular]; return b;
+}
 - (void)buildWindow {
 	_win = [[NSWindow alloc] initWithContentRect: NSMakeRect(128, 71, 1024, 698) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing: NSBackingStoreBuffered defer: NO];
 	_win.title = @"All Recordings"; _win.minSize = NSMakeSize(640, 400); _win.releasedWhenClosed = NO; _win.restorable = NO; _win.titlebarAppearsTransparent = NO;
@@ -96,7 +100,7 @@ static NSString *Dur(double d) { int s = (int)d; return s >= 3600 ? [NSString st
 	// list pane: 320 points wide, the table, the empty state and the red Record button
 	NSViewController *lvc = [NSViewController new]; NSView *lv = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 320, 698)]; lvc.view = lv;
 	NSScrollView *ls = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 70, 320, 570)]; ls.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; _table = [[NSTableView alloc] initWithFrame: ls.bounds]; _table.headerView = nil; _table.rowHeight = 56;
-	NSTableColumn *tc = [[NSTableColumn alloc] initWithIdentifier: @"t"]; tc.resizingMask = NSTableColumnAutoresizingMask; [_table addTableColumn: tc]; _table.dataSource = self; _table.delegate = self; ls.documentView = _table; ls.hasVerticalScroller = YES; [lv addSubview: ls];
+	NSTableColumn *tc = [[NSTableColumn alloc] initWithIdentifier: @"t"]; tc.resizingMask = NSTableColumnAutoresizingMask; [_table addTableColumn: tc]; _table.dataSource = self; _table.delegate = self; ls.documentView = _table; ls.hasVerticalScroller = NO; [lv addSubview: ls];
 	_empty = [[NSView alloc] initWithFrame: NSMakeRect(0, 200, 320, 200)]; _empty.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin | NSViewMaxYMargin;
 	NSImageView *fi = [NSImageView imageViewWithImage: [NSImage imageWithSystemSymbolName: @"folder" accessibilityDescription: nil]]; fi.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize: 48 weight: NSFontWeightLight]; fi.contentTintColor = NSColor.tertiaryLabelColor; fi.frame = NSMakeRect(130, 110, 60, 56); [_empty addSubview: fi];
 	NSTextField *e1 = [NSTextField labelWithString: @"No Recordings"]; e1.font = [NSFont systemFontOfSize: 17 weight: NSFontWeightBold]; e1.alignment = NSTextAlignmentCenter; e1.frame = NSMakeRect(0, 78, 320, 22); [_empty addSubview: e1];
@@ -119,10 +123,11 @@ static NSString *Dur(double d) { int s = (int)d; return s >= 3600 ? [NSString st
 	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"main"]; tb.displayMode = NSToolbarDisplayModeIconOnly; tb.delegate = self; _win.toolbar = tb; _win.toolbarStyle = NSWindowToolbarStyleUnified;
 	[_side expandItem: nil];
 }
-- (NSArray *)toolbarDefaultItemIdentifiers: (NSToolbar *)t { return @[NSToolbarToggleSidebarItemIdentifier, NSToolbarFlexibleSpaceItemIdentifier, @"search"]; }
+- (NSArray *)toolbarDefaultItemIdentifiers: (NSToolbar *)t { return @[@"toggle", NSToolbarFlexibleSpaceItemIdentifier, @"search"]; }
 - (NSArray *)toolbarAllowedItemIdentifiers: (NSToolbar *)t { return [self toolbarDefaultItemIdentifiers: t]; }
 - (NSToolbarItem *)toolbar: (NSToolbar *)t itemForItemIdentifier: (NSString *)i willBeInsertedIntoToolbar: (BOOL)f {
 	if ([i isEqual: @"search"]) { NSSearchToolbarItem *s = [[NSSearchToolbarItem alloc] initWithItemIdentifier: i]; s.searchField.placeholderString = @"Search"; s.preferredWidthForSearchField = 325; return s; }
+	if ([i isEqual: @"toggle"]) { NSToolbarItem *x = [[NSToolbarItem alloc] initWithItemIdentifier: i]; x.image = [NSImage imageWithSystemSymbolName: @"sidebar.left" accessibilityDescription: @"Sidebar"]; x.label = @"Sidebar"; x.action = @selector(toggleSidebar:); x.bordered = YES; return x; }
 	return nil;
 }
 #pragma mark Data
