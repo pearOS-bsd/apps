@@ -280,7 +280,7 @@ static NSMenu *Stub(NSMenu *m, NSString *t, NSArray *items) { NSMenu *s = Sub(m,
 	[self buildMenus];
 	self.win = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 1107, 600) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing: NSBackingStoreBuffered defer: NO];
 	self.win.title = @"Disk Utility"; self.win.minSize = NSMakeSize(640, 400); self.win.releasedWhenClosed = NO;
-	self.win.frameAutosaveName = @"DiskUtilityMainWindow";
+	
 	NSSplitViewController *sv = [NSSplitViewController new];
 	NSScrollView *sc = [NSScrollView new]; self.side = [NSOutlineView new]; self.side.headerView = nil; self.side.style = NSTableViewStyleSourceList;
 	NSTableColumn *c = [[NSTableColumn alloc] initWithIdentifier: @"c"]; [self.side addTableColumn: c]; self.side.outlineTableColumn = c;
@@ -291,7 +291,7 @@ static NSMenu *Stub(NSMenu *m, NSString *t, NSArray *items) { NSMenu *s = Sub(m,
 	[sv addSplitViewItem: si]; [sv addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: detVC]];
 	self.win.contentViewController = sv; [self.win setContentSize: NSMakeSize(1107, 600)];
 	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"DiskUtilityToolbar"]; tb.delegate = self; tb.displayMode = NSToolbarDisplayModeIconAndLabel; self.win.toolbar = tb;
-	self.win.toolbarStyle = NSWindowToolbarStyleUnified; [self rebuild]; [self.win center]; [self.win makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES];
+	self.win.toolbarStyle = NSWindowToolbarStyleUnified; [self rebuild]; [self.win center]; [self.win makeKeyAndOrderFront: nil]; { NSRect f = self.win.frame; f.origin.y += f.size.height - 600; f.size = NSMakeSize(1107, 600); [self.win setFrame: f display: YES]; } [NSApp activateIgnoringOtherApps: YES];
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed: (NSApplication *)a { return YES; }
 @end
