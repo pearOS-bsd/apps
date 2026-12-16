@@ -1,0 +1,11 @@
+name: memoryslotutility
+on:
+  push:
+    paths: ['memoryslotutility/**', '.github/workflows/memoryslotutility.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh memoryslotutility/build.sh /tmp/m
+      - run: "/tmp/m/Memory Slot Utility.app/Contents/MacOS/Memory Slot Utility --selftest"
