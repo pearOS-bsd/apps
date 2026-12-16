@@ -64,7 +64,7 @@ static void SetSel(NSString *key, NSString *v) { [Prefs() setObject: @{ @"Select
 - (void)checkChanged: (NSButton *)b { [Prefs() setBool: b.state == NSControlStateValueOn forKey: b.identifier]; }
 - (void)showSettings: (id)s {
 	if (!self.settings) {
-		NSWindow *w = [[NSWindow alloc] initWithContentRect: NSMakeRect(112, 162, 477, 293) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable backing: NSBackingStoreBuffered defer: NO]; w.title = @"Archive Utility Settings"; [w setFrameOrigin: NSMakePoint(112, 162)]; w.releasedWhenClosed = NO; NSView *v = w.contentView; CGFloat H = 321 - 28;
+		NSWindow *w = [[NSWindow alloc] initWithContentRect: NSMakeRect(112, 162, 477, 289) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable backing: NSBackingStoreBuffered defer: NO]; w.title = @"Archive Utility Settings"; [w setFrameOrigin: NSMakePoint(112, 162)]; w.releasedWhenClosed = NO; NSView *v = w.contentView; CGFloat H = 289;
 		void (^label)(NSString *, CGFloat) = ^(NSString *t, CGFloat y) { NSTextField *l = [NSTextField labelWithString: t]; l.alignment = NSTextAlignmentRight; l.frame = NSMakeRect(10, y, 150, 17); [v addSubview: l]; };
 		label(@"Save expanded files:", H - 52); [v addSubview: [self popup: @[ @"into same directory as archive", @"on the Desktop" ] at: NSMakeRect(153, H - 56, 230, 25) key: @"dearchive-into-location" values: @[ @"UseSameFolder", @"UseDesktop" ] dict: YES def: @"UseSameFolder"]];
 		label(@"After expanding:", H - 86); [v addSubview: [self popup: @[ @"leave archive alone", @"move archive to Trash", @"delete archive" ] at: NSMakeRect(153, H - 90, 170, 25) key: @"dearchive-move-after" values: @[ @"none", @"trash", @"delete" ] dict: NO def: @"none"]];
