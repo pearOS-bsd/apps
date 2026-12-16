@@ -3,4 +3,4 @@
 set -e
 H="$(cd "$(dirname "$0")" && pwd)"; A="$1/Reminders.app/Contents"; mkdir -p "$A/MacOS" "$A/Resources"
 clang -arch "${ARCH:-$(uname -m)}" -mmacosx-version-min=14.0 -fobjc-arc -Wall -Wno-deprecated-declarations "$H/src/main.m" -o "$A/MacOS/Reminders" -framework Cocoa
-sed -e "s/VERSION/${REM_VERSION:-7.0}/" -e "s/BUILD/${REM_BUILD:-1}/" "$H/Info.plist" > "$A/Info.plist"
+sed -e "s/VERSION/${REM_VERSION:-7.0}/" -e "s/BUILD/${REM_BUILD:-3976.11}/" "$H/Info.plist" > "$A/Info.plist"
