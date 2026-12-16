@@ -83,8 +83,7 @@ static NSArray *NativeItems(NSString *type) {
 
 /* the report types of the original's sidebar: title, system_profiler data type (nil: only the native provider) */
 static NSArray *Sections(void) {
-	return @[ @{ @"name": @"Hardware", @"items": @[ @[ @"Hardware", @"SPHardwareDataType" ], @[ @"Audio", @"SPAudioDataType" ], @[ @"Bluetooth", @"SPBluetoothDataType" ], @[ @"Camera", @"SPCameraDataType" ], @[ @"Graphics/Displays", @"SPDisplaysDataType" ],
-		@[ @"Memory", @"SPMemoryDataType" ], @[ @"NVMExpress", @"SPNVMeDataType" ], @[ @"PCI", @"SPPCIDataType" ], @[ @"Power", @"SPPowerDataType" ], @[ @"Printers", @"SPPrintersDataType" ], @[ @"Storage", @"SPStorageDataType" ], @[ @"Thunderbolt/USB4", @"SPThunderboltDataType" ], @[ @"USB", @"SPUSBDataType" ] ] },
+	return @[ @{ @"name": @"Hardware", @"items": @[ @[ @"Hardware", @"SPHardwareDataType" ], @[ @"ATA", @"SPATADataType" ], @[ @"Apple Pay", @"SPSecureElementDataType" ], @[ @"Audio", @"SPAudioDataType" ], @[ @"Bluetooth", @"SPBluetoothDataType" ], @[ @"Camera", @"SPCameraDataType" ], @[ @"Card Reader", @"SPCardReaderDataType" ], @[ @"Controller", @"SPiBridgeDataType" ], @[ @"Diagnostics", @"SPDiagnosticsDataType" ], @[ @"Disc Burning", @"SPDiscBurningDataType" ], @[ @"Ethernet", @"SPEthernetDataType" ], @[ @"Fibre Channel", @"SPFibreChannelDataType" ], @[ @"Graphics/Displays", @"SPDisplaysDataType" ], @[ @"Memory", @"SPMemoryDataType" ], @[ @"NVMExpress", @"SPNVMeDataType" ], @[ @"PCI", @"SPPCIDataType" ], @[ @"Parallel SCSI", @"SPParallelSCSIDataType" ], @[ @"Power", @"SPPowerDataType" ], @[ @"Printers", @"SPPrintersDataType" ], @[ @"SAS", @"SPSASDataType" ], @[ @"SATA", @"SPSerialATADataType" ], @[ @"SPI", @"SPSPIDataType" ], @[ @"Storage", @"SPStorageDataType" ], @[ @"Thunderbolt/USB4", @"SPThunderboltDataType" ], @[ @"USB", @"SPUSBDataType" ] ] },
 		@{ @"name": @"Network", @"items": @[ @[ @"Firewall", @"SPFirewallDataType" ], @[ @"Locations", @"SPNetworkLocationDataType" ], @[ @"Interfaces", @"SPNetworkDataType" ], @[ @"Volumes", @"SPNetworkVolumeDataType" ], @[ @"Wi-Fi", @"SPAirPortDataType" ] ] },
 		@{ @"name": @"Software", @"items": @[ @[ @"Software", @"SPSoftwareDataType" ], @[ @"Accessibility", @"SPAccessibilityDataType" ], @[ @"Applications", @"SPApplicationsDataType" ], @[ @"Developer", @"SPDeveloperToolsDataType" ], @[ @"Disabled Software", @"SPDisabledSoftwareDataType" ],
 		@[ @"Extensions", @"SPExtensionsDataType" ], @[ @"Fonts", @"SPFontsDataType" ], @[ @"Frameworks", @"SPFrameworksDataType" ], @[ @"Installations", @"SPInstallHistoryDataType" ], @[ @"Language & Region", @"SPInternationalDataType" ], @[ @"Legacy Software", @"SPLegacyDataType" ],
@@ -97,7 +96,7 @@ static NSString *Pretty(NSString *k) {
 		@"number_processors": @"Total Number of Cores", @"physical_memory": @"Memory", @"serial_number": @"Serial Number (system)", @"platform_UUID": @"Hardware UUID", @"provisioning_UDID": @"Provisioning UDID", @"boot_rom_version": @"System Firmware Version",
 		@"os_loader_version": @"OS Loader Version", @"activation_lock_status": @"Activation Lock Status", @"os_version": @"System Version", @"kernel_version": @"Kernel Version", @"boot_volume": @"Boot Volume", @"boot_mode": @"Boot Mode", @"local_host_name": @"Computer Name",
 		@"user_name": @"User Name", @"secure_vm": @"Secure Virtual Memory", @"system_integrity": @"System Integrity Protection", @"uptime": @"Time since boot", @"size_in_bytes": @"Capacity", @"free_space_in_bytes": @"Available", @"file_system": @"File System",
-		@"mount_point": @"Mount Point", @"bsd_name": @"BSD Name", @"writable": @"Writable", @"version": @"Version", @"path": @"Location", @"lastModified": @"Last Modified", @"obtained_from": @"Obtained from", @"arch_kind": @"Kind", @"has64BitIntelCode": @"64-Bit (Intel)" }; });
+		@"mount_point": @"Mount Point", @"bsd_name": @"BSD Name", @"writable": @"Writable", @"version": @"Version", @"path": @"Location", @"lastModified": @"Last Modified", @"obtained_from": @"Obtained from", @"arch_kind": @"Kind", @"l2_cache_core": @"L2 Cache (per Core)", @"l3_cache": @"L3 Cache", @"packages": @"Number of Processors", @"has64BitIntelCode": @"64-Bit (Intel)" }; });
 	if (map[k]) return map[k];
 	if ([k rangeOfString: @" "].length || ([k length] && [[NSCharacterSet uppercaseLetterCharacterSet] characterIsMember: [k characterAtIndex: 0]])) return k;
 	NSMutableArray *w = [NSMutableArray array]; for (NSString *p in [k componentsSeparatedByString: @"_"]) if (p.length) [w addObject: [p.capitalizedString isEqual: @""] ? p : [[[p substringToIndex: 1] uppercaseString] stringByAppendingString: [p substringFromIndex: 1]]];
@@ -109,9 +108,11 @@ static NSString *Scalar(id v) {
 	if ([v isKindOfClass: [NSArray class]]) { NSMutableArray *a = [NSMutableArray array]; for (id e in v) if (![e isKindOfClass: [NSDictionary class]] && ![e isKindOfClass: [NSArray class]]) [a addObject: Scalar(e)]; return [a componentsJoinedByString: @", "]; }
 	return @"";
 }
+static NSArray *KeyOrder(void) { return @[ @"machine_name", @"Model Name", @"machine_model", @"Model Identifier", @"cpu_type", @"chip_type", @"Processor Name", @"current_processor_speed", @"packages", @"number_processors", @"Total Number of Cores", @"l2_cache_core", @"l3_cache", @"physical_memory", @"Memory", @"boot_rom_version", @"os_loader_version", @"serial_number", @"platform_UUID", @"Hardware UUID", @"provisioning_UDID" ]; }
 /* flatten a dictionary into display rows: @[ key, value, indent ] */
 static void Flatten(NSDictionary *d, int ind, NSMutableArray *out) {
-	for (NSString *k in [d.allKeys sortedArrayUsingSelector: @selector(compare:)]) {
+	NSArray *ord = KeyOrder(); NSArray *keys = [d.allKeys sortedArrayUsingComparator: ^NSComparisonResult(NSString *x, NSString *y) { NSUInteger a = [ord indexOfObject: x], b = [ord indexOfObject: y]; if (a == NSNotFound && b == NSNotFound) return [x compare: y]; if (a == NSNotFound) return NSOrderedDescending; if (b == NSNotFound) return NSOrderedAscending; return a < b ? NSOrderedAscending : NSOrderedDescending; }];
+	for (NSString *k in keys) {
 		if ([k hasPrefix: @"_"] && ![k isEqual: @"_name"]) continue; if ([k isEqual: @"_name"] && ind == 0) continue;
 		id v = d[k];
 		if ([v isKindOfClass: [NSDictionary class]]) { [out addObject: @[ Pretty(k), @"", @(ind) ]]; Flatten(v, ind + 1, out); }
@@ -133,6 +134,7 @@ static void Flatten(NSDictionary *d, int ind, NSMutableArray *out) {
 @property (strong) NSArray *columns;
 @property (strong) NSMutableDictionary *cache;
 @property (copy) NSString *reportTitle;
+@property (strong) NSTextField *status;
 @end
 
 @implementation SIApp
@@ -151,6 +153,8 @@ static NSArray *Report(NSString *type) {
 	});
 }
 - (void)show: (NSArray *)r {
+	NSDictionary *first = r.firstObject; NSString *mn = first[@"machine_name"] ?: first[@"Model Name"]; if (mn.length) self.win.title = mn;
+	self.status.stringValue = [NSString stringWithFormat: @"%@ \u203a %@", NSHost.currentHost.localizedName ?: @"Computer", self.reportTitle ?: @""];
 	self.items = r; BOOL multi = r.count > 1 || (r.count == 1 && r[0][@"_items"]);
 	NSMutableArray *cols = [NSMutableArray array];
 	if (multi) {
@@ -177,9 +181,10 @@ static NSArray *Report(NSString *type) {
 }
 - (void)layoutPanes {
 	NSRect b = self.holder.bounds;
-	CGFloat h = self.listScroll.hidden ? 0 : MIN(260, b.size.height * 0.4);
+	CGFloat h = self.listScroll.hidden ? 0 : MIN(260, b.size.height * 0.4), sb = 22;
 	self.listScroll.frame = NSMakeRect(0, b.size.height - h, b.size.width, h);
-	self.detailScroll.frame = NSMakeRect(0, 0, b.size.width, b.size.height - h);
+	self.detailScroll.frame = NSMakeRect(0, sb, b.size.width, b.size.height - h - sb);
+	self.status.frame = NSMakeRect(8, 2, b.size.width - 16, 16);
 }
 #pragma mark outline
 - (NSInteger)outlineView: (NSOutlineView *)o numberOfChildrenOfItem: (id)item { return !item ? self.sections.count : [item isKindOfClass: [NSDictionary class]] ? [item[@"items"] count] : 0; }
@@ -189,7 +194,7 @@ static NSArray *Report(NSString *type) {
 - (BOOL)outlineView: (NSOutlineView *)o shouldSelectItem: (id)item { return [item isKindOfClass: [NSArray class]]; }
 - (NSView *)outlineView: (NSOutlineView *)o viewForTableColumn: (NSTableColumn *)c item: (id)item {
 	BOOL sec = [item isKindOfClass: [NSDictionary class]]; NSTableCellView *cell = [NSTableCellView new];
-	NSTextField *t = [NSTextField labelWithString: sec ? item[@"name"] : item[0]]; t.font = sec ? [NSFont systemFontOfSize: 13 weight: NSFontWeightSemibold] : [NSFont systemFontOfSize: 13];
+	NSTextField *t = [NSTextField labelWithString: sec ? item[@"name"] : item[0]]; t.font = sec ? [NSFont boldSystemFontOfSize: 11] : [NSFont systemFontOfSize: 11];
 	t.translatesAutoresizingMaskIntoConstraints = NO; [cell addSubview: t]; cell.textField = t;
 	[NSLayoutConstraint activateConstraints: @[ [t.leadingAnchor constraintEqualToAnchor: cell.leadingAnchor constant: 2], [t.trailingAnchor constraintEqualToAnchor: cell.trailingAnchor], [t.centerYAnchor constraintEqualToAnchor: cell.centerYAnchor] ]];
 	return cell;
@@ -204,9 +209,9 @@ static NSArray *Report(NSString *type) {
 	if ([c.identifier isEqual: @"k"]) {
 		NSString *pad = ind > 0 ? [@"" stringByPaddingToLength: ind * 3 withString: @" " startingAtIndex: 0] : @"";
 		f.stringValue = ind < 0 ? row[0] : [pad stringByAppendingString: [row[0] stringByAppendingString: @":"]];
-		f.alignment = ind < 0 ? NSTextAlignmentLeft : NSTextAlignmentRight; f.font = [NSFont systemFontOfSize: 12 weight: ind < 0 ? NSFontWeightBold : NSFontWeightSemibold];
+		f.alignment = NSTextAlignmentLeft; f.font = [NSFont systemFontOfSize: 11 weight: ind < 0 ? NSFontWeightBold : NSFontWeightRegular];
 	}
-	else { f.stringValue = row[1]; f.selectable = YES; }
+	else { f.stringValue = row[1]; f.selectable = YES; f.font = [NSFont systemFontOfSize: 11]; }
 	return f;
 }
 - (void)tableViewSelectionDidChange: (NSNotification *)n { if (n.object == self.list) [self showDetail: self.list.selectedRow]; }
@@ -223,17 +228,20 @@ static void Items(NSMenu *m, const MI *a, int n) {
 }
 - (void)buildMenus {
 	NSMenu *bar = [NSMenu new]; NSApp.mainMenu = bar;
-	NSMenu *app = Sub(bar, @"System Information"), *file = Sub(bar, @"File"), *edit = Sub(bar, @"Edit"), *view = Sub(bar, @"View"), *win = Sub(bar, @"Window"), *help = Sub(bar, @"Help");
+	NSMenu *app = Sub(bar, @"System Information"), *file = Sub(bar, @"File"), *edit = Sub(bar, @"Edit"), *win = Sub(bar, @"Window"), *help = Sub(bar, @"Help");
 	{ MI a[] = { { "About System Information", "", 0, "orderFrontStandardAboutPanel:" }, { 0 } }; Items(app, a, 2); }
 	NSApp.servicesMenu = Sub(app, @"Services");
 	{ MI a[] = { { 0 }, { "Hide System Information", "h", 0, "hide:" }, { "Hide Others", "h", 2, "hideOtherApplications:" }, { "Show All", "", 0, "unhideAllApplications:" }, { 0 }, { "Quit System Information", "q", 0, "terminate:" } }; Items(app, a, 6); }
-	{ MI a[] = { { "Close", "w", 0, "performClose:" }, { 0 }, { "Save As…", "s", 1, "saveReport:" }, { 0 }, { "Print…", "p", 0, "print:" } }; Items(file, a, 5); }
-	{ MI a[] = { { "Undo", "z", 0, "undo:" }, { "Redo", "z", 1, "redo:" }, { 0 }, { "Cut", "x", 0, "cut:" }, { "Copy", "c", 0, "copy:" }, { "Paste", "v", 0, "paste:" }, { "Select All", "a", 0, "selectAll:" } }; Items(edit, a, 7); }
-	{ MI a[] = { { "Refresh", "r", 0, "refresh:" }, { 0 }, { "Hide Sidebar", "s", 2, "toggleSidebar:" }, { "Enter Full Screen", "f", 4, "toggleFullScreen:" } }; Items(view, a, 4); }
-	{ MI a[] = { { "Minimize", "m", 0, "performMiniaturize:" }, { "Zoom", "", 0, "performZoom:" }, { 0 }, { "Bring All to Front", "", 0, "arrangeInFront:" } }; Items(win, a, 4); }
+	{ MI a[] = { { "Show System Report", "", 0, "notAvailable:" }, { "Open\u2026", "o", 0, "notAvailable:" }, { 0 }, { "Close", "w", 0, "performClose:" }, { "Close All", "w", 2, "closeAll:" }, { "Save\u2026", "s", 0, "saveReport:" }, { 0 },
+		{ "Refresh Information", "r", 0, "refresh:" }, { "Show Less Information", "", 0, "notAvailable:" }, { 0 }, { "Send to Apple\u2026", "", 0, "notAvailable:" }, { "Speak Serial Number", "", 0, "notAvailable:" }, { 0 }, { "Print\u2026", "p", 0, "print:" } }; Items(file, a, 14); }
+	{ MI a[] = { { "Cut", "x", 0, "cut:" }, { "Copy", "c", 0, "copy:" }, { "Paste", "v", 0, "paste:" }, { "Delete", "", 0, "delete:" }, { "Select All", "a", 0, "selectAll:" }, { 0 }, { "Find", "", 0, "notAvailable:" }, { 0 }, { "AutoFill", "", 0, "notAvailable:" }, { "Start Dictation\u2026", "", 0, "notAvailable:" }, { "Emoji & Symbols", "", 0, "orderFrontCharacterPalette:" } }; Items(edit, a, 11); }
+	{ MI a[] = { { "Minimize", "m", 0, "performMiniaturize:" }, { "Minimize All", "m", 2, "miniaturizeAll:" }, { "Zoom", "", 0, "performZoom:" }, { 0 }, { "Enter Full Screen", "f", 4, "toggleFullScreen:" }, { 0 }, { "Bring All to Front", "", 0, "arrangeInFront:" } }; Items(win, a, 7); }
 	NSApp.windowsMenu = win; NSApp.helpMenu = help;
-	{ MI a[] = { { "System Information Help", "?", 0, "showHelp:" } }; Items(help, a, 1); }
+	{ MI a[] = { { "System Information Help", "", 0, "showHelp:" } }; Items(help, a, 1); }
 }
+- (void)closeAll: (id)s { for (NSWindow *w in NSApp.windows) [w performClose: nil]; }
+- (void)notAvailable: (id)s {}
+- (BOOL)validateMenuItem: (NSMenuItem *)m { return m.action != @selector(notAvailable:); }
 - (void)refresh: (id)s { [self.cache removeAllObjects]; [self outlineViewSelectionDidChange: nil]; }
 - (void)saveReport: (id)s {
 	NSSavePanel *p = [NSSavePanel savePanel]; p.nameFieldStringValue = [self.reportTitle ?: @"Report" stringByAppendingString: @".txt"];
@@ -245,7 +253,7 @@ static void Items(NSMenu *m, const MI *a, int n) {
 }
 - (void)applicationDidFinishLaunching: (NSNotification *)n {
 	self.cache = [NSMutableDictionary dictionary]; self.sections = Sections(); [self buildMenus];
-	self.win = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 880, 600) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable backing: NSBackingStoreBuffered defer: NO];
+	self.win = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 910, 602) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable backing: NSBackingStoreBuffered defer: NO];
 	self.win.title = @"System Information"; self.win.minSize = NSMakeSize(640, 400); self.win.releasedWhenClosed = NO; self.win.frameAutosaveName = @"SystemInformationMainWindow";
 	NSSplitViewController *sv = [NSSplitViewController new];
 	NSScrollView *sc = [NSScrollView new]; self.side = [NSOutlineView new]; self.side.headerView = nil; self.side.style = NSTableViewStyleSourceList;
@@ -253,17 +261,17 @@ static void Items(NSMenu *m, const MI *a, int n) {
 	NSViewController *sideVC = [NSViewController new]; sideVC.view = sc;
 	self.list = [NSTableView new]; self.list.dataSource = self; self.list.delegate = self; self.list.usesAlternatingRowBackgroundColors = YES; self.list.columnAutoresizingStyle = NSTableViewUniformColumnAutoresizingStyle;
 	self.listScroll = [NSScrollView new]; self.listScroll.documentView = self.list; self.listScroll.hasVerticalScroller = YES; self.listScroll.hidden = YES;
-	self.detail = [NSTableView new]; self.detail.headerView = nil; self.detail.dataSource = self; self.detail.delegate = self; self.detail.selectionHighlightStyle = NSTableViewSelectionHighlightStyleNone; self.detail.rowHeight = 18; self.detail.columnAutoresizingStyle = NSTableViewLastColumnOnlyAutoresizingStyle;
-	NSTableColumn *k = [[NSTableColumn alloc] initWithIdentifier: @"k"]; k.width = 260; [self.detail addTableColumn: k]; NSTableColumn *v = [[NSTableColumn alloc] initWithIdentifier: @"v"]; v.width = 300; [self.detail addTableColumn: v];
+	self.detail = [NSTableView new]; self.detail.headerView = nil; self.detail.dataSource = self; self.detail.delegate = self; self.detail.selectionHighlightStyle = NSTableViewSelectionHighlightStyleNone; self.detail.rowHeight = 13; self.detail.columnAutoresizingStyle = NSTableViewLastColumnOnlyAutoresizingStyle;
+	NSTableColumn *k = [[NSTableColumn alloc] initWithIdentifier: @"k"]; k.width = 150; [self.detail addTableColumn: k]; NSTableColumn *v = [[NSTableColumn alloc] initWithIdentifier: @"v"]; v.width = 300; [self.detail addTableColumn: v];
 	self.detailScroll = [NSScrollView new]; self.detailScroll.documentView = self.detail; self.detailScroll.hasVerticalScroller = YES; self.detailScroll.drawsBackground = NO;
 	NSView *holder = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 680, 600)]; self.holder = holder;
-	[holder addSubview: self.listScroll]; [holder addSubview: self.detailScroll]; holder.autoresizesSubviews = YES; self.listScroll.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin; self.detailScroll.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+	self.status = [NSTextField labelWithString: @""]; self.status.font = [NSFont systemFontOfSize: 11]; self.status.textColor = NSColor.secondaryLabelColor; [holder addSubview: self.status]; [holder addSubview: self.listScroll]; [holder addSubview: self.detailScroll]; holder.autoresizesSubviews = YES; self.listScroll.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin; self.detailScroll.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; self.status.autoresizingMask = NSViewWidthSizable;
 	NSViewController *detVC = [NSViewController new]; detVC.view = holder;
 	NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sideVC]; si.minimumThickness = 180; si.maximumThickness = 320;
 	[sv addSplitViewItem: si]; [sv addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: detVC]];
-	self.win.contentViewController = sv; [self.win setContentSize: NSMakeSize(880, 600)]; [self.win center];
+	self.win.contentViewController = sv; [self.win setContentSize: NSMakeSize(910, 602)]; [self.win center];
 	[self.side reloadData]; [self.side expandItem: nil expandChildren: YES]; [self.side selectRowIndexes: [NSIndexSet indexSetWithIndex: 1] byExtendingSelection: NO];
-	[self.win makeKeyAndOrderFront: nil];
+	[self.win makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES];
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed: (NSApplication *)a { return YES; }
 @end
