@@ -597,6 +597,10 @@ size_is() { frame_is "0 0 $(echo $1 | cut -d' ' -f3-4)" "0 0 $2" "$3"; }
 # at a fixed 3 s after the click came out mid-animation (627 31 648 695) or before the first step (the start frame: full-m "Bottom gives 0 378 1280 351", it did give it: the picture a second later shows the tile).
 wait_frame() { local _t=0; f=$(winframe); while ! frame_is "$f" "$1" "$2" && [ $_t -lt ${3:-20} ]; do W 1; f=$(winframe); _t=$((_t + 1)); done; }
 s36_place() { aid 'frame 180 64 920 520'; W 4; }
+# s36_edge CMD OUT X1 Y1 X2 Y2 "x y w h" TOL: put the window at its place and drag it to the edge (CMD = dragshot or adragshot), up to three times until the window has the wanted tile (f).  A drag that the application
+# starts late is not seen by the window manager as a window drag (its probes read "moved +0 +0" until the button is up: d-1 of 20261216, four drags in a row), so it never tiles, and the same drag again does; the
+# harness repeats an action that had no effect (try).  OUT is the picture taken with the button down of the attempt that counts.
+s36_edge() { local _c=$1 _o=$2 _n=1; while [ $_n -le 3 ]; do s36_place; V $_c $3 $4 $5 $6 "$_o"; W 4; wait_frame "$7" "$8" 8; frame_is "$f" "$7" "$8" && return 0; echo "s36 edge drag to $5,$6: attempt $_n gave $f" >> "$E2E_OUT/notes.txt"; _n=$((_n + 1)); done; return 1; }
 # a white outline (the preview's 3 point stroke) at x = X0 .. X1 over the rows Y0 .. Y1 of a screenshot: its pixel count
 outline() { IT count "$1" 240 240 240 14 $2 $3 $4 $5; }
 # Window menu geometry (the menu opens under the Window title; Move & Resize opens its submenu to the right): the items of the menu and of the submenu, as measured on the screenshots of the Mac and of pearOS
@@ -624,7 +628,7 @@ s36() {
 	s36_tile "Top Left" $S22_Y_TL "0 30 641 350"; s36_tile "Top Right" $S22_Y_TR "639 30 641 350"; s36_tile "Bottom Left" $S22_Y_BL "0 378 641 351"; s36_tile "Bottom Right" $S22_Y_BR "639 378 641 351"
 	s36_wmenu $S22_Y_CENTER; wait_frame "180 120 920 520" 6; echo "Window > Center: $f" >> "$E2E_OUT/notes.txt"; ck "Window > Center keeps the size (920 520) and centres the window in the area under the menu bar (180 120)" "frame_is '$f' '180 120 920 520' 6"; s36_place
 	# 2. a drag to the left edge: the preview while the button is down, the tile after it
-	V dragshot 600 94 0 400 "$E2E_OUT/s36-dragL.png"; W 4; shot s36-left; wait_frame "-1 30 641 699" 4; echo "left edge: $f" >> "$E2E_OUT/notes.txt"
+	s36_edge dragshot "$E2E_OUT/s36-dragL.png" 600 94 0 400 "-1 30 641 699" 4; shot s36-left; echo "left edge: $f" >> "$E2E_OUT/notes.txt"
 	ck "a drag to the left edge tiles the window to the left half (-1 30 641 699)" "frame_is '$f' '-1 30 641 699' 4"
 	ck "the preview was drawn: a bright outline on the right edge of the tile while the button was down" "[ $(outline "$E2E_OUT/s36-dragL.png" 630 120 14 300) -gt 300 ]"
 	# 3. dragged away: the old size comes back
@@ -635,11 +639,11 @@ s36() {
 	s36_place; V drag 600 94 3 400; W 3; f=$(winframe); echo "1 px from the edge: $f" >> "$E2E_OUT/notes.txt"
 	ck "a pointer one point from the edge does not tile (the size stays 920 520)" "size_is '$f' '920 520' 6"
 	# 5. the top edge fills, the top left corner is a quarter
-	s36_place; V dragshot 600 94 640 0 "$E2E_OUT/s36-dragT.png"; W 4; wait_frame "0 30 1280 699" 4; echo "top edge: $f" >> "$E2E_OUT/notes.txt"; ck "a drag to the top edge fills the area under the menu bar (0 30 1280 699)" "frame_is '$f' '0 30 1280 699' 4"
-	s36_place; V dragshot 600 94 0 5 "$E2E_OUT/s36-dragTL.png"; W 4; wait_frame "-1 30 641 350" 4; echo "top left corner: $f" >> "$E2E_OUT/notes.txt"; ck "a drag to the top left corner gives the top left quarter (-1 30 641 350)" "frame_is '$f' '-1 30 641 350' 4"
+	s36_edge dragshot "$E2E_OUT/s36-dragT.png" 600 94 640 0 "0 30 1280 699" 4; echo "top edge: $f" >> "$E2E_OUT/notes.txt"; ck "a drag to the top edge fills the area under the menu bar (0 30 1280 699)" "frame_is '$f' '0 30 1280 699' 4"
+	s36_edge dragshot "$E2E_OUT/s36-dragTL.png" 600 94 0 5 "-1 30 641 350" 4; echo "top left corner: $f" >> "$E2E_OUT/notes.txt"; ck "a drag to the top left corner gives the top left quarter (-1 30 641 350)" "frame_is '$f' '-1 30 641 350' 4"
 	# 6. Option held during the drag gives the same tile
 	# (the right edge pixel cannot be reached through the VNC tablet of the VM: the pointer stops at x 1277, QEMU scales by the width, not by width - 1; the Mac VM had the same, see WINDOW-SNAPPING.md; the left edge is reachable)
-	s36_place; V adragshot 600 94 0 400 "$E2E_OUT/s36-dragL-opt.png"; W 4; wait_frame "-1 30 641 699" 4; echo "left edge with Option: $f" >> "$E2E_OUT/notes.txt"; ck "an Option-drag to the left edge tiles to the left half (-1 30 641 699)" "frame_is '$f' '-1 30 641 699' 4"
+	s36_edge adragshot "$E2E_OUT/s36-dragL-opt.png" 600 94 0 400 "-1 30 641 699" 4; echo "left edge with Option: $f" >> "$E2E_OUT/notes.txt"; ck "an Option-drag to the left edge tiles to the left half (-1 30 641 699)" "frame_is '$f' '-1 30 641 699' 4"
 	# 7. the preference off: nothing
 	aid 'pref com.apple.WindowManager EnableTilingByEdgeDrag bool 0'; W 3; s36_place; V drag 600 94 0 400; W 3; f=$(winframe); echo "edge drag off: $f" >> "$E2E_OUT/notes.txt"
 	ck "with EnableTilingByEdgeDrag off a drag to the edge does not tile" "size_is '$f' '920 520' 6"
