@@ -22,4 +22,4 @@ jobs:
       - name: build
         run: |
           cd windowmanager-cocoa
-          clang -fobjc-arc -Wall -Wno-deprecated-declarations -Wno-arc-performSelector-leaks -Wno-unused-function -o /tmp/WindowManager main.m WMServer.m WMEdgeDrag.m WMSky.c WMTiling.c -framework Cocoa -framework ApplicationServices -sectcreate __TEXT __info_plist Info.plist
+          clang -fobjc-arc -Wall -Wno-deprecated-declarations -Wno-arc-performSelector-leaks -Wno-unused-function -o /tmp/WindowManager main.m WMServer.m WMEdgeDrag.m WMDebug.m WMSky.c WMTiling.c -framework Cocoa -framework ApplicationServices -sectcreate __TEXT __info_plist Info.plist
