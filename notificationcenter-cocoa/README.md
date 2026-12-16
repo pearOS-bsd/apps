@@ -20,3 +20,7 @@ Preferences, geometry, what runs and the plan for chronod: `docs/development/WID
 
 Build on pearOS: `SDK_WORK=<oss tree> sh build-bsd.sh OUTDIR`.  Build on a Mac: `clang -fobjc-arc *.m -framework Cocoa`.
 Test aids (environment): `NC_DOMAIN`, `NC_STYLE=color|mono`, `NC_VARIANT`, `NC_NOGLASS`, `NC_OPEN_GALLERY`, `NC_DEBUG`.
+
+## The list comes from usernoted's store (round 8)
+
+`NCStore.m` (`NCStoredDelivered`) reads `~/Library/Group Containers/group.com.apple.usernoted/db2/db` read-only, in Apple's schema (`app`, `record`, `record.data` plist `req{iden,titl,subt,body}`), the same file on pearOS (written by `d/bsd/usernoted`) and on a Mac.  The panel no longer asks usernoted for the list.  Clear All and a click still go to usernoted over the wsbsd protocol until the `com.apple.usernotifications.listener` selectors are served.  Test: `sh tests/store-test.sh OUT` (FreeBSD, GNUstep; writes with `WSUNStore`, reads with `NCStoredDelivered`; 6 checks pass).  `build-bsd.sh` links a `libsqlite3` text stub.

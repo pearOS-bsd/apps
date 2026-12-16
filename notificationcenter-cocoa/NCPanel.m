@@ -4,6 +4,7 @@
  * apps/topbar/NotificationCenter.m (measured on the Mac): 16 from the right edge of a 344 wide panel that starts 46 under the top. */
 #import "NCPanel.h"
 #import "NCDraw.h"
+#import "NCStore.h"
 #import "../controlcenter-cocoa/CCNotificationMenu.h"
 
 #ifdef FC_OPEN_HEADERS	/* AppKit API that the compat headers do not declare yet */
@@ -16,7 +17,6 @@ static const CGFloat kWidth = 344, kTop = 46, kRight = 16, kPillH = 23, kHeight 
 
 /* usernoted's list of delivered notifications (newest first): uid, appName, title, subtitle, body, date */
 @protocol NCUserNotifications <NSObject>
-- (void)allDeliveredWithReply:(void (^)(NSArray *notifications))reply;
 - (void)dismissNotification:(NSString *)uid;
 - (void)clearAllNotifications;
 - (void)activateNotification:(NSString *)uid action:(NSString *)action;
@@ -114,10 +114,11 @@ static void closePanel(void) { [sWindow orderOut: nil]; }
 			NCPanelView *v = [[NCPanelView alloc] initWithFrame: NSMakeRect(0, 0, kWidth, kHeight)]; v->host = self->host; sWindow.contentView = v;
 		}
 		[sWindow setFrame: frame display: YES]; [NSApp activateIgnoringOtherApps: YES]; [sWindow makeKeyAndOrderFront: nil];
-		[userNotifications() allDeliveredWithReply: ^(NSArray *list) { dispatch_async(dispatch_get_main_queue(), ^{      /* the answer comes later (or never, without usernoted): the panel grows when it does */
-			NCPanelView *v = sWindow.contentView; if (![v isKindOfClass: [NCPanelView class]]) return; [v setItems: list ?: @[]];
+		/* the list is read from usernoted's store, which is in Apple's format (NCStore.m); Clear All and a click still go to usernoted */
+		NCPanelView *v = sWindow.contentView; if ([v isKindOfClass: [NCPanelView class]]) {
+			[v setItems: NCStoredDelivered(nil)];
 			NSRect sc = NSScreen.mainScreen.frame; CGFloat h = [v contentHeight]; [sWindow setFrame: NSMakeRect(sc.size.width - kRight - kWidth, sc.size.height - kTop - h, kWidth, h) display: YES];
-		}); }];
+		}
 	});
 }
 @end
