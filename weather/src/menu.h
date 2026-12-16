@@ -2,6 +2,7 @@
  * bar shows (read with the accessibility API on the Mac VM).  Standard items get the AppKit action and key; items we do not
  * implement keep no action (greyed), as a menu of an application that does not do them yet. */
 #import <Cocoa/Cocoa.h>
+#import <QuartzCore/QuartzCore.h>
 
 static void PMenuAdd(NSMenu *m, NSString *title, id target, NSDictionary *own) {
 	static NSDictionary *std; if (!std) std = @{
