@@ -14,3 +14,5 @@ Needs services we do not have (stated, not faked): the Book Store, Reading Goals
 Verified on the Mac VM (macOS 26.7.2, vGPU, 2026-12-17): builds, starts, draws the first-run page and the window; compared with the original's screenshot and frame by eye (not pixel by pixel).  Not done: icons (ours are not drawn yet), preference keys of the original, other languages, keyboard navigation of the sidebar.
 
 CI: `.github/workflows/books.yml` is build-only and waits for a hosted macOS runner; build and run were done on the Mac VM.
+
+Note: `open` refuses to launch a bundle with the id `com.apple.iBooksX` from outside /System on the Mac VM (error -10664), so the run and the pictures used the same build with the id changed to `org.pearos.test.books` (PlistBuddy).  On the ISO the id would be launched by its path.
