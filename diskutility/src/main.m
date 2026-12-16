@@ -190,14 +190,16 @@ static NSTextField *Label(NSString *s, CGFloat size, NSFontWeight w, NSColor *c)
 	[g columnAtIndex: 1].xPlacement = NSGridCellPlacementTrailing; [g columnAtIndex: 3].xPlacement = NSGridCellPlacementTrailing;
 	[tbl.contentView addSubview: g];
 	[NSLayoutConstraint activateConstraints: @[ [g.leadingAnchor constraintEqualToAnchor: tbl.contentView.leadingAnchor constant: 10], [g.trailingAnchor constraintEqualToAnchor: tbl.contentView.trailingAnchor constant: -10], [g.topAnchor constraintEqualToAnchor: tbl.contentView.topAnchor constant: 10], [g.bottomAnchor constraintEqualToAnchor: tbl.contentView.bottomAnchor constant: -10] ]];
+	NSImageView *ic = [NSImageView new]; ic.translatesAutoresizingMaskIntoConstraints = NO; if (@available(macOS 11.0, *)) { ic.image = [NSImage imageWithSystemSymbolName: n.isDevice ? @"internaldrive.fill" : @"externaldrive.fill" accessibilityDescription: nil]; ic.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize: 52 weight: NSFontWeightRegular]; } ic.contentTintColor = NSColor.secondaryLabelColor; [self.detail addSubview: ic];
+	[NSLayoutConstraint activateConstraints: @[ [ic.leadingAnchor constraintEqualToAnchor: self.detail.leadingAnchor constant: 32], [ic.topAnchor constraintEqualToAnchor: self.detail.topAnchor constant: 18], [ic.widthAnchor constraintEqualToConstant: 64], [ic.heightAnchor constraintEqualToConstant: 64] ]];
 	(void)shared;
 	for (NSView *v in @[ title, sub, capBox, bar, u, f, tbl ]) { v.translatesAutoresizingMaskIntoConstraints = NO; [self.detail addSubview: v]; }
 	CGFloat m = 32;
 	[NSLayoutConstraint activateConstraints: @[
-		[title.topAnchor constraintEqualToAnchor: self.detail.topAnchor constant: 52], [title.leadingAnchor constraintEqualToAnchor: self.detail.leadingAnchor constant: 110], [title.trailingAnchor constraintLessThanOrEqualToAnchor: capBox.leadingAnchor constant: -12],
+		[title.topAnchor constraintEqualToAnchor: self.detail.topAnchor constant: 22], [title.leadingAnchor constraintEqualToAnchor: self.detail.leadingAnchor constant: 110], [title.trailingAnchor constraintLessThanOrEqualToAnchor: capBox.leadingAnchor constant: -12],
 		[sub.topAnchor constraintEqualToAnchor: title.bottomAnchor constant: 2], [sub.leadingAnchor constraintEqualToAnchor: title.leadingAnchor],
-		[capBox.topAnchor constraintEqualToAnchor: self.detail.topAnchor constant: 52], [capBox.trailingAnchor constraintEqualToAnchor: self.detail.trailingAnchor constant: -m],
-		[bar.topAnchor constraintEqualToAnchor: self.detail.topAnchor constant: 150], [bar.leadingAnchor constraintEqualToAnchor: self.detail.leadingAnchor constant: m], [bar.trailingAnchor constraintEqualToAnchor: self.detail.trailingAnchor constant: -m], [bar.heightAnchor constraintEqualToConstant: 24],
+		[capBox.topAnchor constraintEqualToAnchor: self.detail.topAnchor constant: 22], [capBox.trailingAnchor constraintEqualToAnchor: self.detail.trailingAnchor constant: -m],
+		[bar.topAnchor constraintEqualToAnchor: self.detail.topAnchor constant: 130], [bar.leadingAnchor constraintEqualToAnchor: self.detail.leadingAnchor constant: m], [bar.trailingAnchor constraintEqualToAnchor: self.detail.trailingAnchor constant: -m], [bar.heightAnchor constraintEqualToConstant: 24],
 		[u.topAnchor constraintEqualToAnchor: bar.bottomAnchor constant: 8], [u.leadingAnchor constraintEqualToAnchor: bar.leadingAnchor],
 		[f.topAnchor constraintEqualToAnchor: bar.bottomAnchor constant: 8], [f.centerXAnchor constraintEqualToAnchor: bar.centerXAnchor constant: 150],
 		[tbl.topAnchor constraintEqualToAnchor: u.bottomAnchor constant: 28], [tbl.leadingAnchor constraintEqualToAnchor: bar.leadingAnchor], [tbl.trailingAnchor constraintEqualToAnchor: bar.trailingAnchor] ]];
