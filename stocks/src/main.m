@@ -66,7 +66,7 @@ static NSString *Shown(NSString *s) { return [s hasPrefix: @"^"] ? [s substringF
 		NSString *s = _list[i]; CGFloat y = 70 + i * 61; NSView *r = [[STFlip alloc] initWithFrame: NSMakeRect(0, y, 330, 61)];
 		[r addSubview: [self label: Shown(s) font: [NSFont systemFontOfSize: 15 weight: NSFontWeightBold] color: nil frame: NSMakeRect(24, 10, 140, 20)]];
 		NSTextField *nm = [self label: NameOf(s) font: [NSFont systemFontOfSize: 11] color: NSColor.secondaryLabelColor frame: NSMakeRect(24, 32, 140, 15)]; nm.lineBreakMode = NSLineBreakByTruncatingTail; [r addSubview: nm];
-		NSTextField *p = [self label: @"-" font: [NSFont systemFontOfSize: 15 weight: NSFontWeightSemibold] color: nil frame: NSMakeRect(214, 9, 100, 20)]; p.alignment = NSTextAlignmentRight; [r addSubview: p];
+		NSTextField *p = [self label: @"-" font: [NSFont systemFontOfSize: 15 weight: NSFontWeightSemibold] color: nil frame: NSMakeRect(190, 9, 104, 20)]; p.alignment = NSTextAlignmentRight; [r addSubview: p];
 		NSView *pill = [[STFlip alloc] initWithFrame: NSMakeRect(233, 32, 61, 20)]; pill.wantsLayer = YES; pill.layer.cornerRadius = 5; pill.layer.backgroundColor = [NSColor colorWithWhite: 0.5 alpha: 0.5].CGColor; NSTextField *pc = [self label: @"-" font: [NSFont systemFontOfSize: 12 weight: NSFontWeightBold] color: NSColor.whiteColor frame: NSMakeRect(0, 2, 61, 16)]; pc.alignment = NSTextAlignmentCenter; [pill addSubview: pc]; [r addSubview: pill];
 		NSBox *line = [[NSBox alloc] initWithFrame: NSMakeRect(24, 60, 282, 1)]; line.boxType = NSBoxSeparator; [r addSubview: line]; [l addSubview: r];
 	}
