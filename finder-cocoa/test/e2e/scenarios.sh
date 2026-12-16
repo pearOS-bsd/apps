@@ -157,7 +157,10 @@ s07() { # sidebar navigation, Back / Forward, Cmd-Up
 	ckx "Desktop window lists 'Alpha Folder'" has "Alpha Folder" "$(IT ocr "$E2E_OUT/s07-desktop.png" $((RX + W_CONT_X)) $((RY + 20)) $((W_CONT_W - 20)) 300)"
 	ckx "Back returns to e2e" try 3 "V click $((RX + W_BACK)) $RY" "cur; has e2e \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 255)) $((RY - 14)) 300 28)\""; shot s07-back
 	ckx "Forward goes to Desktop again" try 3 "V click $((RX + W_FWD)) $RY" "cur; has Desktop \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 255)) $((RY - 14)) 300 28)\""; shot s07-forward
-	V click $((RX + 600)) $((RY + 300)); ckx "Cmd-Up opens the enclosing folder (alex)" try 3 "V key cmd+Up" "cur; has alex \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 255)) $((RY - 14)) 300 28)\""; shot s07-up
+	V click $((RX + 600)) $((RY + 300))
+	# Cmd-Up is not idempotent: a repeat of a key that did arrive only late (the Finder needs several seconds on the loaded VM) climbs one folder more and the title never reads "alex" (full-m 20261216: the window ended at "/"
+	# after three presses).  The key is sent again only while the title still reads Desktop.
+	ckx "Cmd-Up opens the enclosing folder (alex)" try 4 "cur; if has Desktop \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 255)) $((RY - 14)) 300 28)\"; then V key cmd+Up; fi" "cur; has alex \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 255)) $((RY - 14)) 300 28)\""; shot s07-up
 	ckx "sidebar click on Documents navigates there" try 3 "V click $((RX + W_SIDE)) $((RY + W_Y_DOCS))" "cur; has Documents \"\$(IT ocr \$E2E_OUT/cur.png $((RX + 255)) $((RY - 14)) 300 28)\""; shot s07-documents
 	ckx "Documents lists the e2e folder" has e2e "$(IT ocr "$E2E_OUT/s07-documents.png" $((RX + W_CONT_X)) $((RY + 20)) $((W_CONT_W - 20)) 300)"
 	# the selected row of the sidebar is a light rounded pill with the normal (dark) text, as on the Mac, not the solid black pill of an emphasized row (FCSidebar.m FCSidebarRow): the strip to the right of the title
@@ -368,12 +371,16 @@ bar_ink() { local _l _r; cur; _l=$(IT ink "$E2E_OUT/cur.png" $S19_LEFT); _r=$(IT
 aid() { g "printf '$1\\n' > /tmp/finder-do.tmp; chown alex /tmp/finder-do.tmp; mv /tmp/finder-do.tmp /tmp/finder-do"; }      # a line for the Finder's test aid (FCBrowser.m FCTestAid)
 wall() { g "printf 'wallpaper $1\\n' > /tmp/finder-do.tmp; chown alex /tmp/finder-do.tmp; mv /tmp/finder-do.tmp /tmp/finder-do"; W 7; }
 # cc_dark_toggle: the clicks of a user on the Control Center: menu bar item, Display tile (its page has the Dark Mode switch), the switch; Escape closes the panel
+# cc_item_x: the middle of the Control Center item of the menu bar (the status item window of 42 x 30 at level 25, the window server lists it).  The items are right aligned, so its place depends on the width of the clock:
+# "11:15 AM" is one digit wider than "9:15 AM" and moves the item 8 points to the left.  A fixed x 1115 was inside the item from 1 o'clock to 9 and on the CLOCK from 10 to 12 (the click opened the clock's widget
+# editor instead, 20261216 full-m: s19 never got the panel, "Dark" never switched).  1093 when the window server lists no such window.
+cc_item_x() { local _x; _x=$(g 'WS_SOCKET=/var/run/WindowServer.sock wswins 2>/dev/null' | awk '$1 == "window" && $6 == 25 && $11 == "42x30" { split($10, p, ","); print p[1] + 21; exit }'); echo "${_x:-1093}"; }
 cc_dark_toggle() {
 	# The page is there when OCR reads "Dark Mode" or when the panel area of the screen differs from the picture taken before (share of changed pixels > 0.1): OCR alone failed over a bright picture
 	# (white text on the light glass of a Dark panel over grey 220: 2026-12-05, s19 "Light again": the three attempts all looked failed, the panel was closed again and the switch clicked into the air).
 	local _t _k _l0 _l1 _d; cur; cp "$E2E_OUT/cur.png" "$E2E_OUT/cc-before.png"; _l0=$(IT lum "$E2E_OUT/cur.png" 520 330 400 200 | cut -d. -f1)
 	for _t in 1 2 3 4; do
-		V click 1115 15; W 5; V click 1013 364; W 5; cur
+		V click $(cc_item_x) 15; W 5; V click 1013 364; W 5; cur
 		_d=$(IT diff "$E2E_OUT/cc-before.png" "$E2E_OUT/cur.png" 960 40 320 480); echo "cc_dark_toggle: attempt $_t: panel area changed share $_d" >> "$E2E_OUT/notes.txt"
 		if has "Dark Mode" "$(IT ocr "$E2E_OUT/cur.png" 960 80 300 40)" || [ "$(python3 -c "print(1 if float('$_d') > 0.1 else 0)")" = 1 ]; then cp "$E2E_OUT/cur.png" "$E2E_OUT/s19-cc-page.png"; break; fi
 		V key Escape; W 3; V click 640 650; W 3       # the panel (or its Display page) did not come: close it and try again
@@ -585,6 +592,10 @@ a=[float(v) for v in sys.argv[1].split()]; b=[float(v) for v in sys.argv[2].spli
 sys.exit(0 if len(a)==4 and len(b)==4 and all(abs(x-y)<=t for x,y in zip(a,b)) else 1)" "$1" "$2" "$3"; }
 # size_is "X Y W H" "w h" TOL: the size of a frame within TOL
 size_is() { frame_is "0 0 $(echo $1 | cut -d' ' -f3-4)" "0 0 $2" "$3"; }
+# wait_frame "x y w h" TOL [SECS]: sets f to the window's frame once it is the wanted one (or after SECS, default 20: f is then the last frame read, the check reports it).  A tile is a spring animation of the
+# application (AppKit, driven by the window server's frames): on the VM it takes 1.3 to 7.4 s from the request to the client's response (WindowManager log, 20261216; the spring is meant to take 0.5 s), and a frame read
+# at a fixed 3 s after the click came out mid-animation (627 31 648 695) or before the first step (the start frame: full-m "Bottom gives 0 378 1280 351", it did give it: the picture a second later shows the tile).
+wait_frame() { local _t=0; f=$(winframe); while ! frame_is "$f" "$1" "$2" && [ $_t -lt ${3:-20} ]; do W 1; f=$(winframe); _t=$((_t + 1)); done; }
 s36_place() { aid 'frame 180 64 920 520'; W 4; }
 # a white outline (the preview's 3 point stroke) at x = X0 .. X1 over the rows Y0 .. Y1 of a screenshot: its pixel count
 outline() { IT count "$1" 240 240 240 14 $2 $3 $4 $5; }
@@ -596,8 +607,8 @@ s36_wmenu() { V click $M_WINDOW 15; V move $S22_MENU_X $1; V settle 1; V click $
 s36_msub() { V click $M_WINDOW 15; V move 345 $S22_Y_MOVERESIZE; V settle 2; V move $S22_SUB_X $1; V settle 1; V click $S22_SUB_X $1; W 3; }
 # s36_tile NAME Y EXPECTED: the item of Window > Move & Resize with the Mac's frame; the window is put back first (Return to Previous Size when it is tiled, else its place)
 s36_tile() { local n=$1 y=$2 want=$3 f
-	s36_msub $y; f=$(winframe); echo "Move & Resize > $n: $f (expected $want)" >> "$E2E_OUT/notes.txt"; shot s36-m-$(echo $n | tr -d ' ')
-	ck "Window > Move & Resize > $n gives $want" "frame_is '$f' '$want' 4"; s36_msub $S22_Y_RETURN; }
+	s36_msub $y; wait_frame "$want" 4; echo "Move & Resize > $n: $f (expected $want)" >> "$E2E_OUT/notes.txt"; shot s36-m-$(echo $n | tr -d ' ')
+	ck "Window > Move & Resize > $n gives $want" "frame_is '$f' '$want' 4"; s36_msub $S22_Y_RETURN; wait_frame "180 64 920 520" 4; }
 s36() {
 	reset; ckx "the window management agent runs" PWAIT WindowManager
 	g 'printf "180 64 920 520" > /tmp/finder-frame; chmod 666 /tmp/finder-frame'; open_win /Users/alex/Documents/e2e 1; W 4
@@ -607,13 +618,13 @@ s36() {
 	ck "a drag by the title bar moves the window with the pointer (+100 +206: 280 270)" "frame_is '$f' '280 270 920 520' 3"; s36_place
 	# 1. the Window menu: Fill, Center, Left, Right, Top, Bottom and the quarters are enabled (tag bit 57 / the space management mode) and give the frames measured on the Mac
 	V click $M_WINDOW 15; V move 345 $S22_Y_MOVERESIZE; V settle 2; shot s36-submenu; V key Escape; V settle 1; V key Escape; V settle 1
-	s36_wmenu $S22_Y_FILL; f=$(winframe); echo "Window > Fill: $f" >> "$E2E_OUT/notes.txt"; ck "Window > Fill fills the area under the menu bar (0 30 1280 699)" "frame_is '$f' '0 30 1280 699' 4"; s36_msub $S22_Y_RETURN; W 2
-	f=$(winframe); ck "Return to Previous Size gives the old frame back (180 64 920 520)" "frame_is '$f' '180 64 920 520' 4"
+	s36_wmenu $S22_Y_FILL; wait_frame "0 30 1280 699" 4; echo "Window > Fill: $f" >> "$E2E_OUT/notes.txt"; ck "Window > Fill fills the area under the menu bar (0 30 1280 699)" "frame_is '$f' '0 30 1280 699' 4"; s36_msub $S22_Y_RETURN; W 2
+	wait_frame "180 64 920 520" 4; ck "Return to Previous Size gives the old frame back (180 64 920 520)" "frame_is '$f' '180 64 920 520' 4"
 	s36_tile Left $S22_Y_LEFT "0 30 641 699"; s36_tile Right $S22_Y_RIGHT "639 30 641 699"; s36_tile Top $S22_Y_TOP "0 30 1280 350"; s36_tile Bottom $S22_Y_BOTTOM "0 378 1280 351"
 	s36_tile "Top Left" $S22_Y_TL "0 30 641 350"; s36_tile "Top Right" $S22_Y_TR "639 30 641 350"; s36_tile "Bottom Left" $S22_Y_BL "0 378 641 351"; s36_tile "Bottom Right" $S22_Y_BR "639 378 641 351"
-	s36_wmenu $S22_Y_CENTER; f=$(winframe); echo "Window > Center: $f" >> "$E2E_OUT/notes.txt"; ck "Window > Center keeps the size (920 520) and centres the window in the area under the menu bar (180 120)" "frame_is '$f' '180 120 920 520' 6"; s36_place
+	s36_wmenu $S22_Y_CENTER; wait_frame "180 120 920 520" 6; echo "Window > Center: $f" >> "$E2E_OUT/notes.txt"; ck "Window > Center keeps the size (920 520) and centres the window in the area under the menu bar (180 120)" "frame_is '$f' '180 120 920 520' 6"; s36_place
 	# 2. a drag to the left edge: the preview while the button is down, the tile after it
-	V dragshot 600 94 0 400 "$E2E_OUT/s36-dragL.png"; W 4; shot s36-left; f=$(winframe); echo "left edge: $f" >> "$E2E_OUT/notes.txt"
+	V dragshot 600 94 0 400 "$E2E_OUT/s36-dragL.png"; W 4; shot s36-left; wait_frame "-1 30 641 699" 4; echo "left edge: $f" >> "$E2E_OUT/notes.txt"
 	ck "a drag to the left edge tiles the window to the left half (-1 30 641 699)" "frame_is '$f' '-1 30 641 699' 4"
 	ck "the preview was drawn: a bright outline on the right edge of the tile while the button was down" "[ $(outline "$E2E_OUT/s36-dragL.png" 630 120 14 300) -gt 300 ]"
 	# 3. dragged away: the old size comes back
@@ -624,11 +635,11 @@ s36() {
 	s36_place; V drag 600 94 3 400; W 3; f=$(winframe); echo "1 px from the edge: $f" >> "$E2E_OUT/notes.txt"
 	ck "a pointer one point from the edge does not tile (the size stays 920 520)" "size_is '$f' '920 520' 6"
 	# 5. the top edge fills, the top left corner is a quarter
-	s36_place; V dragshot 600 94 640 0 "$E2E_OUT/s36-dragT.png"; W 4; f=$(winframe); echo "top edge: $f" >> "$E2E_OUT/notes.txt"; ck "a drag to the top edge fills the area under the menu bar (0 30 1280 699)" "frame_is '$f' '0 30 1280 699' 4"
-	s36_place; V dragshot 600 94 0 5 "$E2E_OUT/s36-dragTL.png"; W 4; f=$(winframe); echo "top left corner: $f" >> "$E2E_OUT/notes.txt"; ck "a drag to the top left corner gives the top left quarter (-1 30 641 350)" "frame_is '$f' '-1 30 641 350' 4"
+	s36_place; V dragshot 600 94 640 0 "$E2E_OUT/s36-dragT.png"; W 4; wait_frame "0 30 1280 699" 4; echo "top edge: $f" >> "$E2E_OUT/notes.txt"; ck "a drag to the top edge fills the area under the menu bar (0 30 1280 699)" "frame_is '$f' '0 30 1280 699' 4"
+	s36_place; V dragshot 600 94 0 5 "$E2E_OUT/s36-dragTL.png"; W 4; wait_frame "-1 30 641 350" 4; echo "top left corner: $f" >> "$E2E_OUT/notes.txt"; ck "a drag to the top left corner gives the top left quarter (-1 30 641 350)" "frame_is '$f' '-1 30 641 350' 4"
 	# 6. Option held during the drag gives the same tile
 	# (the right edge pixel cannot be reached through the VNC tablet of the VM: the pointer stops at x 1277, QEMU scales by the width, not by width - 1; the Mac VM had the same, see WINDOW-SNAPPING.md; the left edge is reachable)
-	s36_place; V adragshot 600 94 0 400 "$E2E_OUT/s36-dragL-opt.png"; W 4; f=$(winframe); echo "left edge with Option: $f" >> "$E2E_OUT/notes.txt"; ck "an Option-drag to the left edge tiles to the left half (-1 30 641 699)" "frame_is '$f' '-1 30 641 699' 4"
+	s36_place; V adragshot 600 94 0 400 "$E2E_OUT/s36-dragL-opt.png"; W 4; wait_frame "-1 30 641 699" 4; echo "left edge with Option: $f" >> "$E2E_OUT/notes.txt"; ck "an Option-drag to the left edge tiles to the left half (-1 30 641 699)" "frame_is '$f' '-1 30 641 699' 4"
 	# 7. the preference off: nothing
 	aid 'pref com.apple.WindowManager EnableTilingByEdgeDrag bool 0'; W 3; s36_place; V drag 600 94 0 400; W 3; f=$(winframe); echo "edge drag off: $f" >> "$E2E_OUT/notes.txt"
 	ck "with EnableTilingByEdgeDrag off a drag to the edge does not tile" "size_is '$f' '920 520' 6"
