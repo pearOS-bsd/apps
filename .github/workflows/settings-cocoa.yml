@@ -1,0 +1,45 @@
+name: settings-cocoa
+# our System Settings (one source on the real AppKit); the pane registry is LaunchServices/settings
+on:
+  push:
+    paths: ['settings-cocoa/**', 'dock-cocoa/DockIcons.*', '.github/workflows/settings-cocoa.yml']
+  pull_request:
+    paths: ['settings-cocoa/**', 'dock-cocoa/DockIcons.*', '.github/workflows/settings-cocoa.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: pearOS-bsd/LaunchServices
+          ref: feature/settings-panes
+          path: ls
+      - name: build the application and the registry tool
+        run: |
+          sh settings-cocoa/build-mac.sh out
+          LS_SETTINGS=$PWD/ls/settings; mkdir -p out && clang -fobjc-arc -I$LS_SETTINGS -o out/settingspanes $LS_SETTINGS/settingspanes.m $LS_SETTINGS/SPRegistry.m -framework Foundation
+        env:
+          LS_SETTINGS: ${{ github.workspace }}/ls/settings
+      - name: the model against the registry tool, made-up panes
+        run: sh settings-cocoa/test/check.sh "$PWD/out/System Settings.app/Contents/MacOS/System Settings" "$PWD/out/settingspanes"
+      - name: the runner's own panes and Sidebar.plist (real macOS), ours against Apple's
+        run: |
+          sw_vers -productVersion
+          "out/System Settings.app/Contents/MacOS/System Settings" --dump | tee ours.txt
+          out/settingspanes sidebar > tool.txt; diff ours.txt tool.txt
+          plutil -p "/System/Applications/System Settings.app/Contents/Info.plist" | grep -E "CFBundle(Identifier|ShortVersionString|Version)\"" || true
+      - name: icons of the panes (what an appex declares, for the sidebar icons)
+        continue-on-error: true
+        run: |
+          E=/System/Library/ExtensionKit/Extensions
+          ls $E | grep -i -E 'general|dock|appear' | head; for n in $(ls $E | grep -i -E 'general|dock|appear' | head -3); do echo "== $n"; plutil -p "$E/$n/Contents/Info.plist" | grep -i -E "icon|CFBundle(Name|Display)" ; ls "$E/$n/Contents/Resources" | head -20; done
+          ls /System/Library/PreferencePanes 2>/dev/null | head -5
+      - name: window (picture)
+        continue-on-error: true
+        run: |
+          SETTINGS_SHOT=$PWD/settings.png "out/System Settings.app/Contents/MacOS/System Settings" x-apple.systempreferences:com.apple.Displays-Settings.extension
+          file settings.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: settings-window, path: settings.png, if-no-files-found: ignore }
