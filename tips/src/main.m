@@ -49,7 +49,7 @@ static NSArray *Featured(void) {
 		"Window\n  Minimize\n  Minimize All\n  Zoom\n  Zoom All\n  ---\n  Bring All to Front\n  Arrange in Front\n"
 		"Help\n  User Guide\n  What's New in pearOS\n", self, @{});
 	_hist = [NSMutableArray arrayWithObject: @{@"k": @"home"}]; _pos = 0; _rows = [@[@{@"k": @"home", @"title": @"Home", @"sym": @"house"}] arrayByAddingObjectsFromArray: [self collectionRows]];
-	[self buildWindow]; [self show]; [_win makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES];
+	[self buildWindow]; [self show]; [_win makeKeyAndOrderFront: nil]; [_win makeFirstResponder: nil]; [NSApp activateIgnoringOtherApps: YES];
 }
 - (NSArray *)collectionRows { NSMutableArray *r = [NSMutableArray array]; NSArray *c = Collections(); for (NSUInteger i = 0; i < c.count; i++) [r addObject: @{@"k": @"collection", @"i": @(i), @"title": c[i][@"title"], @"sym": c[i][@"symbol"]}]; return r; }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed: (NSApplication *)a { return YES; }
@@ -97,16 +97,16 @@ static NSArray *Featured(void) {
 	NSString *k = p[@"k"];
 	if ([k isEqual: @"home"]) {
 		NSTextField *h = [self label: @"Need help? Find answers here." font: [NSFont systemFontOfSize: 34 weight: NSFontWeightMedium] color: nil frame: NSMakeRect((W - 485) / 2, 70, 485, 43)]; h.alignment = NSTextAlignmentCenter; [doc addSubview: h];
-		NSSearchField *sf = [[NSSearchField alloc] initWithFrame: NSMakeRect((W - 535) / 2, 125, 535, 36)]; sf.placeholderString = @"“Take a screenshot” or “Text size”"; sf.font = [NSFont systemFontOfSize: 13]; sf.delegate = self; [doc addSubview: sf];
-		NSView *g = [[NSView alloc] initWithFrame: NSMakeRect(32, 231, 275, 260)]; g.wantsLayer = YES; g.layer.cornerRadius = 18; g.layer.masksToBounds = YES;
+		NSSearchField *sf = [[NSSearchField alloc] initWithFrame: NSMakeRect((W - 535) / 2, 125, 535, 36)]; sf.placeholderString = @"“Take a screenshot” or “Text size”"; sf.font = [NSFont systemFontOfSize: 13]; sf.delegate = (id)self; [doc addSubview: sf];
+		NSView *g = [[TPFlip alloc] initWithFrame: NSMakeRect(32, 231, 275, 260)]; g.wantsLayer = YES; g.layer.cornerRadius = 18; g.layer.masksToBounds = YES;
 		CAGradientLayer *gl = [CAGradientLayer layer]; gl.frame = g.bounds; gl.colors = @[(id)[NSColor colorWithRed: 0.2 green: 0.75 blue: 0.45 alpha: 1].CGColor, (id)[NSColor colorWithRed: 0.05 green: 0.45 blue: 0.3 alpha: 1].CGColor]; [g.layer addSublayer: gl]; [doc addSubview: g];
 		NSTextField *gt = [self label: @"pearOS User Guide" font: [NSFont systemFontOfSize: 22 weight: NSFontWeightBold] color: NSColor.whiteColor frame: NSMakeRect(16, 190, 243, 28)]; [g addSubview: gt];
 		[g addSubview: [self label: @"See the full guide for your computer." font: [NSFont systemFontOfSize: 12 weight: NSFontWeightMedium] color: NSColor.whiteColor frame: NSMakeRect(16, 218, 243, 34)]];
 		CGFloat ry = 231; NSArray *f = Featured(); for (NSUInteger i = 0; i < f.count; i++) {
-			[doc addSubview: [self symbol: f[i][0] size: 26 frame: NSMakeRect(337 - 8, ry + 14, 44, 44)]];
-			[doc addSubview: [self label: f[i][1] font: [NSFont systemFontOfSize: 13 weight: NSFontWeightSemibold] color: nil frame: NSMakeRect(337 + 80 - 62, ry + 18, 440, 17)]];
-			[doc addSubview: [self label: f[i][2] font: [NSFont systemFontOfSize: 13] color: NSColor.secondaryLabelColor frame: NSMakeRect(337 + 80 - 62, ry + 38, 440, 34)]];
-			if (i < f.count - 1) { NSBox *line = [[NSBox alloc] initWithFrame: NSMakeRect(337 + 80 - 62, ry + 86, 434, 1)]; line.boxType = NSBoxSeparator; [doc addSubview: line]; }
+			[doc addSubview: [self symbol: f[i][0] size: 26 frame: NSMakeRect(358, ry + 20, 44, 44)]];
+			[doc addSubview: [self label: f[i][1] font: [NSFont systemFontOfSize: 13 weight: NSFontWeightSemibold] color: nil frame: NSMakeRect(425, ry + 20, 430, 17)]];
+			[doc addSubview: [self label: f[i][2] font: [NSFont systemFontOfSize: 13] color: NSColor.secondaryLabelColor frame: NSMakeRect(425, ry + 40, 430, 34)]];
+			if (i < f.count - 1) { NSBox *line = [[NSBox alloc] initWithFrame: NSMakeRect(425, ry + 85, 434, 1)]; line.boxType = NSBoxSeparator; [doc addSubview: line]; }
 			[doc addSubview: [self hit: NSMakeRect(337, ry, 522, 86) target: @{@"k": @"collection", @"i": f[i][3]}]]; ry += 86;
 		}
 		[doc addSubview: [self label: @"Tips" font: [NSFont systemFontOfSize: 28 weight: NSFontWeightBold] color: nil frame: NSMakeRect(32, 520, 300, 36)]];
@@ -125,14 +125,14 @@ static NSArray *Featured(void) {
 	doc.frame = NSMakeRect(0, 0, W, MAX(y, NSHeight(_scroll.frame))); _scroll.documentView = doc; [doc scrollPoint: NSZeroPoint]; [self updateNav];
 }
 - (NSView *)cardFor: (NSDictionary *)c at: (NSRect)r {
-	NSView *v = [[NSView alloc] initWithFrame: r]; v.wantsLayer = YES; v.layer.cornerRadius = 20; v.layer.backgroundColor = [NSColor.labelColor colorWithAlphaComponent: 0.05].CGColor; v.layer.borderColor = [NSColor.separatorColor CGColor]; v.layer.borderWidth = 0.5;
+	NSView *v = [[TPFlip alloc] initWithFrame: r]; v.wantsLayer = YES; v.layer.cornerRadius = 20; v.layer.backgroundColor = [NSColor.labelColor colorWithAlphaComponent: 0.05].CGColor; v.layer.borderColor = [NSColor.separatorColor CGColor]; v.layer.borderWidth = 0.5;
 	[v addSubview: [self symbol: c[@"symbol"] size: 44 frame: NSMakeRect(0, 18, r.size.width, 70)]];
 	[v addSubview: [self label: c[@"title"] font: [NSFont systemFontOfSize: 15 weight: NSFontWeightBold] color: nil frame: NSMakeRect(16, 100, r.size.width - 32, 20)]];
 	[v addSubview: [self label: [NSString stringWithFormat: @"%@, %lu tips", c[@"sub"], (unsigned long)[c[@"tips"] count]] font: [NSFont systemFontOfSize: 12] color: NSColor.secondaryLabelColor frame: NSMakeRect(16, 120, r.size.width - 32, 44)]];
 	return v;
 }
 - (NSView *)tipCard: (NSDictionary *)d width: (CGFloat)w {
-	NSView *v = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, w, 150)]; v.wantsLayer = YES; v.layer.cornerRadius = 14; v.layer.backgroundColor = [NSColor.labelColor colorWithAlphaComponent: 0.05].CGColor;
+	NSView *v = [[TPFlip alloc] initWithFrame: NSMakeRect(0, 0, w, 150)]; v.wantsLayer = YES; v.layer.cornerRadius = 14; v.layer.backgroundColor = [NSColor.labelColor colorWithAlphaComponent: 0.05].CGColor;
 	[v addSubview: [self symbol: d[@"s"] size: 44 frame: NSMakeRect(16, 35, 110, 80)]];
 	[v addSubview: [self label: d[@"t"] font: [NSFont systemFontOfSize: 17 weight: NSFontWeightBold] color: nil frame: NSMakeRect(140, 24, w - 156, 24)]];
 	[v addSubview: [self label: d[@"b"] font: [NSFont systemFontOfSize: 13] color: NSColor.secondaryLabelColor frame: NSMakeRect(140, 52, w - 156, 84)]];
