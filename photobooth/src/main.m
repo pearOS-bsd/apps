@@ -10,7 +10,7 @@ static CIImage *Apply(CIImage *in, NSString *name) { if (!name.length || !in) re
 static NSURL *LibraryURL(void) { return [[NSURL fileURLWithPath: NSHomeDirectory()] URLByAppendingPathComponent: @"Pictures/Photo Booth Library" isDirectory: YES]; }
 
 @interface Preview : NSView <AVCaptureVideoDataOutputSampleBufferDelegate>
-@property (strong) CIImage *frame; @property (copy) NSString *filter; @property (assign) BOOL mirror, flash; @property (assign) int count; @property (strong) CIContext *ci; @property (strong) AVCaptureSession *session; @property (assign) BOOL haveCamera;
+@property (strong) CIImage *lastFrame; @property (copy) NSString *filter; @property (assign) BOOL mirror, flash; @property (assign) int count; @property (strong) CIContext *ci; @property (strong) AVCaptureSession *session; @property (assign) BOOL haveCamera;
 - (CIImage *)current;
 @end
 @implementation Preview
@@ -23,14 +23,14 @@ static NSURL *LibraryURL(void) { return [[NSURL fileURLWithPath: NSHomeDirectory
 	}
 	return self;
 }
-- (void)captureOutput: (AVCaptureOutput *)o didOutputSampleBuffer: (CMSampleBufferRef)b fromConnection: (AVCaptureConnection *)c { CVImageBufferRef p = CMSampleBufferGetImageBuffer(b); if (p) { self.frame = [CIImage imageWithCVImageBuffer: p]; [self setNeedsDisplay: YES]; } }
+- (void)captureOutput: (AVCaptureOutput *)o didOutputSampleBuffer: (CMSampleBufferRef)b fromConnection: (AVCaptureConnection *)c { CVImageBufferRef p = CMSampleBufferGetImageBuffer(b); if (p) { self.lastFrame = [CIImage imageWithCVImageBuffer: p]; [self setNeedsDisplay: YES]; } }
 - (CIImage *)stubFrame {                                        /* no camera: a moving gradient */
 	CGFloat t = fmod(CFAbsoluteTimeGetCurrent(), 6) / 6; NSSize s = NSMakeSize(1280, 720); NSImage *im = [NSImage imageWithSize: s flipped: NO drawingHandler: ^BOOL(NSRect r) {
 		NSGradient *g = [[NSGradient alloc] initWithColors: @[[NSColor colorWithHue: t saturation: .45 brightness: .55 alpha: 1], [NSColor colorWithHue: fmod(t + .3, 1) saturation: .5 brightness: .25 alpha: 1]]]; [g drawInRect: r angle: 30];
 		NSDictionary *a = @{ NSFontAttributeName: [NSFont systemFontOfSize: 44 weight: NSFontWeightLight], NSForegroundColorAttributeName: [NSColor colorWithWhite: 1 alpha: .85] }; NSString *m = @"No Camera Connected"; NSSize ms = [m sizeWithAttributes: a]; [m drawAtPoint: NSMakePoint((s.width - ms.width) / 2, s.height / 2) withAttributes: a]; return YES; }];
 	CGImageRef cg = [im CGImageForProposedRect: NULL context: nil hints: nil]; return [CIImage imageWithCGImage: cg];
 }
-- (CIImage *)current { CIImage *i = self.haveCamera ? self.frame : [self stubFrame]; if (!i) return nil; if (self.mirror) i = [i imageByApplyingTransform: CGAffineTransformTranslate(CGAffineTransformMakeScale(-1, 1), -i.extent.size.width - 2 * i.extent.origin.x, 0)]; return Apply(i, self.filter); }
+- (CIImage *)current { CIImage *i = self.haveCamera ? self.lastFrame : [self stubFrame]; if (!i) return nil; if (self.mirror) i = [i imageByApplyingTransform: CGAffineTransformTranslate(CGAffineTransformMakeScale(-1, 1), -i.extent.size.width - 2 * i.extent.origin.x, 0)]; return Apply(i, self.filter); }
 - (void)drawRect: (NSRect)r { [[NSColor blackColor] setFill]; NSRectFill(r); CIImage *i = self.current; if (!i) return; CGRect e = i.extent; CGFloat k = MIN(self.bounds.size.width / e.size.width, self.bounds.size.height / e.size.height);
 	NSRect to = NSMakeRect((self.bounds.size.width - e.size.width * k) / 2, (self.bounds.size.height - e.size.height * k) / 2, e.size.width * k, e.size.height * k); [self.ci drawImage: i inRect: to fromRect: e];
 	if (self.count) { NSDictionary *a = @{ NSFontAttributeName: [NSFont systemFontOfSize: 160 weight: NSFontWeightBold], NSForegroundColorAttributeName: [NSColor colorWithWhite: 1 alpha: .85] }; NSString *s = [NSString stringWithFormat: @"%d", self.count]; NSSize ss = [s sizeWithAttributes: a]; [s drawAtPoint: NSMakePoint((self.bounds.size.width - ss.width) / 2, (self.bounds.size.height - ss.height) / 2) withAttributes: a]; }
@@ -40,7 +40,7 @@ static NSURL *LibraryURL(void) { return [[NSURL fileURLWithPath: NSHomeDirectory
 
 @interface PBApp : NSObject <NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation>
 @property (strong) NSWindow *win; @property (strong) Preview *pv; @property (strong) NSButton *shutter; @property (strong) NSView *strip, *effects; @property (strong) NSMutableArray<NSURL *> *pics; @property (assign) int mode;   /* 0 single, 1 four-up */
-@property (strong) NSMutableArray<CGImageRef> *fourUp; @property (strong) NSImageView *quick;
+@property (strong) NSMutableArray *fourUp; @property (strong) NSImageView *quick;
 @end
 @implementation PBApp
 - (void)applicationDidFinishLaunching: (NSNotification *)n {
