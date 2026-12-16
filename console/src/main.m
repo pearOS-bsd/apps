@@ -37,16 +37,16 @@ static NSDictionary *ColWidth(void) { return @{ @"Time": @170, @"Date & Time": @
 	[self updateSubtitle];
 	/* sidebar */
 	NSScrollView *ss = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 180, 500)]; ss.hasVerticalScroller = YES; ss.drawsBackground = NO; ss.automaticallyAdjustsContentInsets = YES;
-	NSTableView *st = [[NSTableView alloc] initWithFrame: ss.bounds]; st.headerView = nil; st.style = NSTableViewStyleSourceList; st.dataSource = self; st.delegate = self; st.rowSizeStyle = NSTableViewRowSizeStyleDefault; st.floatsGroupRows = NO; st.backgroundColor = NSColor.clearColor;
+	NSTableView *st = [[NSTableView alloc] initWithFrame: ss.bounds]; self.side = st; st.headerView = nil; st.style = NSTableViewStyleSourceList; st.dataSource = self; st.delegate = self; st.rowSizeStyle = NSTableViewRowSizeStyleDefault; st.floatsGroupRows = NO; st.backgroundColor = NSColor.clearColor;
 	NSTableColumn *sc = [[NSTableColumn alloc] initWithIdentifier: @"side"]; sc.width = 160; [st addTableColumn: sc]; ss.documentView = st; self.side = st;
 	NSViewController *svc = [NSViewController new]; svc.view = ss; NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: svc]; si.minimumThickness = 150; si.maximumThickness = 320; si.canCollapse = YES;
 	/* content */
 	NSView *content = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 820, 500)]; content.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; self.tableHost = content;
-	NSButton *sb = [NSButton buttonWithImage: [NSImage imageWithSystemSymbolName: @"sidebar.left" accessibilityDescription: @"Sources"] target: self action: @selector(toggleSources:)]; sb.bordered = NO; sb.frame = NSMakeRect(8, 500 - 62, 22, 22); sb.autoresizingMask = NSViewMinYMargin; sb.contentTintColor = NSColor.secondaryLabelColor; sb.imageScaling = NSImageScaleProportionallyDown; [content addSubview: sb];
+	NSButton *sb = [NSButton buttonWithImage: [NSImage imageWithSystemSymbolName: @"sidebar.left" accessibilityDescription: @"Sources"] target: self action: @selector(toggleSources:)]; sb.bordered = NO; sb.frame = NSMakeRect(8, 419, 22, 22); sb.autoresizingMask = NSViewMinYMargin; sb.contentTintColor = NSColor.secondaryLabelColor; sb.imageScaling = NSImageScaleProportionallyDown; [content addSubview: sb];
 	self.allBtn = [self tabButton: @"All Messages" x: 36 sel: @selector(showAll:)]; self.errBtn = [self tabButton: @"Errors and Faults" x: 126 sel: @selector(showErrors:)]; [content addSubview: self.allBtn]; [content addSubview: self.errBtn]; [self updateTabs];
-	NSSplitView *vs = [[NSSplitView alloc] initWithFrame: NSMakeRect(0, 0, 820, 430)]; vs.vertical = NO; vs.dividerStyle = NSSplitViewDividerStyleThin; vs.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; vs.identifier = @"vsplit";
+	NSSplitView *vs = [[NSSplitView alloc] initWithFrame: NSMakeRect(0, 0, 820, 412)]; vs.vertical = NO; vs.dividerStyle = NSSplitViewDividerStyleThin; vs.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; vs.identifier = @"vsplit";
 	NSScrollView *ts = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 820, 300)]; ts.hasVerticalScroller = YES; ts.hasHorizontalScroller = YES; ts.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-	NSTableView *t = [[NSTableView alloc] initWithFrame: ts.bounds]; t.dataSource = self; t.delegate = self; t.usesAlternatingRowBackgroundColors = YES; t.rowHeight = 23; t.style = NSTableViewStyleFullWidth; t.allowsMultipleSelection = YES; t.columnAutoresizingStyle = NSTableViewNoColumnAutoresizing; self.table = t; ts.documentView = t; [self buildColumns];
+	NSTableView *t = [[NSTableView alloc] initWithFrame: ts.bounds]; self.table = t; t.dataSource = self; t.delegate = self; t.usesAlternatingRowBackgroundColors = YES; t.rowHeight = 23; t.style = NSTableViewStyleFullWidth; t.allowsMultipleSelection = YES; t.columnAutoresizingStyle = NSTableViewNoColumnAutoresizing; self.table = t; ts.documentView = t; [self buildColumns];
 	/* empty state sits over the table */
 	NSView *em = [[NSView alloc] initWithFrame: ts.bounds]; em.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; self.empty = em;
 	NSTextField *e1 = [self label: @"No Messages" size: 17 weight: NSFontWeightBold color: NSColor.secondaryLabelColor]; NSTextField *e2 = [self label: @"Streaming log messages will impact system performance." size: 11 weight: NSFontWeightRegular color: NSColor.secondaryLabelColor];
@@ -58,7 +58,7 @@ static NSDictionary *ColWidth(void) { return @{ @"Time": @170, @"Date & Time": @
 	self.infoMsg = [self label: @"--" size: 14 weight: NSFontWeightRegular color: nil]; self.infoMsg.frame = NSMakeRect(20, 80, 780, 20); self.infoMsg.autoresizingMask = NSViewWidthSizable; self.infoMsg.lineBreakMode = NSLineBreakByTruncatingTail; [ip addSubview: self.infoMsg];
 	self.infoMeta = [self label: @"Subsystem: --   Category: --" size: 11 weight: NSFontWeightRegular color: NSColor.secondaryLabelColor]; self.infoMeta.frame = NSMakeRect(20, 56, 780, 16); self.infoMeta.autoresizingMask = NSViewWidthSizable; [ip addSubview: self.infoMeta];
 	[vs addSubview: tableWrap]; [vs addSubview: ip]; self.infoPane.frame = NSMakeRect(0, 0, 820, 120); vs.delegate = self;
-	vs.frame = NSMakeRect(0, 0, 820, 500 - 76); [content addSubview: vs];
+	vs.frame = NSMakeRect(0, 0, 820, 412); [content addSubview: vs];
 	/* report viewer */
 	NSView *rh = [[NSView alloc] initWithFrame: content.bounds]; rh.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; rh.hidden = YES; self.reportHost = rh;
 	NSScrollView *rs = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 820, 424)]; rs.hasVerticalScroller = YES; rs.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
@@ -71,7 +71,7 @@ static NSDictionary *ColWidth(void) { return @{ @"Time": @170, @"Date & Time": @
 	self.flush = [NSTimer scheduledTimerWithTimeInterval: 0.25 target: self selector: @selector(flushPending) userInfo: nil repeats: YES];
 	[w makeKeyAndOrderFront: nil];
 }
-- (NSButton *)tabButton: (NSString *)t x: (CGFloat)x sel: (SEL)a { NSButton *b = [NSButton buttonWithTitle: t target: self action: a]; b.bordered = NO; b.font = [NSFont systemFontOfSize: 11]; b.wantsLayer = YES; b.layer.cornerRadius = 6; b.frame = NSMakeRect(x, 500 - 62, t.length * 6.2 + 20, 22); b.autoresizingMask = NSViewMinYMargin; return b; }
+- (NSButton *)tabButton: (NSString *)t x: (CGFloat)x sel: (SEL)a { NSButton *b = [NSButton buttonWithTitle: t target: self action: a]; b.bordered = NO; b.font = [NSFont systemFontOfSize: 11]; b.wantsLayer = YES; b.layer.cornerRadius = 6; b.frame = NSMakeRect(x, 419, t.length * 6.2 + 20, 22); b.autoresizingMask = NSViewMinYMargin; return b; }
 - (void)updateTabs { for (NSButton *b in @[ self.allBtn, self.errBtn ]) { BOOL on = (b == self.errBtn) == self.errorsOnly; b.layer.backgroundColor = on ? [NSColor.labelColor colorWithAlphaComponent: 0.12].CGColor : NSColor.clearColor.CGColor; b.contentTintColor = on ? NSColor.labelColor : NSColor.secondaryLabelColor; } }
 - (void)updateSubtitle { self.window.title = @"Console"; self.window.subtitle = self.sideSel == 1 ? [NSString stringWithFormat: @"%@ messages", [NSNumberFormatter localizedStringFromNumber: @(self.shown.count) numberStyle: NSNumberFormatterDecimalStyle]] : @""; }
 

@@ -10,8 +10,6 @@ MENU "Console"
   "Quit Console" key="Q" mods=0
 MENU "File"
   "Open…" key="O" mods=0
-  "Open Recent"
-    "Clear Menu"
   null
   "Reveal in Finder" key="R" mods=0
   "Move to Trash" key="\b" mods=0
@@ -38,13 +36,13 @@ MENU "Edit"
   "Spelling and Grammar"
     "Show Spelling and Grammar" key=":" mods=0
     "Check Document Now" key=";" mods=0
-  null
+    null
     "Check Spelling While Typing"
     "Check Grammar With Spelling"
     "Correct Spelling Automatically"
   "Substitutions"
     "Show Substitutions"
-  null
+    null
     "Smart Copy/Paste"
     "Smart Quotes"
     "Smart Dashes"
@@ -102,15 +100,9 @@ MENU "View"
   "Enter Full Screen" key="F" mods=24
 MENU "Window"
   "Minimize" key="M" mods=0
-  "Minimize All" key="M" mods=2
   "Zoom"
-  "Zoom All"
-  null
   "Console" key="0" mods=1
-  null
   "Bring All to Front"
-  "Arrange in Front"
-  null
   "Console (0 messages)"
 MENU "Help"
   "Console Help"

@@ -39,7 +39,7 @@ static NSMenu *MSBuild(const char *spec, NSString *appName, NSDictionary<NSStrin
 		if ((int)menus.count < d + 1) { NSMenuItem *p = lastAt[d - 1]; NSMenu *sm = [[NSMenu alloc] initWithTitle: p.title]; sm.autoenablesItems = YES; p.submenu = sm; [menus addObject: sm]; }
 		NSMenu *cur = menus.lastObject; while ((int)lastAt.count > d) [lastAt removeLastObject];
 		if ([body hasPrefix: @"null"]) { [cur addItem: NSMenuItem.separatorItem]; [lastAt addObject: (NSMenuItem *)NSNull.null]; continue; }
-		NSRange q = [body rangeOfString: @"\"" options: NSBackwardsSearch]; NSString *title = [body substringWithRange: NSMakeRange(1, q.location - 1)]; NSString *rest = [body substringFromIndex: q.location + 1];
+		NSRange q = [body rangeOfString: @"\"" options: 0 range: NSMakeRange(1, body.length - 1)]; NSString *title = [body substringWithRange: NSMakeRange(1, q.location - 1)]; NSString *rest = [body substringFromIndex: q.location + 1];
 		title = [title stringByReplacingOccurrencesOfString: @"\\t" withString: @"\t"];
 		NSString *key = @""; int mods = 0; NSRange kr = [rest rangeOfString: @" key=\""];
 		if (kr.location != NSNotFound) { NSString *k = [rest substringFromIndex: NSMaxRange(kr)]; NSRange e = [k rangeOfString: @"\" mods="]; key = [k substringToIndex: e.location]; mods = [[k substringFromIndex: NSMaxRange(e)] intValue]; if ([key isEqual: @"\\b"]) key = @"\x08"; else if ([key isEqual: @"\\t"]) key = @"\t"; else if ([key isEqual: @"\\\\"]) key = @"\\"; else if ([key hasPrefix: @"\\u"]) key = [NSString stringWithFormat: @"%C", (unichar)strtol(key.UTF8String + 2, NULL, 16)]; }
