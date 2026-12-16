@@ -232,10 +232,10 @@ static void Items(NSMenu *m, const MI *a, int n) {
 	{ MI a[] = { { "About System Information", "", 0, "orderFrontStandardAboutPanel:" }, { 0 } }; Items(app, a, 2); }
 	NSApp.servicesMenu = Sub(app, @"Services");
 	{ MI a[] = { { 0 }, { "Hide System Information", "h", 0, "hide:" }, { "Hide Others", "h", 2, "hideOtherApplications:" }, { "Show All", "", 0, "unhideAllApplications:" }, { 0 }, { "Quit System Information", "q", 0, "terminate:" } }; Items(app, a, 6); }
-	{ MI a[] = { { "Show System Report", "", 0, "notAvailable:" }, { "Open\u2026", "o", 0, "notAvailable:" }, { 0 }, { "Close", "w", 0, "performClose:" }, { "Close All", "w", 2, "closeAll:" }, { "Save\u2026", "s", 0, "saveReport:" }, { 0 },
-		{ "Refresh Information", "r", 0, "refresh:" }, { "Show Less Information", "", 0, "notAvailable:" }, { 0 }, { "Send to Apple\u2026", "", 0, "notAvailable:" }, { "Speak Serial Number", "", 0, "notAvailable:" }, { 0 }, { "Print\u2026", "p", 0, "print:" } }; Items(file, a, 14); }
+	{ MI a[] = { { "Show System Report", "n", 0, "notAvailable:" }, { "Open\u2026", "o", 0, "notAvailable:" }, { 0 }, { "Close", "w", 0, "performClose:" }, { "Close All", "w", 2, "closeAll:" }, { "Save\u2026", "s", 0, "saveReport:" }, { 0 },
+		{ "Refresh Information", "r", 0, "refresh:" }, { "Show Less Information", "", 0, "notAvailable:" }, { 0 }, { "Send to Apple\u2026", "", 0, "notAvailable:" }, { "Speak Serial Number", "4", 0, "notAvailable:" }, { 0 }, { "Print\u2026", "p", 0, "print:" } }; Items(file, a, 14); }
 	{ MI a[] = { { "Cut", "x", 0, "cut:" }, { "Copy", "c", 0, "copy:" }, { "Paste", "v", 0, "paste:" }, { "Delete", "", 0, "delete:" }, { "Select All", "a", 0, "selectAll:" }, { 0 }, { "Find", "", 0, "notAvailable:" }, { 0 }, { "AutoFill", "", 0, "notAvailable:" }, { "Start Dictation\u2026", "", 0, "notAvailable:" }, { "Emoji & Symbols", "", 0, "orderFrontCharacterPalette:" } }; Items(edit, a, 11); }
-	{ MI a[] = { { "Minimize", "m", 0, "performMiniaturize:" }, { "Minimize All", "m", 2, "miniaturizeAll:" }, { "Zoom", "", 0, "performZoom:" }, { 0 }, { "Enter Full Screen", "f", 4, "toggleFullScreen:" }, { 0 }, { "Bring All to Front", "", 0, "arrangeInFront:" } }; Items(win, a, 7); }
+	{ MI a[] = { { "Minimize", "m", 0, "performMiniaturize:" }, { "Minimize All", "m", 2, "miniaturizeAll:" }, { "Zoom", "", 0, "performZoom:" }, { "Fill", "", 0, "notAvailable:" }, { "Center", "", 0, "notAvailable:" }, { "Enter Full Screen", "f", 4, "toggleFullScreen:" }, { 0 }, { "About This Mac", "i", 0, "notAvailable:" }, { 0 }, { "Bring All to Front", "", 0, "arrangeInFront:" } }; Items(win, a, 10); }
 	NSApp.windowsMenu = win; NSApp.helpMenu = help;
 	{ MI a[] = { { "System Information Help", "", 0, "showHelp:" } }; Items(help, a, 1); }
 }
