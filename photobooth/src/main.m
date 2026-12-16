@@ -16,10 +16,22 @@ static NSURL *LibraryURL(void) { return [[NSURL fileURLWithPath: NSHomeDirectory
 @implementation Preview
 - (instancetype)initWithFrame: (NSRect)r {
 	if ((self = [super initWithFrame: r])) { self.ci = [CIContext context]; self.mirror = YES; self.filter = @"";
-		AVCaptureDevice *d = [AVCaptureDevice defaultDeviceWithMediaType: AVMediaTypeVideo];
+		[AVCaptureDevice requestAccessForMediaType: AVMediaTypeVideo completionHandler: ^(BOOL ok) {}];
+		AVCaptureDeviceDiscoverySession *ds = [AVCaptureDeviceDiscoverySession discoverySessionWithDeviceTypes: @[AVCaptureDeviceTypeBuiltInWideAngleCamera, AVCaptureDeviceTypeExternal, AVCaptureDeviceTypeContinuityCamera] mediaType: AVMediaTypeVideo position: AVCaptureDevicePositionUnspecified]; AVCaptureDevice *d = ds.devices.firstObject;   /* no device: nothing is shown, as the original */
 		if (d) { NSError *e; AVCaptureDeviceInput *in = [AVCaptureDeviceInput deviceInputWithDevice: d error: &e];
 			if (in) { self.session = [AVCaptureSession new]; [self.session addInput: in]; AVCaptureVideoDataOutput *o = [AVCaptureVideoDataOutput new]; [o setSampleBufferDelegate: self queue: dispatch_get_main_queue()]; [self.session addOutput: o]; [self.session startRunning]; self.haveCamera = YES; } }
-		if (!self.haveCamera) [NSTimer scheduledTimerWithTimeInterval: 0.1 repeats: YES block: ^(NSTimer *t) { [self setNeedsDisplay: YES]; }];
+	}
+	return self;
+}
+- (void)captureOutput: (AVCaptureOutput *)o didOutputSampleBuffer: (CMSampleBufferRef)b fromConnection: (AVCaptureConnection *)c { CVImageBufferRef p = CMSampleBufferGetImageBuffer(b); if (p) { self.lastFrame = [CIImage imageWithCVImageBuffer: p]; [self setNeedsDisplay: YES]; } }
+- (CIImage *)current;
+@end
+@implementation Preview
+- (instancetype)initWithFrame: (NSRect)r {
+	if ((self = [super initWithFrame: r])) { self.ci = [CIContext context]; self.mirror = YES; self.filter = @"";
+		AVCaptureDeviceDiscoverySession *ds = [AVCaptureDeviceDiscoverySession discoverySessionWithDeviceTypes: @[AVCaptureDeviceTypeBuiltInWideAngleCamera, AVCaptureDeviceTypeExternal, AVCaptureDeviceTypeContinuityCamera] mediaType: AVMediaTypeVideo position: AVCaptureDevicePositionUnspecified]; AVCaptureDevice *d = ds.devices.firstObject;   /* no device: nothing is shown, as the original */
+		if (d) { NSError *e; AVCaptureDeviceInput *in = [AVCaptureDeviceInput deviceInputWithDevice: d error: &e];
+			if (in) { self.session = [AVCaptureSession new]; [self.session addInput: in]; AVCaptureVideoDataOutput *o = [AVCaptureVideoDataOutput new]; [o setSampleBufferDelegate: self queue: dispatch_get_main_queue()]; [self.session addOutput: o]; [self.session startRunning]; self.haveCamera = YES; } }
 	}
 	return self;
 }
@@ -30,7 +42,7 @@ static NSURL *LibraryURL(void) { return [[NSURL fileURLWithPath: NSHomeDirectory
 		NSDictionary *a = @{ NSFontAttributeName: [NSFont systemFontOfSize: 44 weight: NSFontWeightLight], NSForegroundColorAttributeName: [NSColor colorWithWhite: 1 alpha: .85] }; NSString *m = @"No Camera Connected"; NSSize ms = [m sizeWithAttributes: a]; [m drawAtPoint: NSMakePoint((s.width - ms.width) / 2, s.height / 2) withAttributes: a]; return YES; }];
 	CGImageRef cg = [im CGImageForProposedRect: NULL context: nil hints: nil]; return [CIImage imageWithCGImage: cg];
 }
-- (CIImage *)current { CIImage *i = self.haveCamera ? self.lastFrame : [self stubFrame]; if (!i) return nil; if (self.mirror) i = [i imageByApplyingTransform: CGAffineTransformTranslate(CGAffineTransformMakeScale(-1, 1), -i.extent.size.width - 2 * i.extent.origin.x, 0)]; return Apply(i, self.filter); }
+- (CIImage *)current { CIImage *i = self.haveCamera ? self.lastFrame : nil; if (!i) return nil; if (self.mirror) i = [i imageByApplyingTransform: CGAffineTransformTranslate(CGAffineTransformMakeScale(-1, 1), -i.extent.size.width - 2 * i.extent.origin.x, 0)]; return Apply(i, self.filter); }
 - (void)drawRect: (NSRect)r { [[NSColor blackColor] setFill]; NSRectFill(r); CIImage *i = self.current; if (!i) return; CGRect e = i.extent; CGFloat k = MIN(self.bounds.size.width / e.size.width, self.bounds.size.height / e.size.height);
 	NSRect to = NSMakeRect((self.bounds.size.width - e.size.width * k) / 2, (self.bounds.size.height - e.size.height * k) / 2, e.size.width * k, e.size.height * k); [[NSGraphicsContext.currentContext CIContext] drawImage: i inRect: to fromRect: e];
 	if (self.count) { NSDictionary *a = @{ NSFontAttributeName: [NSFont systemFontOfSize: 160 weight: NSFontWeightBold], NSForegroundColorAttributeName: [NSColor colorWithWhite: 1 alpha: .85] }; NSString *s = [NSString stringWithFormat: @"%d", self.count]; NSSize ss = [s sizeWithAttributes: a]; [s drawAtPoint: NSMakePoint((self.bounds.size.width - ss.width) / 2, (self.bounds.size.height - ss.height) / 2) withAttributes: a]; }
@@ -39,22 +51,22 @@ static NSURL *LibraryURL(void) { return [[NSURL fileURLWithPath: NSHomeDirectory
 @end
 
 @interface PBApp : NSObject <NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation>
-@property (strong) NSWindow *win; @property (strong) Preview *pv; @property (strong) NSButton *shutter; @property (strong) NSView *strip, *effects; @property (strong) NSMutableArray<NSURL *> *pics; @property (assign) int mode;   /* 0 single, 1 four-up */
+@property (strong) NSButton *effectsButton; @property (strong) NSWindow *win; @property (strong) Preview *pv; @property (strong) NSButton *shutter; @property (strong) NSView *strip, *effects; @property (strong) NSMutableArray<NSURL *> *pics; @property (assign) int mode;   /* 0 single, 1 four-up */
 @property (strong) NSMutableArray *fourUp; @property (strong) NSImageView *quick;
 @end
 @implementation PBApp
 - (void)applicationDidFinishLaunching: (NSNotification *)n {
-	[self buildMenus]; NSRect f = NSMakeRect(0, 0, 720, 540);
+	NSRect f = NSMakeRect(0, 0, 720, 540);
 	self.win = [[NSWindow alloc] initWithContentRect: f styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable backing: NSBackingStoreBuffered defer: NO];
 	self.win.title = @"Photo Booth"; self.win.delegate = self; self.win.restorable = NO; self.win.releasedWhenClosed = NO; self.win.minSize = NSMakeSize(480, 360); 
-	NSView *c = self.win.contentView; self.pv = [[Preview alloc] initWithFrame: NSMakeRect(0, 60, 720, 480)]; self.pv.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [c addSubview: self.pv];
+	NSView *c = self.win.contentView; self.pv = [[Preview alloc] initWithFrame: NSMakeRect(0, 60, 720, 480)]; self.pv.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [c addSubview: self.pv]; [self buildMenus];
 	NSVisualEffectView *bar = [[NSVisualEffectView alloc] initWithFrame: NSMakeRect(0, 0, 720, 60)]; bar.material = NSVisualEffectMaterialHUDWindow; bar.blendingMode = NSVisualEffectBlendingModeWithinWindow; bar.state = NSVisualEffectStateActive; bar.autoresizingMask = NSViewWidthSizable | NSViewMaxYMargin; [c addSubview: bar];
 	self.strip = [[NSView alloc] initWithFrame: NSMakeRect(135, 0, 190, 60)]; self.strip.autoresizingMask = NSViewWidthSizable; [bar addSubview: self.strip];
-	self.shutter = [[NSButton alloc] initWithFrame: NSMakeRect(335, 6, 50, 48)]; self.shutter.bezelStyle = NSBezelStyleRounded; self.shutter.title = @""; self.shutter.bezelColor = NSColor.systemRedColor; self.shutter.image = [NSImage imageWithSystemSymbolName: @"camera.fill" accessibilityDescription: @"Take Photo"]; self.shutter.contentTintColor = NSColor.whiteColor; self.shutter.target = self; self.shutter.action = @selector(takePhoto:); self.shutter.autoresizingMask = NSViewMinXMargin | NSViewMaxXMargin; self.shutter.keyEquivalent = @"\r"; [bar addSubview: self.shutter];
+	self.shutter = [[NSButton alloc] initWithFrame: NSMakeRect(335, 6, 50, 48)]; self.shutter.bezelStyle = NSBezelStyleRounded; self.shutter.title = @""; self.shutter.bezelColor = NSColor.systemRedColor; self.shutter.bezelStyle = NSBezelStyleCircular; self.shutter.image = [NSImage imageWithSystemSymbolName: @"camera.fill" accessibilityDescription: @"Take Photo"]; self.shutter.contentTintColor = NSColor.whiteColor; self.shutter.target = self; self.shutter.action = @selector(takePhoto:); self.shutter.autoresizingMask = NSViewMinXMargin | NSViewMaxXMargin; self.shutter.keyEquivalent = @"\r"; [bar addSubview: self.shutter];
 	NSButton *(^btn)(NSString *, NSString *, CGFloat, SEL) = ^NSButton *(NSString *sym, NSString *tip, CGFloat x, SEL a) { NSButton *b = [NSButton buttonWithImage: [NSImage imageWithSystemSymbolName: sym accessibilityDescription: tip] target: self action: a]; b.frame = NSMakeRect(x, 14, 32, 32); b.bezelStyle = NSBezelStyleTexturedRounded; b.toolTip = tip; b.autoresizingMask = NSViewMaxXMargin; [bar addSubview: b]; return b; };
 	btn(@"square.grid.2x2", @"Take four quick photos", 19, @selector(modeFour:)); btn(@"person.crop.square", @"Take a still photo", 51, @selector(modeOne:)); btn(@"video", @"Record a movie clip", 83, @selector(noMovie:));
-	NSButton *ef = [NSButton buttonWithTitle: @"Effects" target: self action: @selector(toggleEffects:)]; ef.frame = NSMakeRect(605, 14, 95, 32); ef.bezelStyle = NSBezelStyleTexturedRounded; ef.autoresizingMask = NSViewMinXMargin; [bar addSubview: ef];
-	self.pics = [NSMutableArray array]; [self reloadStrip]; [self.win center]; [self.win makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES];
+	NSButton *ef = [NSButton buttonWithTitle: @"Effects" target: self action: @selector(toggleEffects:)]; ef.frame = NSMakeRect(605, 14, 95, 32); ef.bezelStyle = NSBezelStyleTexturedRounded; ef.autoresizingMask = NSViewMinXMargin; [bar addSubview: ef]; self.effectsButton = ef;
+	self.shutter.enabled = self.pv.haveCamera; self.effectsButton.enabled = self.pv.haveCamera; self.pics = [NSMutableArray array]; [self reloadStrip]; [self.win center]; [self.win makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES];
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed: (NSApplication *)a { return YES; }
 - (NSURL *)picturesDir { NSURL *u = [LibraryURL() URLByAppendingPathComponent: @"Pictures" isDirectory: YES]; [NSFileManager.defaultManager createDirectoryAtURL: u withIntermediateDirectories: YES attributes: nil error: nil]; [NSFileManager.defaultManager createDirectoryAtURL: [LibraryURL() URLByAppendingPathComponent: @"Originals"] withIntermediateDirectories: YES attributes: nil error: nil]; return u; }
@@ -107,7 +119,7 @@ static NSURL *LibraryURL(void) { return [[NSURL fileURLWithPath: NSHomeDirectory
 - (void)mirror: (NSMenuItem *)i { self.pv.mirror = !self.pv.mirror; }
 - (void)reveal: (id)s { [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs: @[LibraryURL()]]; }
 - (void)deleteLast: (id)s { if (!self.pics.count) return; [NSFileManager.defaultManager trashItemAtURL: self.pics[0] resultingItemURL: nil error: nil]; NSURL *o = [[LibraryURL() URLByAppendingPathComponent: @"Originals"] URLByAppendingPathComponent: self.pics[0].lastPathComponent]; [NSFileManager.defaultManager trashItemAtURL: o resultingItemURL: nil error: nil]; [self reloadStrip]; }
-- (BOOL)validateMenuItem: (NSMenuItem *)i { if (i.action == @selector(mirror:)) i.state = self.pv.mirror; if (i.action == @selector(deleteLast:)) return self.pics.count > 0; return YES; }
+- (BOOL)validateMenuItem: (NSMenuItem *)i { if (i.action == @selector(takePhoto:) || i.action == @selector(toggleEffects:) || i.action == @selector(showPhoto:) || i.action == @selector(resetEffect:)) return self.pv.haveCamera; if (i.action == @selector(mirror:)) i.state = self.pv.mirror; if (i.action == @selector(deleteLast:)) return self.pics.count > 0; return YES; }
 - (void)buildMenus {
 	NSMenu *bar = [NSMenu new]; NSApp.mainMenu = bar;
 	#define ITEM(menu, title, sel, key, tgt) ({ NSMenuItem *_i = [menu addItemWithTitle: title action: sel keyEquivalent: key]; _i.target = tgt; _i; })
@@ -116,7 +128,7 @@ static NSURL *LibraryURL(void) { return [[NSURL fileURLWithPath: NSHomeDirectory
 	NSMenu *f = [self sub: @"File" of: bar]; ITEM(f, @"Take Photo", @selector(takePhoto:), @"", self); [f addItem: NSMenuItem.separatorItem]; ITEM(f, @"Export...", @selector(reveal:), @"", self); ITEM(f, @"Export Original...", @selector(reveal:), @"", self).keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption; [f addItem: NSMenuItem.separatorItem]; ITEM(f, @"Print…", @selector(print:), @"p", nil);
 	NSMenu *e = [self sub: @"Edit" of: bar]; ITEM(e, @"Undo", @selector(undo:), @"z", nil); ITEM(e, @"Redo", @selector(redo:), @"Z", nil); [e addItem: NSMenuItem.separatorItem]; ITEM(e, @"Cut", @selector(cut:), @"x", nil); ITEM(e, @"Copy", @selector(copy:), @"c", nil); ITEM(e, @"Paste", @selector(paste:), @"v", nil); ITEM(e, @"Delete", @selector(deleteLast:), @"\b", self); ITEM(e, @"Delete All…", @selector(deleteAll:), @"", self).keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption; ITEM(e, @"Select All", @selector(selectAll:), @"a", nil); [e addItem: NSMenuItem.separatorItem]; ITEM(e, @"Trim Movie…", @selector(noMovie:), @"t", self); ITEM(e, @"Flip Photo", @selector(mirror:), @"f", self); ITEM(e, @"Auto Flip New Items", @selector(autoFlip:), @"", self).keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
 	NSMenu *v = [self sub: @"View" of: bar]; ITEM(v, @"Show Photo", @selector(showPhoto:), @"1", self); ITEM(v, @"Show Effects", @selector(toggleEffects:), @"2", self); ITEM(v, @"Show Last Effect", @selector(showPhoto:), @"3", self); [v addItem: NSMenuItem.separatorItem]; ITEM(v, @"Next Page of Effects", @selector(noMovie:), @"", self); ITEM(v, @"Previous Page of Effects", @selector(noMovie:), @"", self); [v addItem: NSMenuItem.separatorItem]; ITEM(v, @"Reset Effect", @selector(resetEffect:), @"R", self); [v addItem: NSMenuItem.separatorItem]; ITEM(v, @"Start Slideshow", @selector(noMovie:), @"", self).keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption; ITEM(v, @"Enter Full Screen", @selector(toggleFullScreen:), @"f", nil).keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagControl;
-	NSMenu *cm = [self sub: @"Camera" of: bar]; ITEM(cm, @"No Camera Available", nil, @"", nil).enabled = NO; [cm addItem: NSMenuItem.separatorItem]; ITEM(cm, @"Enable Screen Flash", @selector(noMovie:), @"", self);
+	NSMenu *cm = [self sub: @"Camera" of: bar]; ITEM(cm, self.pv.haveCamera ? [AVCaptureDevice defaultDeviceWithMediaType: AVMediaTypeVideo].localizedName : @"No Camera Available", nil, @"", nil).enabled = NO; [cm addItem: NSMenuItem.separatorItem]; ITEM(cm, @"Enable Screen Flash", @selector(noMovie:), @"", self);
 	NSMenu *w = [self sub: @"Window" of: bar]; ITEM(w, @"Minimize", @selector(performMiniaturize:), @"m", nil); ITEM(w, @"Zoom", @selector(performZoom:), @"", nil); ITEM(w, @"Close", @selector(performClose:), @"w", nil); NSApp.windowsMenu = w;
 	NSMenu *h = [self sub: @"Help" of: bar]; NSApp.helpMenu = h; ITEM(h, @"Photo Booth Help", @selector(showHelp:), @"?", NSApp);
 }
