@@ -1,0 +1,10 @@
+name: grapher
+on:
+  push:
+    paths: ['grapher/**', '.github/workflows/grapher.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh grapher/build.sh /tmp/a
