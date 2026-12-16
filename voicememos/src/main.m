@@ -122,8 +122,9 @@ static NSString *Dur(double d) { int s = (int)d; return s >= 3600 ? [NSString st
 	_win.contentViewController = sc; [_win setFrame: NSMakeRect(128, 800 - 31 - 698, 1024, 698) display: NO];
 	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"main"]; tb.displayMode = NSToolbarDisplayModeIconOnly; tb.delegate = self; _win.toolbar = tb; _win.toolbarStyle = NSWindowToolbarStyleUnified;
 	[_side expandItem: nil];
+	NSTitlebarAccessoryViewController *acc = [NSTitlebarAccessoryViewController new]; NSButton *tg = [NSButton buttonWithImage: [NSImage imageWithSystemSymbolName: @"sidebar.left" accessibilityDescription: @"Sidebar"] target: nil action: @selector(toggleSidebar:)]; tg.bezelStyle = NSBezelStyleTexturedRounded; tg.frame = NSMakeRect(0, 0, 48, 28); acc.view = tg; acc.layoutAttribute = NSLayoutAttributeLeft; [_win addTitlebarAccessoryViewController: acc];
 }
-- (NSArray *)toolbarDefaultItemIdentifiers: (NSToolbar *)t { return @[@"toggle", NSToolbarFlexibleSpaceItemIdentifier, @"search"]; }
+- (NSArray *)toolbarDefaultItemIdentifiers: (NSToolbar *)t { return @[NSToolbarFlexibleSpaceItemIdentifier, @"search"]; }
 - (NSArray *)toolbarAllowedItemIdentifiers: (NSToolbar *)t { return [self toolbarDefaultItemIdentifiers: t]; }
 - (NSToolbarItem *)toolbar: (NSToolbar *)t itemForItemIdentifier: (NSString *)i willBeInsertedIntoToolbar: (BOOL)f {
 	if ([i isEqual: @"search"]) { NSSearchToolbarItem *s = [[NSSearchToolbarItem alloc] initWithItemIdentifier: i]; s.searchField.placeholderString = @"Search"; s.preferredWidthForSearchField = 325; return s; }
