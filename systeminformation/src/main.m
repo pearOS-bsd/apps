@@ -254,7 +254,7 @@ static void Items(NSMenu *m, const MI *a, int n) {
 - (void)applicationDidFinishLaunching: (NSNotification *)n {
 	self.cache = [NSMutableDictionary dictionary]; self.sections = Sections(); [self buildMenus];
 	self.win = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 910, 570) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable backing: NSBackingStoreBuffered defer: NO];
-	self.win.title = @"System Information"; self.win.minSize = NSMakeSize(640, 400); self.win.releasedWhenClosed = NO; self.win.frameAutosaveName = @"SystemInformationMainWindow";
+	self.win.title = @"System Information"; self.win.minSize = NSMakeSize(640, 400); self.win.releasedWhenClosed = NO; 
 	NSSplitViewController *sv = [NSSplitViewController new];
 	NSScrollView *sc = [NSScrollView new]; self.side = [NSOutlineView new]; self.side.headerView = nil; self.side.style = NSTableViewStyleSourceList;
 	NSTableColumn *c = [[NSTableColumn alloc] initWithIdentifier: @"c"]; [self.side addTableColumn: c]; self.side.outlineTableColumn = c; self.side.dataSource = self; self.side.delegate = self; sc.documentView = self.side; sc.hasVerticalScroller = YES;
@@ -271,7 +271,7 @@ static void Items(NSMenu *m, const MI *a, int n) {
 	[sv addSplitViewItem: si]; [sv addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: detVC]];
 	self.win.contentViewController = sv; [self.win setContentSize: NSMakeSize(910, 570)]; [self.win center];
 	[self.side reloadData]; [self.side expandItem: nil expandChildren: YES]; [self.side selectRowIndexes: [NSIndexSet indexSetWithIndex: 1] byExtendingSelection: NO];
-	[self.win makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES];
+	[self.win makeKeyAndOrderFront: nil]; { NSRect f = self.win.frame; f.origin.y += f.size.height - 602; f.size = NSMakeSize(910, 602); [self.win setFrame: f display: YES]; } [NSApp activateIgnoringOtherApps: YES];
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed: (NSApplication *)a { return YES; }
 @end
