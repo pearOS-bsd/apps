@@ -1,0 +1,10 @@
+name: contacts
+on:
+  push:
+    paths: ['contacts/**', '.github/workflows/contacts.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh contacts/build.sh /tmp/c
