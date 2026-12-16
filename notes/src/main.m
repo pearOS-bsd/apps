@@ -5,6 +5,7 @@
  * ~/Library/Containers/com.apple.Notes/Data/Library/Notes/NotesV7.storedata; NOTES_DB puts it elsewhere.  The current store of macOS
  * (NoteStore.sqlite, gzip protobuf bodies, CloudKit) is not written, no daemon is used.  Written for pearOS. */
 #import <Cocoa/Cocoa.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <sqlite3.h>
 
 #pragma mark Store
