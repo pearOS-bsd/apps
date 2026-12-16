@@ -89,7 +89,7 @@ static NSBezierPath *PiecePath(int t, NSRect r) {
 @property (strong) NSWindow *win; @property (strong) BoardView *board; @property (strong) NSTextField *status;
 @property (strong) NSMutableArray<NSData *> *hist; @property (strong) NSMutableArray<NSString *> *sans; @property (strong) NSMutableArray<NSData *> *moves;
 @property (assign) int humanSide, level; @property (assign) BOOL thinking, twoPlayers;
-@property (copy) NSString *path;
+@property (copy) NSString *path; @property (strong) NSWindow *prefs; @property (assign) int gameNo;
 @end
 @implementation ChessApp
 static Position PosOf(NSData *d) { Position p; [d getBytes: &p length: sizeof p]; return p; }
@@ -97,9 +97,9 @@ static NSData *DataOf(Position p) { return [NSData dataWithBytes: &p length: siz
 - (NSUserDefaults *)d { return NSUserDefaults.standardUserDefaults; }
 - (void)applicationDidFinishLaunching: (NSNotification *)n {
 	[self buildMenus];
-	NSRect f = NSMakeRect(0, 0, 600, 640);
+	NSRect f = NSMakeRect(0, 0, 971, 668);
 	self.win = [[NSWindow alloc] initWithContentRect: f styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable backing: NSBackingStoreBuffered defer: NO];
-	self.win.title = @"Chess"; self.win.delegate = self; self.win.releasedWhenClosed = NO; self.win.restorable = NO; self.win.minSize = NSMakeSize(360, 400);
+	self.win.title = @"Game 1"; self.win.frameAutosaveName = @"MBCMainWindowFrame"; self.win.delegate = self; self.win.releasedWhenClosed = NO; self.win.restorable = NO; self.win.minSize = NSMakeSize(360, 400); self.win.restorable = NO;
 	self.board = [[BoardView alloc] initWithFrame: [self.win.contentView bounds]]; self.board.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
 	self.board.showCoords = YES; self.board.showLast = YES; self.board.sel = -1; self.board.dragFrom = -1;
 	__weak ChessApp *w = self; self.board.onMove = ^(Move m) { [w play: m byHuman: YES]; };
@@ -123,7 +123,7 @@ static NSData *DataOf(Position p) { return [NSData dataWithBytes: &p length: siz
 	int st = pos_status(&p); NSString *s;
 	if (st == 1) s = [NSString stringWithFormat: @"Checkmate. %@ wins.", p.side > 0 ? @"Black" : @"White"]; else if (st == 2) s = @"Stalemate: draw."; else if (st == 3) s = @"Draw by the fifty-move rule."; else if (st == 4) s = @"Draw: not enough material.";
 	else s = [NSString stringWithFormat: @"%@ to move%@", p.side > 0 ? @"White" : @"Black", pos_in_check(&p) ? @" (check)" : @""];
-	self.status.stringValue = self.thinking ? @"Thinking..." : s; self.win.documentEdited = self.moves.count > 0;
+	self.status.stringValue = self.thinking ? @"Thinking..." : s; if (!self.path) self.win.title = [NSString stringWithFormat: @"Game 1 | %@ - Computer   (%@ to Move)", NSFullUserName(), p.side > 0 ? @"White" : @"Black"]; self.win.documentEdited = self.moves.count > 0;
 }
 - (void)play: (Move)m byHuman: (BOOL)h {
 	Position p = self.cur; char san[16]; move_san(&p, m, san, 16); pos_make(&p, m);
@@ -170,20 +170,33 @@ static NSData *DataOf(Position p) { return [NSData dataWithBytes: &p length: siz
 - (void)buildMenus {
 	NSMenu *bar = [NSMenu new]; NSApp.mainMenu = bar;
 	#define ITEM(menu, title, sel, key, tgt) ({ NSMenuItem *_i = [menu addItemWithTitle: title action: sel keyEquivalent: key]; _i.target = tgt; _i; })
+	NSEventModifierFlags cmd = NSEventModifierFlagCommand, opt = NSEventModifierFlagCommand | NSEventModifierFlagOption, sh = NSEventModifierFlagCommand | NSEventModifierFlagShift;
 	NSMenu *app = [self sub: @"Chess" of: bar];
-	ITEM(app, @"About Chess", @selector(orderFrontStandardAboutPanel:), @"", NSApp); [app addItem: NSMenuItem.separatorItem];
+	ITEM(app, @"About Chess", @selector(orderFrontStandardAboutPanel:), @"", NSApp); [app addItem: NSMenuItem.separatorItem]; ITEM(app, @"Settings…", @selector(showSettings:), @",", self); [app addItem: NSMenuItem.separatorItem];
 	NSMenu *sv = [NSMenu new]; NSMenuItem *si = ITEM(app, @"Services", nil, @"", nil); si.submenu = sv; NSApp.servicesMenu = sv; [app addItem: NSMenuItem.separatorItem];
-	ITEM(app, @"Hide Chess", @selector(hide:), @"h", NSApp); NSMenuItem *ho = ITEM(app, @"Hide Others", @selector(hideOtherApplications:), @"h", NSApp); ho.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption; ITEM(app, @"Show All", @selector(unhideAllApplications:), @"", NSApp);
+	ITEM(app, @"Hide Chess", @selector(hide:), @"h", NSApp); ITEM(app, @"Hide Others", @selector(hideOtherApplications:), @"h", NSApp).keyEquivalentModifierMask = opt; ITEM(app, @"Show All", @selector(unhideAllApplications:), @"", NSApp);
 	[app addItem: NSMenuItem.separatorItem]; ITEM(app, @"Quit Chess", @selector(terminate:), @"q", NSApp);
 	NSMenu *g = [self sub: @"Game" of: bar];
-	ITEM(g, @"New", @selector(newGame:), @"n", self); ITEM(g, @"New as Black", @selector(newGameBlack:), @"", self); ITEM(g, @"New Two-Player Game", @selector(newTwoPlayers:), @"", self); [g addItem: NSMenuItem.separatorItem];
-	ITEM(g, @"Open…", @selector(open:), @"o", self); ITEM(g, @"Save", @selector(save:), @"s", self); NSMenuItem *sa = ITEM(g, @"Save As…", @selector(saveAs:), @"s", self); sa.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagShift; [g addItem: NSMenuItem.separatorItem];
-	ITEM(g, @"Hint", @selector(hint:), @"h", self).keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagShift; ITEM(g, @"Move Now", @selector(moveNow:), @"m", self); ITEM(g, @"Take Back Move", @selector(takeBack:), @"z", self); ITEM(g, @"Copy Moves", @selector(copyMoves:), @"", self);
-	NSMenu *lv = [NSMenu new]; ITEM(g, @"Level", nil, @"", nil).submenu = lv; for (int i = 1; i <= 5; i++) { NSString *lt = [NSString stringWithFormat: @"%d", i]; NSMenuItem *m = ITEM(lv, lt, @selector(chooseLevel:), @"", self); m.tag = i; }
-	NSMenu *v = [self sub: @"View" of: bar]; ITEM(v, @"Show Last Move", @selector(toggleLast:), @"", self); ITEM(v, @"Show Coordinates", @selector(toggleCoords:), @"", self);
-	NSMenu *w = [self sub: @"Window" of: bar]; ITEM(w, @"Minimize", @selector(performMiniaturize:), @"m", nil); ITEM(w, @"Zoom", @selector(performZoom:), @"", nil); NSApp.windowsMenu = w;
+	ITEM(g, @"New…", @selector(newGame:), @"n", self); ITEM(g, @"Open…", @selector(open:), @"o", self); NSMenu *rc = [NSMenu new]; ITEM(g, @"Open Recent", nil, @"", nil).submenu = rc; [g addItem: NSMenuItem.separatorItem];
+	ITEM(g, @"Close", @selector(performClose:), @"w", nil); ITEM(g, @"Close All", @selector(closeAll:), @"w", self).keyEquivalentModifierMask = opt; ITEM(g, @"Save…", @selector(save:), @"s", self); ITEM(g, @"Save As…", @selector(saveAs:), @"s", self).keyEquivalentModifierMask = sh;
+	ITEM(g, @"Duplicate", @selector(duplicateGame:), @"", self); ITEM(g, @"Rename…", @selector(rename:), @"", self); ITEM(g, @"Move To…", @selector(saveAs:), @"", self); [g addItem: NSMenuItem.separatorItem]; ITEM(g, @"Share", @selector(copyMoves:), @"", self);
+	NSMenu *e = [self sub: @"Edit" of: bar]; ITEM(e, @"Undo", @selector(undo:), @"z", nil); ITEM(e, @"Redo", @selector(redo:), @"Z", nil); [e addItem: NSMenuItem.separatorItem]; ITEM(e, @"Cut", @selector(cut:), @"x", nil); ITEM(e, @"Copy", @selector(copy:), @"c", nil); ITEM(e, @"Paste", @selector(paste:), @"v", nil); ITEM(e, @"Delete", @selector(delete:), @"", nil); ITEM(e, @"Select All", @selector(selectAll:), @"a", nil);
+	NSMenu *m = [self sub: @"Moves" of: bar]; ITEM(m, @"Take Back Move", @selector(takeBack:), @"z", self).keyEquivalentModifierMask = sh; [m addItem: NSMenuItem.separatorItem]; ITEM(m, @"Show Hint", @selector(hint:), @"]", self); ITEM(m, @"Show Last Move", @selector(toggleLast:), @"[", self); [m addItem: NSMenuItem.separatorItem]; ITEM(m, @"Game Log", @selector(copyMoves:), @"l", self); (void)cmd;
+	NSMenu *w = [self sub: @"Window" of: bar]; ITEM(w, @"Close", @selector(performClose:), @"w", nil); ITEM(w, @"Minimize", @selector(performMiniaturize:), @"m", nil); ITEM(w, @"Zoom", @selector(performZoom:), @"", nil); [w addItem: NSMenuItem.separatorItem]; ITEM(w, @"Enter Full Screen", @selector(toggleFullScreen:), @"f", nil).keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagControl; [w addItem: NSMenuItem.separatorItem]; ITEM(w, @"Bring All to Front", @selector(arrangeInFront:), @"", NSApp); NSApp.windowsMenu = w;
 	NSMenu *h = [self sub: @"Help" of: bar]; NSApp.helpMenu = h; ITEM(h, @"Chess Help", @selector(showHelp:), @"?", NSApp);
 }
+- (void)closeAll: (id)s { [NSApp terminate: nil]; }
+- (void)duplicateGame: (id)s { [self save: nil]; }
+- (void)rename: (id)s { NSBeep(); }
+- (void)showSettings: (id)s {
+	if (!self.prefs) { NSWindow *w = [[NSWindow alloc] initWithContentRect: NSMakeRect(353, 400, 705, 307) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable backing: NSBackingStoreBuffered defer: NO]; w.title = @"Chess Settings"; w.releasedWhenClosed = NO;
+		NSTextField *l = [NSTextField labelWithString: @"Computer skill:"]; l.frame = NSMakeRect(60, 220, 120, 20); [w.contentView addSubview: l];
+		NSSlider *sl = [NSSlider sliderWithValue: self.level minValue: 1 maxValue: 5 target: self action: @selector(skill:)]; sl.numberOfTickMarks = 5; sl.allowsTickMarkValuesOnly = YES; sl.frame = NSMakeRect(190, 218, 300, 24); [w.contentView addSubview: sl];
+		NSButton *b = [NSButton checkboxWithTitle: @"Show last move" target: self action: @selector(toggleLast:)]; b.state = self.board.showLast; b.frame = NSMakeRect(190, 160, 200, 22); [w.contentView addSubview: b];
+		NSButton *c = [NSButton checkboxWithTitle: @"Show coordinates" target: self action: @selector(toggleCoords:)]; c.state = self.board.showCoords; c.frame = NSMakeRect(190, 130, 200, 22); [w.contentView addSubview: c]; self.prefs = w; }
+	[self.prefs makeKeyAndOrderFront: nil];
+}
+- (void)skill: (NSSlider *)s { self.level = (int)s.integerValue; [[self d] setInteger: self.level forKey: @"pearLevel"]; }
 - (NSMenu *)sub: (NSString *)t of: (NSMenu *)bar { NSMenuItem *i = [bar addItemWithTitle: t action: nil keyEquivalent: @""]; NSMenu *m = [[NSMenu alloc] initWithTitle: t]; i.submenu = m; return m; }
 @end
 
