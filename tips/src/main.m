@@ -111,7 +111,11 @@ static NSArray *Featured(void) {
 		}
 		[doc addSubview: [self label: @"Tips" font: [NSFont systemFontOfSize: 28 weight: NSFontWeightBold] color: nil frame: NSMakeRect(32, 520, 300, 36)]];
 		NSArray *c = Collections(); for (NSUInteger i = 0; i < c.count; i++) { [doc addSubview: [self cardFor: c[i] at: NSMakeRect(20 + i * 211, 612, 216, 178)]]; [doc addSubview: [self hit: NSMakeRect(20 + i * 211, 612, 216, 178) target: @{@"k": @"collection", @"i": @(i)}]]; }
-		y = 830;
+		{ NSButton *all = [NSButton buttonWithTitle: @"See All" target: self action: @selector(goHome:)]; all.bordered = NO; all.contentTintColor = NSColor.controlAccentColor; all.frame = NSMakeRect(W - 130, 895, 66, 24); [doc addSubview: all];
+		  NSArray *cats = @[@"Productivity", @"Exploration", @"Communication", @"Entertainment & Home", @"Creativity", @"Utilities"]; CGFloat cx = 32; for (NSString *ct in cats) { NSButton *b = [NSButton buttonWithTitle: ct target: nil action: NULL]; b.bezelStyle = NSBezelStyleRounded; b.frame = NSMakeRect(cx, 938, [ct sizeWithAttributes: @{NSFontAttributeName: [NSFont systemFontOfSize: 13]}].width + 28, 28); [doc addSubview: b]; cx += NSWidth(b.frame) + 8; }
+		  [doc addSubview: [self label: @"User Guides" font: [NSFont systemFontOfSize: 28 weight: NSFontWeightBold] color: nil frame: NSMakeRect(32, 890, 400, 36)]];
+		  [doc addSubview: [self label: @"The user guides are an online service of Apple's: not available here." font: [NSFont systemFontOfSize: 12] color: NSColor.tertiaryLabelColor frame: NSMakeRect(32, 985, 500, 16)]]; }
+		y = 1060;
 	} else if ([k isEqual: @"collection"]) {
 		NSDictionary *c = Collections()[[p[@"i"] integerValue]]; [doc addSubview: [self label: c[@"title"] font: [NSFont systemFontOfSize: 28 weight: NSFontWeightBold] color: nil frame: NSMakeRect(32, 70, W - 64, 36)]];
 		[doc addSubview: [self label: c[@"sub"] font: [NSFont systemFontOfSize: 15] color: NSColor.secondaryLabelColor frame: NSMakeRect(32, 108, W - 64, 22)]]; y = 150; NSArray *t = c[@"tips"];
