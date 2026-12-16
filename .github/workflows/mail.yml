@@ -1,0 +1,10 @@
+name: mail
+on:
+  push:
+    paths: ['mail/**', '.github/workflows/mail.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh mail/build.sh /tmp/m
