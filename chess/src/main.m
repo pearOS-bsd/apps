@@ -32,17 +32,17 @@ static NSBezierPath *PiecePath(int t, NSRect r) {
 @interface BoardView : NSView
 @property (assign) Position pos;
 @property (assign) int sel, dragFrom, humanSide;                 /* selected square, -1 none; human plays this side (1 white, -1 black) */
-@property (assign) Move last; @property (assign) BOOL hasLast, flipped, showLast, showCoords;
+@property (assign) Move last; @property (assign) BOOL hasLast, reversed, showLast, showCoords;
 @property (assign) NSPoint dragPt;
 @property (copy) void (^onMove)(Move);
 @property (strong) NSMutableArray<NSNumber *> *targets;
 @end
 @implementation BoardView
-- (BOOL)isFlipped { return NO; }
+
 - (CGFloat)cell { CGFloat m = MIN(self.bounds.size.width, self.bounds.size.height); return floor(m / 8.8); }
 - (NSRect)boardRect { CGFloat c = self.cell, s = c * 8; return NSMakeRect(floor((self.bounds.size.width - s) / 2), floor((self.bounds.size.height - s) / 2), s, s); }
-- (NSRect)rectForSquare: (int)sq { NSRect b = self.boardRect; CGFloat c = self.cell; int f = sq & 7, r = sq >> 3; if (self.flipped) { f = 7 - f; r = 7 - r; } return NSMakeRect(b.origin.x + f * c, b.origin.y + r * c, c, c); }
-- (int)squareAt: (NSPoint)p { NSRect b = self.boardRect; CGFloat c = self.cell; int f = (int)floor((p.x - b.origin.x) / c), r = (int)floor((p.y - b.origin.y) / c); if (f < 0 || f > 7 || r < 0 || r > 7) return -1; if (self.flipped) { f = 7 - f; r = 7 - r; } return r * 8 + f; }
+- (NSRect)rectForSquare: (int)sq { NSRect b = self.boardRect; CGFloat c = self.cell; int f = sq & 7, r = sq >> 3; if (self.reversed) { f = 7 - f; r = 7 - r; } return NSMakeRect(b.origin.x + f * c, b.origin.y + r * c, c, c); }
+- (int)squareAt: (NSPoint)p { NSRect b = self.boardRect; CGFloat c = self.cell; int f = (int)floor((p.x - b.origin.x) / c), r = (int)floor((p.y - b.origin.y) / c); if (f < 0 || f > 7 || r < 0 || r > 7) return -1; if (self.reversed) { f = 7 - f; r = 7 - r; } return r * 8 + f; }
 - (void)drawRect: (NSRect)dirty {
 	NSRect b = self.boardRect; CGFloat c = self.cell;
 	[[NSColor colorWithCalibratedRed: .30 green: .20 blue: .12 alpha: 1] setFill]; NSRectFill(NSInsetRect(b, -c * .18, -c * .18));      /* frame */
@@ -53,8 +53,8 @@ static NSBezierPath *PiecePath(int t, NSRect r) {
 		if (sq == self.sel) { [[NSColor colorWithCalibratedRed: .2 green: .6 blue: 1 alpha: .5] setFill]; NSRectFillUsingOperation(r, NSCompositingOperationSourceOver); }
 	}
 	if (self.showCoords) { NSDictionary *a = @{ NSFontAttributeName: [NSFont systemFontOfSize: c * .16], NSForegroundColorAttributeName: [NSColor colorWithCalibratedWhite: .92 alpha: 1] };
-		for (int i = 0; i < 8; i++) { int f = self.flipped ? 7 - i : i; NSString *l = [NSString stringWithFormat: @"%c", 'a' + f]; [l drawAtPoint: NSMakePoint(b.origin.x + i * c + c * .42, b.origin.y - c * .17) withAttributes: a];
-			NSString *n = [NSString stringWithFormat: @"%d", (self.flipped ? 7 - i : i) + 1]; [n drawAtPoint: NSMakePoint(b.origin.x - c * .14, b.origin.y + i * c + c * .38) withAttributes: a]; } }
+		for (int i = 0; i < 8; i++) { int f = self.reversed ? 7 - i : i; NSString *l = [NSString stringWithFormat: @"%c", 'a' + f]; [l drawAtPoint: NSMakePoint(b.origin.x + i * c + c * .42, b.origin.y - c * .17) withAttributes: a];
+			NSString *n = [NSString stringWithFormat: @"%d", (self.reversed ? 7 - i : i) + 1]; [n drawAtPoint: NSMakePoint(b.origin.x - c * .14, b.origin.y + i * c + c * .38) withAttributes: a]; } }
 	for (NSNumber *t in self.targets) { NSRect r = [self rectForSquare: t.intValue]; [[NSColor colorWithCalibratedWhite: 0 alpha: .25] setFill]; [[NSBezierPath bezierPathWithOvalInRect: NSInsetRect(r, c * .38, c * .38)] fill]; }
 	Position p = self.pos;
 	for (int sq = 0; sq < 64; sq++) { int v = p.sq[sq]; if (!v || (self.dragFrom == sq)) continue; [self drawPiece: v in: NSInsetRect([self rectForSquare: sq], c * .04, c * .04)]; }
@@ -115,7 +115,7 @@ static NSData *DataOf(Position p) { return [NSData dataWithBytes: &p length: siz
 - (Position)cur { return PosOf(self.hist.lastObject); }
 - (void)newGameAs: (int)side {
 	Position p; pos_start(&p); self.hist = [NSMutableArray arrayWithObject: DataOf(p)]; self.sans = [NSMutableArray array]; self.moves = [NSMutableArray array];
-	self.humanSide = side; self.board.humanSide = self.twoPlayers ? 0 : side; self.board.flipped = side < 0 && !self.twoPlayers; self.board.hasLast = NO; self.path = nil; [self sync];
+	self.humanSide = side; self.board.humanSide = self.twoPlayers ? 0 : side; self.board.reversed = side < 0 && !self.twoPlayers; self.board.hasLast = NO; self.path = nil; [self sync];
 	if (!self.twoPlayers && side < 0) [self engineMove];
 }
 - (void)sync {
@@ -145,11 +145,11 @@ static NSData *DataOf(Position p) { return [NSData dataWithBytes: &p length: siz
 - (void)newGame: (id)s { self.twoPlayers = NO; [self newGameAs: 1]; }
 - (void)newGameBlack: (id)s { self.twoPlayers = NO; [self newGameAs: -1]; }
 - (void)newTwoPlayers: (id)s { self.twoPlayers = YES; [self newGameAs: 1]; }
-- (void)setLevel: (NSMenuItem *)i { self.level = (int)i.tag; [[self d] setInteger: self.level forKey: @"pearLevel"]; }
+- (void)chooseLevel: (NSMenuItem *)i { self.level = (int)i.tag; [[self d] setInteger: self.level forKey: @"pearLevel"]; }
 - (void)toggleLast: (NSMenuItem *)i { self.board.showLast = !self.board.showLast; [self.board setNeedsDisplay: YES]; }
 - (void)toggleCoords: (NSMenuItem *)i { self.board.showCoords = !self.board.showCoords; [self.board setNeedsDisplay: YES]; }
 - (BOOL)validateMenuItem: (NSMenuItem *)i {
-	if (i.action == @selector(setLevel:)) i.state = i.tag == self.level; if (i.action == @selector(toggleLast:)) i.state = self.board.showLast; if (i.action == @selector(toggleCoords:)) i.state = self.board.showCoords;
+	if (i.action == @selector(chooseLevel:)) i.state = i.tag == self.level; if (i.action == @selector(toggleLast:)) i.state = self.board.showLast; if (i.action == @selector(toggleCoords:)) i.state = self.board.showCoords;
 	if (i.action == @selector(takeBack:)) return self.moves.count > 0 && !self.thinking; return YES;
 }
 /* Game files: a property list with the starting FEN, the moves in coordinate form and who plays. */
@@ -179,7 +179,7 @@ static NSData *DataOf(Position p) { return [NSData dataWithBytes: &p length: siz
 	ITEM(g, @"New", @selector(newGame:), @"n", self); ITEM(g, @"New as Black", @selector(newGameBlack:), @"", self); ITEM(g, @"New Two-Player Game", @selector(newTwoPlayers:), @"", self); [g addItem: NSMenuItem.separatorItem];
 	ITEM(g, @"Open…", @selector(open:), @"o", self); ITEM(g, @"Save", @selector(save:), @"s", self); NSMenuItem *sa = ITEM(g, @"Save As…", @selector(saveAs:), @"s", self); sa.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagShift; [g addItem: NSMenuItem.separatorItem];
 	ITEM(g, @"Hint", @selector(hint:), @"h", self).keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagShift; ITEM(g, @"Move Now", @selector(moveNow:), @"m", self); ITEM(g, @"Take Back Move", @selector(takeBack:), @"z", self); ITEM(g, @"Copy Moves", @selector(copyMoves:), @"", self);
-	NSMenu *lv = [NSMenu new]; ITEM(g, @"Level", nil, @"", nil).submenu = lv; for (int i = 1; i <= 5; i++) { NSMenuItem *m = ITEM(lv, [NSString stringWithFormat: @"%d", i], @selector(setLevel:), @"", self); m.tag = i; }
+	NSMenu *lv = [NSMenu new]; ITEM(g, @"Level", nil, @"", nil).submenu = lv; for (int i = 1; i <= 5; i++) { NSString *lt = [NSString stringWithFormat: @"%d", i]; NSMenuItem *m = ITEM(lv, lt, @selector(chooseLevel:), @"", self); m.tag = i; }
 	NSMenu *v = [self sub: @"View" of: bar]; ITEM(v, @"Show Last Move", @selector(toggleLast:), @"", self); ITEM(v, @"Show Coordinates", @selector(toggleCoords:), @"", self);
 	NSMenu *w = [self sub: @"Window" of: bar]; ITEM(w, @"Minimize", @selector(performMiniaturize:), @"m", nil); ITEM(w, @"Zoom", @selector(performZoom:), @"", nil); NSApp.windowsMenu = w;
 	NSMenu *h = [self sub: @"Help" of: bar]; NSApp.helpMenu = h; ITEM(h, @"Chess Help", @selector(showHelp:), @"?", NSApp);
