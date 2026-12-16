@@ -1,5 +1,5 @@
 /* cc -O2 -o perft ../src/engine.c perft.c && ./perft : move generation checked against the published perft counts of the standard test positions. */
-#include "../src/engine.h"
+#include "../engine/engine.h"
 #include <stdio.h>
 #include <string.h>
 static int bad;
