@@ -5,6 +5,7 @@
 #import "NCPanel.h"
 #import "NCDraw.h"
 #import "NCStore.h"
+#import <objc/message.h>
 #import "../controlcenter-cocoa/CCNotificationMenu.h"
 
 #ifdef FC_OPEN_HEADERS	/* AppKit API that the compat headers do not declare yet */
@@ -15,11 +16,10 @@
 
 static const CGFloat kWidth = 344, kTop = 46, kRight = 16, kPillH = 23, kHeight = 46, kRowH = 62, kHeadH = 30, kMaxRows = 6;
 
-/* usernoted's list of delivered notifications (newest first): uid, appName, title, subtitle, body, date */
+/* Apple's protocol of usernoted's listener (com.apple.usernotifications.listener, observed: docs/development/USERNOTED-OBSERVED.md): the list is read from the
+ * store (NCStore.m), Clear All is removeAllDelivered... for each bundle that has an item.  Apple has no selector for a click: the panel opens the application. */
 @protocol NCUserNotifications <NSObject>
-- (void)dismissNotification:(NSString *)uid;
-- (void)clearAllNotifications;
-- (void)activateNotification:(NSString *)uid action:(NSString *)action;
+- (void)removeAllDeliveredNotificationsForBundleIdentifier:(NSString *)bundle completionHandler:(void (^)(BOOL ok, NSError *error))reply;
 @end
 static void drawFit(NSString *s, NSPoint at, NSDictionary *attrs, CGFloat width)         /* one line, cut with an ellipsis to the width */
 {
@@ -30,8 +30,14 @@ static void drawFit(NSString *s, NSPoint at, NSDictionary *attrs, CGFloat width)
 static NSXPCConnection *sUN;
 static id<NCUserNotifications> userNotifications(void)
 {
-	if (!sUN) { sUN = [[NSXPCConnection alloc] initWithMachServiceName: @"com.apple.usernoted" options: 0]; sUN.remoteObjectInterface = [NSXPCInterface interfaceWithProtocol: @protocol(NCUserNotifications)]; [sUN resume]; }
+	if (!sUN) { sUN = [[NSXPCConnection alloc] initWithMachServiceName: @"com.apple.usernotifications.listener" options: 0]; sUN.remoteObjectInterface = [NSXPCInterface interfaceWithProtocol: @protocol(NCUserNotifications)]; [sUN resume]; }
 	return [sUN remoteObjectProxy];
+}
+static void clearAll(NSArray *items) { for (NSString *b in [NSSet setWithArray: [items valueForKey: @"bundle"]]) [userNotifications() removeAllDeliveredNotificationsForBundleIdentifier: b completionHandler: ^(BOOL ok, NSError *e) {}]; }
+static void openApp(NSString *bundle)         /* by selector: the compat headers of the BSD build do not declare these */
+{
+	id ws = [NSWorkspace sharedWorkspace]; NSURL *u = [ws performSelector: NSSelectorFromString(@"URLForApplicationWithBundleIdentifier:") withObject: bundle]; Class Cfg = NSClassFromString(@"NSWorkspaceOpenConfiguration"); if (!u || !Cfg) return;
+	((void (*)(id, SEL, id, id, id))objc_msgSend)(ws, NSSelectorFromString(@"openApplicationAtURL:configuration:completionHandler:"), u, [Cfg performSelector: NSSelectorFromString(@"configuration")], nil);
 }
 
 @interface NCPanelView : NSView { @public __weak NCHost *host; NSArray *items; } - (void)setItems:(NSArray *)a; - (CGFloat)contentHeight; @end
@@ -84,8 +90,8 @@ static void closePanel(void) { [sWindow orderOut: nil]; }
 	NSPoint p = [self convertPoint: e.locationInWindow fromView: nil];
 	if (NSPointInRect(p, [self pillRect])) { closePanel(); [host editWidgets: nil]; return; }
 	if (!items.count) return;
-	if (NSPointInRect(p, [self clearRect])) { [userNotifications() clearAllNotifications]; [self setItems: @[]]; [sWindow setFrame: NSMakeRect(sWindow.frame.origin.x, sWindow.frame.origin.y + sWindow.frame.size.height - kHeight, kWidth, kHeight) display: YES]; return; }
-	for (NSUInteger i = 0; i < [self shown]; i++) if (NSPointInRect(p, [self rowRect: i])) { NSString *uid = items[i][@"uid"]; closePanel(); if (uid) [userNotifications() activateNotification: uid action: nil]; return; }
+	if (NSPointInRect(p, [self clearRect])) { clearAll(items); [self setItems: @[]]; [sWindow setFrame: NSMakeRect(sWindow.frame.origin.x, sWindow.frame.origin.y + sWindow.frame.size.height - kHeight, kWidth, kHeight) display: YES]; return; }
+	for (NSUInteger i = 0; i < [self shown]; i++) if (NSPointInRect(p, [self rowRect: i])) { NSString *bid = items[i][@"bundle"]; closePanel(); if (bid) openApp(bid); return; }
 }
 @end
 
@@ -114,7 +120,7 @@ static void closePanel(void) { [sWindow orderOut: nil]; }
 			NCPanelView *v = [[NCPanelView alloc] initWithFrame: NSMakeRect(0, 0, kWidth, kHeight)]; v->host = self->host; sWindow.contentView = v;
 		}
 		[sWindow setFrame: frame display: YES]; [NSApp activateIgnoringOtherApps: YES]; [sWindow makeKeyAndOrderFront: nil];
-		/* the list is read from usernoted's store, which is in Apple's format (NCStore.m); Clear All and a click still go to usernoted */
+		/* the list is read from usernoted's store, which is in Apple's format (NCStore.m); Clear All goes to usernotificationsd in Apple's protocol */
 		NCPanelView *v = sWindow.contentView; if ([v isKindOfClass: [NCPanelView class]]) {
 			[v setItems: NCStoredDelivered(nil)];
 			NSRect sc = NSScreen.mainScreen.frame; CGFloat h = [v contentHeight]; [sWindow setFrame: NSMakeRect(sc.size.width - kRight - kWidth, sc.size.height - kTop - h, kWidth, h) display: YES];
