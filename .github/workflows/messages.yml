@@ -1,0 +1,10 @@
+name: messages
+on:
+  push:
+    paths: ['messages/**', '.github/workflows/messages.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh messages/build.sh /tmp/ms
