@@ -2,7 +2,7 @@
  * right (header, range selector, chart, key figures), toolbar with the sidebar toggle and the search field.  Written for pearOS
  * (docs/development/DEFAULT-APPS.md).  Quotes come from an online service of Apple's: not available here, prices show "-" and the
  * chart stays empty.  The watchlist is kept in the program's preferences. */
-#import <Cocoa/Cocoa.h>
+#import "menu.h"
 
 static NSArray<NSString *> *Watch(void) {
 	NSArray *w = [NSUserDefaults.standardUserDefaults arrayForKey: @"WatchlistSymbols"];
@@ -27,7 +27,7 @@ static NSString *Shown(NSString *s) { return [s hasPrefix: @"^"] ? [s substringF
 @interface STApp : NSObject <NSApplicationDelegate, NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate>
 @end
 @implementation STApp {
-	NSWindow *_win; NSTableView *_table; NSTextField *_sym, *_name, *_price; NSSegmentedControl *_range; STChart *_chart; NSMutableArray<NSString *> *_list; NSMutableArray<NSTextField *> *_vals; NSSplitView *_split; NSSearchField *_search;
+	NSWindow *_win; NSTableView *_table; NSTextField *_sym, *_name, *_price; NSSegmentedControl *_range; STChart *_chart; NSMutableArray<NSString *> *_list; NSMutableArray<NSTextField *> *_vals; NSSplitView *_split; NSSearchField *_search; NSView *_welcome;
 }
 - (void)applicationDidFinishLaunching: (NSNotification *)n {
 	_list = [Watch() mutableCopy]; [self buildMenu]; [self buildWindow];
@@ -35,21 +35,15 @@ static NSString *Shown(NSString *s) { return [s hasPrefix: @"^"] ? [s substringF
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed: (NSApplication *)a { return YES; }
 - (void)buildMenu {
-	NSMenu *bar = [NSMenu new]; NSApp.mainMenu = bar;
-	void (^add)(NSString *, NSArray *) = ^(NSString *t, NSArray *items) {
-		NSMenuItem *mi = [bar addItemWithTitle: t action: nil keyEquivalent: @""]; NSMenu *m = [[NSMenu alloc] initWithTitle: t]; mi.submenu = m;
-		for (NSArray *i in items) { if (!i.count) { [m addItem: NSMenuItem.separatorItem]; continue; }
-			NSMenuItem *x = [m addItemWithTitle: i[0] action: NSSelectorFromString(i[1]) keyEquivalent: i[2]]; if (i.count > 3) x.keyEquivalentModifierMask = [i[3] unsignedIntegerValue]; if ([i[1] isEqual: @"remove:"]) x.target = self; }
-	};
-	add(@"Stocks", @[@[@"About Stocks", @"orderFrontStandardAboutPanel:", @""], @[], @[@"Hide Stocks", @"hide:", @"h"], @[@"Hide Others", @"hideOtherApplications:", @"h", @(NSEventModifierFlagOption | NSEventModifierFlagCommand)], @[@"Show All", @"unhideAllApplications:", @""], @[], @[@"Quit Stocks", @"terminate:", @"q"]]);
-	add(@"File", @[@[@"Close Window", @"performClose:", @"w"]]);
-	add(@"Edit", @[@[@"Undo", @"undo:", @"z"], @[@"Redo", @"redo:", @"Z"], @[], @[@"Cut", @"cut:", @"x"], @[@"Copy", @"copy:", @"c"], @[@"Paste", @"paste:", @"v"], @[@"Delete", @"remove:", @""], @[@"Select All", @"selectAll:", @"a"]]);
-	add(@"View", @[@[@"Toggle Sidebar", @"toggleSidebar:", @"s", @(NSEventModifierFlagControl | NSEventModifierFlagCommand)], @[@"Enter Full Screen", @"toggleFullScreen:", @"f", @(NSEventModifierFlagControl | NSEventModifierFlagCommand)]]);
-	add(@"Window", @[@[@"Minimize", @"performMiniaturize:", @"m"], @[@"Zoom", @"performZoom:", @""]]);
-	add(@"Help", @[]);
+	PMenuBuild(@"Stocks\n  About Stocks\n  ---\n  ---\n  Provide Stocks Feedback\n  ---\n  Clear Recommendations Data\n  ---\n  Reset Identifier…\n  ---\n  Services\n    No Services Apply\n    Services Settings…\n  ---\n  Hide Stocks\n  Hide Others\n  Show All\n  ---\n  Quit Stocks\n  Quit and Keep Windows\n'
+"File\n  New Window\n  New Tab\n  New Watchlist\n  Manage Watchlists\n  ---\n  Share…\n  ---\n  Add to Watchlist\n  Add to Favorite Watchlists…\n    My Symbols\n  ---\n  Report a Concern\n  ---\n  Close\n  Close All\n"
+"Edit\n  Undo\n  Redo\n  ---\n  Cut\n  Copy\n  Paste\n  Paste and Match Style\n  Delete\n  Select All\n  ---\n  Copy Link\n  ---\n  Search\n  ---\n  Spelling and Grammar\n    Show Spelling and Grammar\n    Check Document Now\n    ---\n    Check Spelling While Typing\n    Check Grammar With Spelling\n    Correct Spelling Automatically\n  Speech\n    Start Speaking\n    Stop Speaking\n  ---\n  AutoFill\n    Contact…\n    Passwords…\n    Credit Card…\n  Start Dictation…\n  Emoji & Symbols\n"
+"View\n  Show Tab Bar\n  Show All Tabs\n  ---\n  Refresh\n  ---\n  Hide Sidebar\n  ---\n  Back\n  ---\n  Previous Story\n  Next Story\n  ---\n  Show Previous Watchlist\n  Show Next Watchlist\n  ---\n  Go to Favorite Watchlist\n    My Symbols\n  ---\n  Sort Watchlist By\n    Manual\n    Price Change\n    Percentage Change\n    Market Cap\n    Symbol\n    Name\n  Watchlist Shows\n    Price Change\n    Percentage Change\n    Market Cap\n    ---\n    Currency\n  ---\n  Actual Size\n  Zoom In\n  Make Text Bigger\n  Zoom Out\n  Make Text Smaller\n  ---\n  Hide Toolbar\n  Customize Toolbar…\n  ---\n  Enter Full Screen\n"
+"Window\n  Minimize\n  Zoom\n  ---\n  Bring All to Front\n"
+"Help\n  Stocks Help\n  ---\n  About Stocks & Privacy\n", self, @{@"Delete": @[@"remove:", @"", @0]});
 }
 - (void)buildWindow {
-	_win = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 820, 600) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing: NSBackingStoreBuffered defer: NO];
+	_win = [[NSWindow alloc] initWithContentRect: NSMakeRect(128, 71, 1024, 698) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing: NSBackingStoreBuffered defer: NO];
 	_win.title = @"Stocks"; _win.minSize = NSMakeSize(560, 400); [_win center]; _win.releasedWhenClosed = NO; _win.restorable = NO; _win.titlebarAppearsTransparent = YES;
 	NSSplitViewController *sc = [NSSplitViewController new];
 	// sidebar
@@ -81,11 +75,26 @@ static NSString *Shown(NSString *s) { return [s hasPrefix: @"^"] ? [s substringF
 		[_chart.leadingAnchor constraintEqualToAnchor: dv.leadingAnchor constant: 24], [_chart.trailingAnchor constraintEqualToAnchor: dv.trailingAnchor constant: -24], [_chart.topAnchor constraintEqualToAnchor: _range.bottomAnchor constant: 12], [_chart.heightAnchor constraintEqualToConstant: 240],
 		[g.leadingAnchor constraintEqualToAnchor: dv.leadingAnchor constant: 24], [g.trailingAnchor constraintEqualToAnchor: dv.trailingAnchor constant: -24], [g.topAnchor constraintEqualToAnchor: _chart.bottomAnchor constant: 16]]];
 	NSSplitViewItem *di = [NSSplitViewItem splitViewItemWithViewController: dc]; di.minimumThickness = 320; [sc addSplitViewItem: di];
-	_win.contentViewController = sc; [_win setContentSize: NSMakeSize(820, 600)]; [_win center];
+	_win.contentViewController = sc; [_win setFrame: NSMakeRect(128, 800 - 31 - 698, 1024, 698) display: NO];
 	// toolbar
 	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"main"]; tb.displayMode = NSToolbarDisplayModeIconOnly; tb.delegate = (id)self; _win.toolbar = tb; _win.toolbarStyle = NSWindowToolbarStyleUnified;
 	[_table selectRowIndexes: [NSIndexSet indexSetWithIndex: 0] byExtendingSelection: NO];
+	if (![NSUserDefaults.standardUserDefaults boolForKey: @"WelcomeShown"]) [self showWelcome];
 }
+- (void)showWelcome {
+	NSView *c = _win.contentView; NSView *w = [[NSView alloc] initWithFrame: c.bounds]; w.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; w.wantsLayer = YES; w.layer.backgroundColor = NSColor.windowBackgroundColor.CGColor; _welcome = w;
+	CGFloat W = NSWidth(c.bounds), H = NSHeight(c.bounds); NSColor *blue = [NSColor colorWithRed: 0.2 green: 0.62 blue: 1 alpha: 1];
+	NSTextField *a = [NSTextField labelWithString: @"Welcome to"], *b = [NSTextField labelWithString: @"Stocks"]; a.font = b.font = [NSFont systemFontOfSize: 58 weight: NSFontWeightHeavy]; b.textColor = blue; a.alignment = b.alignment = NSTextAlignmentCenter; a.frame = NSMakeRect(0, H - 150, W, 66); b.frame = NSMakeRect(0, H - 210, W, 66); [w addSubview: a]; [w addSubview: b];
+	NSArray *rows = @[@[@"chart.line.uptrend.xyaxis", @"Market Data", @"View stock quotes, interactive charts, and other financial metrics."], @[@"newspaper", @"Business News", @"Read the latest stories driving the market."], @[@"laptopcomputer.and.iphone", @"On All Your Devices", @"Use iCloud to view your symbols and watchlists across your devices."]];
+	for (NSUInteger i = 0; i < rows.count; i++) { CGFloat y = H - 330 - i * 84;
+		NSImageView *iv = [NSImageView imageViewWithImage: [NSImage imageWithSystemSymbolName: rows[i][0] accessibilityDescription: nil]]; iv.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize: 44 weight: NSFontWeightLight]; iv.contentTintColor = blue; iv.frame = NSMakeRect(256, y, 80, 64); [w addSubview: iv];
+		NSTextField *t = [NSTextField labelWithString: rows[i][1]]; t.font = [NSFont systemFontOfSize: 17 weight: NSFontWeightSemibold]; t.frame = NSMakeRect(365, y + 38, 400, 22); [w addSubview: t];
+		NSTextField *d = [NSTextField wrappingLabelWithString: rows[i][2]]; d.font = [NSFont systemFontOfSize: 15]; d.frame = NSMakeRect(365, y - 4, 380, 42); [w addSubview: d]; }
+	NSTextField *p = [NSTextField wrappingLabelWithString: @"Stocks uses the symbols you add to show quotes and news.  Your watchlists stay on this computer."]; p.font = [NSFont systemFontOfSize: 11]; p.textColor = NSColor.secondaryLabelColor; p.frame = NSMakeRect(292, 120, 440, 40); [w addSubview: p];
+	NSButton *go = [NSButton buttonWithTitle: @"Continue" target: self action: @selector(dismissWelcome:)]; go.bezelStyle = NSBezelStyleRounded; go.keyEquivalent = @"\r"; go.frame = NSMakeRect((W - 360) / 2, 40, 360, 32); go.controlSize = NSControlSizeLarge; [w addSubview: go];
+	[c addSubview: w];
+}
+- (void)dismissWelcome: (id)s { [NSUserDefaults.standardUserDefaults setBool: YES forKey: @"WelcomeShown"]; [_welcome removeFromSuperview]; _welcome = nil; }
 - (NSArray *)toolbarDefaultItemIdentifiers: (NSToolbar *)t { return @[NSToolbarToggleSidebarItemIdentifier, NSToolbarSidebarTrackingSeparatorItemIdentifier, NSToolbarFlexibleSpaceItemIdentifier, @"search", @"add"]; }
 - (NSArray *)toolbarAllowedItemIdentifiers: (NSToolbar *)t { return [self toolbarDefaultItemIdentifiers: t]; }
 - (NSToolbarItem *)toolbar: (NSToolbar *)t itemForItemIdentifier: (NSString *)i willBeInsertedIntoToolbar: (BOOL)f {
