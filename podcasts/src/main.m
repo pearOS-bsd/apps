@@ -1,0 +1,158 @@
+/* Podcasts (com.apple.podcasts) as a program on the Mac's AppKit: the window of the original with its sidebar (floating panel), the content area,
+ * the first-run page, the menu bar titles and the behaviour that needs no service.  Written for pearOS (docs/development/DEFAULT-APPS.md)
+ * from what the original shows on the Mac VM (accessibility tree and screenshots, 2026-12-16).  The directory is an online service of Apple; feeds could be read directly later.
+ * The configuration of this program (frame, sidebar, first-run page, menus) is the JSON string below. */
+#import "menu.h"
+
+static NSDictionary *Cfg(void) {
+	static NSDictionary *d;
+	if (!d) d = [NSJSONSerialization JSONObjectWithData: [@"{\"name\": \"Podcasts\", \"frame\": [128, 31, 1024, 698], \"title\": \"New\", \"sidebarWidth\": 200, \"searchPlaceholder\": \"\", \"accent\": [0.66, 0.33, 0.97], \"titleFollowsSelection\": true, \"player\": true, \"items\": [[\"item\", \"search\", \"Search\", \"magnifyingglass\"], [\"item\", \"Home\", \"Home\", \"house\"], [\"item\", \"New\", \"New\", \"sparkles\"], [\"header\", \"h1\", \"Library\"], [\"item\", \"Recently Updated\", \"Recently Updated\", \"clock\"], [\"item\", \"Shows\", \"Shows\", \"square.stack\"], [\"item\", \"Saved\", \"Saved\", \"bookmark\"], [\"item\", \"Downloaded\", \"Downloaded\", \"arrow.down.circle\"], [\"item\", \"Latest Episodes\", \"Latest Episodes\", \"list.bullet\"], [\"header\", \"h2\", \"Stations\"]], \"footer\": [], \"message\": \"The podcast directory and recommendations are Apple's online service, which we do not have.\", \"sheet\": {\"style\": \"sheet\", \"symbol\": \"dot.radiowaves.left.and.right\", \"heading\": [\"Welcome to\", \"Podcasts\"], \"headingSize\": 20, \"body\": \"Listen to millions of free podcasts. Get personalized and editorial show recommendations.\", \"privacy\": \"Podcasts uses your listening activity to personalize recommendations.  See how your data is managed in Settings.\", \"primary\": \"Continue\", \"buttonWidth\": 83}, \"menus\": \"Podcasts\\n  About Podcasts\\n  ---\\n  Settings…\\n  ---\\n  Notifications…\\n  ---\\n  Services\\n    No Services Apply\\n    Services Settings…\\n  ---\\n  Hide Podcasts\\n  Hide Others\\n  Show All\\n  ---\\n  Quit Podcasts\\n  Quit and Keep Windows\\nFile\\n  New Station\\n  Close Window\\n  Close All\\n  ---\\n  Follow a Show by URL…\\n  Refresh Feeds\\nEdit\\n  Undo\\n  Redo\\n  ---\\n  Cut\\n  Copy\\n  Paste\\n  Paste and Match Style\\n  Delete\\n  Select All\\n  ---\\n  Find\\n  Spelling and Grammar\\n    Show Spelling and Grammar\\n    Check Document Now\\n    ---\\n    Check Spelling While Typing\\n    Check Grammar With Spelling\\n    Correct Spelling Automatically\\n  Substitutions\\n    Smart Substitutions\\n    ---\\n    Smart Copy/Paste\\n    Smart Quotes\\n    Smart Dashes\\n    Smart Links\\n    Text Replacement\\n  Transformations\\n    Make Upper Case\\n    Make Lower Case\\n    Capitalize\\n  Speech\\n    Start Speaking\\n    Stop Speaking\\n  ---\\n  AutoFill\\n    Contact…\\n    Passwords…\\n    Credit Card…\\n  Start Dictation…\\n  Emoji & Symbols\\nView\\n  Sort By\\n    Date Added\\n    Title\\n  ---\\n  Enter Full Screen\\nControls\\n  Play\\n  Next\\n  Previous\\n  ---\\n  ---\\n  Go to Show\\n  ---\\n  Increase Volume\\n  Decrease Volume\\n  ---\\n  Playback Speed\\n    2×\\n    1.8×\\n    1.5×\\n    1.3×\\n    1×\\n    0.8×\\n    ---\\n    Faster\\n    Slower\\n    ---\\nAccount\\n  Sign In…\\nWindow\\n  Minimize\\n  Zoom\\n  ---\\n  Bring All to Front\\nHelp\\n  Podcasts Help\\n  Report a Concern\\n  ---\\n  Reset Identifier\\n  About Podcasts & Privacy\\n\"}" dataUsingEncoding: NSUTF8StringEncoding] options: 0 error: nil];
+	return d;
+}
+static NSColor *Accent(void) { NSArray *a = Cfg()[@"accent"]; return [NSColor colorWithRed: [a[0] doubleValue] green: [a[1] doubleValue] blue: [a[2] doubleValue] alpha: 1]; }
+static NSArray<NSString *> *FilesFor(NSDictionary *spec) {
+	NSString *dir = [spec[@"dir"] stringByExpandingTildeInPath]; NSMutableArray *r = [NSMutableArray array]; NSArray *ext = spec[@"exts"];
+	NSDirectoryEnumerator *e = [NSFileManager.defaultManager enumeratorAtPath: dir];
+	for (NSString *f in e) { if ([ext containsObject: f.pathExtension.lowercaseString]) { [r addObject: [dir stringByAppendingPathComponent: f]]; if (r.count >= 2000) break; } }
+	return [r sortedArrayUsingSelector: @selector(localizedCaseInsensitiveCompare:)];
+}
+
+@interface PFlip : NSView @end
+@implementation PFlip - (BOOL)isFlipped { return YES; } @end
+
+@interface PRow : PFlip
+@property (copy) NSString *key, *title, *symbol; @property BOOL header, on; @property (weak) id target;
+@end
+@implementation PRow
+- (void)drawRect: (NSRect)r {
+	if (_header) { [_title drawAtPoint: NSMakePoint(14, 10) withAttributes: @{NSFontAttributeName: [NSFont systemFontOfSize: 11 weight: NSFontWeightSemibold], NSForegroundColorAttributeName: NSColor.tertiaryLabelColor}]; return; }
+	if (_on) { [[NSColor colorWithWhite: 0.5 alpha: 0.28] setFill]; [[NSBezierPath bezierPathWithRoundedRect: NSInsetRect(self.bounds, 6, 1) xRadius: 8 yRadius: 8] fill]; }
+	NSColor *tint = _on ? Accent() : NSColor.secondaryLabelColor;
+	NSImage *im = [NSImage imageWithSystemSymbolName: _symbol accessibilityDescription: nil];
+	if (im) { im = [im imageWithSymbolConfiguration: [NSImageSymbolConfiguration configurationWithPaletteColors: @[tint]]]; [im drawInRect: NSMakeRect(16, 7, 18, 18) fromRect: NSZeroRect operation: NSCompositingOperationSourceOver fraction: 1 respectFlipped: YES hints: nil]; }
+	[_title drawAtPoint: NSMakePoint(44, 8) withAttributes: @{NSFontAttributeName: [NSFont systemFontOfSize: 13], NSForegroundColorAttributeName: _on ? Accent() : NSColor.labelColor}];
+}
+- (void)mouseDown: (NSEvent *)e { if (!_header && _target) [_target performSelector: @selector(pick:) withObject: self]; }
+@end
+
+@interface PApp : NSObject <NSApplicationDelegate, NSTableViewDataSource, NSTableViewDelegate>
+@end
+@implementation PApp {
+	NSWindow *_win; NSView *_bg, *_panel; id _overlay; PFlip *_content; NSScrollView *_side; NSMutableArray<PRow *> *_rows; NSString *_sel; NSArray *_files; NSTableView *_table;
+}
+- (void)applicationDidFinishLaunching: (NSNotification *)n {
+	PMenuBuild(Cfg()[@"menus"], self, @{@"Hide Sidebar": @[@"toggleSidebar:", @"s", @(NSEventModifierFlagControl | NSEventModifierFlagCommand)], @"Show Sidebar": @[@"toggleSidebar:", @"s", @(NSEventModifierFlagControl | NSEventModifierFlagCommand)]});
+	[self buildWindow]; [_win makeKeyAndOrderFront: nil]; [_win makeFirstResponder: nil]; [NSApp activateIgnoringOtherApps: YES];
+	if (![NSUserDefaults.standardUserDefaults boolForKey: @"WelcomeShown"]) [self showFirstRun];
+}
+- (BOOL)applicationShouldTerminateAfterLastWindowClosed: (NSApplication *)a { return YES; }
+- (NSTextField *)label: (NSString *)t font: (NSFont *)f color: (NSColor *)c frame: (NSRect)r {
+	NSTextField *x = [NSTextField labelWithString: t]; x.font = f; if (c) x.textColor = c; x.frame = r; return x;
+}
+- (NSTextField *)wrap: (NSString *)t font: (NSFont *)f color: (NSColor *)c frame: (NSRect)r {
+	NSTextField *x = [NSTextField wrappingLabelWithString: t]; x.font = f; if (c) x.textColor = c; x.frame = r; return x;
+}
+#pragma mark Window
+- (void)buildWindow {
+	NSDictionary *c = Cfg(); NSArray *f = c[@"frame"]; CGFloat W = [f[2] doubleValue], H = [f[3] doubleValue], sw = [c[@"sidebarWidth"] doubleValue];
+	_win = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, W, H) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing: NSBackingStoreBuffered defer: NO];
+	_win.title = c[@"title"]; _win.titleVisibility = NSWindowTitleHidden; _win.titlebarAppearsTransparent = YES; _win.minSize = NSMakeSize(640, 400); _win.releasedWhenClosed = NO; _win.restorable = NO;
+	CGFloat sh = NSScreen.screens.firstObject.frame.size.height; [_win setFrame: NSMakeRect([f[0] doubleValue], sh - [f[1] doubleValue] - H, W, H) display: NO];
+	NSView *bg = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, W, H)]; bg.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; _win.contentView = bg; _bg = bg;
+	_content = [[PFlip alloc] initWithFrame: NSMakeRect(sw + 16, 0, W - sw - 16, H)]; _content.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [bg addSubview: _content];
+	CGFloat ph = H - 16; NSVisualEffectView *p = [[NSVisualEffectView alloc] initWithFrame: NSMakeRect(8, 8, sw, ph)]; p.material = NSVisualEffectMaterialSidebar; p.blendingMode = NSVisualEffectBlendingModeBehindWindow; p.state = NSVisualEffectStateActive; p.wantsLayer = YES; p.layer.cornerRadius = 22; p.layer.masksToBounds = YES; p.autoresizingMask = NSViewHeightSizable | NSViewMaxXMargin; [bg addSubview: p]; _panel = p;
+	NSButton *tg = [NSButton buttonWithImage: [NSImage imageWithSystemSymbolName: @"sidebar.left" accessibilityDescription: @"Sidebar"] target: self action: @selector(toggleSidebar:)]; tg.bordered = NO; tg.frame = NSMakeRect(sw - 44, ph - 52, 44, 52); tg.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin; [p addSubview: tg];
+	CGFloat top = 44, bottom = [c[@"footer"] count] ? 64 : 8;
+	if ([c[@"searchPlaceholder"] length]) { NSSearchField *s = [[NSSearchField alloc] initWithFrame: NSMakeRect(12, ph - 44 - 30, sw - 24, 30)]; s.placeholderString = c[@"searchPlaceholder"]; s.autoresizingMask = NSViewMinYMargin; [p addSubview: s]; top = 84; }
+	_side = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, bottom, sw, ph - bottom - top)]; _side.drawsBackground = NO; _side.hasVerticalScroller = NO; _side.automaticallyAdjustsContentInsets = NO; _side.contentInsets = NSEdgeInsetsZero; _side.contentView.drawsBackground = NO; _side.autoresizingMask = NSViewHeightSizable; [p addSubview: _side];
+	if ([c[@"footer"] count]) {
+		NSImageView *av = [NSImageView imageViewWithImage: [NSImage imageWithSystemSymbolName: @"person.crop.circle.fill" accessibilityDescription: @"account"]]; av.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize: 26 weight: NSFontWeightRegular]; av.contentTintColor = NSColor.tertiaryLabelColor; av.frame = NSMakeRect(12, 16, 38, 32); [p addSubview: av];
+		[p addSubview: [self label: c[@"footer"][0] font: [NSFont systemFontOfSize: 13] color: nil frame: NSMakeRect(56, 30, sw - 70, 17)]]; [p addSubview: [self label: c[@"footer"][1] font: [NSFont systemFontOfSize: 10] color: NSColor.secondaryLabelColor frame: NSMakeRect(56, 15, sw - 70, 14)]];
+	}
+	NSMutableArray *rows = [NSMutableArray array]; CGFloat y = 4; _rows = rows; PFlip *doc = [[PFlip alloc] initWithFrame: NSMakeRect(0, 0, sw, 600)];
+	for (NSArray *it in c[@"items"]) {
+		PRow *r = [[PRow alloc] initWithFrame: NSMakeRect(0, y, sw, [it[0] isEqual: @"header"] ? 34 : 32)]; r.header = [it[0] isEqual: @"header"]; r.key = it[1]; r.title = it[2]; r.symbol = it.count > 3 ? it[3] : nil; r.target = self; r.on = NO; [doc addSubview: r]; [rows addObject: r]; y += NSHeight(r.frame);
+	}
+	doc.frame = NSMakeRect(0, 0, sw, MAX(y + 8, 40)); _side.documentView = doc;
+	for (PRow *r in rows) if (!r.header && !_sel && ![r.key isEqual: @"search"]) { _sel = r.key; break; }
+	[self select: _sel ?: @""];
+	if ([c[@"player"] boolValue]) [self buildPlayer: W sidebar: sw];
+}
+- (void)buildPlayer: (CGFloat)W sidebar: (CGFloat)sw {
+	NSView *pl = [[NSView alloc] initWithFrame: NSMakeRect(sw + 16 + 30, 21, W - sw - 16 - 60, 50)]; pl.wantsLayer = YES; pl.layer.cornerRadius = 16; pl.layer.backgroundColor = [NSColor colorWithWhite: 0.5 alpha: 0.18].CGColor; pl.autoresizingMask = NSViewWidthSizable;
+	NSArray *g = @[@"shuffle", @"backward.fill", @"play.fill", @"forward.fill", @"repeat"]; CGFloat cx = 22;
+	for (NSString *s in g) { NSImageView *v = [NSImageView imageViewWithImage: [NSImage imageWithSystemSymbolName: s accessibilityDescription: nil]]; v.contentTintColor = NSColor.tertiaryLabelColor; v.frame = NSMakeRect(cx, 14, 24, 22); [pl addSubview: v]; cx += 44; }
+	[_bg addSubview: pl];
+}
+- (void)toggleSidebar: (id)s {
+	BOOL hide = !_panel.hidden; _panel.hidden = hide; NSRect b = _bg.bounds; CGFloat sw = [Cfg()[@"sidebarWidth"] doubleValue]; CGFloat x = hide ? 0 : sw + 16; _content.frame = NSMakeRect(x, 0, NSWidth(b) - x, NSHeight(b));
+}
+- (void)pick: (PRow *)r { [self select: r.key]; }
+- (void)select: (NSString *)key {
+	_sel = key; NSString *title = key;
+	for (PRow *r in _rows) { r.on = [r.key isEqual: key]; if (r.on) title = r.title; [r setNeedsDisplay: YES]; }
+	if ([Cfg()[@"titleFollowsSelection"] boolValue]) _win.title = title;
+	for (NSView *v in [_content.subviews copy]) [v removeFromSuperview];
+	NSDictionary *spec = Cfg()[@"files"][key]; CGFloat W = NSWidth(_content.frame), H = NSHeight(_content.frame);
+	if (spec) {
+		_files = FilesFor(spec); NSScrollView *sc = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 52, W, H - 52 - 90)]; sc.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; sc.hasVerticalScroller = YES; sc.drawsBackground = NO;
+		_table = [[NSTableView alloc] initWithFrame: sc.bounds]; NSTableColumn *tc = [[NSTableColumn alloc] initWithIdentifier: @"n"]; tc.title = title; tc.resizingMask = NSTableColumnAutoresizingMask; [_table addTableColumn: tc]; _table.dataSource = self; _table.delegate = self; _table.target = self; _table.doubleAction = @selector(openFile:); _table.style = NSTableViewStyleInset; sc.documentView = _table;
+		[_content addSubview: sc]; NSTextField *h = [self label: title font: [NSFont systemFontOfSize: 26 weight: NSFontWeightBold] color: nil frame: NSMakeRect(28, 52 - 44, 400, 32)]; [_content addSubview: h]; sc.frame = NSMakeRect(0, 56, W, H - 56 - 90);
+		if (!_files.count) [_content addSubview: [self label: [NSString stringWithFormat: @"No items found in %@.", spec[@"dir"]] font: [NSFont systemFontOfSize: 13] color: NSColor.secondaryLabelColor frame: NSMakeRect(0, H / 2 - 10, W, 18)]];
+		for (NSView *v in _content.subviews) if ([v isKindOfClass: NSTextField.class] && v.frame.origin.y > 100) ((NSTextField *)v).alignment = NSTextAlignmentCenter;
+		return;
+	}
+	BOOL map = [Cfg()[@"map"] boolValue];
+	if (map) { _content.wantsLayer = YES; _content.layer.backgroundColor = [NSColor colorWithRed: 0.78 green: 0.84 blue: 0.88 alpha: 1].CGColor;
+		NSArray *ic = @[@"map.fill", @"location", @"plus", @"minus"]; for (NSUInteger i = 0; i < ic.count; i++) { NSButton *b = [NSButton buttonWithImage: [NSImage imageWithSystemSymbolName: ic[i] accessibilityDescription: nil] target: nil action: NULL]; b.bezelStyle = NSBezelStyleCircular; b.frame = NSMakeRect(W - 48, 60 + i * 44, 34, 34); b.autoresizingMask = NSViewMinXMargin; b.enabled = NO; [_content addSubview: b]; } }
+	NSImageView *iv = [NSImageView imageViewWithImage: [NSImage imageWithSystemSymbolName: [self symbolFor: key] ?: @"questionmark" accessibilityDescription: nil]]; iv.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize: 56 weight: NSFontWeightLight]; iv.contentTintColor = Accent(); iv.frame = NSMakeRect(0, H / 2 - 110, W - (map ? 0 : 0), 70); iv.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin | NSViewMaxYMargin; [_content addSubview: iv];
+	NSTextField *t = [self label: title font: [NSFont systemFontOfSize: 22 weight: NSFontWeightBold] color: nil frame: NSMakeRect(0, H / 2 - 30, W, 28)]; t.alignment = NSTextAlignmentCenter; t.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin | NSViewMaxYMargin; [_content addSubview: t];
+	NSTextField *m = [self wrap: Cfg()[@"message"] font: [NSFont systemFontOfSize: 13] color: NSColor.secondaryLabelColor frame: NSMakeRect(W / 2 - 200, H / 2 + 6, 400, 60)]; m.alignment = NSTextAlignmentCenter; m.autoresizingMask = NSViewMinXMargin | NSViewMaxXMargin | NSViewMinYMargin | NSViewMaxYMargin; [_content addSubview: m];
+}
+- (NSString *)symbolFor: (NSString *)key { for (PRow *r in _rows) if ([r.key isEqual: key]) return r.symbol; return nil; }
+#pragma mark Files
+- (NSInteger)numberOfRowsInTableView: (NSTableView *)t { return _files.count; }
+- (NSView *)tableView: (NSTableView *)t viewForTableColumn: (NSTableColumn *)c row: (NSInteger)r {
+	NSTextField *x = [NSTextField labelWithString: [_files[r] lastPathComponent].stringByDeletingPathExtension]; x.lineBreakMode = NSLineBreakByTruncatingTail; return x;
+}
+- (void)openFile: (id)s { NSInteger r = _table.clickedRow; if (r >= 0 && r < (NSInteger)_files.count) [NSWorkspace.sharedWorkspace openURL: [NSURL fileURLWithPath: _files[r]]]; }
+#pragma mark First run
+- (NSView *)iconView: (NSString *)sym size: (CGFloat)sz {
+	NSView *v = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, sz, sz)]; v.wantsLayer = YES; v.layer.cornerRadius = sz * 0.22; v.layer.masksToBounds = YES; NSColor *a = Accent();
+	CAGradientLayer *g = [CAGradientLayer layer]; g.frame = v.bounds; g.colors = @[(id)[a blendedColorWithFraction: 0.35 ofColor: NSColor.whiteColor].CGColor, (id)a.CGColor]; [v.layer addSublayer: g];
+	NSImageView *i = [NSImageView imageViewWithImage: [NSImage imageWithSystemSymbolName: sym accessibilityDescription: nil]]; i.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize: sz * 0.5 weight: NSFontWeightRegular]; i.contentTintColor = NSColor.whiteColor; i.frame = v.bounds; [v addSubview: i]; return v;
+}
+- (void)showFirstRun {
+	NSDictionary *s = Cfg()[@"sheet"]; NSString *style = s[@"style"]; BOOL page = [style isEqual: @"page"], dialog = [style isEqual: @"dialog"];
+	CGFloat w = page ? NSWidth(_bg.bounds) : (dialog ? 586 : 482), h = page ? NSHeight(_bg.bounds) : (dialog ? 476 : 600);
+	PFlip *v = [[PFlip alloc] initWithFrame: NSMakeRect(0, 0, w, h)]; v.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+	CGFloat mx = page ? 280 : (dialog ? 68 : 60), cw = page ? 340 : w - 2 * mx; NSColor *acc = Accent(); NSArray *lines = s[@"heading"];
+	CGFloat y = page ? 40 : (dialog ? 80 : 100);
+	if ([s[@"symbol"] length]) { NSView *ic = [self iconView: s[@"symbol"] size: page ? 56 : 70]; ic.frame = NSMakeRect(mx, y, NSWidth(ic.frame), NSHeight(ic.frame)); [v addSubview: ic]; y += (page ? 56 : 70) + (page ? 14 : 36); }
+	else y = h / 2 - 110;
+	CGFloat hs = [s[@"headingSize"] doubleValue] ?: 17, lh = hs * 1.25;
+	for (NSUInteger i = 0; i < lines.count; i++) { NSTextField *t = [self label: lines[i] font: [NSFont systemFontOfSize: hs weight: page ? NSFontWeightHeavy : NSFontWeightBold] color: (lines.count > 1 && i == lines.count - 1) ? acc : nil frame: NSMakeRect(mx, y, cw, lh)]; if (!page && !dialog && !s[@"symbol"]) t.alignment = NSTextAlignmentCenter; [v addSubview: t]; y += lh; }
+	y += 8; NSTextField *b = [self wrap: s[@"body"] font: [NSFont systemFontOfSize: page ? 15 : 13] color: nil frame: NSMakeRect(mx, y, cw, 56)]; if (!s[@"symbol"]) b.alignment = NSTextAlignmentCenter; [v addSubview: b];
+	if ([s[@"note"] length]) [v addSubview: [self label: s[@"note"] font: [NSFont systemFontOfSize: 10] color: NSColor.secondaryLabelColor frame: NSMakeRect(mx, y + 62, cw, 14)]];
+	if ([s[@"privacy"] length]) { CGFloat py = page ? 468 : h - (dialog ? 181 : 258); NSImageView *pi = [NSImageView imageViewWithImage: [NSImage imageWithSystemSymbolName: @"person.2.fill" accessibilityDescription: @"Personal Data Use"]]; pi.contentTintColor = acc; pi.frame = NSMakeRect(mx - 2, py, 34, 24); [v addSubview: pi]; [v addSubview: [self wrap: s[@"privacy"] font: [NSFont systemFontOfSize: 10.5] color: NSColor.secondaryLabelColor frame: NSMakeRect(mx, py + 30, cw, 70)]]; }
+	NSButton *go = [NSButton buttonWithTitle: s[@"primary"] target: self action: @selector(dismissFirstRun:)]; go.bezelStyle = NSBezelStyleRounded; go.controlSize = NSControlSizeLarge; go.bezelColor = acc; go.keyEquivalent = @"\r";
+	CGFloat bw = [s[@"buttonWidth"] doubleValue] ?: 140, bh = dialog ? 28 : (page ? 38 : 36), by = page ? 600 : h - (dialog ? 50 : 72);
+	go.frame = NSMakeRect(page ? 318 : (w - bw) / 2 + ([s[@"secondary"] length] ? 60 : 0), by, bw, bh); [v addSubview: go];
+	if ([s[@"secondary"] length]) { NSButton *no = [NSButton buttonWithTitle: s[@"secondary"] target: self action: @selector(dismissFirstRun:)]; no.bordered = NO; no.frame = NSMakeRect(w / 2 - 190, by + 8, 80, 18); [v addSubview: no]; }
+	if (page) { v.wantsLayer = YES; v.layer.backgroundColor = NSColor.windowBackgroundColor.CGColor; _overlay = v; v.frame = _bg.bounds; [_bg addSubview: v]; _panel.hidden = YES; _content.hidden = YES; return; }
+	NSWindow *sh = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, w, h) styleMask: NSWindowStyleMaskTitled backing: NSBackingStoreBuffered defer: NO]; sh.contentView = v; _overlay = sh; [_win beginSheet: sh completionHandler: nil];
+}
+- (void)dismissFirstRun: (id)s {
+	[NSUserDefaults.standardUserDefaults setBool: YES forKey: @"WelcomeShown"];
+	if ([_overlay isKindOfClass: NSWindow.class]) [_win endSheet: (NSWindow *)_overlay]; else { [_overlay removeFromSuperview]; _panel.hidden = NO; _content.hidden = NO; }
+	_overlay = nil;
+}
+@end
+
+int main(int argc, char **argv) {
+	@autoreleasepool {
+		if (argc > 1 && !strcmp(argv[1], "--selftest")) { printf("%s: %lu sidebar entries, menus %s\n", [Cfg()[@"name"] UTF8String], (unsigned long)[Cfg()[@"items"] count], [Cfg()[@"menus"] length] ? "ok" : "missing"); return 0; }
+		NSApplication *a = NSApplication.sharedApplication; a.activationPolicy = NSApplicationActivationPolicyRegular; PApp *d = [PApp new]; a.delegate = d; [a run];
+	}
+	return 0;
+}
