@@ -1,0 +1,76 @@
+MENU "Digital Color Meter"
+  "About Digital Color Meter"
+  null disabled
+  "Services"
+    "No Services Apply" disabled
+    "Services Settings…"
+  null disabled
+  "Hide Digital Color Meter" key="H" mods=0
+  "Hide Others" key="H" mods=2
+  "Show All" disabled
+  null disabled
+  "Quit Digital Color Meter" key="Q" mods=0
+  "Quit and Keep Windows" key="Q" mods=2
+MENU "View"
+  "Lock Position" key="L" mods=0
+  "Lock X" key="X" mods=0
+  "Lock Y" key="Y" mods=0
+  "Magnification"
+    "1x" key="1" mods=0
+    "2x" key="2" mods=0
+    "4x" key="4" mods=0
+    "8x" key="8" mods=0 mark=✓
+  "Display Values"
+    "as Decimal" mark=✓
+    "as Hexadecimal"
+    "as Percentage"
+    "as Float"
+  "Update Continuously"
+  "Show Mouse Location"
+  "Enter Full Screen" key="F" mods=24 disabled
+MENU "Color"
+  "Copy Color as Text" key="C" mods=1
+  "Copy Color as Image" key="C" mods=2
+MENU "Window"
+  "Minimize" key="M" mods=0
+  "Minimize All" key="M" mods=2
+  "Zoom" disabled
+  "Zoom All"
+  "Fill" key="F" mods=28 disabled
+  "Center" key="C" mods=28
+  null disabled
+  "Move & Resize"
+    "Halves" disabled
+    "Left"
+    "Right"
+    "Top"
+    "Bottom"
+    null disabled
+    "Quarters" disabled
+    "Top Left"
+    "Top Right"
+    "Bottom Left"
+    "Bottom Right"
+    null disabled
+    "Arrange" disabled
+    "Left & Right"
+    "Left & Quarters"
+    "Right & Left"
+    "Right & Quarters"
+    "Top & Bottom"
+    "Top & Quarters"
+    "Bottom & Top"
+    "Bottom & Quarters"
+    "Quarters" disabled
+    null disabled
+    "Return to Previous Size" key="R" mods=28 disabled
+  "Full Screen Tile" disabled
+  null disabled
+  "Remove Window from Set" disabled
+  null disabled
+  "Bring All to Front"
+  "Arrange in Front"
+  null disabled
+  "Digital Color Meter" mark=✓
+MENU "Help"
+  "Digital Color Meter Help" key="?" mods=0

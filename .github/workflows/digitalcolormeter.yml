@@ -1,0 +1,10 @@
+name: digitalcolormeter
+on:
+  push:
+    paths: ['digitalcolormeter/**', '.github/workflows/digitalcolormeter.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh digitalcolormeter/build.sh /tmp/d

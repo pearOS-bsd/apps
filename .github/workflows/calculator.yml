@@ -1,0 +1,10 @@
+name: calculator
+on:
+  push:
+    paths: ['calculator/**', '.github/workflows/calculator.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh calculator/build.sh /tmp/c

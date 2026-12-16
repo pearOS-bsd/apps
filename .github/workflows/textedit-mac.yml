@@ -1,0 +1,10 @@
+name: textedit-mac
+on:
+  push:
+    paths: ['textedit-mac/**', '.github/workflows/textedit-mac.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh textedit-mac/build.sh /tmp/t

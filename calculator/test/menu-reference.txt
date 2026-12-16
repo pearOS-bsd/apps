@@ -1,0 +1,105 @@
+MENU "Calculator"
+  "About Calculator"
+  null disabled
+  "Services"
+    "No Services Apply" disabled
+    "Services Settings…"
+  null disabled
+  "Hide Calculator" key="H" mods=0
+  "Hide Others" key="H" mods=2
+  "Show All" disabled
+  null disabled
+  "Quit Calculator" key="Q" mods=0
+  "Quit and Keep Windows" key="Q" mods=2
+MENU "Edit"
+  "Undo" key="Z" mods=0 disabled
+  "Redo" key="Z" mods=1 disabled
+  null disabled
+  "Cut" key="X" mods=0 disabled
+  "Copy" key="C" mods=0
+  "Paste" key="V" mods=0 disabled
+  "Delete" disabled
+  "Select All" key="A" mods=0 disabled
+  null disabled
+  "AutoFill"
+    "Contact…" disabled
+    "Passwords…" disabled
+    "Credit Card…" disabled
+MENU "View"
+  null disabled
+  "Basic" key="1" mods=0 mark=✓
+  "Scientific" key="2" mods=0
+  "Programmer" key="3" mods=0
+  null disabled
+  null disabled
+  "Convert" key="C" mods=2
+  "RPN Mode" key="R" mods=0
+  null disabled
+  "Math Notes…" key="M" mods=2
+  null disabled
+  "Hide Thousands Separator"
+  "Decimal Places"
+    "0"
+    "1"
+    "2"
+    "3"
+    "4"
+    "5"
+    "6"
+    "7"
+    "8" mark=✓
+    "9"
+    "10"
+    "11"
+    "12"
+    "13"
+    "14"
+    "15"
+  null disabled
+  "Show History" key="S" mods=4
+  "Enter Full Screen" key="F" mods=24 disabled
+MENU "Window"
+  "Close" key="W" mods=0
+  "Close All" key="W" mods=2
+  "Minimize" key="M" mods=0
+  "Minimize All"
+  "Zoom" disabled
+  "Zoom All"
+  "Fill" key="F" mods=28 disabled
+  "Center" key="C" mods=28
+  null disabled
+  "Move & Resize"
+    "Halves" disabled
+    "Left"
+    "Right"
+    "Top"
+    "Bottom"
+    null disabled
+    "Quarters" disabled
+    "Top Left"
+    "Top Right"
+    "Bottom Left"
+    "Bottom Right"
+    null disabled
+    "Arrange" disabled
+    "Left & Right"
+    "Left & Quarters"
+    "Right & Left"
+    "Right & Quarters"
+    "Top & Bottom"
+    "Top & Quarters"
+    "Bottom & Top"
+    "Bottom & Quarters"
+    "Quarters" disabled
+    null disabled
+    "Return to Previous Size" key="R" mods=28 disabled
+  "Full Screen Tile" disabled
+  null disabled
+  "Remove Window from Set" disabled
+  null disabled
+  "Always on Top"
+  null disabled
+  "Bring All to Front"
+  "Arrange in Front"
+MENU "Help"
+  "Calculator Help" key="?" mods=0
