@@ -1,106 +1,123 @@
-/* Weather (com.apple.weather) as a program on the Mac's AppKit: sidebar with the list of locations (with search field), the main
- * view with the conditions header, the hourly strip, the 10-day list and the small panels (air quality, UV index, wind,
- * precipitation, feels like, humidity, visibility, pressure), toolbar with the sidebar toggle and the units menu.
- * Written for pearOS (docs/development/DEFAULT-APPS.md).  The forecasts come from Apple's WeatherKit service, which needs
- * credentials we do not have: every value shows "--".  The list of locations is kept in the preferences. */
-#import <Cocoa/Cocoa.h>
+/* Weather (com.apple.weather) as a program on the Mac's AppKit: a dark window of 1048 x 640 with the sidebar (search field and
+ * a card for each location: name, local time, temperature, condition, high and low), the main view (name, temperature, condition,
+ * high and low; the hourly strip; the 10-day list; the precipitation map; the small panels UV Index, Sunrise, Wind, Precipitation,
+ * Feels Like, Moon, Visibility, Humidity, Pressure, Averages) and the Sidebar toggle in the toolbar.  Positions are those the
+ * original's accessibility tree reports on the Mac VM (2026-12-16).  Written for pearOS (docs/development/DEFAULT-APPS.md).
+ * The forecasts and the maps come from Apple's WeatherKit and its map service, which need credentials and entitlements we do
+ * not have: every value shows "--" and the map says it cannot be displayed.  Locations are kept in the preferences
+ * (key LocationNames, ours until the original's store is decoded); units: View > Fahrenheit / Celsius (key TemperatureUnit). */
+#import "menu.h"
 
 static NSMutableArray<NSString *> *Places(void) {
 	NSArray *a = [NSUserDefaults.standardUserDefaults arrayForKey: @"LocationNames"]; return [(a ?: @[@"Cupertino"]) mutableCopy];
 }
 
-@interface WXPanel : NSView
-- (instancetype)initWithTitle: (NSString *)t symbol: (NSString *)s;
-@end
+@interface WXFlip : NSView @end
+@implementation WXFlip - (BOOL)isFlipped { return YES; } @end
+
+@interface WXPanel : NSView @property (strong) NSTextField *value, *note; - (instancetype)initWithFrame: (NSRect)f title: (NSString *)t symbol: (NSString *)s; @end
 @implementation WXPanel
-- (instancetype)initWithTitle: (NSString *)t symbol: (NSString *)s {
-	if (!(self = [super initWithFrame: NSZeroRect])) return nil; self.wantsLayer = YES; self.layer.cornerRadius = 12; self.layer.backgroundColor = [NSColor.labelColor colorWithAlphaComponent: 0.06].CGColor;
-	NSImageView *iv = [NSImageView imageViewWithImage: [NSImage imageWithSystemSymbolName: s accessibilityDescription: nil]]; iv.contentTintColor = NSColor.secondaryLabelColor;
-	NSTextField *l = [NSTextField labelWithString: t.uppercaseString]; l.font = [NSFont systemFontOfSize: 11 weight: NSFontWeightSemibold]; l.textColor = NSColor.secondaryLabelColor;
-	NSTextField *v = [NSTextField labelWithString: @"--"]; v.font = [NSFont systemFontOfSize: 28 weight: NSFontWeightMedium];
-	for (NSView *x in @[iv, l, v]) { x.translatesAutoresizingMaskIntoConstraints = NO; [self addSubview: x]; }
-	[NSLayoutConstraint activateConstraints: @[[iv.leadingAnchor constraintEqualToAnchor: self.leadingAnchor constant: 12], [iv.topAnchor constraintEqualToAnchor: self.topAnchor constant: 10], [iv.widthAnchor constraintEqualToConstant: 14], [iv.heightAnchor constraintEqualToConstant: 14],
-		[l.leadingAnchor constraintEqualToAnchor: iv.trailingAnchor constant: 4], [l.centerYAnchor constraintEqualToAnchor: iv.centerYAnchor], [v.leadingAnchor constraintEqualToAnchor: self.leadingAnchor constant: 12], [v.topAnchor constraintEqualToAnchor: iv.bottomAnchor constant: 12]]];
-	return self;
+- (BOOL)isFlipped { return YES; }
+- (instancetype)initWithFrame: (NSRect)f title: (NSString *)t symbol: (NSString *)s {
+	if (!(self = [super initWithFrame: f])) return nil; self.wantsLayer = YES; self.layer.cornerRadius = 14; self.layer.backgroundColor = [NSColor colorWithWhite: 1 alpha: 0.12].CGColor;
+	NSImageView *iv = [NSImageView imageViewWithImage: [NSImage imageWithSystemSymbolName: s accessibilityDescription: nil] ?: [NSImage new]]; iv.contentTintColor = [NSColor colorWithWhite: 1 alpha: 0.6]; iv.frame = NSMakeRect(12, 10, 13, 13);
+	NSTextField *l = [NSTextField labelWithString: t.uppercaseString]; l.font = [NSFont systemFontOfSize: 10 weight: NSFontWeightSemibold]; l.textColor = [NSColor colorWithWhite: 1 alpha: 0.6]; l.frame = NSMakeRect(29, 9, f.size.width - 40, 14);
+	_value = [NSTextField labelWithString: @"--"]; _value.font = [NSFont systemFontOfSize: 28 weight: NSFontWeightMedium]; _value.textColor = NSColor.whiteColor; _value.frame = NSMakeRect(12, 34, f.size.width - 24, 34);
+	[self addSubview: iv]; [self addSubview: l]; [self addSubview: _value]; return self;
 }
 @end
 
-@interface WXApp : NSObject <NSApplicationDelegate, NSTableViewDataSource, NSTableViewDelegate, NSToolbarDelegate, NSSearchFieldDelegate>
+@interface WXCard : NSButton @property (copy) NSString *place; @property BOOL on; @end
+@implementation WXCard
+- (BOOL)isFlipped { return YES; }
+- (void)drawRect: (NSRect)r {
+	NSBezierPath *p = [NSBezierPath bezierPathWithRoundedRect: NSInsetRect(self.bounds, 1, 1) xRadius: 20 yRadius: 20];
+	NSGradient *g = [[NSGradient alloc] initWithStartingColor: [NSColor colorWithRed: 0.36 green: 0.40 blue: 0.45 alpha: 1] endingColor: [NSColor colorWithRed: 0.2 green: 0.23 blue: 0.27 alpha: 1]]; [g drawInBezierPath: p angle: 90];
+	if (_on) { [[NSColor colorWithWhite: 1 alpha: 0.55] setStroke]; p.lineWidth = 2; [p stroke]; }
+	NSDictionary *b = @{NSFontAttributeName: [NSFont systemFontOfSize: 18 weight: NSFontWeightBold], NSForegroundColorAttributeName: NSColor.whiteColor}, *s = @{NSFontAttributeName: [NSFont systemFontOfSize: 11], NSForegroundColorAttributeName: NSColor.whiteColor};
+	[_place drawAtPoint: NSMakePoint(12, 8) withAttributes: b];
+	NSDateFormatter *f = [NSDateFormatter new]; f.dateFormat = @"HH:mm"; [[f stringFromDate: NSDate.date] drawAtPoint: NSMakePoint(12, 33) withAttributes: s];
+	[@"--°" drawAtPoint: NSMakePoint(NSWidth(self.bounds) - 12 - [@"--°" sizeWithAttributes: @{NSFontAttributeName: [NSFont systemFontOfSize: 34 weight: NSFontWeightLight]}].width, 4) withAttributes: @{NSFontAttributeName: [NSFont systemFontOfSize: 34 weight: NSFontWeightLight], NSForegroundColorAttributeName: NSColor.whiteColor}];
+	[@"No data" drawAtPoint: NSMakePoint(12, NSHeight(self.bounds) - 30) withAttributes: s];
+	NSString *hl = @"H:--°  L:--°"; [hl drawAtPoint: NSMakePoint(NSWidth(self.bounds) - 12 - [hl sizeWithAttributes: s].width, NSHeight(self.bounds) - 30) withAttributes: @{NSFontAttributeName: [NSFont systemFontOfSize: 11 weight: NSFontWeightSemibold], NSForegroundColorAttributeName: NSColor.whiteColor}];
+}
+@end
+
+@interface WXApp : NSObject <NSApplicationDelegate, NSToolbarDelegate, NSSearchFieldDelegate>
 @end
 @implementation WXApp {
-	NSWindow *_win; NSTableView *_table; NSMutableArray<NSString *> *_places; NSTextField *_city, *_temp, *_cond, *_hl; NSSearchField *_search;
+	NSWindow *_win; NSMutableArray<NSString *> *_places; NSInteger _sel; WXFlip *_list; NSScrollView *_side, *_main; NSTextField *_city, *_temp, *_cond, *_hl, *_foot; NSSearchField *_search; NSNumber *_fahr;
 }
 - (void)applicationDidFinishLaunching: (NSNotification *)n {
-	_places = Places(); [self buildMenu]; [self buildWindow]; [_win makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES];
+	_places = Places(); _sel = 0; _fahr = @([[NSUserDefaults.standardUserDefaults stringForKey: @"TemperatureUnit"] isEqual: @"F"]);
+	PMenuBuild(@"Weather\n  About Weather\n  ---\n  Settings…\n  ---\n  Reset Identifier…\n  ---\n  Services\n    No Services Apply\n    Services Settings…\n  ---\n  Hide Weather\n  Hide Others\n  Show All\n  ---\n  Quit Weather\n  Quit and Keep Windows\n"
+		"File\n  Add Location to List\n  ---\n  Close\n  Close All\n  ---\n"
+		"Edit\n  Undo\n  Redo\n  ---\n  Cut\n  Copy\n  Paste\n  Paste and Match Style\n  Delete\n  Select All\n  ---\n  Search\n  ---\n  AutoFill\n    Contact…\n    Passwords…\n    Credit Card…\n  Start Dictation…\n  Emoji & Symbols\n"
+		"View\n  Fahrenheit\n  Celsius\n  ---\n  Precipitation Map\n  Temperature Map\n  Air Quality Map\n  Wind Map\n  ---\n  Default Zoom\n  Zoom In\n  Zoom Out\n  ---\n  Go to Current Location\n  ---\n  Expand Map\n  ---\n  Hide Sidebar\n  Enter Full Screen\n"
+		"Window\n  Minimize\n  Zoom\n  ---\n  Bring All to Front\n"
+		"Help\n  Weather Help\n", self, @{@"Fahrenheit": @[@"setFahrenheit:", @"", @0], @"Celsius": @[@"setCelsius:", @"", @0]});
+	[self buildWindow]; [self refresh]; [_win makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES];
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed: (NSApplication *)a { return YES; }
-- (void)buildMenu {
-	NSMenu *bar = [NSMenu new]; NSApp.mainMenu = bar;
-	void (^add)(NSString *, NSArray *) = ^(NSString *t, NSArray *items) {
-		NSMenuItem *mi = [bar addItemWithTitle: t action: nil keyEquivalent: @""]; NSMenu *m = [[NSMenu alloc] initWithTitle: t]; mi.submenu = m;
-		for (NSArray *i in items) { if (!i.count) { [m addItem: NSMenuItem.separatorItem]; continue; }
-			NSMenuItem *x = [m addItemWithTitle: i[0] action: NSSelectorFromString(i[1]) keyEquivalent: i[2]]; if (i.count > 3) x.keyEquivalentModifierMask = [i[3] unsignedIntegerValue]; if ([i[1] isEqual: @"remove:"]) x.target = self; }
-	};
-	add(@"Weather", @[@[@"About Weather", @"orderFrontStandardAboutPanel:", @""], @[], @[@"Hide Weather", @"hide:", @"h"], @[@"Hide Others", @"hideOtherApplications:", @"h", @(NSEventModifierFlagOption | NSEventModifierFlagCommand)], @[@"Show All", @"unhideAllApplications:", @""], @[], @[@"Quit Weather", @"terminate:", @"q"]]);
-	add(@"File", @[@[@"Close Window", @"performClose:", @"w"]]);
-	add(@"Edit", @[@[@"Undo", @"undo:", @"z"], @[@"Redo", @"redo:", @"Z"], @[], @[@"Cut", @"cut:", @"x"], @[@"Copy", @"copy:", @"c"], @[@"Paste", @"paste:", @"v"], @[@"Delete", @"remove:", @""], @[@"Select All", @"selectAll:", @"a"]]);
-	add(@"View", @[@[@"Toggle Sidebar", @"toggleSidebar:", @"s", @(NSEventModifierFlagControl | NSEventModifierFlagCommand)], @[@"Enter Full Screen", @"toggleFullScreen:", @"f", @(NSEventModifierFlagControl | NSEventModifierFlagCommand)]]);
-	add(@"Window", @[@[@"Minimize", @"performMiniaturize:", @"m"], @[@"Zoom", @"performZoom:", @""]]);
-	add(@"Help", @[]);
+- (void)setFahrenheit: (id)s { [NSUserDefaults.standardUserDefaults setObject: @"F" forKey: @"TemperatureUnit"]; }
+- (void)setCelsius: (id)s { [NSUserDefaults.standardUserDefaults setObject: @"C" forKey: @"TemperatureUnit"]; }
+- (BOOL)validateMenuItem: (NSMenuItem *)i { BOOL f = [[NSUserDefaults.standardUserDefaults stringForKey: @"TemperatureUnit"] isEqual: @"F"]; if ([i.title isEqual: @"Fahrenheit"]) i.state = f; if ([i.title isEqual: @"Celsius"]) i.state = !f; return YES; }
+- (NSTextField *)label: (NSString *)s font: (NSFont *)f alpha: (CGFloat)a frame: (NSRect)r {
+	NSTextField *t = [NSTextField labelWithString: s]; t.font = f; t.textColor = [NSColor colorWithWhite: 1 alpha: a]; t.frame = r; t.alignment = NSTextAlignmentCenter; return t;
 }
 - (void)buildWindow {
-	_win = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 940, 660) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing: NSBackingStoreBuffered defer: NO];
-	_win.title = @"Weather"; _win.minSize = NSMakeSize(640, 420); _win.releasedWhenClosed = NO; _win.restorable = NO; _win.titlebarAppearsTransparent = YES;
+	_win = [[NSWindow alloc] initWithContentRect: NSMakeRect(168, 80, 1048, 640) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing: NSBackingStoreBuffered defer: NO];
+	_win.title = @"Weather"; _win.titleVisibility = NSWindowTitleHidden; _win.titlebarAppearsTransparent = YES; _win.minSize = NSMakeSize(700, 420); _win.releasedWhenClosed = NO; _win.restorable = NO; _win.appearance = [NSAppearance appearanceNamed: NSAppearanceNameDarkAqua];
 	NSSplitViewController *sc = [NSSplitViewController new];
-	NSViewController *sv = [NSViewController new]; NSScrollView *ss = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 260, 660)];
-	_table = [[NSTableView alloc] initWithFrame: ss.bounds]; _table.headerView = nil; _table.rowHeight = 64; _table.style = NSTableViewStyleSourceList;
-	NSTableColumn *c = [[NSTableColumn alloc] initWithIdentifier: @"c"]; c.resizingMask = NSTableColumnAutoresizingMask; [_table addTableColumn: c]; _table.dataSource = self; _table.delegate = self; ss.documentView = _table; ss.drawsBackground = NO; sv.view = ss;
-	NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sv]; si.minimumThickness = 220; si.maximumThickness = 340; [sc addSplitViewItem: si];
-	NSViewController *dc = [NSViewController new]; NSScrollView *ms = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 680, 660)]; ms.hasVerticalScroller = YES; ms.drawsBackground = NO;
-	NSView *dv = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 680, 900)]; ms.documentView = dv; dc.view = ms; dv.translatesAutoresizingMaskIntoConstraints = NO;
-	_city = [NSTextField labelWithString: @""]; _city.font = [NSFont systemFontOfSize: 28 weight: NSFontWeightRegular]; _city.alignment = NSTextAlignmentCenter;
-	_temp = [NSTextField labelWithString: @"--°"]; _temp.font = [NSFont systemFontOfSize: 80 weight: NSFontWeightThin]; _temp.alignment = NSTextAlignmentCenter;
-	_cond = [NSTextField labelWithString: @"Weather data is not available"]; _cond.font = [NSFont systemFontOfSize: 16]; _cond.textColor = NSColor.secondaryLabelColor; _cond.alignment = NSTextAlignmentCenter;
-	_hl = [NSTextField labelWithString: @"H:--°  L:--°"]; _hl.font = [NSFont systemFontOfSize: 14]; _hl.alignment = NSTextAlignmentCenter;
-	WXPanel *hourly = [[WXPanel alloc] initWithTitle: @"Hourly Forecast" symbol: @"clock"], *tenday = [[WXPanel alloc] initWithTitle: @"10-Day Forecast" symbol: @"calendar"];
-	NSArray *small = @[@[@"Air Quality", @"aqi.medium"], @[@"UV Index", @"sun.max"], @[@"Sunrise", @"sunrise.fill"], @[@"Wind", @"wind"], @[@"Precipitation", @"drop.fill"], @[@"Feels Like", @"thermometer.medium"], @[@"Humidity", @"humidity"], @[@"Visibility", @"eye.fill"], @[@"Pressure", @"gauge.medium"]];
-	NSMutableArray *panels = [NSMutableArray array]; for (NSArray *p in small) [panels addObject: [[WXPanel alloc] initWithTitle: p[0] symbol: p[1]]];
-	NSMutableArray *rows = [NSMutableArray array]; for (NSUInteger i = 0; i < panels.count; i += 3) [rows addObject: [panels subarrayWithRange: NSMakeRange(i, 3)]];
-	NSGridView *g = [NSGridView gridViewWithViews: rows]; g.rowSpacing = 12; g.columnSpacing = 12; for (NSUInteger i = 0; i < 3; i++) [g columnAtIndex: i].width = 200; for (NSUInteger i = 0; i < 3; i++) [g rowAtIndex: i].height = 110;
-	for (NSView *v in @[_city, _temp, _cond, _hl, hourly, tenday, g]) { v.translatesAutoresizingMaskIntoConstraints = NO; [dv addSubview: v]; }
-	[NSLayoutConstraint activateConstraints: @[
-		[dv.widthAnchor constraintEqualToAnchor: ms.contentView.widthAnchor],
-		[_city.centerXAnchor constraintEqualToAnchor: dv.centerXAnchor], [_city.topAnchor constraintEqualToAnchor: dv.topAnchor constant: 56],
-		[_temp.centerXAnchor constraintEqualToAnchor: dv.centerXAnchor], [_temp.topAnchor constraintEqualToAnchor: _city.bottomAnchor constant: 0],
-		[_cond.centerXAnchor constraintEqualToAnchor: dv.centerXAnchor], [_cond.topAnchor constraintEqualToAnchor: _temp.bottomAnchor constant: 0],
-		[_hl.centerXAnchor constraintEqualToAnchor: dv.centerXAnchor], [_hl.topAnchor constraintEqualToAnchor: _cond.bottomAnchor constant: 4],
-		[hourly.leadingAnchor constraintEqualToAnchor: dv.leadingAnchor constant: 24], [hourly.trailingAnchor constraintEqualToAnchor: dv.trailingAnchor constant: -24], [hourly.topAnchor constraintEqualToAnchor: _hl.bottomAnchor constant: 28], [hourly.heightAnchor constraintEqualToConstant: 120],
-		[tenday.leadingAnchor constraintEqualToAnchor: hourly.leadingAnchor], [tenday.trailingAnchor constraintEqualToAnchor: hourly.trailingAnchor], [tenday.topAnchor constraintEqualToAnchor: hourly.bottomAnchor constant: 12], [tenday.heightAnchor constraintEqualToConstant: 300],
-		[g.centerXAnchor constraintEqualToAnchor: dv.centerXAnchor], [g.topAnchor constraintEqualToAnchor: tenday.bottomAnchor constant: 12], [g.bottomAnchor constraintEqualToAnchor: dv.bottomAnchor constant: -24]]];
-	NSSplitViewItem *di = [NSSplitViewItem splitViewItemWithViewController: dc]; di.minimumThickness = 400; [sc addSplitViewItem: di];
-	_win.contentViewController = sc; [_win setContentSize: NSMakeSize(940, 660)]; [_win center];
+	NSViewController *sv = [NSViewController new]; NSView *sroot = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 280, 640)];
+	_search = [[NSSearchField alloc] initWithFrame: NSMakeRect(24, 52, 240, 36)]; _search.placeholderString = @"Search"; _search.delegate = self; _search.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin; [sroot addSubview: _search];
+	_side = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 96, 280, 544)]; _side.drawsBackground = NO; _side.hasVerticalScroller = NO; _side.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [sroot addSubview: _side];
+	sroot.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; sv.view = sroot;
+	NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sv]; si.minimumThickness = 240; si.maximumThickness = 340; si.preferredThicknessFraction = 0.25; [sc addSplitViewItem: si];
+	NSViewController *dc = [NSViewController new]; _main = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 768, 640)]; _main.drawsBackground = NO; _main.hasVerticalScroller = YES; _main.scrollerStyle = NSScrollerStyleOverlay;
+	NSView *bg = [[NSView alloc] initWithFrame: _main.frame]; bg.wantsLayer = YES; CAGradientLayer *gl = [CAGradientLayer layer]; gl.colors = @[(id)[NSColor colorWithRed: 0.30 green: 0.33 blue: 0.37 alpha: 1].CGColor, (id)[NSColor colorWithRed: 0.11 green: 0.13 blue: 0.15 alpha: 1].CGColor]; bg.layer = gl; _main.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; _main.frame = bg.bounds; [bg addSubview: _main]; dc.view = bg;
+	NSSplitViewItem *di = [NSSplitViewItem splitViewItemWithViewController: dc]; di.minimumThickness = 420; [sc addSplitViewItem: di];
+	_win.contentViewController = sc; [_win setFrame: NSMakeRect(168, 800 - 80 - 640, 1048, 640) display: NO];
 	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"main"]; tb.displayMode = NSToolbarDisplayModeIconOnly; tb.delegate = self; _win.toolbar = tb; _win.toolbarStyle = NSWindowToolbarStyleUnified;
-	[_table selectRowIndexes: [NSIndexSet indexSetWithIndex: 0] byExtendingSelection: NO];
 }
-- (NSArray *)toolbarDefaultItemIdentifiers: (NSToolbar *)t { return @[NSToolbarToggleSidebarItemIdentifier, NSToolbarSidebarTrackingSeparatorItemIdentifier, NSToolbarFlexibleSpaceItemIdentifier, @"search"]; }
+- (NSArray *)toolbarDefaultItemIdentifiers: (NSToolbar *)t { return @[NSToolbarToggleSidebarItemIdentifier]; }
 - (NSArray *)toolbarAllowedItemIdentifiers: (NSToolbar *)t { return [self toolbarDefaultItemIdentifiers: t]; }
-- (NSToolbarItem *)toolbar: (NSToolbar *)t itemForItemIdentifier: (NSString *)i willBeInsertedIntoToolbar: (BOOL)f {
-	if ([i isEqual: @"search"]) { NSSearchToolbarItem *s = [[NSSearchToolbarItem alloc] initWithItemIdentifier: i]; _search = s.searchField; _search.placeholderString = @"Search for a city or airport"; _search.delegate = self; return s; }
-	return nil;
-}
 - (void)controlTextDidEndEditing: (NSNotification *)n {
 	NSString *t = [_search.stringValue stringByTrimmingCharactersInSet: NSCharacterSet.whitespaceCharacterSet]; if (!t.length || [_places containsObject: t]) return;
-	[_places addObject: t]; [NSUserDefaults.standardUserDefaults setObject: _places forKey: @"LocationNames"]; _search.stringValue = @""; [_table reloadData];
+	[_places addObject: t]; [NSUserDefaults.standardUserDefaults setObject: _places forKey: @"LocationNames"]; _search.stringValue = @""; _sel = _places.count - 1; [self refresh];
 }
-- (void)remove: (id)s { NSInteger r = _table.selectedRow; if (r < 0) return; [_places removeObjectAtIndex: r]; [NSUserDefaults.standardUserDefaults setObject: _places forKey: @"LocationNames"]; [_table reloadData]; [self tableViewSelectionDidChange: nil]; }
-- (NSInteger)numberOfRowsInTableView: (NSTableView *)t { return _places.count; }
-- (NSView *)tableView: (NSTableView *)t viewForTableColumn: (NSTableColumn *)c row: (NSInteger)r {
-	NSTableCellView *v = [[NSTableCellView alloc] initWithFrame: NSMakeRect(0, 0, 260, 64)]; NSString *p = _places[r];
-	NSTextField *a = [NSTextField labelWithString: p], *b = [NSTextField labelWithString: r == 0 ? @"My Location" : @""], *tm = [NSTextField labelWithString: @"--°"];
-	a.font = [NSFont systemFontOfSize: 15 weight: NSFontWeightSemibold]; b.font = [NSFont systemFontOfSize: 11]; b.textColor = NSColor.secondaryLabelColor; tm.font = [NSFont systemFontOfSize: 28 weight: NSFontWeightLight]; tm.alignment = NSTextAlignmentRight;
-	a.frame = NSMakeRect(12, 34, 150, 20); b.frame = NSMakeRect(12, 14, 150, 15); tm.frame = NSMakeRect(160, 22, 90, 34); [v addSubview: a]; [v addSubview: b]; [v addSubview: tm]; return v;
+- (void)pick: (WXCard *)c { _sel = c.tag; [self refresh]; }
+- (void)refresh {
+	_list = [[WXFlip alloc] initWithFrame: NSMakeRect(0, 0, 280, 8 + _places.count * 104)];
+	for (NSUInteger i = 0; i < _places.count; i++) { WXCard *c = [[WXCard alloc] initWithFrame: NSMakeRect(18, 8 + i * 104, 252, 96)]; c.bordered = NO; c.title = @""; c.place = _places[i]; c.tag = i; c.on = (NSInteger)i == _sel; c.target = self; c.action = @selector(pick:); c.toolTip = _places[i]; [_list addSubview: c]; }
+	_side.documentView = _list;
+	CGFloat W = 768; WXFlip *d = [[WXFlip alloc] initWithFrame: NSMakeRect(0, 0, W, 1210)];
+	NSString *p = _places.count ? _places[_sel] : @"";
+	[d addSubview: [self label: p font: [NSFont systemFontOfSize: 28] alpha: 1 frame: NSMakeRect(0, 21, W, 34)]];
+	[d addSubview: [self label: @"--°" font: [NSFont systemFontOfSize: 80 weight: NSFontWeightThin] alpha: 1 frame: NSMakeRect(0, 52, W, 92)]];
+	[d addSubview: [self label: @"No data" font: [NSFont systemFontOfSize: 16 weight: NSFontWeightMedium] alpha: 0.8 frame: NSMakeRect(0, 140, W, 20)]];
+	[d addSubview: [self label: @"H:--°  L:--°" font: [NSFont systemFontOfSize: 14 weight: NSFontWeightMedium] alpha: 0.9 frame: NSMakeRect(0, 160, W, 18)]];
+	WXPanel *hourly = [[WXPanel alloc] initWithFrame: NSMakeRect(57, 200, 654, 145) title: @"Hourly Forecast" symbol: @"clock"]; hourly.value.hidden = YES; [d addSubview: hourly];
+	NSDateFormatter *hf = [NSDateFormatter new]; hf.dateFormat = @"HH"; NSInteger h0 = [[hf stringFromDate: NSDate.date] integerValue];
+	for (int i = 0; i < 12; i++) { CGFloat x = 10 + i * 51.5; NSString *t = i == 0 ? @"Now" : [NSString stringWithFormat: @"%02ld", (long)((h0 + i) % 24)];
+		[hourly addSubview: [self label: t font: [NSFont systemFontOfSize: 12 weight: NSFontWeightSemibold] alpha: 0.9 frame: NSMakeRect(x, 40, 44, 16)]];
+		NSImageView *g = [NSImageView imageViewWithImage: [NSImage imageWithSystemSymbolName: @"cloud.fill" accessibilityDescription: nil]]; g.contentTintColor = [NSColor colorWithWhite: 1 alpha: 0.35]; g.frame = NSMakeRect(x + 10, 62, 24, 24); [hourly addSubview: g];
+		[hourly addSubview: [self label: @"--°" font: [NSFont systemFontOfSize: 13 weight: NSFontWeightSemibold] alpha: 0.9 frame: NSMakeRect(x, 100, 44, 18)]]; }
+	WXPanel *ten = [[WXPanel alloc] initWithFrame: NSMakeRect(72, 360, 305, 465) title: @"10-Day Forecast" symbol: @"calendar"]; ten.value.hidden = YES; [d addSubview: ten];
+	NSDateFormatter *df = [NSDateFormatter new]; df.dateFormat = @"EEE";
+	for (int i = 0; i < 10; i++) { CGFloat y = 36 + i * 42.5; NSString *day = i == 0 ? @"Today" : [df stringFromDate: [NSDate dateWithTimeIntervalSinceNow: i * 86400.0]];
+		NSBox *line = [[NSBox alloc] initWithFrame: NSMakeRect(8, y, 289, 1)]; line.boxType = NSBoxSeparator; [ten addSubview: line];
+		NSTextField *dl = [self label: day font: [NSFont systemFontOfSize: 14 weight: NSFontWeightSemibold] alpha: 1 frame: NSMakeRect(10, y + 12, 80, 18)]; dl.alignment = NSTextAlignmentLeft; [ten addSubview: dl];
+		[ten addSubview: [self label: @"--°" font: [NSFont systemFontOfSize: 14] alpha: 0.5 frame: NSMakeRect(130, y + 12, 36, 18)]]; [ten addSubview: [self label: @"--°" font: [NSFont systemFontOfSize: 14 weight: NSFontWeightMedium] alpha: 0.9 frame: NSMakeRect(260, y + 12, 36, 18)]];
+		NSBox *bar = [[NSBox alloc] initWithFrame: NSMakeRect(170, y + 20, 86, 4)]; bar.boxType = NSBoxCustom; bar.fillColor = [NSColor colorWithWhite: 1 alpha: 0.15]; bar.borderWidth = 0; bar.cornerRadius = 2; [ten addSubview: bar]; }
+	WXPanel *pr = [[WXPanel alloc] initWithFrame: NSMakeRect(392, 360, 305, 305) title: @"Precipitation" symbol: @"umbrella.fill"]; pr.value.hidden = YES; [d addSubview: pr];
+	NSView *map = [[NSView alloc] initWithFrame: NSMakeRect(10, 36, 285, 259)]; map.wantsLayer = YES; map.layer.cornerRadius = 10; map.layer.backgroundColor = [NSColor colorWithWhite: 1 alpha: 0.1].CGColor; [pr addSubview: map];
+	[map addSubview: [self label: @"Couldn't display the map." font: [NSFont systemFontOfSize: 13] alpha: 0.5 frame: NSMakeRect(0, 120, 285, 18)]];
+	NSArray *small = @[@[@"UV Index", @"sun.max.fill", @392, @680], @[@"Sunrise", @"sunrise.fill", @552, @680], @[@"Wind", @"wind", @72, @840], @[@"Precipitation", @"drop.fill", @232, @840], @[@"Feels Like", @"thermometer.medium", @392, @840], @[@"Moon", @"moon.fill", @552, @840], @[@"Visibility", @"eye.fill", @72, @1000], @[@"Humidity", @"humidity.fill", @232, @1000], @[@"Pressure", @"gauge.medium", @392, @1000], @[@"Averages", @"chart.line.uptrend.xyaxis", @552, @1000]];
+	for (NSArray *s in small) [d addSubview: [[WXPanel alloc] initWithFrame: NSMakeRect([s[2] doubleValue], [s[3] doubleValue], 145, 145) title: s[0] symbol: s[1]]];
+	[d addSubview: [self label: [@"Weather for " stringByAppendingString: p] font: [NSFont systemFontOfSize: 11] alpha: 0.6 frame: NSMakeRect(0, 1176, W, 14)]];
+	_main.documentView = d; _main.documentView.frame = NSMakeRect(0, 0, NSWidth(_main.frame), 1210);
 }
-- (void)tableViewSelectionDidChange: (NSNotification *)n { NSInteger r = _table.selectedRow; _city.stringValue = r >= 0 ? _places[r] : @""; }
 @end
 
 int main(int argc, char **argv) {
