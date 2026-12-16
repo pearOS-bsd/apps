@@ -123,10 +123,16 @@ WMWindow *WMWindowForBox(WMRect box)
 /* The frames the clients announce follow a window while the window server drags it (AppKit sends its new frame at every step: action type 2 / 26), whatever window numbers the window server lists for it: the list's
  * bounds of the render window stay where they were (t44: 'window 225 moved +0 +0' during a drag that the picture and the client's frames followed; the client window itself is listed at its last
  * place, not under the pointer).  WMWindowFramesSnapshot takes the windows with a frame; WMWindowMovedSince finds the one whose origin moved with its size kept. */
-int WMWindowFramesSnapshot(__unsafe_unretained WMWindow **ws, WMRect *fr, int max)
+/* Only the windows that contain the point (px, py) (top left origin: where the button went down) are taken.  The table holds every window a client ever announced (a Finder announces one for every menu and popup: 274 after
+ * 2.5 h of the e2e run) and its order is the hash's: a list cut at 64 windows lost the window under the press in a long session, the drag was never found and nothing was tiled (e2e s36, every edge drag of a run, 20261216). */
+int WMWindowFramesSnapshot(__unsafe_unretained WMWindow **ws, WMRect *fr, int max, double px, double py)
 {
 	int n = 0;
-	for (WMWindow *w in gWindows.allValues) { if (n >= max) break; if (!w.haveFrame || !w.conn) continue; ws[n] = w; fr[n++] = FromAppKit(w.frame); }
+	for (WMWindow *w in gWindows.allValues) {
+		if (n >= max) break; if (!w.haveFrame || !w.conn) continue;
+		WMRect f = FromAppKit(w.frame); if (px < f.x || px >= f.x + f.w || py < f.y || py >= f.y + f.h) continue;
+		ws[n] = w; fr[n++] = f;
+	}
 	return n;
 }
 WMRect WMWindowRect(WMWindow *w) { return FromAppKit(w.frame); }
@@ -154,6 +160,12 @@ static void FollowDivider(WMWindow *a, NSRect newFrame)
 		if (nf.x == o.tileFrame.x && nf.y == o.tileFrame.y && nf.w == o.tileFrame.w && nf.h == o.tileFrame.h) continue;
 		o.tileFrame = nf; SendResize(o, ToCG(nf), NO);
 	}
+}
+
+/* the windows of a client that went away (the Finder restarted): they would stay in the table for ever and be taken for windows under the pointer */
+static void WMForgetConnection(WMConn *c)
+{
+	for (NSString *k in [gWindows allKeys]) if (gWindows[k].conn == c) [gWindows removeObjectForKey: k];
 }
 
 @interface WMTarget : NSObject
@@ -235,7 +247,7 @@ void WMServerStart(void)
 			[cfg performSelector: NSSelectorFromString(@"setInterface:") withObject: [NSClassFromString(@"WMXPCInterface") performSelector: NSSelectorFromString(@"serviceInterface")]];
 			[cfg performSelector: NSSelectorFromString(@"setInterfaceTarget:") withObject: t];
 			[cfg performSelector: NSSelectorFromString(@"setTargetQueue:") withObject: dispatch_get_main_queue()];
-			[cfg performSelector: NSSelectorFromString(@"setInvalidationHandler:") withObject: ^{ WMLog(@"connection invalidated"); }];
+			[cfg performSelector: NSSelectorFromString(@"setInvalidationHandler:") withObject: ^{ WMLog(@"connection invalidated"); WMForgetConnection(wc); }];
 		};
 		[c performSelector: NSSelectorFromString(@"configureConnection:") withObject: cfg];
 		[c performSelector: NSSelectorFromString(@"activate")];

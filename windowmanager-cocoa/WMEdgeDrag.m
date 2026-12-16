@@ -13,7 +13,7 @@ extern WMRect WMVisibleTop(void);
 extern void WMTileWindow(WMWindow *w, int pos, BOOL fromDrag);
 extern WMWindow *WMWindowForCGID(uint32_t cgid);
 extern WMWindow *WMWindowForBox(WMRect box);
-extern int WMWindowFramesSnapshot(__unsafe_unretained WMWindow **ws, WMRect *fr, int max);
+extern int WMWindowFramesSnapshot(__unsafe_unretained WMWindow **ws, WMRect *fr, int max, double px, double py);
 extern WMRect WMWindowRect(WMWindow *w);
 extern uint32_t WMWindowCGID(WMWindow *w);
 extern int WMWindowTile(WMWindow *w);
@@ -83,7 +83,7 @@ static void ShowPreview(int pos, WMRect frame, uint32_t below)
 		}
 		WMLog(@"button down: %d candidate windows of %d", ncand, n);
 		for (int i = 0; i < ncand; i++) WMLog(@"  candidate %u at %g,%g %gx%g level %d owner %d%@", cand[i], candBox[i].x, candBox[i].y, candBox[i].w, candBox[i].h, WMSkyLevel(cand[i]), WMSkyOwner(cand[i]), WMWindowForCGID(cand[i]) ? @" (known to the server)" : @"");
-		nsnap = WMWindowFramesSnapshot(snapW, snapR, 64); gProbe = 0;
+		nsnap = WMWindowFramesSnapshot(snapW, snapR, 64, p.x, p.y); gProbe = 0;
 		edge = PrefBool(@"EnableTilingByEdgeDrag", YES); top = PrefBool(@"EnableTopTilingByEdgeDrag", YES);
 		return;
 	}
