@@ -100,7 +100,7 @@ static NSData *DataOf(Position p) { return [NSData dataWithBytes: &p length: siz
 	NSRect f = NSMakeRect(0, 0, 971, 668);
 	self.win = [[NSWindow alloc] initWithContentRect: f styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable backing: NSBackingStoreBuffered defer: NO];
 	self.win.title = @"Game 1"; self.win.frameAutosaveName = @"MBCMainWindowFrame"; self.win.delegate = self; self.win.releasedWhenClosed = NO; self.win.restorable = NO; self.win.minSize = NSMakeSize(360, 400); self.win.restorable = NO;
-	self.board = [[BoardView alloc] initWithFrame: [self.win.contentView bounds]]; self.board.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+	self.win.backgroundColor = [NSColor colorWithCalibratedWhite: .32 alpha: 1]; self.board = [[BoardView alloc] initWithFrame: [self.win.contentView bounds]]; self.board.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
 	self.board.showCoords = YES; self.board.showLast = YES; self.board.sel = -1; self.board.dragFrom = -1;
 	__weak ChessApp *w = self; self.board.onMove = ^(Move m) { [w play: m byHuman: YES]; };
 	[self.win.contentView addSubview: self.board];
@@ -109,6 +109,8 @@ static NSData *DataOf(Position p) { return [NSData dataWithBytes: &p length: siz
 	self.level = (int)[[self d] integerForKey: @"pearLevel"] ?: 3;
 	[self newGameAs: 1]; [self.win center]; [self.win makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES];
 	if (self.path) [self openPath: self.path];
+	const char *tm = getenv("CHESS_TEST_MOVES");      /* test hook: moves of the human side, e.g. "e2e4 g1f3" */
+	if (tm) for (NSString *m in [@(tm) componentsSeparatedByString: @" "]) { Move mv; Position p = self.cur; if (move_parse(&p, m.UTF8String, &mv)) [self play: mv byHuman: YES]; }
 }
 - (BOOL)application: (NSApplication *)a openFile: (NSString *)f { if (self.win) [self openPath: f]; else self.path = f; return YES; }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed: (NSApplication *)a { return YES; }
