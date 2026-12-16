@@ -30,7 +30,7 @@ static NSString *Run(NSString *tool, NSArray *args, int *status) {
 	self.ids = r; [self.table reloadData]; [self.window.toolbar validateVisibleItems];
 }
 - (void)applicationDidFinishLaunching: (NSNotification *)n {
-	NSWindow *w = [[NSWindow alloc] initWithContentRect: NSMakeRect(343, 184, 674, 301) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable backing: NSBackingStoreBuffered defer: NO]; w.title = @"Ticket Viewer"; w.releasedWhenClosed = NO; w.minSize = NSMakeSize(420, 250); [w setFrameAutosaveName: @"Ticket Viewer Window"]; self.window = w;
+	NSWindow *w = [[NSWindow alloc] initWithContentRect: NSMakeRect(343, 240, 674, 301) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable backing: NSBackingStoreBuffered defer: NO]; w.title = @"Ticket Viewer"; w.releasedWhenClosed = NO; w.minSize = NSMakeSize(420, 250); [w setFrameAutosaveName: @"Ticket Viewer Window"]; self.window = w;
 	NSScrollView *sc = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 674, 300)]; sc.hasVerticalScroller = YES; sc.autohidesScrollers = YES; sc.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; sc.borderType = NSNoBorder;
 	NSTableView *t = [[NSTableView alloc] initWithFrame: sc.bounds]; t.headerView = nil; t.usesAlternatingRowBackgroundColors = YES; t.rowHeight = 46; t.dataSource = self; t.delegate = self; t.style = NSTableViewStyleFullWidth; t.gridStyleMask = NSTableViewGridNone;
 	NSTableColumn *c = [[NSTableColumn alloc] initWithIdentifier: @"c"]; c.resizingMask = NSTableColumnAutoresizingMask; [t addTableColumn: c]; [t sizeLastColumnToFit]; sc.documentView = t; self.table = t; w.contentView = sc;
