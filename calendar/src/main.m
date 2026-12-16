@@ -30,7 +30,7 @@ static NSString *FormatICSDate(NSDate *d, BOOL allDay) {
 	static NSDateFormatter *f1, *f3; if (!f1) { f1 = [NSDateFormatter new]; f1.dateFormat = @"yyyyMMdd'T'HHmmss'Z'"; f1.timeZone = [NSTimeZone timeZoneForSecondsFromGMT: 0]; f1.locale = [NSLocale localeWithLocaleIdentifier: @"en_US_POSIX"]; f3 = [NSDateFormatter new]; f3.dateFormat = @"yyyyMMdd"; f3.locale = f1.locale; }
 	return allDay ? [f3 stringFromDate: d] : [f1 stringFromDate: d];
 }
-static NSString *Esc(NSString *s) { s = [s stringByReplacingOccurrencesOfString: @"\\" withString: @"\\\\"]; s = [s stringByReplacingOccurrencesOfString: @"\n" withString: @"\\n"]; s = [s stringByReplacingOccurrencesOfString: @"," withString: @"\\,"]; return [s stringByReplacingOccurrencesOfString: @";" withString: @"\;"]; }
+static NSString *Esc(NSString *s) { s = [s stringByReplacingOccurrencesOfString: @"\\" withString: @"\\\\"]; s = [s stringByReplacingOccurrencesOfString: @"\n" withString: @"\\n"]; s = [s stringByReplacingOccurrencesOfString: @"," withString: @"\\,"]; return [s stringByReplacingOccurrencesOfString: @";" withString: @"\\;"]; }
 static NSString *Unesc(NSString *s) { NSMutableString *r = [NSMutableString string]; for (NSUInteger i = 0; i < s.length; i++) { unichar c = [s characterAtIndex: i]; if (c == '\\' && i + 1 < s.length) { unichar n = [s characterAtIndex: ++i]; [r appendString: (n == 'n' || n == 'N') ? @"\n" : [NSString stringWithCharacters: &n length: 1]]; } else [r appendFormat: @"%C", c]; } return r; }
 
 /* parse the VEVENTs of an iCalendar text */
@@ -213,7 +213,7 @@ static NSString *Fmt(NSString *f, NSDate *d) { static NSDateFormatter *df; if (!
 	for (NSArray *h in [_hits reverseObjectEnumerator]) if (NSPointInRect(p, [h[0] rectValue])) { if (ev.clickCount >= 2) [self.ctl edit: h[1] at: nil allDay: NO]; return; }
 	NSDate *d = [self dateAtPoint: p]; if (self.mode == CalYear) { CGFloat mw = self.bounds.size.width / 4, mh = self.bounds.size.height / 3; NSInteger m = (NSInteger)(p.y / mh) * 4 + (NSInteger)(p.x / mw); NSDateComponents *dc = [NSDateComponents new]; dc.month = m; self.date = [Cal() dateByAddingComponents: dc toDate: self.rangeStart options: 0]; if (ev.clickCount >= 2) { self.mode = CalMonth; self.ctl.modes.selectedSegment = CalMonth; } [self.ctl refresh]; return; }
 	if (!d) return; self.selected = d; [self setNeedsDisplay: YES];
-	if (ev.clickCount >= 2) [self.ctl edit: nil at: d allDay: self.mode == CalMonth || [Cal() component: NSCalendarUnitHour fromDate: d] == 0 && [Cal() component: NSCalendarUnitMinute fromDate: d] == 0 && self.mode != CalMonth && (p.y < 66)];
+	if (ev.clickCount >= 2) [self.ctl edit: nil at: d allDay: self.mode == CalMonth || ([Cal() component: NSCalendarUnitHour fromDate: d] == 0 && [Cal() component: NSCalendarUnitMinute fromDate: d] == 0 && p.y < 66)];
 }
 - (void)scrollWheel: (NSEvent *)e { [super scrollWheel: e]; }
 @end
