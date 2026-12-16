@@ -188,7 +188,7 @@ static NSMenu *Stub(NSMenu *m, NSString *t, NSArray *items) { NSMenu *s = Sub(m,
 		@[ @"hdr", @"Category" ], @[ @"cat", @"All Items", @0 ], @[ @"cat", @"Passwords", @1 ], @[ @"cat", @"Secure Notes", @2 ], @[ @"cat", @"My Certificates", @3 ], @[ @"cat", @"Keys", @4 ], @[ @"cat", @"Certificates", @5 ] ];
 	[self buildMenus];
 	self.win = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 880, 560) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable backing: NSBackingStoreBuffered defer: NO];
-	self.win.title = @"Keychain Access"; self.win.minSize = NSMakeSize(600, 360); self.win.releasedWhenClosed = NO; self.win.frameAutosaveName = @"KeychainAccessMainWindow";
+	self.win.title = @"Keychain Access"; self.win.minSize = NSMakeSize(600, 360); self.win.releasedWhenClosed = NO; 
 	NSSplitViewController *sv = [NSSplitViewController new];
 	NSScrollView *sc = [NSScrollView new]; self.side = [NSOutlineView new]; self.side.headerView = nil; self.side.style = NSTableViewStyleSourceList;
 	NSTableColumn *c = [[NSTableColumn alloc] initWithIdentifier: @"c"]; [self.side addTableColumn: c]; self.side.outlineTableColumn = c; self.side.dataSource = self; self.side.delegate = self; sc.documentView = self.side;
