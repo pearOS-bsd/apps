@@ -70,10 +70,12 @@
 }
 - (void)floatOnTop: (NSMenuItem *)i { MovieWindowController *c = [self front]; c.window.level = c.window.level == NSFloatingWindowLevel ? NSNormalWindowLevel : NSFloatingWindowLevel; }
 - (void)actualSize: (id)s { MovieWindowController *c = [self front]; NSArray *v = [c.player.currentItem.asset tracksWithMediaType: AVMediaTypeVideo]; if (!v.count) return; CGSize n = [v[0] naturalSize]; [c.window setContentSize: NSMakeSize(n.width, n.height)]; }
+- (void)closeAll: (id)s { for (MovieWindowController *c in [self.wins copy]) [c.window close]; }
+- (void)rotateStub: (id)s { NSBeep(); }
 - (void)recordingStub: (id)s { NSAlert *a = [NSAlert new]; a.messageText = @"Recording is not available"; a.informativeText = @"pearOS has no camera, microphone or screen-recording service for this program yet."; [a runModal]; }
 - (BOOL)validateMenuItem: (NSMenuItem *)i {
 	MovieWindowController *c = [self front];
-	if (i.action == @selector(trim:)) return c.view.canBeginTrimming; if (i.action == @selector(exportAs:) || i.action == @selector(actualSize:)) return c != nil; if (i.action == @selector(floatOnTop:)) { i.state = c.window.level == NSFloatingWindowLevel; return c != nil; }
+	if (i.action == @selector(rotateStub:)) return NO; if (i.action == @selector(trim:)) return c.view.canBeginTrimming; if (i.action == @selector(exportAs:) || i.action == @selector(actualSize:)) return c != nil; if (i.action == @selector(floatOnTop:)) { i.state = c.window.level == NSFloatingWindowLevel; return c != nil; }
 	return YES;
 }
 - (void)buildMenus {
@@ -85,9 +87,9 @@
 	[app addItem: NSMenuItem.separatorItem]; ITEM(app, @"Quit QuickTime Player", @selector(terminate:), @"q", NSApp);
 	NSMenu *f = [self sub: @"File" of: bar];
 	ITEM(f, @"New Movie Recording", @selector(recordingStub:), @"n", self).keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption; ITEM(f, @"New Audio Recording", @selector(recordingStub:), @"n", self).keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption | NSEventModifierFlagControl; ITEM(f, @"New Screen Recording", @selector(recordingStub:), @"n", self).keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagControl; [f addItem: NSMenuItem.separatorItem];
-	ITEM(f, @"Open File…", @selector(openFile:), @"o", self); ITEM(f, @"Open Location…", @selector(openLocation:), @"l", self); NSMenu *rc = [NSMenu new]; rc.delegate = (id)self; ITEM(f, @"Open Recent", nil, @"", nil).submenu = rc; [f addItem: NSMenuItem.separatorItem];
-	ITEM(f, @"Close", @selector(performClose:), @"w", nil); ITEM(f, @"Export As…", @selector(exportAs:), @"s", self).keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagShift;
-	NSMenu *e = [self sub: @"Edit" of: bar]; ITEM(e, @"Trim…", @selector(trim:), @"t", self); [e addItem: NSMenuItem.separatorItem]; ITEM(e, @"Copy", @selector(copy:), @"c", nil); ITEM(e, @"Select All", @selector(selectAll:), @"a", nil);
+	ITEM(f, @"Open File…", @selector(openFile:), @"o", self); ITEM(f, @"Open Location…", @selector(openLocation:), @"l", self); ITEM(f, @"Open Image Sequence…", @selector(recordingStub:), @"", self); NSMenu *rc = [NSMenu new]; rc.delegate = (id)self; ITEM(f, @"Open Recent", nil, @"", nil).submenu = rc; [f addItem: NSMenuItem.separatorItem];
+	ITEM(f, @"Close", @selector(performClose:), @"w", nil); ITEM(f, @"Close All", @selector(closeAll:), @"w", self).keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption; ITEM(f, @"Export As…", @selector(exportAs:), @"s", self).keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagShift;
+	NSMenu *e = [self sub: @"Edit" of: bar]; ITEM(e, @"Rotate Left", @selector(rotateStub:), @"l", self); ITEM(e, @"Rotate Right", @selector(rotateStub:), @"r", self); [e addItem: NSMenuItem.separatorItem]; ITEM(e, @"Trim…", @selector(trim:), @"t", self); [e addItem: NSMenuItem.separatorItem]; ITEM(e, @"Copy", @selector(copy:), @"c", nil); ITEM(e, @"Select All", @selector(selectAll:), @"a", nil);
 	NSMenu *v = [self sub: @"View" of: bar]; ITEM(v, @"Float on Top", @selector(floatOnTop:), @"f", self); ITEM(v, @"Actual Size", @selector(actualSize:), @"1", self); ITEM(v, @"Enter Full Screen", @selector(toggleFullScreen:), @"f", nil).keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagControl;
 	NSMenu *w = [self sub: @"Window" of: bar]; ITEM(w, @"Minimize", @selector(performMiniaturize:), @"m", nil); ITEM(w, @"Zoom", @selector(performZoom:), @"", nil); NSApp.windowsMenu = w;
 	NSMenu *h = [self sub: @"Help" of: bar]; NSApp.helpMenu = h; ITEM(h, @"QuickTime Player Help", @selector(showHelp:), @"?", NSApp);
