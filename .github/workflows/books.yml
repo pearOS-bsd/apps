@@ -1,0 +1,10 @@
+name: books
+on:
+  push:
+    paths: ['books/**', '.github/workflows/books.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh books/build.sh /tmp/o
