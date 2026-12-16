@@ -1,0 +1,10 @@
+name: clock
+on:
+  push:
+    paths: ['clock/**', '.github/workflows/clock.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh clock/build.sh /tmp/c
