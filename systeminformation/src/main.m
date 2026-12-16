@@ -253,7 +253,7 @@ static void Items(NSMenu *m, const MI *a, int n) {
 }
 - (void)applicationDidFinishLaunching: (NSNotification *)n {
 	self.cache = [NSMutableDictionary dictionary]; self.sections = Sections(); [self buildMenus];
-	self.win = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 910, 602) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable backing: NSBackingStoreBuffered defer: NO];
+	self.win = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 910, 570) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable backing: NSBackingStoreBuffered defer: NO];
 	self.win.title = @"System Information"; self.win.minSize = NSMakeSize(640, 400); self.win.releasedWhenClosed = NO; self.win.frameAutosaveName = @"SystemInformationMainWindow";
 	NSSplitViewController *sv = [NSSplitViewController new];
 	NSScrollView *sc = [NSScrollView new]; self.side = [NSOutlineView new]; self.side.headerView = nil; self.side.style = NSTableViewStyleSourceList;
@@ -269,7 +269,7 @@ static void Items(NSMenu *m, const MI *a, int n) {
 	NSViewController *detVC = [NSViewController new]; detVC.view = holder;
 	NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sideVC]; si.minimumThickness = 180; si.maximumThickness = 320;
 	[sv addSplitViewItem: si]; [sv addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: detVC]];
-	self.win.contentViewController = sv; [self.win setContentSize: NSMakeSize(910, 602)]; [self.win center];
+	self.win.contentViewController = sv; [self.win setContentSize: NSMakeSize(910, 570)]; [self.win center];
 	[self.side reloadData]; [self.side expandItem: nil expandChildren: YES]; [self.side selectRowIndexes: [NSIndexSet indexSetWithIndex: 1] byExtendingSelection: NO];
 	[self.win makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES];
 }
