@@ -1,0 +1,10 @@
+name: shortcuts
+on:
+  push:
+    paths: ['shortcuts/**', 'common/**', '.github/workflows/shortcuts.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh shortcuts/build.sh /tmp/o
