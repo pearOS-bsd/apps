@@ -10,7 +10,8 @@ int main(int argc, char **argv) {
 		if (argc > 1 && !strcmp(argv[1], "--selftest")) { puts("memoryslotutility selftest ok"); return 0; }
 		[app activateIgnoringOtherApps: YES];
 		NSAlert *a = [NSAlert new]; a.alertStyle = NSAlertStyleWarning;
-		a.messageText = @"Memory Slot Utility"; a.informativeText = @"Memory Slot Utility is not intended to run on this system."; [a addButtonWithTitle: @"Quit"];
+		a.messageText = @"Memory Slot Utility"; a.informativeText = @"Memory Slot Utility is not intended to run on this system."; NSImage *cau = [NSImage imageNamed: NSImageNameCaution], *app = NSApp.applicationIconImage; NSImage *ic = [[NSImage alloc] initWithSize: NSMakeSize(64, 64)];
+		[ic lockFocus]; [cau drawInRect: NSMakeRect(0, 0, 64, 64)]; [app drawInRect: NSMakeRect(32, 0, 32, 32)]; [ic unlockFocus]; a.icon = ic; [a addButtonWithTitle: @"Quit"];
 		[a runModal];
 	}
 	return 0;
