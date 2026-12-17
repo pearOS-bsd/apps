@@ -1,0 +1,10 @@
+name: photos
+on:
+  push:
+    paths: ['photos/**', '.github/workflows/photos.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh photos/build.sh /tmp/p

@@ -1,0 +1,12 @@
+name: systeminformation
+# System Information: build only and read-only self test
+on:
+  push:
+    paths: ['systeminformation/**', '.github/workflows/systeminformation.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh systeminformation/build.sh /tmp/s
+      - run: "/tmp/s/System Information.app/Contents/MacOS/System Information" --selftest

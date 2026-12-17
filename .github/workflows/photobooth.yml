@@ -1,0 +1,10 @@
+name: photobooth
+on:
+  push:
+    paths: ['photobooth/**', '.github/workflows/photobooth.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh photobooth/build.sh /tmp/p
