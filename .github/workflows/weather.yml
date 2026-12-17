@@ -1,0 +1,10 @@
+name: weather
+on:
+  push:
+    paths: ['weather/**', '.github/workflows/weather.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh weather/build.sh /tmp/o
