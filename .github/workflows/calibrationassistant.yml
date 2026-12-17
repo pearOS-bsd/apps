@@ -1,0 +1,10 @@
+name: calibrationassistant
+on:
+  push:
+    paths: ['calibrationassistant/**', 'common/**', '.github/workflows/calibrationassistant.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh calibrationassistant/build.sh /tmp/o
