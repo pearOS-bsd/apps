@@ -1,0 +1,109 @@
+MENU "Console"
+  "About Console"
+  null
+  "Services"
+  null
+  "Hide Console" key="H" mods=0
+  "Hide Others" key="H" mods=2
+  "Show All"
+  null
+  "Quit Console" key="Q" mods=0
+MENU "File"
+  "Open…" key="O" mods=0
+  null
+  "Reveal in Finder" key="R" mods=0
+  "Move to Trash" key="\b" mods=0
+  null
+  "Close" key="W" mods=0
+  "Close All" key="W" mods=2
+MENU "Edit"
+  "Undo" key="Z" mods=0
+  "Redo" key="Z" mods=1
+  null
+  "Cut" key="X" mods=0
+  "Copy" key="C" mods=0
+  "Paste" key="V" mods=0
+  "Paste and Match Style" key="V" mods=3
+  "Delete"
+  "Select All" key="A" mods=0
+  null
+  "Find"
+    "Find…" key="F" mods=0
+    "Find Next" key="G" mods=0
+    "Find Previous" key="G" mods=1
+    "Use Selection for Find" key="E" mods=0
+    "Jump to Selection" key="J" mods=0
+  "Spelling and Grammar"
+    "Show Spelling and Grammar" key=":" mods=0
+    "Check Document Now" key=";" mods=0
+    null
+    "Check Spelling While Typing"
+    "Check Grammar With Spelling"
+    "Correct Spelling Automatically"
+  "Substitutions"
+    "Show Substitutions"
+    null
+    "Smart Copy/Paste"
+    "Smart Quotes"
+    "Smart Dashes"
+    "Smart Links"
+    "Data Detectors"
+    "Text Replacement"
+  "Transformations"
+    "Make Upper Case"
+    "Make Lower Case"
+    "Capitalize"
+  "Speech"
+    "Start Speaking"
+    "Stop Speaking"
+MENU "Action"
+  "Search" key="F" mods=2
+  "Clear" key="K" mods=0
+  "Reload" key="R" mods=1
+  "Disable Now Mode" key="N" mods=1
+  "Start Streaming" key="S" mods=2
+  null
+  "Include Info Messages"
+  "Include Debug Messages"
+  null
+  "All Messages" key="1" mods=0
+  "Errors and Faults" key="2" mods=0
+MENU "View"
+  "Hide Sources" key="S" mods=4
+  "Show Activities View" key="A" mods=1
+  "Hide Info Pane" key="Y" mods=1
+  null
+  "Expand Selected Row"
+  "Collapse Selected Row"
+  null
+  "Visible Columns"
+    "Time"
+    "Date & Time"
+    "Process"
+    "Library"
+    "PID"
+    "Thread ID"
+    "PID: Thread ID"
+    "Volatile"
+    "Subsystem"
+    "Category"
+    "Type"
+    "Message"
+    "Activity ID"
+    "Parent Activity ID"
+    "Activity Name"
+    "Activity"
+  null
+  "Hide Toolbar" key="T" mods=2
+  "Customize Toolbar…"
+  null
+  "Enter Full Screen" key="F" mods=24
+MENU "Window"
+  "Minimize" key="M" mods=0
+  "Zoom"
+  "Console" key="0" mods=1
+  "Bring All to Front"
+  "Console (0 messages)"
+MENU "Help"
+  "Console Help"
+

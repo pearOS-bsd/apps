@@ -13,6 +13,7 @@ static NSColor *col(const float *c, double r, double g, double b)
 	return [NSColor colorWithCalibratedRed: c[0] green: c[1] blue: c[2] alpha: c[3]];
 }
 
+static NSColor *colFrom(id v);
 @implementation TermProfile
 + (NSArray *)allProfiles
 {
@@ -41,7 +42,7 @@ static NSColor *col(const float *c, double r, double g, double b)
 	NSDictionary *o = [[NSUserDefaults standardUserDefaults] dictionaryForKey:@"Window Settings"];
 	for (TermProfile *p in [self allProfiles]) {
 		NSDictionary *d = [o objectForKey:p->name]; if (![d isKindOfClass:[NSDictionary class]]) continue;
-		#define COL(key, field) { NSArray *a = [d objectForKey:key]; if ([a count] == 4) { [p->field release]; p->field = [[NSColor colorWithCalibratedRed:[[a objectAtIndex:0] doubleValue] green:[[a objectAtIndex:1] doubleValue] blue:[[a objectAtIndex:2] doubleValue] alpha:[[a objectAtIndex:3] doubleValue]] retain]; } }
+		#define COL(key, field) { NSColor *c_ = colFrom([d objectForKey:key]); if (c_) { [p->field release]; p->field = [c_ retain]; } }
 		COL(@"BackgroundColor", background) COL(@"TextColor", text) COL(@"TextBoldColor", boldText) COL(@"CursorColor", cursor) COL(@"SelectionColor", selection)
 		if ([d objectForKey:@"FontSize"]) p->fontSize = [[d objectForKey:@"FontSize"] doubleValue];
 		if ([d objectForKey:@"BackgroundBlur"]) p->blur = [[d objectForKey:@"BackgroundBlur"] doubleValue];
@@ -55,15 +56,24 @@ static NSColor *col(const float *c, double r, double g, double b)
 + (TermProfile *)defaultProfile
 {
 	NSString *n = [[NSUserDefaults standardUserDefaults] stringForKey: @"Default Window Settings"]; TermProfile *p = n ? [self profileNamed: n] : nil;
-	return p ?: [self profileNamed: @"Pro"] ?: [[self allProfiles] objectAtIndex: 0];
+	return p ?: [self profileNamed: @"Clear Dark"] ?: [[self allProfiles] objectAtIndex: 0];
 }
-+ (void)setDefaultProfile:(TermProfile *)p { [[NSUserDefaults standardUserDefaults] setObject: p->name forKey: @"Default Window Settings"]; [[NSUserDefaults standardUserDefaults] synchronize]; }
-static NSArray *colArray(NSColor *c) { NSColor *r = [c colorUsingColorSpaceName:NSCalibratedRGBColorSpace]; return [NSArray arrayWithObjects:[NSNumber numberWithDouble:[r redComponent]], [NSNumber numberWithDouble:[r greenComponent]], [NSNumber numberWithDouble:[r blueComponent]], [NSNumber numberWithDouble:[r alphaComponent]], nil]; }
++ (void)setDefaultProfile:(TermProfile *)p { [[NSUserDefaults standardUserDefaults] setObject: p->name forKey: @"Default Window Settings"]; [[NSUserDefaults standardUserDefaults] setObject: p->name forKey: @"Startup Window Settings"]; [[NSUserDefaults standardUserDefaults] synchronize]; }
+static NSData *colArray(NSColor *c)   /* NSKeyedArchiver data of an NSColor: the format of the colours in com.apple.Terminal's "Window Settings" */
+{
+	return [NSKeyedArchiver archivedDataWithRootObject:c requiringSecureCoding:NO error:NULL];
+}
+static NSColor *colFrom(id v)         /* archived NSColor (Apple's format) or the 4-number array an earlier version of this program wrote */
+{
+	if ([v isKindOfClass:[NSData class]]) { NSColor *c = [NSKeyedUnarchiver unarchivedObjectOfClass:[NSColor class] fromData:v error:NULL]; return c; }
+	if ([v isKindOfClass:[NSArray class]] && [v count] == 4) return [NSColor colorWithCalibratedRed:[[v objectAtIndex:0] doubleValue] green:[[v objectAtIndex:1] doubleValue] blue:[[v objectAtIndex:2] doubleValue] alpha:[[v objectAtIndex:3] doubleValue]];
+	return nil;
+}
 - (void)changed
 {
 	NSMutableDictionary *all = [[[[NSUserDefaults standardUserDefaults] dictionaryForKey:@"Window Settings"] mutableCopy] autorelease] ?: [NSMutableDictionary dictionary];
-	NSDictionary *d = [NSDictionary dictionaryWithObjectsAndKeys:colArray(background), @"BackgroundColor", colArray(text), @"TextColor", colArray(boldText), @"TextBoldColor", colArray(cursor), @"CursorColor", colArray(selection), @"SelectionColor",
-		[NSNumber numberWithDouble:fontSize], @"FontSize", [NSNumber numberWithDouble:blur], @"BackgroundBlur", [NSNumber numberWithInt:cols], @"columnCount", [NSNumber numberWithInt:rows], @"rowCount", [NSNumber numberWithBool:blink], @"CursorBlink", [NSNumber numberWithBool:antialias], @"FontAntialias", nil];
+	NSMutableDictionary *d = [[[all objectForKey:name] mutableCopy] autorelease] ?: [NSMutableDictionary dictionary]; [d addEntriesFromDictionary:[NSDictionary dictionaryWithObjectsAndKeys:colArray(background), @"BackgroundColor", colArray(text), @"TextColor", colArray(boldText), @"TextBoldColor", colArray(cursor), @"CursorColor", colArray(selection), @"SelectionColor",
+		[NSNumber numberWithDouble:fontSize], @"FontSize", [NSNumber numberWithDouble:blur], @"BackgroundBlur", [NSNumber numberWithInt:cols], @"columnCount", [NSNumber numberWithInt:rows], @"rowCount", [NSNumber numberWithBool:blink], @"CursorBlink", [NSNumber numberWithBool:antialias], @"FontAntialias", nil]]; [d setObject:name forKey:@"name"]; [d setObject:@"Window Settings" forKey:@"type"];
 	[all setObject:d forKey:name]; [[NSUserDefaults standardUserDefaults] setObject:all forKey:@"Window Settings"]; [[NSUserDefaults standardUserDefaults] synchronize];
 	[[NSNotificationCenter defaultCenter] postNotificationName:@"TermProfileChanged" object:self];
 }

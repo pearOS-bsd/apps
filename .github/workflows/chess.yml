@@ -1,0 +1,11 @@
+name: chess
+on:
+  push:
+    paths: ['chess/**', '.github/workflows/chess.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cc -O2 -o /tmp/perft chess/src/engine.c chess/test/perft.c && /tmp/perft
+      - run: sh chess/build.sh /tmp/c

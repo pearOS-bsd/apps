@@ -1,0 +1,11 @@
+name: calendar
+on:
+  push:
+    paths: ['calendar/**', '.github/workflows/calendar.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh calendar/build.sh /tmp/f
+      - run: "/tmp/f/*.app/Contents/MacOS/* --selftest"

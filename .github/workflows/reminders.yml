@@ -1,0 +1,11 @@
+name: reminders
+on:
+  push:
+    paths: ['reminders/**', '.github/workflows/reminders.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh reminders/build.sh /tmp/f
+      - run: "/tmp/f/*.app/Contents/MacOS/* --selftest"

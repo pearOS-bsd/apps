@@ -1,0 +1,10 @@
+name: tips
+on:
+  push:
+    paths: ['tips/**', '.github/workflows/tips.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh tips/build.sh /tmp/o
