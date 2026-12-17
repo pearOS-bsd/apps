@@ -71,7 +71,7 @@ static NSAttributedString *FromHTML(NSString *h) { NSData *d = [h dataUsingEncod
 #pragma mark Controller
 
 @interface NotesController : NSObject <NSApplicationDelegate, NSTableViewDataSource, NSTableViewDelegate, NSToolbarDelegate, NSTextViewDelegate, NSSearchFieldDelegate>
-@property (strong) NoteStore *store; @property (strong) NSWindow *window; @property (strong) NSTableView *folders, *list; @property (strong) NSTextView *editor; @property (strong) NSSplitView *split, *split2; @property (strong) NSMutableArray *rows; @property (strong) Folder *current; @property (strong) Note *open; @property (copy) NSString *query; @property (strong) NSTextField *listTitle, *dateLabel;
+@property BOOL quiet; @property (strong) NoteStore *store; @property (strong) NSWindow *window; @property (strong) NSTableView *folders, *list; @property (strong) NSTextView *editor; @property (strong) NSSplitView *split, *split2; @property (strong) NSMutableArray *rows; @property (strong) Folder *current; @property (strong) Note *open; @property (copy) NSString *query; @property (strong) NSTextField *listTitle, *dateLabel;
 @end
 
 @implementation NotesController
@@ -103,7 +103,7 @@ static NSAttributedString *FromHTML(NSString *h) { NSData *d = [h dataUsingEncod
 }
 - (void)show: (Note *)n { self.open = n; if (!n) { self.editor.string = @""; self.editor.editable = NO; self.dateLabel.stringValue = @""; return; } self.editor.editable = !n.trashed; [self.editor.textStorage setAttributedString: FromHTML(n.html)]; self.editor.typingAttributes = @{ NSFontAttributeName: [NSFont systemFontOfSize: 14], NSForegroundColorAttributeName: NSColor.textColor }; if (!self.editor.string.length) self.editor.font = [NSFont systemFontOfSize: 14]; static NSDateFormatter *f; if (!f) { f = [NSDateFormatter new]; f.dateStyle = NSDateFormatterLongStyle; f.timeStyle = NSDateFormatterShortStyle; } self.dateLabel.stringValue = [f stringFromDate: n.modified]; }
 - (void)commit { Note *n = self.open; if (!n || n.trashed) return; NSString *plain = self.editor.string; NSArray *ls = [plain componentsSeparatedByCharactersInSet: NSCharacterSet.newlineCharacterSet]; NSMutableArray *nz = [NSMutableArray array]; for (NSString *l in ls) if ([l stringByTrimmingCharactersInSet: NSCharacterSet.whitespaceCharacterSet].length) [nz addObject: l];
-	NSString *title = nz.firstObject ?: @"", *snip = nz.count > 1 ? nz[1] : @""; NSString *html = HTMLOf(self.editor.textStorage); if ([html isEqual: n.html] && [title isEqual: n.title]) return; n.title = title; n.snippet = snip; n.html = html; n.modified = NSDate.date; [self.store save: n]; [self.folders reloadData]; [self.folders selectRowIndexes: [NSIndexSet indexSetWithIndex: [self.store.folders indexOfObject: self.current] + 1] byExtendingSelection: NO]; }
+	NSString *title = nz.firstObject ?: @"", *snip = nz.count > 1 ? nz[1] : @""; NSString *html = HTMLOf(self.editor.textStorage); if ([html isEqual: n.html] && [title isEqual: n.title]) return; n.title = title; n.snippet = snip; n.html = html; n.modified = NSDate.date; [self.store save: n]; self.quiet = YES; [self.folders reloadData]; [self.folders selectRowIndexes: [NSIndexSet indexSetWithIndex: [self.store.folders indexOfObject: self.current] + 1] byExtendingSelection: NO]; self.quiet = NO; }
 #pragma mark tables
 - (NSInteger)numberOfRowsInTableView: (NSTableView *)t { return t == self.list ? (NSInteger)self.rows.count : (NSInteger)self.store.folders.count + 1; }
 - (BOOL)tableView: (NSTableView *)t isGroupRow: (NSInteger)r { return t == self.list ? [self.rows[r] isKindOfClass: NSString.class] : r == 0; }
@@ -120,6 +120,7 @@ static NSAttributedString *FromHTML(NSString *h) { NSData *d = [h dataUsingEncod
 	NSTextField *fo = [NSTextField labelWithString: [self.store.folders filteredArrayUsingPredicate: [NSPredicate predicateWithFormat: @"pk == %ld", (long)n.folder]].firstObject ? [(Folder *)[self.store.folders filteredArrayUsingPredicate: [NSPredicate predicateWithFormat: @"pk == %ld", (long)n.folder]].firstObject title] : @"Notes"]; fo.font = [NSFont systemFontOfSize: 11]; fo.textColor = NSColor.secondaryLabelColor; fo.frame = NSMakeRect(8, 0, 224, 15); [v addSubview: fo]; return v;
 }
 - (void)tableViewSelectionDidChange: (NSNotification *)n {
+	if (self.quiet) return;
 	if (n.object == self.folders) { NSInteger r = self.folders.selectedRow; if (r < 1) return; [self commit]; self.current = self.store.folders[r - 1]; self.open = nil; [self reloadList]; return; }
 	NSInteger r = self.list.selectedRow; if (r < 0 || r >= (NSInteger)self.rows.count) return; id it = self.rows[r]; if (![it isKindOfClass: Note.class] || it == self.open) return; [self commit]; [self show: it];
 }
