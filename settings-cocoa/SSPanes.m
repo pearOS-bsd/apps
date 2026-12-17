@@ -157,7 +157,7 @@ static NSView *AppearancePane(id<SSNavigator> nav)
 	NSArray *names = @[ @"Auto", @"Light", @"Dark" ]; int order[3] = { 0, 1, 2 };
 	for (int i = 0; i < 3; i++) {
 		int m = order[i]; NSButton *b = TileButton(ModeIcon(m), names[i], mode == m, ^{ SetAppearance(m); });
-		b.frame = NSMakeRect(212 + i * 82, 10, 74, 66); [modes addSubview: b];
+		b.frame = NSMakeRect(202 + i * 82, 10, 74, 66); b.autoresizingMask = NSViewMinXMargin; [modes addSubview: b];
 		[b setAction: @selector(fire:)];
 	}
 	SSGroup *g1 = [SSGroup groupWithRows: @[ modes ]]; [page addGroup: g1];
@@ -177,7 +177,7 @@ static NSView *AppearancePane(id<SSNavigator> nav)
 	NSTextField *al = SSLabel(@"Color", 13, NSFontWeightRegular, nil); al.frame = NSMakeRect(10, 8, 100, 16); [accRow addSubview: al];
 	NSTextField *cap = SSLabel(accNames[IndexOf(@[ @99, @4, @5, @6, @0, @1, @2, @3, @-1 ], @(curKey)) < 0 ? 0 : (NSUInteger)IndexOf(@[ @99, @4, @5, @6, @0, @1, @2, @3, @-1 ], @(curKey))], 10, NSFontWeightRegular, NSColor.secondaryLabelColor); cap.alignment = NSTextAlignmentCenter; cap.frame = NSMakeRect(124, 40, 80, 14); [accRow addSubview: cap];
 	for (int i = 0; i < 9; i++) {
-		int k = accKey[i]; NSButton *b = [[NSButton alloc] initWithFrame: NSMakeRect(134 + i * 36, 4, 32, 32)]; b.bordered = NO; b.title = @""; b.wantsLayer = YES; b.layer.cornerRadius = 16; b.layer.backgroundColor = accCol[i].CGColor;
+		int k = accKey[i]; NSButton *b = [[NSButton alloc] initWithFrame: NSMakeRect(126 + i * 36, 4, 32, 32)]; b.autoresizingMask = NSViewMinXMargin; b.bordered = NO; b.title = @""; b.wantsLayer = YES; b.layer.cornerRadius = 16; b.layer.backgroundColor = accCol[i].CGColor;
 		b.layer.borderWidth = k == curKey ? 3 : 0; b.layer.borderColor = [NSColor.labelColor colorWithAlphaComponent: 0.35].CGColor; b.accessibilityLabel = accNames[i];
 		NSString *nm = accNames[i]; Bind(b, ^(id x) {
 			SSPrefSet(@"NSGlobalDomain", @"AppleAccentColor", k == 99 ? nil : @(k)); cap.stringValue = nm;
@@ -282,7 +282,8 @@ static NSView *SoundPane(id<SSNavigator> nav)
 	CGFloat lh = MAX(40, devs.count * 20 + 8); dev.frame = NSMakeRect(0, 0, 460, 44 + lh + 6); list.frame = NSMakeRect(0, 44, 460, lh);
 	NSView *vr = [[SSFlip alloc] initWithFrame: NSMakeRect(0, 0, 460, 61)];
 	NSTextField *vl = SSLabel(@"Output volume", 13, NSFontWeightRegular, nil); vl.frame = NSMakeRect(10, 10, 130, 16); [vr addSubview: vl];
-	ov.frame = NSMakeRect(250, 10, 200, 16); [vr addSubview: ov]; mute.frame = NSMakeRect(390, 34, 60, 18); [vr addSubview: mute];
+	ov.frame = NSMakeRect(240, 10, 200, 16); ov.autoresizingMask = NSViewMinXMargin; [vr addSubview: ov]; mute.frame = NSMakeRect(380, 34, 60, 18); mute.autoresizingMask = NSViewMinXMargin; [vr addSubview: mute];
+	tabs.autoresizingMask = NSViewWidthSizable;
 	[page addGroup: [SSGroup groupWithRows: @[ dev ]]]; [page addGroup: [SSGroup groupWithRows: @[ vr ]]];
 	tabs.target = nil; Bind(tabs, ^(NSSegmentedControl *t) { BOOL input = t.selectedSegment == 1; devs = AudioDevices(input); fillList();
 		for (NSView *s in vr.subviews) s.hidden = input; });
@@ -301,6 +302,7 @@ static NSView *DesktopPane(id<SSNavigator> nav)
 	NSSlider *mag = [NSSlider sliderWithValue: ls ? [ls doubleValue] : 16 minValue: 16 maxValue: 128 target: nil action: NULL]; mag.frame = NSMakeRect(245, 10, 205, 20);
 	Bind(mag, ^(NSSlider *x) { DockSet(@"largesize", @(round(x.doubleValue))); DockSet(@"magnification", @(x.doubleValue > 16)); });
 	NSTextField *l1 = SSLabel(@"Size", 11, NSFontWeightRegular, NSColor.secondaryLabelColor), *l2 = SSLabel(@"Magnification", 11, NSFontWeightRegular, NSColor.secondaryLabelColor);
+	size.autoresizingMask = NSViewWidthSizable | NSViewMaxXMargin; mag.autoresizingMask = NSViewWidthSizable | NSViewMinXMargin; l2.autoresizingMask = NSViewMinXMargin;
 	l1.frame = NSMakeRect(10, 38, 100, 14); l2.frame = NSMakeRect(245, 38, 100, 14); [sl addSubview: size]; [sl addSubview: mag]; [sl addSubview: l1]; [sl addSubview: l2];
 	[page addGroup: [SSGroup groupWithRows: @[ sl ]]];
 	NSArray *pos = @[ @"left", @"bottom", @"right" ]; NSString *o = SSPrefGet(@"com.apple.dock", @"orientation");

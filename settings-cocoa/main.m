@@ -243,7 +243,7 @@ static NSImage *Tile(SSEntryObj *e)
 		NSImageView *iv = [NSImageView imageViewWithImage: [NSImage imageWithSystemSymbolName: @"person.crop.circle.fill" accessibilityDescription: nil] ?: [NSImage new]];
 		iv.frame = NSMakeRect(8, 6, 40, 40); iv.contentTintColor = NSColor.tertiaryLabelColor; iv.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize: 36 weight: NSFontWeightRegular]; [v addSubview: iv];
 		NSTextField *a = SSLabel(@"Sign in", 13, NSFontWeightSemibold, nil); a.frame = NSMakeRect(56, 28, 140, 17); [v addSubview: a];
-		NSTextField *b = SSLabel(@"with your Apple Account", 11, NSFontWeightRegular, NSColor.secondaryLabelColor); b.frame = NSMakeRect(56, 10, 140, 14); [v addSubview: b];
+		NSTextField *b = SSLabel(@"with your Apple Account", 11, NSFontWeightRegular, NSColor.secondaryLabelColor); b.font = [NSFont systemFontOfSize: 10]; b.frame = NSMakeRect(54, 10, 126, 14); [v addSubview: b];
 		return v;
 	}
 	SSEntryObj *e = rows[(NSUInteger)r - 1];
