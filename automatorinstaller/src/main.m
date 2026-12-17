@@ -19,7 +19,8 @@
 	if (!u.isFileURL) { NSLog(@"Can't open non-file URL: %@!", u); return NO; }
 	NSString *uti = nil; NSError *e = nil; UTType *t = [UTType typeWithFilenameExtension: u.pathExtension]; UTType *wf = [UTType typeWithIdentifier: @"com.apple.automator-workflow"];
 	NSURLResourceKey k = NSURLContentTypeKey; id v = nil; if ([u getResourceValue: &v forKey: k error: &e] && v) t = v; uti = t.identifier;
-	if (!t || !wf || ![t conformsToType: wf]) { NSLog(@"URL %@ has UTI %@, which is not a Workflow.", u, uti); return NO; }
+	BOOL byExt = [u.pathExtension.lowercaseString isEqualToString: @"workflow"];
+	if (!byExt && (!t || !wf || ![t conformsToType: wf])) { NSLog(@"URL %@ has UTI %@, which is not a Workflow.", u, uti); return NO; }
 	return YES;
 }
 - (void)application: (NSApplication *)app openURLs: (NSArray<NSURL *> *)urls {
