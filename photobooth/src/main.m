@@ -24,24 +24,6 @@ static NSURL *LibraryURL(void) { return [[NSURL fileURLWithPath: NSHomeDirectory
 	return self;
 }
 - (void)captureOutput: (AVCaptureOutput *)o didOutputSampleBuffer: (CMSampleBufferRef)b fromConnection: (AVCaptureConnection *)c { CVImageBufferRef p = CMSampleBufferGetImageBuffer(b); if (p) { self.lastFrame = [CIImage imageWithCVImageBuffer: p]; [self setNeedsDisplay: YES]; } }
-- (CIImage *)current;
-@end
-@implementation Preview
-- (instancetype)initWithFrame: (NSRect)r {
-	if ((self = [super initWithFrame: r])) { self.ci = [CIContext context]; self.mirror = YES; self.filter = @"";
-		AVCaptureDeviceDiscoverySession *ds = [AVCaptureDeviceDiscoverySession discoverySessionWithDeviceTypes: @[AVCaptureDeviceTypeBuiltInWideAngleCamera, AVCaptureDeviceTypeExternal, AVCaptureDeviceTypeContinuityCamera] mediaType: AVMediaTypeVideo position: AVCaptureDevicePositionUnspecified]; AVCaptureDevice *d = ds.devices.firstObject;   /* no device: nothing is shown, as the original */
-		if (d) { NSError *e; AVCaptureDeviceInput *in = [AVCaptureDeviceInput deviceInputWithDevice: d error: &e];
-			if (in) { self.session = [AVCaptureSession new]; [self.session addInput: in]; AVCaptureVideoDataOutput *o = [AVCaptureVideoDataOutput new]; [o setSampleBufferDelegate: self queue: dispatch_get_main_queue()]; [self.session addOutput: o]; [self.session startRunning]; self.haveCamera = YES; } }
-	}
-	return self;
-}
-- (void)captureOutput: (AVCaptureOutput *)o didOutputSampleBuffer: (CMSampleBufferRef)b fromConnection: (AVCaptureConnection *)c { CVImageBufferRef p = CMSampleBufferGetImageBuffer(b); if (p) { self.lastFrame = [CIImage imageWithCVImageBuffer: p]; [self setNeedsDisplay: YES]; } }
-- (CIImage *)stubFrame {                                        /* no camera: a moving gradient */
-	CGFloat t = fmod(CFAbsoluteTimeGetCurrent(), 6) / 6; NSSize s = NSMakeSize(1280, 720); NSImage *im = [NSImage imageWithSize: s flipped: NO drawingHandler: ^BOOL(NSRect r) {
-		NSGradient *g = [[NSGradient alloc] initWithColors: @[[NSColor colorWithHue: t saturation: .45 brightness: .55 alpha: 1], [NSColor colorWithHue: fmod(t + .3, 1) saturation: .5 brightness: .25 alpha: 1]]]; [g drawInRect: r angle: 30];
-		NSDictionary *a = @{ NSFontAttributeName: [NSFont systemFontOfSize: 44 weight: NSFontWeightLight], NSForegroundColorAttributeName: [NSColor colorWithWhite: 1 alpha: .85] }; NSString *m = @"No Camera Connected"; NSSize ms = [m sizeWithAttributes: a]; [m drawAtPoint: NSMakePoint((s.width - ms.width) / 2, s.height / 2) withAttributes: a]; return YES; }];
-	CGImageRef cg = [im CGImageForProposedRect: NULL context: nil hints: nil]; return [CIImage imageWithCGImage: cg];
-}
 - (CIImage *)current { CIImage *i = self.haveCamera ? self.lastFrame : nil; if (!i) return nil; if (self.mirror) i = [i imageByApplyingTransform: CGAffineTransformTranslate(CGAffineTransformMakeScale(-1, 1), -i.extent.size.width - 2 * i.extent.origin.x, 0)]; return Apply(i, self.filter); }
 - (void)drawRect: (NSRect)r { [[NSColor blackColor] setFill]; NSRectFill(r); CIImage *i = self.current; if (!i) return; CGRect e = i.extent; CGFloat k = MIN(self.bounds.size.width / e.size.width, self.bounds.size.height / e.size.height);
 	NSRect to = NSMakeRect((self.bounds.size.width - e.size.width * k) / 2, (self.bounds.size.height - e.size.height * k) / 2, e.size.width * k, e.size.height * k); [[NSGraphicsContext.currentContext CIContext] drawImage: i inRect: to fromRect: e];
