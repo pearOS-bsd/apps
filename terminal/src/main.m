@@ -165,13 +165,13 @@ int main(int argc, char **argv)
 	M(m, @"Save Windows as Group…", @selector(saveWindowGroup:), nil, 0, d); M(m, @"Open Window Group", @selector(openWindowGroup:), nil, 0, d); SEP(m);
 	M(m, @"Export Settings…", @selector(exportSettings:), nil, 0, d); M(m, @"Export Text As…", @selector(exportText:), @"s", CMD | OPT, d); M(m, @"Export Selected Text As…", @selector(exportSelectedText:), nil, 0, d); SEP(m);
 	M(m, @"Print…", @selector(print:), @"p", CMD, nil); M(m, @"Page Setup…", @selector(runPageLayout:), @"p", CMD | SH, nil); SEP(m);
-	M(m, @"Show Inspector", @selector(showInspector:), @"i", CMD, d); M(m, @"Edit Title", @selector(editTitle:), nil, 0, d); M(m, @"Edit Background Colour", @selector(editBackground:), nil, 0, d); SEP(m);
+	M(m, @"Show Inspector", @selector(showInspector:), @"i", CMD, d); M(m, @"Edit Title", @selector(editTitle:), nil, 0, d); M(m, @"Edit Background Color", @selector(editBackground:), nil, 0, d); SEP(m);
 	NSMenu *st = SUB(m, @"Settings"); profileItems(st, @selector(changeProfile:), d); SEP(st); M(st, @"Use Settings as Default", @selector(useSettingsAsDefault:), nil, 0, d);
 
 	m = SUB(bar, @"Edit");
 	M(m, @"Undo", @selector(undo:), @"z", CMD, nil); M(m, @"Redo", @selector(redo:), @"z", CMD | SH, nil); SEP(m);
 	M(m, @"Cut", @selector(cut:), @"x", CMD, nil); M(m, @"Copy", @selector(copy:), @"c", CMD, nil);
-	NSMenu *cs = SUB(m, @"Copy Special"); M(cs, @"Copy Plain Text", @selector(copyPlain:), nil, 0, d); M(cs, @"Copy Without Background Colour", @selector(copyPlain:), nil, 0, d);
+	NSMenu *cs = SUB(m, @"Copy Special"); M(cs, @"Copy Plain Text", @selector(copyPlain:), nil, 0, d); M(cs, @"Copy Without Background Color", @selector(copyPlain:), nil, 0, d);
 	M(m, @"Paste", @selector(paste:), @"v", CMD, nil); M(m, @"Paste Selection", @selector(pasteSelection:), nil, 0, d); M(m, @"Paste Escaped Text", @selector(pasteEscaped:), nil, 0, d); SEP(m);
 	M(m, @"Select All", @selector(selectAll:), @"a", CMD, nil); SEP(m);
 	NSMenu *fm = SUB(m, @"Find");
@@ -183,7 +183,7 @@ int main(int argc, char **argv)
 	m = SUB(bar, @"View");
 	M(m, @"Show Tab Bar", @selector(toggleTabBar:), @"t", CMD | SH, d); SEP(m);
 	M(m, @"Bigger", @selector(biggerFont:), @"+", CMD, nil); M(m, @"Smaller", @selector(smallerFont:), @"-", CMD, nil); M(m, @"Default Font Size", @selector(defaultFontSize:), @"0", CMD, nil); SEP(m);
-	M(m, @"Show Colours", @selector(showColors:), @"c", CMD | SH, d); SEP(m);
+	M(m, @"Show Colors", @selector(showColors:), @"c", CMD | SH, d); SEP(m);
 	M(m, @"Allow Mouse Reporting", @selector(toggleMouseReporting:), nil, 0, d); M(m, @"Use Option as Meta Key", @selector(toggleOptionAsMeta:), nil, 0, d); SEP(m);
 	NSMenu *nv = SUB(m, @"Navigate");
 	M(nv, @"Line Up", @selector(scrollLineUp:), nil, 0, nil); M(nv, @"Line Down", @selector(scrollLineDown:), nil, 0, nil); M(nv, @"Page Up", @selector(scrollPageUp:), nil, 0, nil); M(nv, @"Page Down", @selector(scrollPageDown:), nil, 0, nil);
@@ -199,7 +199,7 @@ int main(int argc, char **argv)
 	M(m, @"Automatically Mark Prompt Lines", @selector(toggleAutoMark:), nil, 0, d); M(m, @"Show Marks", @selector(toggleShowMarks:), nil, 0, d);
 
 	m = SUB(bar, @"Window"); [app setWindowsMenu:m];
-	M(m, @"Minimise", @selector(performMiniaturize:), @"m", CMD, nil); M(m, @"Zoom", @selector(performZoom:), nil, 0, nil); SEP(m);
+	M(m, @"Minimize", @selector(performMiniaturize:), @"m", CMD, nil); M(m, @"Zoom", @selector(performZoom:), nil, 0, nil); SEP(m);
 	M(m, @"Show Previous Tab", @selector(previousTab:), @"\t", CTL | SH, d); M(m, @"Show Next Tab", @selector(nextTab:), @"\t", CTL, d); SEP(m);
 	M(m, @"Cycle Through Windows", @selector(cycleWindows:), @"`", CMD, d); M(m, @"Bring All to Front", @selector(orderFrontAllWindows:), nil, 0, d);
 
