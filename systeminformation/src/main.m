@@ -253,7 +253,7 @@ static void Items(NSMenu *m, const MI *a, int n) {
 }
 - (void)applicationDidFinishLaunching: (NSNotification *)n {
 	self.cache = [NSMutableDictionary dictionary]; self.sections = Sections(); [self buildMenus];
-	self.win = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 910, 570) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable backing: NSBackingStoreBuffered defer: NO];
+	self.win = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 910, 570) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing: NSBackingStoreBuffered defer: NO];
 	self.win.title = @"System Information"; self.win.minSize = NSMakeSize(640, 400); self.win.releasedWhenClosed = NO; 
 	NSSplitViewController *sv = [NSSplitViewController new];
 	NSScrollView *sc = [NSScrollView new]; self.side = [NSOutlineView new]; self.side.headerView = nil; self.side.style = NSTableViewStyleSourceList;

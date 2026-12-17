@@ -36,7 +36,7 @@ static NSDictionary *ColWidth(void) { return @{ @"Time": @170, @"Date & Time": @
 	w.title = @"Console"; w.minSize = NSMakeSize(560, 300); w.releasedWhenClosed = NO; w.toolbarStyle = NSWindowToolbarStyleUnified; self.window = w; w.tabbingMode = NSWindowTabbingModeAutomatic;
 	[self updateSubtitle];
 	/* sidebar */
-	NSScrollView *ss = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 180, 500)]; ss.hasVerticalScroller = YES; ss.drawsBackground = NO; ss.automaticallyAdjustsContentInsets = YES;
+	NSScrollView *ss = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 180, 500)]; ss.hasVerticalScroller = YES; ss.autohidesScrollers = YES; ss.drawsBackground = NO; ss.automaticallyAdjustsContentInsets = YES;
 	NSTableView *st = [[NSTableView alloc] initWithFrame: ss.bounds]; self.side = st; st.headerView = nil; st.style = NSTableViewStyleSourceList; st.dataSource = self; st.delegate = self; st.rowSizeStyle = NSTableViewRowSizeStyleDefault; st.floatsGroupRows = NO; st.backgroundColor = NSColor.clearColor;
 	NSTableColumn *sc = [[NSTableColumn alloc] initWithIdentifier: @"side"]; sc.width = 160; [st addTableColumn: sc]; ss.documentView = st; self.side = st;
 	NSViewController *svc = [NSViewController new]; svc.view = ss; NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: svc]; si.minimumThickness = 150; si.maximumThickness = 320; si.canCollapse = YES;
