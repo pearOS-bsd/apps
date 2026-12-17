@@ -133,7 +133,7 @@ typedef NS_ENUM(NSInteger, Row) { RowHeader, RowCard };
 @implementation CTRow @end
 
 @interface CTController : NSObject <NSTableViewDataSource, NSTableViewDelegate, NSToolbarDelegate, NSApplicationDelegate, NSSearchFieldDelegate, NSMenuItemValidation, NSTextFieldDelegate>
-@property (strong) CTStore *store; @property (strong) NSWindow *window; @property (strong) NSTableView *list, *lists; @property (strong) NSSplitView *split; @property (strong) NSView *sidebar, *cardHost; @property (strong) NSScrollView *cardScroll;
+@property (strong) CTStore *store; @property (strong) NSWindow *window; @property (strong) NSTableView *list, *lists; @property (strong) NSSplitViewController *splitVC; @property (strong) NSSplitViewItem *sideItem; @property (strong) NSView *sidebar, *cardHost; @property (strong) NSScrollView *cardScroll;
 @property (strong) NSArray<CTRow *> *rows; @property (copy) NSString *query; @property (strong) CTCard *selected; @property (strong) CTCard *list_; /* current list, nil = All Contacts */ @property BOOL editing; @property (strong) NSButton *editButton;
 @property (strong) NSMutableArray<NSTextField *> *editFields; @property (strong) NSTextView *noteView; @property (strong) NSSearchToolbarItem *searchItem; @property (strong) NSToolbarItem *editItem;
 @end
@@ -157,11 +157,13 @@ typedef NS_ENUM(NSInteger, Row) { RowHeader, RowCard };
 	NSScrollView *ss = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 180, 386)]; ss.drawsBackground = NO; ss.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; ss.hasVerticalScroller = YES;
 	NSTableView *lt = [[NSTableView alloc] initWithFrame: ss.bounds]; lt.headerView = nil; lt.style = NSTableViewStyleSourceList; lt.backgroundColor = NSColor.clearColor; NSTableColumn *lc = [[NSTableColumn alloc] initWithIdentifier: @"l"]; lc.resizingMask = NSTableColumnAutoresizingMask; [lt addTableColumn: lc]; lt.dataSource = self; lt.delegate = self; ss.documentView = lt; self.lists = lt; [side addSubview: ss];
 	/* list of cards */
-	NSScrollView *ls = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 460, 438)]; ls.hasVerticalScroller = YES; ls.drawsBackground = NO; ls.automaticallyAdjustsContentInsets = NO; ls.contentInsets = NSEdgeInsetsMake(52, 0, 0, 0); ls.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-	NSTableView *tv = [[NSTableView alloc] initWithFrame: ls.bounds]; tv.headerView = nil; tv.style = NSTableViewStyleInset; tv.allowsEmptySelection = NO; tv.backgroundColor = NSColor.clearColor; tv.identifier = @"personList"; NSTableColumn *c = [[NSTableColumn alloc] initWithIdentifier: @"c"]; c.resizingMask = NSTableColumnAutoresizingMask; [tv addTableColumn: c]; tv.dataSource = self; tv.delegate = self; ls.documentView = tv; self.list = tv;
+	NSScrollView *ls = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 460, 438)]; ls.hasVerticalScroller = YES; ls.drawsBackground = NO; ls.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+	NSTableView *tv = [[NSTableView alloc] initWithFrame: ls.bounds]; tv.headerView = nil; tv.style = NSTableViewStyleInset; tv.allowsEmptySelection = NO; tv.backgroundColor = NSColor.clearColor; tv.identifier = @"personList"; NSTableColumn *c = [[NSTableColumn alloc] initWithIdentifier: @"c"]; c.resizingMask = NSTableColumnAutoresizingMask; c.width = 440; tv.columnAutoresizingStyle = NSTableViewLastColumnOnlyAutoresizingStyle; [tv addTableColumn: c]; tv.dataSource = self; tv.delegate = self; ls.documentView = tv; self.list = tv;
 	NSView *card = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 460, 438)]; self.cardHost = card;
-	NSScrollView *cs = [[NSScrollView alloc] initWithFrame: card.bounds]; cs.hasVerticalScroller = YES; cs.drawsBackground = NO; cs.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; cs.automaticallyAdjustsContentInsets = NO; cs.contentInsets = NSEdgeInsetsMake(52, 0, 0, 0); self.cardScroll = cs; [card addSubview: cs];
-	NSSplitView *sp = [[NSSplitView alloc] initWithFrame: NSMakeRect(0, 0, 931, 438)]; sp.vertical = YES; sp.dividerStyle = NSSplitViewDividerStyleThin; [sp addSubview: side]; [sp addSubview: ls]; [sp addSubview: card]; sp.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; sp.delegate = (id)self; self.split = sp; w.contentView = sp; [sp setPosition: 0 ofDividerAtIndex: 0]; side.hidden = YES;
+	NSScrollView *cs = [[NSScrollView alloc] initWithFrame: card.bounds]; cs.hasVerticalScroller = YES; cs.drawsBackground = NO; cs.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; self.cardScroll = cs; [card addSubview: cs];
+	NSViewController *(^vcFor)(NSView *) = ^NSViewController *(NSView *v) { NSViewController *c = [NSViewController new]; c.view = v; return c; };
+	NSSplitViewController *svc = [NSSplitViewController new]; NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: vcFor(side)]; si.minimumThickness = 150; si.maximumThickness = 260; si.canCollapse = YES; si.collapsed = YES; self.sideItem = si; [svc addSplitViewItem: si];
+	NSSplitViewItem *li = [NSSplitViewItem splitViewItemWithViewController: vcFor(ls)]; li.minimumThickness = 260; [svc addSplitViewItem: li]; NSSplitViewItem *ci = [NSSplitViewItem splitViewItemWithViewController: vcFor(card)]; ci.minimumThickness = 300; [svc addSplitViewItem: ci]; self.splitVC = svc; w.contentViewController = svc; [w setContentSize: NSMakeSize(931, 438)]; [w setFrameOrigin: NSMakePoint(144, 71)];
 	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"ABMainToolbar"]; tb.delegate = self; tb.displayMode = NSToolbarDisplayModeIconOnly; w.toolbar = tb; w.toolbarStyle = NSWindowToolbarStyleUnified;
 	[self rebuildRows]; [self selectCard: [self.store cardWithUID: self.myUID] ?: self.store.cards.firstObject]; [w makeKeyAndOrderFront: nil];
 }
@@ -194,7 +196,7 @@ typedef NS_ENUM(NSInteger, Row) { RowHeader, RowCard };
 	if (row.kind == RowHeader) { NSTableCellView *v = [[NSTableCellView alloc] initWithFrame: NSMakeRect(0, 0, 440, 24)]; NSTextField *tf = [NSTextField labelWithString: row.title]; tf.font = [NSFont systemFontOfSize: 13 weight: NSFontWeightSemibold]; tf.textColor = NSColor.secondaryLabelColor; tf.frame = NSMakeRect(6, 3, 200, 18); [v addSubview: tf]; return v; }
 	NSTableCellView *v = [[NSTableCellView alloc] initWithFrame: NSMakeRect(0, 0, 440, 52)]; CTCard *c = row.card;
 	NSImageView *im = [NSImageView imageViewWithImage: Avatar(c, 36)]; im.frame = NSMakeRect(6, 8, 36, 36); [v addSubview: im];
-	BOOL mine = [c.uid isEqual: self.myUID]; NSTextField *nm = [NSTextField labelWithString: c.displayName]; nm.font = [NSFont systemFontOfSize: 13 weight: NSFontWeightMedium]; nm.frame = NSMakeRect(49, mine ? 24 : 17, 370, 18); nm.autoresizingMask = NSViewWidthSizable; [v addSubview: nm]; v.textField = nm;
+	BOOL mine = [c.uid isEqual: self.myUID]; NSTextField *nm = [NSTextField labelWithString: c.displayName]; nm.font = [NSFont systemFontOfSize: 13 weight: NSFontWeightMedium]; nm.frame = NSMakeRect(49, mine ? 24 : 17, 380, 18); nm.lineBreakMode = NSLineBreakByTruncatingTail; [v addSubview: nm]; v.textField = nm;
 	if (mine) { NSTextField *sub = [NSTextField labelWithString: @"My Card"]; sub.font = [NSFont systemFontOfSize: 11]; sub.textColor = NSColor.secondaryLabelColor; sub.frame = NSMakeRect(49, 8, 200, 15); [v addSubview: sub]; v.objectValue = nm; }
 	return v;
 }
@@ -294,14 +296,12 @@ static NSTextField *Lbl(NSString *s, NSFont *f, NSColor *c, NSRect r) { NSTextFi
 - (void)focusSearch: (id)s { [self.window makeFirstResponder: self.searchItem.searchField]; }
 - (void)controlTextDidChange: (NSNotification *)n { if (n.object == self.searchItem.searchField) { self.query = self.searchItem.searchField.stringValue; [self rebuildRows]; } }
 - (void)searchChanged: (NSSearchField *)f { self.query = f.stringValue; [self rebuildRows]; }
-- (void)showSidebar: (BOOL)show { self.sidebar.hidden = !show; [self.split setPosition: show ? 180 : 0 ofDividerAtIndex: 0]; }
-- (void)toggleSidebar: (id)s { [self showSidebar: self.sidebar.hidden]; }
-- (BOOL)splitView: (NSSplitView *)sv canCollapseSubview: (NSView *)v { return v == self.sidebar; }
-- (CGFloat)splitView: (NSSplitView *)sv constrainMinCoordinate: (CGFloat)p ofSubviewAt: (NSInteger)i { return i == 0 ? 120 : p; }
+- (void)showSidebar: (BOOL)show { self.sideItem.animator.collapsed = !show; }
+- (void)toggleSidebar: (id)s { [self showSidebar: self.sideItem.collapsed]; }
 - (void)addMenuAction: (NSMenuItem *)m { if (m.tag == 0) [self newCard: nil]; else [self newList: nil]; }
 - (BOOL)validateMenuItem: (NSMenuItem *)m {
 	SEL a = m.action; if (a == @selector(deleteCard:) || a == @selector(makeMyCard:) || a == @selector(exportCurrent:) || a == @selector(newListFromSelection:)) return self.selected != nil; if (a == @selector(removeFromList:)) return self.list_ != nil && self.selected;
-	if (a == @selector(toggleSidebar:)) { m.title = self.sidebar.hidden ? @"Show Lists" : @"Hide Lists"; } return YES;
+	if (a == @selector(toggleSidebar:)) { m.title = self.sideItem.collapsed ? @"Show Lists" : @"Hide Lists"; } return YES;
 }
 
 #pragma mark toolbar
