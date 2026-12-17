@@ -159,15 +159,12 @@ static double Step(double span) { double raw = span / 8, p = pow(10, floor(log10
 { NSMutableArray<GXWindow *> *wins; int count; }
 - (GXWindow *)front { NSWindow *k = [NSApp keyWindow]; for (GXWindow *w in wins) if ([w window] == k) return w; return nil; }
 - (void)newDocument:(id)s { if (!wins) wins = [NSMutableArray array]; GXWindow *w = [[GXWindow alloc] initWithIndex:++count]; [wins addObject:w]; [w showWindow:nil]; }
-- (void)zoomIn:(id)s { [[self front].graph zoomBy:1.25]; }
-- (void)zoomOut:(id)s { [[self front].graph zoomBy:0.8]; }
 - (void)showHelp:(id)s { [[NSWorkspace sharedWorkspace] openURL:[NSURL URLWithString:@"https://support.apple.com/guide/grapher/welcome/mac"]]; }
 - (void)applicationDidFinishLaunching:(NSNotification *)n { [self newDocument:nil]; [NSApp activateIgnoringOtherApps:YES]; }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)a { return YES; }
 - (BOOL)validateMenuItem:(NSMenuItem *)mi
 {
 	SEL a = [mi action]; if (a == @selector(newDocument:) || a == @selector(showHelp:)) return YES;
-	if (a == @selector(zoomIn:) || a == @selector(zoomOut:)) return [self front] != nil;
 	return [mi target] != self;
 }
 @end
@@ -211,7 +208,6 @@ int main(int argc, const char **argv)
 		SUB(bar, @"Examples");
 		m = SUB(bar, @"Window"); [app setWindowsMenu:m];
 		M(m, @"Minimize", @selector(performMiniaturize:), @"m", CMD, nil); M(m, @"Zoom", @selector(performZoom:), nil, 0, nil); SEP(m);
-		M(m, @"Zoom In", @selector(zoomIn:), @"+", CMD, d); M(m, @"Zoom Out", @selector(zoomOut:), @"-", CMD, d); SEP(m);
 		M(m, @"Bring All to Front", @selector(arrangeInFront:), nil, 0, nil);
 		m = SUB(bar, @"Help"); [app setHelpMenu:m]; M(m, @"Grapher Help", @selector(showHelp:), @"?", CMD, d);
 		[app setMainMenu:bar]; [app run];
