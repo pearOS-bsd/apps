@@ -1,0 +1,10 @@
+name: stocks
+on:
+  push:
+    paths: ['stocks/**', '.github/workflows/stocks.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh stocks/build.sh /tmp/o
