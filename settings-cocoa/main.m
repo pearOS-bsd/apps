@@ -1,259 +1,284 @@
 // SPDX-License-Identifier: BSD-2-Clause
 /*
- * System Settings of pearOS (our own application, one Objective-C source on the real AppKit: pearOS and macOS).
- * Milestone 2 of docs/development/SYSTEM-SETTINGS.md: a window with the sidebar of the installed panes (names and order of System Settings'
- * Sidebar.plist), a search field, the title of the selected pane and x-apple.systempreferences: URLs.  The detail side does not host the pane
- * yet (that is ExtensionKit and ViewBridge, milestone 4): it shows what the registry knows about the pane.
- * The panes come from LaunchServices/settings (SPRegistry), the same code as the `settingspanes` tool.
+ * System Settings of pearOS (our own application, Objective-C on the real AppKit: pearOS and macOS).
+ * Window 723 x 625 with the sidebar (search field, account row, the entries in the order of System Settings of macOS 26.7.2), back / forward
+ * and the pane title in the toolbar.  The panes are views of this application (SSPanes.m); the panes of other entries are not written yet and
+ * the detail side stays empty for them.  Settings are read and written through cfprefsd (CFPreferences) in the domains and keys Apple uses.
+ * The pane registry LaunchServices/settings (SPRegistry) is optional: it gives the real pane icons (IconServices) and the search terms when the
+ * extension bundles are installed.
  *
- *   System Settings [-r ROOT] [URL ...]     ROOT is a directory that holds /System and /Applications (a test tree); URLs select a pane
- *   System Settings [-r ROOT] --search TEXT  no window: the panes whose name or search terms contain TEXT
- *   System Settings [-r ROOT] --dump [URL]  no window: prints the sidebar like `settingspanes sidebar` (names, blank line between sections),
- *                                           or, with a URL, "<identifier><TAB><anchor or ->" like `settingspanes resolve`
- *   SETTINGS_SHOT=/path.png                 the window writes its picture there once it is on screen, then the program quits (CI)
+ *   System Settings [-r ROOT] [x-apple.systempreferences:ID[?anchor]]
+ *   System Settings --sidebar              no window: the sidebar, one name per line, a blank line between sections
+ *   SETTINGS_SHOT=/path.png                the window writes its picture once on screen, then quits (CI)
  */
-#ifdef SS_OPEN_HEADERS
-/* pearOS build: the open header tree has no AppKit; the Finder's compat headers declare what it uses, SSAppKit.h the rest of this program */
-#import "compat/FCAppKit.h"
-#import "compat/FCChrome.h"
-#import "compat/FCParity.h"
-#import "compat/SSAppKit.h"
-#else
 #import <Cocoa/Cocoa.h>
-#endif
 #import "SPRegistry.h"
+#import "SSUI.h"
+#import "SSPanes.h"
 #import "../dock-cocoa/DockIcons.h"
 
+typedef struct { const char *name, *ident, *symbol; int r, g, b; } SSEntry;
+/* Sections and order as measured on the Mac VM (accessibility tree of the sidebar, macOS 26.7.2); NULL name = gap between sections. */
+static const SSEntry kEntries[] = {
+	{ "Wi\xE2\x80\x91" "Fi", "com.apple.wifi-settings-extension", "wifi", 0x0a, 0x84, 0xff },
+	{ "Bluetooth", "com.apple.BluetoothSettings", "dot.radiowaves.right", 0x0a, 0x84, 0xff },
+	{ "Network", "com.apple.Network-Settings.extension", "globe", 0x0a, 0x84, 0xff },
+	{ "Energy", "com.apple.Battery-Settings.extension", "bolt.fill", 0x30, 0xd1, 0x58 },
+	{ NULL },
+	{ "General", "com.apple.systempreferences.GeneralSettings", "gearshape", 0x8e, 0x8e, 0x93 },
+	{ "Accessibility", "com.apple.Accessibility-Settings.extension", "accessibility", 0x0a, 0x84, 0xff },
+	{ "Appearance", "com.apple.Appearance-Settings.extension", "circle.lefthalf.filled", 0x1c, 0x1c, 0x1e },
+	{ "Desktop & Dock", "com.apple.Desktop-Settings.extension", "dock.rectangle", 0x1c, 0x1c, 0x1e },
+	{ "Displays", "com.apple.Displays-Settings.extension", "sun.max.fill", 0x0a, 0x84, 0xff },
+	{ "Menu Bar", "com.apple.ControlCenter-Settings.extension", "menubar.rectangle", 0x8e, 0x8e, 0x93 },
+	{ "Siri", "com.apple.Siri-Settings.extension", "waveform", 0x5e, 0x5c, 0xe6 },
+	{ "Spotlight", "com.apple.Spotlight-Settings.extension", "magnifyingglass", 0x8e, 0x8e, 0x93 },
+	{ "Wallpaper", "com.apple.Wallpaper-Settings.extension", "photo", 0x32, 0xad, 0xe6 },
+	{ NULL },
+	{ "Notifications", "com.apple.Notifications-Settings.extension", "bell.badge.fill", 0xff, 0x3b, 0x30 },
+	{ "Sound", "com.apple.Sound-Settings.extension", "speaker.wave.3.fill", 0xff, 0x2d, 0x55 },
+	{ "Focus", "com.apple.Focus-Settings.extension", "moon.fill", 0x5e, 0x5c, 0xe6 },
+	{ "Screen Time", "com.apple.Screen-Time-Settings.extension", "hourglass", 0x5e, 0x5c, 0xe6 },
+	{ NULL },
+	{ "Lock Screen", "com.apple.Lock-Screen-Settings.extension", "lock.fill", 0x1c, 0x1c, 0x1e },
+	{ "Privacy & Security", "com.apple.settings.PrivacySecurity.extension", "hand.raised.fill", 0x0a, 0x84, 0xff },
+	{ "Login Password", "com.apple.Touch-ID-Settings.extension", "touchid", 0x8e, 0x8e, 0x93 },
+	{ "Users & Groups", "com.apple.Users-Groups-Settings.extension", "person.2.fill", 0x0a, 0x84, 0xff },
+	{ NULL },
+	{ "Internet Accounts", "com.apple.Internet-Accounts-Settings.extension", "at", 0x0a, 0x84, 0xff },
+	{ "Game Center", "com.apple.Game-Center-Settings.extension", "gamecontroller.fill", 0xf2, 0xf2, 0xf7 },
+	{ "iCloud", "com.apple.systempreferences.AppleIDSettings:icloud", "icloud.fill", 0x0a, 0x84, 0xff },
+	{ "Wallet & Apple Pay", "com.apple.WalletSettingsExtension", "wallet.pass.fill", 0x1c, 0x1c, 0x1e },
+	{ NULL },
+	{ "Keyboard", "com.apple.Keyboard-Settings.extension", "keyboard.fill", 0x8e, 0x8e, 0x93 },
+	{ "Mouse", "com.apple.Mouse-Settings.extension", "computermouse.fill", 0x8e, 0x8e, 0x93 },
+	{ "Printers & Scanners", "com.apple.Print-Scan-Settings.extension", "printer.fill", 0x8e, 0x8e, 0x93 },
+};
+#define NENTRIES (sizeof kEntries / sizeof kEntries[0])
+
 static NSString *gRoot = @"";
-static NSString *gSidebarPlist(void) { return [gRoot stringByAppendingString: @"/System/Applications/System Settings.app/Contents/Resources/Sidebar.plist"]; }
 
-/* The sections of the sidebar.  Without Sidebar.plist (it is an Apple file that macdeps fetches) every pane goes into one section, by name. */
-static NSArray<NSArray<SPPane *> *> *Sections(NSArray<SPPane *> *panes, BOOL *ordered)
+@interface SSEntryObj : NSObject
+@property NSString *name, *ident, *symbol;
+@property NSColor *color;
+@end
+@implementation SSEntryObj
+@end
+
+static NSArray<SSEntryObj *> *AllEntries(void)      /* NSNull-free list; a nil name entry is a gap */
 {
-	NSArray *s = SPSidebarSectionsInRoot(panes, gSidebarPlist(), gRoot);
-	if (ordered) *ordered = s != nil;
-	if (s) return s;
-	return panes.count ? @[ [panes sortedArrayUsingComparator: ^NSComparisonResult(SPPane *a, SPPane *b) { return [a.name localizedCaseInsensitiveCompare: b.name]; }] ] : @[];
+	NSMutableArray *a = [NSMutableArray array];
+	for (size_t i = 0; i < NENTRIES; i++) {
+		SSEntryObj *e = [SSEntryObj new];
+		if (kEntries[i].name) { e.name = @(kEntries[i].name); e.ident = @(kEntries[i].ident); e.symbol = @(kEntries[i].symbol); e.color = [NSColor colorWithSRGBRed: kEntries[i].r / 255.0 green: kEntries[i].g / 255.0 blue: kEntries[i].b / 255.0 alpha: 1]; }
+		[a addObject: e];
+	}
+	return a;
 }
 
-static int Dump(NSArray<NSString *> *urls)
-{
-	NSArray<SPPane *> *panes = SPPanesInDirectories(SPExtensionDirectories(gRoot));
-	if (urls.count) {
-		NSString *anchor = nil;
-		SPPane *p = SPPaneForURL(panes, urls[0], &anchor);
-		if (!p) return 1;
-		printf("%s\t%s\n", p.identifier.UTF8String, anchor.UTF8String ?: "-");
-		return 0;
-	}
-	NSArray *sections = Sections(panes, NULL);
-	for (NSUInteger k = 0; k < sections.count; k++) {
-		if (k) printf("\n");
-		for (SPPane *p in sections[k]) printf("%s\n", p.name.UTF8String);
-	}
-	return 0;
-}
-
-/* a row: the icon at the left, the name after it, sized to the row */
 @interface SSCell : NSTableCellView
 @end
 @implementation SSCell
 - (void)layout
 {
 	[super layout];
-	self.imageView.frame = NSMakeRect(8, 5, 20, 20);
-	self.textField.frame = NSMakeRect(36, 6, MAX(20, NSWidth(self.bounds) - 44), 17);
+	self.imageView.frame = NSMakeRect(8, 4, 24, 24);
+	self.textField.frame = NSMakeRect(40, 6, MAX(20, NSWidth(self.bounds) - 48), 17);
 }
 @end
 
-@interface SSController : NSObject <NSApplicationDelegate, NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate, NSWindowDelegate>
+@interface SSController : NSObject <NSApplicationDelegate, NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate, NSWindowDelegate, NSToolbarDelegate, SSNavigator>
 @end
 
 @implementation SSController
 {
-	NSWindow *window; NSTableView *table; NSSearchField *search; NSTextField *heading, *detail, *note;
-	NSArray<SPPane *> *panes; NSArray<NSArray<SPPane *> *> *sections;
-	NSMutableArray *rows;                        /* SPPane, or NSNull for the gap between two sections */
+	NSWindow *window; NSTableView *table; NSSearchField *search; NSView *detail; NSView *paneView; NSScrollView *paneScroll;
+	NSArray<SSEntryObj *> *entries, *rows;      /* rows: entries matching the search; a nil name is a gap */
+	NSMutableDictionary<NSString *, SPPane *> *registry;
 	NSMutableDictionary<NSString *, NSImage *> *icons;
-	NSString *pendingURL, *anchor;
+	NSMutableArray<NSString *> *history; NSInteger histPos;
+	NSString *current, *pendingURL; BOOL navigating;
 }
 
-- (void)loadPanes
+- (void)loadRegistry
 {
-	panes = SPPanesInDirectories(SPExtensionDirectories(gRoot));
-	sections = Sections(panes, NULL);
-	[self filter: search.stringValue];
+	registry = [NSMutableDictionary dictionary];
+	for (SPPane *p in SPPanesInDirectories(SPExtensionDirectories(gRoot))) registry[p.identifier] = p;
 }
 
-/* the rows for a search text: the sections with a gap between them, or, while searching, the matching panes in one list */
 - (void)filter:(NSString *)text
 {
-	rows = [NSMutableArray array];
 	NSString *t = [text stringByTrimmingCharactersInSet: NSCharacterSet.whitespaceCharacterSet];
-	for (NSArray<SPPane *> *s in sections) {
-		NSMutableArray *hit = [NSMutableArray array];
-		for (SPPane *p in s) if (SPPaneMatches(p, t)) [hit addObject: p];
-		if (!hit.count) continue;
-		if (rows.count && !t.length) [rows addObject: [NSNull null]];
-		[rows addObjectsFromArray: hit];
+	NSMutableArray *r = [NSMutableArray array];
+	if (!t.length) { rows = entries; [table reloadData]; return; }
+	for (SSEntryObj *e in entries) {
+		if (!e.name) continue;
+		SPPane *p = registry[e.ident];
+		if ([e.name rangeOfString: t options: NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch].location != NSNotFound || (p && SPPaneMatches(p, t))) [r addObject: e];
 	}
-	[table reloadData];
+	rows = r; [table reloadData];
 }
 
-/* The icon of a pane is the icon of its bundle through IconServices (ISBundleIcon: what ExtensionFoundation's identity.icon is), asked for the way the Dock does (apps/dock-cocoa/DockIcons).
- * IconServices answers a cold request later: the row has no image until then and the table is reloaded once the answers are in. */
-- (NSImage *)iconFor:(SPPane *)p
+static NSImage *Tile(SSEntryObj *e)
 {
-	NSImage *i = icons[p.identifier];
-	if (i) return i;
-	icons[p.identifier] = (NSImage *)[NSNull null];
-	NSString *identifier = p.identifier;
-	DockLoadBundleIcon(p.path, 20, 2, ^(CGImageRef image) {
+	return [NSImage imageWithSize: NSMakeSize(24, 24) flipped: NO drawingHandler: ^BOOL(NSRect rect) {
+		[e.color setFill]; [[NSBezierPath bezierPathWithRoundedRect: NSInsetRect(rect, 0.5, 0.5) xRadius: 6 yRadius: 6] fill];
+		NSImage *s = [NSImage imageWithSystemSymbolName: e.symbol accessibilityDescription: nil];
+		if (s) {
+			s = [s imageWithSymbolConfiguration: [NSImageSymbolConfiguration configurationWithPointSize: 13 weight: NSFontWeightMedium]];
+			NSImage *w = [NSImage imageWithSize: s.size flipped: NO drawingHandler: ^BOOL(NSRect r2) { [s drawInRect: r2]; [NSColor.whiteColor set]; NSRectFillUsingOperation(r2, NSCompositingOperationSourceAtop); return YES; }];
+			NSSize z = w.size; [w drawInRect: NSMakeRect((24 - z.width) / 2, (24 - z.height) / 2, z.width, z.height)];
+		}
+		return YES; }];
+}
+
+/* The real icon of the pane bundle (IconServices, as the Dock asks) when the extension is installed; else a drawn tile. */
+- (NSImage *)iconFor:(SSEntryObj *)e
+{
+	NSImage *i = icons[e.ident]; if (i) return i;
+	SPPane *p = registry[e.ident];
+	icons[e.ident] = Tile(e);
+	if (!p) return icons[e.ident];
+	NSString *ident = e.ident;
+	DockLoadBundleIcon(p.path, 24, 2, ^(CGImageRef image) {
 		if (!image) return;
-		NSImage *n = [[NSImage alloc] initWithCGImage: image size: NSMakeSize(20, 20)];
+		NSImage *n = [[NSImage alloc] initWithCGImage: image size: NSMakeSize(24, 24)];
 		dispatch_async(dispatch_get_main_queue(), ^{
-			self->icons[identifier] = n;
-			for (NSUInteger r = 0; r < self->rows.count; r++) {       /* the row that shows it, if any: no reload (it would drop the selection) */
-				id o = self->rows[r];
-				if (o == [NSNull null] || ![((SPPane *)o).identifier isEqualToString: identifier]) continue;
-				NSTableCellView *v = [self->table viewAtColumn: 0 row: (NSInteger)r makeIfNecessary: NO];
-				v.imageView.image = n;
-			}
+			self->icons[ident] = n;
+			for (NSUInteger r = 0; r < self->rows.count; r++) { if (![self->rows[r].ident isEqualToString: ident]) continue; NSTableCellView *v = [self->table viewAtColumn: 0 row: (NSInteger)r + 1 makeIfNecessary: NO]; if ([v isKindOfClass: NSTableCellView.class]) v.imageView.image = n; }
 		});
 	});
-	return (NSImage *)[NSNull null];
-}
-
-static NSTextField *Label(NSString *s, CGFloat size, NSFontWeight w, NSColor *c)
-{
-	NSTextField *f = [NSTextField labelWithString: s];
-	f.font = [NSFont systemFontOfSize: size weight: w]; f.textColor = c; f.lineBreakMode = NSLineBreakByTruncatingTail;
-	f.translatesAutoresizingMaskIntoConstraints = YES;      /* labelWithString: turns it off; the frames below are the layout */
-	return f;
+	return icons[e.ident];
 }
 
 - (void)buildWindow
 {
 	icons = [NSMutableDictionary dictionary];
-	window = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 780, 560)
-		styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
+	window = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 723, 625)
+		styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView
 		backing: NSBackingStoreBuffered defer: NO];
-	window.title = @"System Settings"; window.minSize = NSMakeSize(620, 420); window.delegate = self;
+	window.title = @"System Settings"; window.delegate = self; window.minSize = NSMakeSize(660, 420);
+	window.toolbarStyle = NSWindowToolbarStyleUnified;
 	[window setFrameAutosaveName: @"SystemSettingsWindow"];
+	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"main"]; tb.delegate = self; tb.displayMode = NSToolbarDisplayModeIconOnly; window.toolbar = tb;
 
-	NSSplitView *split = [[NSSplitView alloc] initWithFrame: [window.contentView bounds]];
-	split.vertical = YES; split.dividerStyle = NSSplitViewDividerStyleThin; split.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-
-	/* sidebar: the search field above the list of panes */
-	NSVisualEffectView *side = [[NSVisualEffectView alloc] initWithFrame: NSMakeRect(0, 0, 230, 560)];
-	side.material = NSVisualEffectMaterialSidebar; side.blendingMode = NSVisualEffectBlendingModeBehindWindow; side.state = NSVisualEffectStateFollowsWindowActiveState;
-	search = [[NSSearchField alloc] initWithFrame: NSMakeRect(12, 560 - 36, 206, 24)];
+	/* sidebar: search field above the list */
+	NSViewController *sideVC = [NSViewController new];
+	NSView *side = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 223, 625)]; sideVC.view = side;
+	search = [[NSSearchField alloc] initWithFrame: NSMakeRect(18, 625 - 90, 195, 28)];
 	search.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin; search.placeholderString = @"Search"; search.delegate = self;
-	NSScrollView *scroll = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 230, 560 - 44)];
+	NSScrollView *scroll = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 223, 625 - 98)];
 	scroll.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; scroll.hasVerticalScroller = YES; scroll.drawsBackground = NO; scroll.autohidesScrollers = YES;
 	table = [[NSTableView alloc] initWithFrame: scroll.bounds];
-	NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: @"pane"]; col.resizingMask = NSTableColumnAutoresizingMask; col.width = 214;      /* the default width is 100: the rows would be clipped at it */
+	NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: @"pane"]; col.resizingMask = NSTableColumnAutoresizingMask; col.width = 200;
 	[table addTableColumn: col]; table.headerView = nil; table.backgroundColor = NSColor.clearColor;
-	table.selectionHighlightStyle = NSTableViewSelectionHighlightStyleSourceList; table.rowHeight = 30; table.intercellSpacing = NSMakeSize(0, 2);
-	table.columnAutoresizingStyle = (NSTableViewColumnAutoresizingStyle)1 /* uniform */; table.dataSource = self; table.delegate = self; table.allowsEmptySelection = NO;
+	table.style = NSTableViewStyleSourceList; table.rowHeight = 30; table.intercellSpacing = NSMakeSize(0, 2);
+	table.dataSource = self; table.delegate = self; table.allowsEmptySelection = NO;
 	scroll.documentView = table;
 	[side addSubview: scroll]; [side addSubview: search];
 
-	/* detail: what the registry knows about the selected pane (the pane itself is hosted from milestone 4 on) */
-	NSView *right = [[NSView alloc] initWithFrame: NSMakeRect(231, 0, 549, 560)];
-	heading = Label(@"", 26, NSFontWeightBold, NSColor.labelColor); heading.frame = NSMakeRect(24, 560 - 90, 500, 34);
-	heading.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
-	detail = Label(@"", 12, NSFontWeightRegular, NSColor.secondaryLabelColor); detail.frame = NSMakeRect(24, 560 - 190, 500, 90);
-	detail.maximumNumberOfLines = 6; detail.lineBreakMode = NSLineBreakByTruncatingMiddle; detail.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
-	note = Label(@"", 12, NSFontWeightRegular, NSColor.tertiaryLabelColor); note.frame = NSMakeRect(24, 560 - 230, 500, 34);
-	note.maximumNumberOfLines = 2; note.lineBreakMode = NSLineBreakByWordWrapping; note.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
-	[right addSubview: heading]; [right addSubview: detail]; [right addSubview: note];
+	/* detail: the pane, below the toolbar */
+	NSViewController *detailVC = [NSViewController new];
+	detail = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 500, 625)]; detailVC.view = detail;
 
-	[split addSubview: side]; [split addSubview: right];
-	[split setPosition: 230 ofDividerAtIndex: 0];
-	window.contentView = split;
-	window.initialFirstResponder = table;
-	[window center];
+	NSSplitViewController *svc = [NSSplitViewController new];
+	NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sideVC]; si.minimumThickness = 215; si.maximumThickness = 320;
+	[svc addSplitViewItem: si]; [svc addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: detailVC]];
+	window.contentViewController = svc; [window setContentSize: NSMakeSize(723, 625)];
+	window.initialFirstResponder = table; [window center];
+	dispatch_async(dispatch_get_main_queue(), ^{ [svc.splitView setPosition: 215 ofDividerAtIndex: 0]; });
 }
 
-- (void)select:(SPPane *)p anchor:(NSString *)a
+/* toolbar: back and forward (one group), as the real window */
+- (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers:(NSToolbar *)t { return @[ @"nav", NSToolbarFlexibleSpaceItemIdentifier ]; }
+- (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers:(NSToolbar *)t { return @[ @"nav" ]; }
+- (NSToolbarItem *)toolbar:(NSToolbar *)t itemForItemIdentifier:(NSToolbarItemIdentifier)ident willBeInsertedIntoToolbar:(BOOL)flag
 {
-	NSUInteger r = [rows indexOfObject: p];
-	if (r == NSNotFound) { search.stringValue = @""; [self filter: @""]; r = [rows indexOfObject: p]; }
-	anchor = a;
-	if (r == NSNotFound) return;
-	if ((NSUInteger)table.selectedRow == r) [self showPane: p]; else [table selectRowIndexes: [NSIndexSet indexSetWithIndex: r] byExtendingSelection: NO];
-	[table scrollRowToVisible: (NSInteger)r];
+	NSToolbarItemGroup *g = [NSToolbarItemGroup groupWithItemIdentifier: ident images: @[ [NSImage imageWithSystemSymbolName: @"chevron.left" accessibilityDescription: @"Back"], [NSImage imageWithSystemSymbolName: @"chevron.right" accessibilityDescription: @"Forward"] ]
+		selectionMode: NSToolbarItemGroupSelectionModeMomentary labels: @[ @"Back", @"Forward" ] target: self action: @selector(navigate:)];
+	g.navigational = YES; return g;
+}
+- (void)navigate:(NSToolbarItemGroup *)g
+{
+	NSInteger d = g.selectedIndex == 0 ? -1 : 1, p = histPos + d;
+	if (p < 0 || p >= (NSInteger)history.count) return;
+	histPos = p; navigating = YES; [self showIdentifier: history[(NSUInteger)p]]; navigating = NO; [self updateNav];
+}
+- (BOOL)validateToolbarItem:(NSToolbarItem *)i { return YES; }
+- (void)updateNav
+{
+	for (NSToolbarItem *i in window.toolbar.items) if ([i isKindOfClass: NSToolbarItemGroup.class]) {
+		NSToolbarItemGroup *g = (id)i; g.subitems[0].enabled = histPos > 0; g.subitems[1].enabled = histPos + 1 < (NSInteger)history.count;
+	}
 }
 
-- (void)showPane:(SPPane *)p
-{
-	window.title = p.name; heading.stringValue = p.name;
-	NSMutableString *d = [NSMutableString stringWithFormat: @"%@\n%@", p.identifier, p.path];
-	if (p.legacyIdentifier) [d appendFormat: @"\nlegacy: %@", p.legacyIdentifier];
-	if (anchor) [d appendFormat: @"\nanchor: %@", anchor];
-	[d appendFormat: @"\nattributes: %@", [[p.attributes.allKeys sortedArrayUsingSelector: @selector(compare:)] componentsJoinedByString: @", "]];
-	detail.stringValue = d;
-	if (p.isApplication) { note.stringValue = @"This row opens an application."; return; }
-	note.stringValue = @"The pane is not hosted yet: ExtensionKit and ViewBridge remote views come with milestone 4 (docs/development/SYSTEM-SETTINGS.md).";
-}
+- (void)openPane:(NSString *)ident { [self showIdentifier: ident]; }
 
-- (void)selectURL:(NSString *)url
+- (void)showIdentifier:(NSString *)ident
 {
-	NSString *a = nil; SPPane *p = SPPaneForURL(panes, url, &a);
-	if (p) [self select: p anchor: a];
-	else NSLog(@"System Settings: no pane for %@", url);
+	SSEntryObj *entry = nil; for (SSEntryObj *e in entries) if ([e.ident isEqualToString: ident]) entry = e;
+	NSString *title = entry ? entry.name : SSPaneTitle(ident); if (!title) return;
+	if (!navigating) {
+		if (history.count && [history[(NSUInteger)histPos] isEqualToString: ident]) { } else {
+			if (histPos + 1 < (NSInteger)history.count) [history removeObjectsInRange: NSMakeRange((NSUInteger)histPos + 1, history.count - (NSUInteger)histPos - 1)];
+			[history addObject: ident]; histPos = (NSInteger)history.count - 1; }
+	}
+	current = ident; window.title = title;
+	[paneView removeFromSuperview]; paneView = SSBuildPane(ident, self);
+	if (paneView) { paneView.frame = detail.bounds; paneView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [detail addSubview: paneView]; }
+	/* the sidebar follows (a pane hosted under General keeps General selected) */
+	NSString *sel = entry ? ident : @"com.apple.systempreferences.GeneralSettings";
+	for (NSUInteger r = 0; r < rows.count; r++) if ([rows[r].ident isEqualToString: sel] && table.selectedRow != (NSInteger)r + 1) { navigating = YES; [table selectRowIndexes: [NSIndexSet indexSetWithIndex: r + 1] byExtendingSelection: NO]; navigating = NO; }
+	[self updateNav];
 }
 
 /* NSTableView */
-- (NSInteger)numberOfRowsInTableView:(NSTableView *)t { return (NSInteger)rows.count; }
-- (CGFloat)tableView:(NSTableView *)t heightOfRow:(NSInteger)r { return rows[(NSUInteger)r] == [NSNull null] ? 14 : 30; }
-- (BOOL)tableView:(NSTableView *)t shouldSelectRow:(NSInteger)r { return rows[(NSUInteger)r] != [NSNull null]; }
+- (NSInteger)numberOfRowsInTableView:(NSTableView *)t { return (NSInteger)rows.count + 1; }       /* row 0: the account */
+- (CGFloat)tableView:(NSTableView *)t heightOfRow:(NSInteger)r { if (r == 0) return 52; return rows[(NSUInteger)r - 1].name ? 30 : 12; }
+- (BOOL)tableView:(NSTableView *)t shouldSelectRow:(NSInteger)r { return r > 0 && rows[(NSUInteger)r - 1].name != nil; }
 - (NSView *)tableView:(NSTableView *)t viewForTableColumn:(NSTableColumn *)c row:(NSInteger)r
 {
-	id o = rows[(NSUInteger)r];
-	if (o == [NSNull null]) return [[NSView alloc] initWithFrame: NSZeroRect];
-	SPPane *p = o;
-	NSTableCellView *v = [t makeViewWithIdentifier: @"pane" owner: self];
-	if (!v) {
-		CGFloat w = MAX(120, t.bounds.size.width);
-		v = [[SSCell alloc] initWithFrame: NSMakeRect(0, 0, w, 30)]; v.identifier = @"pane";
-		NSImageView *iv = [[NSImageView alloc] initWithFrame: NSMakeRect(8, 5, 20, 20)]; [v addSubview: iv]; v.imageView = iv;
-		NSTextField *tf = [NSTextField labelWithString: @""]; tf.frame = NSMakeRect(36, 6, w - 44, 17); tf.autoresizingMask = NSViewWidthSizable;
-		tf.translatesAutoresizingMaskIntoConstraints = YES; tf.lineBreakMode = NSLineBreakByTruncatingTail; [v addSubview: tf]; v.textField = tf;
+	if (r == 0) {          /* signed out: the row asks to sign in (the service is not available: the row does nothing) */
+		NSView *v = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 200, 52)];
+		NSImageView *iv = [NSImageView imageViewWithImage: [NSImage imageWithSystemSymbolName: @"person.crop.circle.fill" accessibilityDescription: nil] ?: [NSImage new]];
+		iv.frame = NSMakeRect(8, 6, 40, 40); iv.contentTintColor = NSColor.tertiaryLabelColor; iv.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize: 36 weight: NSFontWeightRegular]; [v addSubview: iv];
+		NSTextField *a = SSLabel(@"Sign in", 13, NSFontWeightSemibold, nil); a.frame = NSMakeRect(56, 28, 140, 17); [v addSubview: a];
+		NSTextField *b = SSLabel(@"with your Apple Account", 11, NSFontWeightRegular, NSColor.secondaryLabelColor); b.font = [NSFont systemFontOfSize: 10]; b.frame = NSMakeRect(54, 10, 126, 14); [v addSubview: b];
+		return v;
 	}
-	v.textField.stringValue = p.name; NSImage *icon = [self iconFor: p]; v.imageView.image = icon == (NSImage *)[NSNull null] ? nil : icon;
+	SSEntryObj *e = rows[(NSUInteger)r - 1];
+	if (!e.name) return [[NSView alloc] initWithFrame: NSZeroRect];
+	SSCell *v = [t makeViewWithIdentifier: @"pane" owner: self];
+	if (!v) {
+		v = [[SSCell alloc] initWithFrame: NSMakeRect(0, 0, 200, 30)]; v.identifier = @"pane";
+		NSImageView *iv = [[NSImageView alloc] initWithFrame: NSMakeRect(8, 4, 24, 24)]; [v addSubview: iv]; v.imageView = iv;
+		NSTextField *tf = [NSTextField labelWithString: @""]; tf.translatesAutoresizingMaskIntoConstraints = YES; tf.lineBreakMode = NSLineBreakByTruncatingTail; [v addSubview: tf]; v.textField = tf;
+	}
+	v.textField.stringValue = e.name; v.imageView.image = [self iconFor: e];
 	return v;
 }
 - (void)tableViewSelectionDidChange:(NSNotification *)n
 {
-	NSInteger r = table.selectedRow;
-	if (r >= 0 && rows[(NSUInteger)r] != [NSNull null]) {
-		SPPane *p = rows[(NSUInteger)r];
-		[self showPane: p]; if (!pendingURL) anchor = nil;
-		/* an application row (Passwords) opens the application when it is clicked, as in the real sidebar */
-		/* NSEventType 1 and 2 are left mouse down / up (the open header tree has the names only partly) */
-		id ev = [NSApp performSelector: NSSelectorFromString(@"currentEvent")];
-		NSUInteger et = ev ? (NSUInteger)(uintptr_t)[ev performSelector: NSSelectorFromString(@"type")] : 0; /* integer result comes back in the same register */
-		if (p.isApplication && (et == 1 || et == 2))
-			[[NSWorkspace sharedWorkspace] openURL: [NSURL fileURLWithPath: p.path]];
-	}
+	NSInteger r = table.selectedRow; if (navigating || r < 1) return;
+	[self showIdentifier: rows[(NSUInteger)r - 1].ident];
 }
 
-/* search */
 - (void)controlTextDidChange:(NSNotification *)n
 {
-	NSInteger keep = table.selectedRow; SPPane *was = keep >= 0 && keep < (NSInteger)rows.count && rows[(NSUInteger)keep] != [NSNull null] ? rows[(NSUInteger)keep] : nil;
 	[self filter: search.stringValue];
-	NSUInteger r = was ? [rows indexOfObject: was] : NSNotFound;
-	if (r == NSNotFound) for (NSUInteger i = 0; i < rows.count; i++) if (rows[i] != [NSNull null]) { r = i; break; }
-	if (r != NSNotFound) [table selectRowIndexes: [NSIndexSet indexSetWithIndex: r] byExtendingSelection: NO];
+	NSUInteger first = NSNotFound; for (NSUInteger i = 0; i < rows.count; i++) { if (rows[i].name && [rows[i].ident isEqualToString: current]) { first = i; break; } if (rows[i].name && first == NSNotFound) first = i; }
+	if (first != NSNotFound) [table selectRowIndexes: [NSIndexSet indexSetWithIndex: first + 1] byExtendingSelection: NO];
 }
 - (void)focusSearch:(id)sender { [window makeFirstResponder: search]; }
 
-/* application */
 - (void)application:(NSApplication *)app openURLs:(NSArray<NSURL *> *)urls { for (NSURL *u in urls) { [self selectURL: u.absoluteString]; break; } [window makeKeyAndOrderFront: nil]; }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)a { return YES; }
+- (void)selectURL:(NSString *)url
+{
+	NSString *s = [url substringFromIndex: MIN(url.length, 26)]; NSRange q = [s rangeOfString: @"?"]; if (q.location != NSNotFound) s = [s substringToIndex: q.location];
+	SPPane *p = SPPaneForURL(registry.allValues, url, NULL); if (p) s = p.identifier;
+	[self showIdentifier: s];
+}
 
 static NSMenuItem *Item(NSString *title, SEL action, NSString *key, id target)
 { NSMenuItem *i = [[NSMenuItem alloc] initWithTitle: title action: action keyEquivalent: key]; i.target = target; return i; }
@@ -280,27 +305,17 @@ static NSMenuItem *Item(NSString *title, SEL action, NSString *key, id target)
 
 - (void)applicationDidFinishLaunching:(NSNotification *)n
 {
-	[self buildMenus]; [self buildWindow]; [self loadPanes];
+	entries = AllEntries(); rows = entries; history = [NSMutableArray array];
+	[self loadRegistry]; [self buildMenus]; [self buildWindow]; [table reloadData];
 	NSString *first = pendingURL; pendingURL = nil;
-	if (first) [self selectURL: first];
-	else for (NSUInteger i = 0; i < rows.count; i++) if (rows[i] != [NSNull null]) { [self select: rows[i] anchor: nil]; break; }
-	if (!rows.count) { heading.stringValue = @"No settings panes"; note.stringValue = [NSString stringWithFormat: @"No extension of %@ was found below %@/System/Library/ExtensionKit/Extensions.", SPExtensionPointSettingsUI, gRoot.length ? gRoot : @""]; }
+	if (first) [self selectURL: first]; else [self showIdentifier: @"com.apple.systempreferences.GeneralSettings"];
 	[window makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES];
-#ifndef SS_OPEN_HEADERS        /* the picture of the window is for the Mac CI; on pearOS the window server takes it */
 	const char *shot = getenv("SETTINGS_SHOT");
-	if (shot) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
-		/* the window as the window server composes it (vibrancy, selection colours); the view's own drawing when screencapture is not allowed */
+	if (shot) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 6 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
 		NSString *out = @(shot);
 		NSTask *t = [NSTask launchedTaskWithLaunchPath: @"/usr/sbin/screencapture" arguments: @[ @"-x", @"-o", @"-l", [NSString stringWithFormat: @"%ld", (long)self->window.windowNumber], out ]];
-		[t waitUntilExit];
-		if (![[NSFileManager defaultManager] fileExistsAtPath: out]) {
-			NSView *v = self->window.contentView.superview ?: self->window.contentView;
-			NSBitmapImageRep *rep = [v bitmapImageRepForCachingDisplayInRect: v.bounds]; [v cacheDisplayInRect: v.bounds toBitmapImageRep: rep];
-			[[rep representationUsingType: NSBitmapImageFileTypePNG properties: @{}] writeToFile: out atomically: YES];
-		}
-		[NSApp terminate: nil];
+		[t waitUntilExit]; [NSApp terminate: nil];
 	});
-#endif
 }
 - (void)setPendingURL:(NSString *)u { pendingURL = u; }
 @end
@@ -308,18 +323,12 @@ static NSMenuItem *Item(NSString *title, SEL action, NSString *key, id target)
 int main(int argc, char **argv)
 {
 	@autoreleasepool {
-		BOOL dump = NO; NSString *url = nil, *searchText = nil; NSMutableArray *urls = [NSMutableArray array];
+		NSString *url = nil;
 		for (int i = 1; i < argc; i++) {
 			if (!strcmp(argv[i], "-r") && i + 1 < argc) gRoot = @(argv[++i]);
-			else if (!strcmp(argv[i], "--dump")) dump = YES;
-			else if (!strcmp(argv[i], "--search") && i + 1 < argc) searchText = @(argv[++i]);
-			else if (!strncmp(argv[i], "x-apple.systempreferences:", 26)) { [urls addObject: @(argv[i])]; if (!url) url = @(argv[i]); }
+			else if (!strcmp(argv[i], "--sidebar")) { NSString *last = nil; for (SSEntryObj *e in AllEntries()) { if (e.name) printf("%s\n", e.name.UTF8String); else puts(""); last = e.name; } (void)last; return 0; }
+			else if (!strncmp(argv[i], "x-apple.systempreferences:", 26)) url = @(argv[i]);
 		}
-		if (searchText) {   /* no window: the panes the search field would list, like `settingspanes search` */
-			for (SPPane *p in SPPanesInDirectories(SPExtensionDirectories(gRoot))) if (SPPaneMatches(p, searchText)) printf("%s\n", p.name.UTF8String);
-			return 0;
-		}
-		if (dump) return Dump(urls);
 		NSApplication *app = [NSApplication sharedApplication];
 		app.activationPolicy = NSApplicationActivationPolicyRegular;
 		SSController *c = [SSController new]; [c setPendingURL: url];
