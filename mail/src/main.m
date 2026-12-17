@@ -193,7 +193,7 @@ static NSString *FormatList(NSDate *d) {
 @end
 
 @interface MLController () <NSOutlineViewDataSource, NSOutlineViewDelegate, NSTableViewDataSource, NSTableViewDelegate, NSToolbarDelegate, NSMenuItemValidation, NSSearchFieldDelegate, NSSplitViewDelegate>
-@property (strong) NSWindow *window; @property (strong) NSOutlineView *outline; @property (strong) NSTableView *table; @property (strong) NSSplitViewController *splitVC; @property (strong) NSSplitViewItem *sideItem; @property (strong) NSView *sideView;
+@property (strong) NSWindow *addSheet; @property (strong) NSWindow *window; @property (strong) NSOutlineView *outline; @property (strong) NSTableView *table; @property (strong) NSSplitViewController *splitVC; @property (strong) NSSplitViewItem *sideItem; @property (strong) NSView *sideView;
 @property (strong) NSArray<MLRow *> *rootRows; @property (copy) NSString *box; @property (strong) NSArray<MLMsg *> *msgs, *shown; @property (copy) NSString *query; @property (strong) NSTextView *bodyView; @property (strong) NSView *pane, *emptyLabel; @property (strong) NSTextField *hFrom, *hSubj, *hTo, *hDate, *hAtts;
 @property (strong) NSMutableArray<MLCompose *> *composers; @property (strong) NSSearchToolbarItem *searchItem; @property BOOL unreadOnly;
 @end
@@ -220,7 +220,24 @@ static NSString *FormatList(NSDate *d) {
 	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"Mail.viewer"]; tb.delegate = self; tb.displayMode = NSToolbarDisplayModeIconOnly; w.toolbar = tb; w.toolbarStyle = NSWindowToolbarStyleUnified;
 	[self.outline reloadData]; for (MLRow *r in self.rootRows) [self.outline expandItem: r]; [self.outline selectRowIndexes: [NSIndexSet indexSetWithIndex: 1] byExtendingSelection: NO]; [self reloadBoxes]; [w makeKeyAndOrderFront: nil];
 	if (getenv("PEAR_DEBUG")) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ NSLog(@"win visible=%d frame=%@ alpha=%f level=%ld occ=%lu key=%d screen=%@ appActive=%d hidden=%d", w.visible, NSStringFromRect(w.frame), w.alphaValue, (long)w.level, (unsigned long)w.occlusionState, w.keyWindow, w.screen, NSApp.active, NSApp.hidden); });
+	w.title = @"Inbox (Read Only)"; dispatch_async(dispatch_get_main_queue(), ^{ [self showAddAccount]; });
 }
+/* No account is set up: as the original, the viewer is read only ("Inbox (Read Only)") and the Add Account sheet is shown
+ * (470 x 416 as measured on the Mac VM).  Continue cannot reach a provider and says so; Cancel closes the sheet. */
+- (void)showAddAccount {
+	NSWindow *sh = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 470, 416) styleMask: NSWindowStyleMaskTitled backing: NSBackingStoreBuffered defer: NO]; sh.titlebarAppearsTransparent = YES; NSView *v = sh.contentView; CGFloat W = 470, H = 416;
+	NSTextField *hd = [NSTextField labelWithString: @"Add Account"]; hd.font = [NSFont systemFontOfSize: 22 weight: NSFontWeightBold]; hd.alignment = NSTextAlignmentCenter; hd.frame = NSMakeRect(0, H - 20 - 30, W, 30); [v addSubview: hd];
+	NSTextField *l = [NSTextField labelWithString: @"Enter your email address"]; l.font = [NSFont systemFontOfSize: 13 weight: NSFontWeightMedium]; l.frame = NSMakeRect(30, H - 47 - 16, 250, 16); [v addSubview: l];
+	NSTextField *f = [NSTextField textFieldWithString: @""]; f.placeholderString = @"user@example.com"; f.bezelStyle = NSTextFieldRoundedBezel; f.frame = NSMakeRect(30, H - 78 - 28, 410, 28); f.identifier = @"emailAddressTextField"; [v addSubview: f];
+	NSTextField *t = [NSTextField wrappingLabelWithString: @"Sign in to your mail account provider\nor choose from a list."]; t.font = [NSFont systemFontOfSize: 11]; t.textColor = NSColor.secondaryLabelColor; t.frame = NSMakeRect(30, H - 135 - 30, 230, 30); [v addSubview: t];
+	NSButton *c = [NSButton buttonWithTitle: @"Continue" target: self action: @selector(addAccountContinue:)]; c.frame = NSMakeRect(W - 30 - 79, H - 123 - 24, 79, 24); c.keyEquivalent = @"\r"; [v addSubview: c];
+	NSBox *sep = [[NSBox alloc] initWithFrame: NSMakeRect(0, 56, W, 1)]; sep.boxType = NSBoxSeparator; [v addSubview: sep];
+	NSButton *hp = [NSButton buttonWithTitle: @"?" target: nil action: @selector(showHelp:)]; hp.bezelStyle = NSBezelStyleHelpButton; hp.title = @""; hp.frame = NSMakeRect(20, 16, 24, 24); [v addSubview: hp];
+	NSButton *ca = [NSButton buttonWithTitle: @"Cancel" target: self action: @selector(addAccountCancel:)]; ca.frame = NSMakeRect(W - 20 - 66, 16, 66, 24); ca.keyEquivalent = @"\033"; [v addSubview: ca];
+	self.addSheet = sh; [self.window beginSheet: sh completionHandler: nil];
+}
+- (void)addAccountCancel: (id)s { [self.window endSheet: self.addSheet]; self.addSheet = nil; }
+- (void)addAccountContinue: (id)s { NSAlert *a = [NSAlert new]; a.messageText = @"No account can be added."; a.informativeText = @"This Mail has no IMAP or SMTP client yet, so it cannot sign in to a provider. Messages can be imported with File > Import Mailboxes."; [a addButtonWithTitle: @"OK"]; [a beginSheetModalForWindow: self.addSheet completionHandler: nil]; }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed: (NSApplication *)a { return NO; }
 - (BOOL)application: (NSApplication *)a openFile: (NSString *)f { [self openFile: f]; return YES; }
 - (void)application: (NSApplication *)a openURLs: (NSArray<NSURL *> *)urls { for (NSURL *u in urls) if ([u.scheme isEqual: @"mailto"]) { NSString *to = [u.resourceSpecifier componentsSeparatedByString: @"?"][0]; NSURLComponents *c = [NSURLComponents componentsWithString: u.absoluteString]; NSString *subj = nil, *body = nil; for (NSURLQueryItem *q in c.queryItems) { if ([q.name.lowercaseString isEqual: @"subject"]) subj = q.value; if ([q.name.lowercaseString isEqual: @"body"]) body = q.value; } [MLCompose open: self to: to.stringByRemovingPercentEncoding cc: nil subject: subj body: body inReplyTo: nil]; } }
@@ -246,7 +263,7 @@ static NSString *FormatList(NSDate *d) {
 - (void)reload {
 	self.msgs = [self.store messagesIn: self.box]; NSMutableArray *r = [NSMutableArray array];
 	for (MLMsg *m in self.msgs) { if (self.unreadOnly && !m.unread) continue; if (self.query.length) { NSString *h = [NSString stringWithFormat: @"%@ %@ %@ %@", m.from, m.to, m.subject, m.plain]; if ([h rangeOfString: self.query options: NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch].location == NSNotFound) continue; } [r addObject: m]; }
-	self.shown = r; [self.table reloadData]; self.window.title = [self boxTitle]; self.window.subtitle = [NSString stringWithFormat: @"%lu %@", (unsigned long)r.count, r.count == 1 ? @"message" : @"messages"]; [self showMessage: nil];
+	self.shown = r; [self.table reloadData]; self.window.title = [[self boxTitle] stringByAppendingString: @" (Read Only)"]; self.window.subtitle = [NSString stringWithFormat: @"%lu %@", (unsigned long)r.count, r.count == 1 ? @"message" : @"messages"]; [self showMessage: nil];
 }
 - (NSString *)boxTitle { for (MLRow *h in self.rootRows) for (MLRow *r in h.kids) if ([r.box isEqual: self.box]) return r.title; return self.box; }
 - (MLMsg *)current { NSInteger r = self.table.selectedRow; return r >= 0 && r < (NSInteger)self.shown.count ? self.shown[r] : nil; }
