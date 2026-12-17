@@ -76,19 +76,26 @@ static NSString *RateText(Float64 r)
 }
 
 /* ------------------------------------------------------------------ Audio Devices window */
-@interface AMSAudioWindow : NSWindowController <NSTableViewDataSource, NSTableViewDelegate>
+@interface AMSAudioWindow : NSWindowController <NSTableViewDataSource, NSTableViewDelegate, NSToolbarDelegate>
 @end
 @implementation AMSAudioWindow
 {
 	NSTableView *list, *chans; NSArray<NSNumber *> *devs; AudioObjectID cur; NSInteger scopeIsOutput;
 	NSTextField *title, *subtitle; NSPopUpButton *formatPop; NSSegmentedControl *seg;
-	NSMutableArray<NSDictionary *> *rows;
+	NSMutableArray<NSDictionary *> *rows; NSView *detail;
 }
 - (instancetype)init
 {
-	NSWindow *w = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 820, 520) styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable backing:NSBackingStoreBuffered defer:NO];
-	self = [super initWithWindow:w]; [w setTitle:@"Audio Devices"]; [w setReleasedWhenClosed:NO]; [w setMinSize:NSMakeSize(700, 420)];
-	[w setFrameAutosaveName:@"AudioDevices"]; [self build]; [self reload]; [w center]; return self;
+	NSWindow *w = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 800, 699) styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing:NSBackingStoreBuffered defer:NO];
+	self = [super initWithWindow:w]; [w setTitle:@"Audio Devices"]; [w setReleasedWhenClosed:NO]; [w setMinSize:NSMakeSize(640, 420)];
+	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier:@"AudioDevices"]; [tb setDelegate:self]; [tb setDisplayMode:NSToolbarDisplayModeIconOnly]; [w setToolbar:tb];
+	[self build]; [self reload]; [w setFrameAutosaveName:@"AudioDevices"]; if (![w setFrameUsingName:@"AudioDevices"]) [w setFrameTopLeftPoint:NSMakePoint(240, [[NSScreen mainScreen] frame].size.height - 30)]; return self;
+}
+- (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers:(NSToolbar *)t { return @[NSToolbarFlexibleSpaceItemIdentifier, @"Help"]; }
+- (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers:(NSToolbar *)t { return @[NSToolbarFlexibleSpaceItemIdentifier, @"Help"]; }
+- (NSToolbarItem *)toolbar:(NSToolbar *)t itemForItemIdentifier:(NSToolbarItemIdentifier)i willBeInsertedIntoToolbar:(BOOL)f
+{
+	NSToolbarItem *it = [[NSToolbarItem alloc] initWithItemIdentifier:i]; NSButton *b = [NSButton buttonWithTitle:@"" target:NSApp action:@selector(showHelp:)]; [b setBezelStyle:NSBezelStyleHelpButton]; [it setView:b]; [it setLabel:@"Help"]; return it;
 }
 - (NSTextField *)label:(NSString *)s font:(NSFont *)f frame:(NSRect)r
 {
@@ -96,14 +103,16 @@ static NSString *RateText(Float64 r)
 }
 - (void)build
 {
-	NSView *c = [[self window] contentView]; NSRect b = [c bounds];
-	NSScrollView *sc = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 28, 220, b.size.height - 28)]; [sc setAutoresizingMask:NSViewHeightSizable];
-	list = [[NSTableView alloc] initWithFrame:[sc bounds]]; NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier:@"dev"]; [col setWidth:218]; [list addTableColumn:col];
-	[list setHeaderView:nil]; [list setRowHeight:40]; [list setStyle:NSTableViewStyleSourceList]; [list setDataSource:self]; [list setDelegate:self]; [sc setDocumentView:list]; [sc setHasVerticalScroller:YES]; [c addSubview:sc];
-	NSBox *div = [[NSBox alloc] initWithFrame:NSMakeRect(220, 0, 1, b.size.height)]; [div setBoxType:NSBoxSeparator]; [div setAutoresizingMask:NSViewHeightSizable]; [c addSubview:div];
-	NSButton *plus = [NSButton buttonWithTitle:@"+" target:nil action:nil]; [plus setBezelStyle:NSBezelStyleSmallSquare]; [plus setFrame:NSMakeRect(4, 2, 28, 24)]; [plus setEnabled:NO]; [c addSubview:plus];
-	NSButton *gear = [NSButton buttonWithTitle:@"⚙" target:nil action:nil]; [gear setBezelStyle:NSBezelStyleSmallSquare]; [gear setFrame:NSMakeRect(34, 2, 36, 24)]; [gear setEnabled:NO]; [c addSubview:gear];
-	CGFloat x = 240, top = b.size.height;
+	NSSplitViewController *sp = [NSSplitViewController new]; NSViewController *sb = [NSViewController new], *ct = [NSViewController new];
+	NSView *sv = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 257, 699)]; sb.view = sv; NSView *c = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 543, 699)]; ct.view = c; detail = c;
+	NSScrollView *sc = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 30, 257, 669 - 0)]; [sc setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable]; [sc setDrawsBackground:NO];
+	list = [[NSTableView alloc] initWithFrame:[sc bounds]]; [list setAccessibilityLabel:@"Audio Device List"]; NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier:@"dev"]; [col setWidth:237]; [list addTableColumn:col];
+	[list setHeaderView:nil]; [list setRowHeight:40]; [list setStyle:NSTableViewStyleSourceList]; [list setDataSource:self]; [list setDelegate:self]; [sc setDocumentView:list]; [sc setHasVerticalScroller:YES]; [sv addSubview:sc];
+	NSButton *plus = [NSButton buttonWithTitle:@"+" target:nil action:nil]; [plus setBordered:NO]; [plus setFrame:NSMakeRect(8, 4, 24, 22)]; [plus setEnabled:NO]; [sv addSubview:plus];
+	NSButton *minus = [NSButton buttonWithTitle:@"\u2212" target:nil action:nil]; [minus setBordered:NO]; [minus setFrame:NSMakeRect(36, 4, 24, 22)]; [minus setEnabled:NO]; [sv addSubview:minus];
+	NSSplitViewItem *i1 = [NSSplitViewItem sidebarWithViewController:sb], *i2 = [NSSplitViewItem contentListWithViewController:ct]; [i1 setMinimumThickness:200]; [i1 setMaximumThickness:340]; [sp addSplitViewItem:i1]; [sp addSplitViewItem:i2];
+	[[self window] setContentViewController:sp]; [[self window] setContentSize:NSMakeSize(800, 699)];
+	NSRect b = [c bounds]; CGFloat x = 20, top = b.size.height - 52;
 	title = [self label:@"" font:[NSFont systemFontOfSize:17 weight:NSFontWeightSemibold] frame:NSMakeRect(x, top - 40, b.size.width - x - 20, 24)]; [title setAutoresizingMask:NSViewMinYMargin | NSViewWidthSizable]; [c addSubview:title];
 	subtitle = [self label:@"" font:[NSFont systemFontOfSize:11] frame:NSMakeRect(x, top - 60, b.size.width - x - 20, 16)]; [subtitle setTextColor:[NSColor secondaryLabelColor]]; [subtitle setAutoresizingMask:NSViewMinYMargin | NSViewWidthSizable]; [c addSubview:subtitle];
 	NSTextField *fl = [self label:@"Format:" font:[NSFont systemFontOfSize:13] frame:NSMakeRect(x, top - 100, 60, 18)]; [fl setAutoresizingMask:NSViewMinYMargin]; [c addSubview:fl];
@@ -115,7 +124,6 @@ static NSString *RateText(Float64 r)
 	NSArray *cols = @[@[@"name", @"Channel Name", @150], @[@"vol", @"Value", @120], @[@"db", @"dB", @70], @[@"mute", @"Mute", @60]];
 	for (NSArray *d in cols) { NSTableColumn *tc = [[NSTableColumn alloc] initWithIdentifier:d[0]]; [[tc headerCell] setStringValue:d[1]]; [tc setWidth:[d[2] doubleValue]]; [chans addTableColumn:tc]; }
 	[chans setDataSource:self]; [chans setDelegate:self]; [cs setDocumentView:chans]; [cs setHasVerticalScroller:YES]; [c addSubview:cs];
-	NSButton *cfg = [NSButton buttonWithTitle:@"Configure Speakers..." target:nil action:nil]; [cfg setFrame:NSMakeRect(x, 10, 170, 28)]; [cfg setEnabled:NO]; [c addSubview:cfg];
 }
 - (void)reload
 {
@@ -125,7 +133,8 @@ static NSString *RateText(Float64 r)
 }
 - (void)select:(AudioObjectID)d
 {
-	cur = d; [title setStringValue:d ? CFStr(d, kAudioObjectPropertyName, kAudioObjectPropertyScopeGlobal) : @"No audio devices"];
+	cur = d; for (NSView *v in [detail subviews]) [v setHidden:!d];
+	[title setStringValue:d ? CFStr(d, kAudioObjectPropertyName, kAudioObjectPropertyScopeGlobal) : @""];
 	UInt32 ni = d ? ChannelCount(d, kAudioObjectPropertyScopeInput) : 0, no = d ? ChannelCount(d, kAudioObjectPropertyScopeOutput) : 0;
 	[subtitle setStringValue:d ? [NSString stringWithFormat:@"%u in / %u out", ni, no] : @""];
 	[seg setEnabled:ni > 0 forSegment:0]; [seg setEnabled:no > 0 forSegment:1]; if (!no && ni) { [seg setSelectedSegment:0]; scopeIsOutput = 0; } else if (no) { [seg setSelectedSegment:1]; scopeIsOutput = 1; }
@@ -182,48 +191,66 @@ static NSString *RateText(Float64 r)
 }
 @end
 
-/* ------------------------------------------------------------------ MIDI Studio window */
-@interface AMSMIDIWindow : NSWindowController <NSTableViewDataSource>
+/* ------------------------------------------------------------------ MIDI Studio window: one tile per Core MIDI device */
+@interface AMSStudioView : NSView
+@property (nonatomic, copy) NSArray<NSDictionary *> *tiles;
+@end
+@implementation AMSStudioView
+- (BOOL)isFlipped { return YES; }
+- (void)drawRect:(NSRect)r
+{
+	[[NSColor controlBackgroundColor] setFill]; NSRectFill(r); NSUInteger n = 0;
+	for (NSDictionary *t in _tiles) {
+		NSRect tile = NSMakeRect(20 + (n % 5) * 120, 20 + (n / 5) * 130, 104, 110); n++;
+		NSBezierPath *p = [NSBezierPath bezierPathWithRoundedRect:tile xRadius:6 yRadius:6]; [[NSColor colorWithWhite:0.93 alpha:1] setFill]; [p fill]; [[NSColor colorWithWhite:0.55 alpha:1] setStroke]; [p stroke];
+		NSString *nm = t[@"name"]; CGFloat hue = (CGFloat)([nm hash] % 360) / 360.0; [[NSColor colorWithHue:hue saturation:0.45 brightness:0.95 alpha:1] setFill];
+		NSRectFillUsingOperation(NSMakeRect(tile.origin.x + 1, tile.origin.y + 1, tile.size.width - 2, 20), NSCompositingOperationSourceOver);
+		NSMutableParagraphStyle *ps = [NSMutableParagraphStyle new]; [ps setLineBreakMode:NSLineBreakByTruncatingTail];
+		[nm drawInRect:NSMakeRect(tile.origin.x + 6, tile.origin.y + 3, tile.size.width - 12, 16) withAttributes:@{NSFontAttributeName: [NSFont boldSystemFontOfSize:11], NSForegroundColorAttributeName: [NSColor whiteColor], NSParagraphStyleAttributeName: ps}];
+		[t[@"ports"] drawInRect:NSMakeRect(tile.origin.x + 6, tile.origin.y + 40, tile.size.width - 12, 40) withAttributes:@{NSFontAttributeName: [NSFont systemFontOfSize:11], NSForegroundColorAttributeName: [NSColor secondaryLabelColor]}];
+	}
+}
+@end
+@interface AMSMIDIWindow : NSWindowController
 @end
 @implementation AMSMIDIWindow
-{ NSTableView *tv; NSMutableArray<NSDictionary *> *rows; }
+{ AMSStudioView *view; }
 - (instancetype)init
 {
-	NSWindow *w = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 760, 460) styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable backing:NSBackingStoreBuffered defer:NO];
-	self = [super initWithWindow:w]; [w setTitle:@"MIDI Studio"]; [w setReleasedWhenClosed:NO]; [w setFrameAutosaveName:@"MIDIStudio"];
-	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier:@"MIDIStudio"]; [w setToolbar:tb];
-	NSScrollView *sc = [[NSScrollView alloc] initWithFrame:[[w contentView] bounds]]; [sc setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable]; [sc setHasVerticalScroller:YES];
-	tv = [[NSTableView alloc] initWithFrame:[sc bounds]];
-	for (NSArray *d in @[@[@"name", @"Device", @220], @[@"maker", @"Manufacturer", @160], @[@"model", @"Model", @160], @[@"ports", @"Ports (in / out)", @140]]) { NSTableColumn *c = [[NSTableColumn alloc] initWithIdentifier:d[0]]; [[c headerCell] setStringValue:d[1]]; [c setWidth:[d[2] doubleValue]]; [tv addTableColumn:c]; }
-	[tv setDataSource:self]; [sc setDocumentView:tv]; [[w contentView] addSubview:sc]; [self rescan]; [w center]; return self;
+	NSWindow *w = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 760, 405) styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable backing:NSBackingStoreBuffered defer:NO];
+	self = [super initWithWindow:w]; [w setTitle:@"MIDI Studio"]; [w setReleasedWhenClosed:NO];
+	view = [[AMSStudioView alloc] initWithFrame:[[w contentView] bounds]]; [view setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
+	NSScrollView *sc = [[NSScrollView alloc] initWithFrame:[[w contentView] bounds]]; [sc setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable]; [sc setDocumentView:view]; [sc setHasVerticalScroller:YES]; [[w contentView] addSubview:sc];
+	[self rescan]; [w setFrameAutosaveName:@"MIDIStudio"]; if (![w setFrameUsingName:@"MIDIStudio"]) [w setFrameTopLeftPoint:NSMakePoint(260, [[NSScreen mainScreen] frame].size.height - 247)]; return self;
 }
 - (void)rescan
 {
-	rows = [NSMutableArray array];
+	NSMutableArray *rows = [NSMutableArray array];
 	for (ItemCount i = 0; i < MIDIGetNumberOfDevices(); i++) {
-		MIDIDeviceRef d = MIDIGetDevice(i); CFStringRef n = NULL, mk = NULL, md = NULL;
-		MIDIObjectGetStringProperty(d, kMIDIPropertyName, &n); MIDIObjectGetStringProperty(d, kMIDIPropertyManufacturer, &mk); MIDIObjectGetStringProperty(d, kMIDIPropertyModel, &md);
+		MIDIDeviceRef d = MIDIGetDevice(i); CFStringRef n = NULL; MIDIObjectGetStringProperty(d, kMIDIPropertyName, &n);
 		ItemCount ni = 0, no = 0; for (ItemCount e = 0; e < MIDIDeviceGetNumberOfEntities(d); e++) { MIDIEntityRef en = MIDIDeviceGetEntity(d, e); ni += MIDIEntityGetNumberOfSources(en); no += MIDIEntityGetNumberOfDestinations(en); }
-		[rows addObject:@{@"name": n ? (__bridge_transfer NSString *)n : @"", @"maker": mk ? (__bridge_transfer NSString *)mk : @"", @"model": md ? (__bridge_transfer NSString *)md : @"", @"ports": [NSString stringWithFormat:@"%lu / %lu", (unsigned long)ni, (unsigned long)no]}];
+		[rows addObject:@{@"name": n ? (__bridge_transfer NSString *)n : @"", @"ports": [NSString stringWithFormat:@"%lu in / %lu out", (unsigned long)ni, (unsigned long)no]}];
 	}
-	[tv reloadData];
+	[view setTiles:rows]; [view setNeedsDisplay:YES];
 }
-- (NSInteger)numberOfRowsInTableView:(NSTableView *)t { return (NSInteger)[rows count]; }
-- (id)tableView:(NSTableView *)t objectValueForTableColumn:(NSTableColumn *)c row:(NSInteger)r { return rows[r][[c identifier]]; }
 @end
 
-/* ------------------------------------------------------------------ MIDI Network Setup window */
-@interface AMSNetworkWindow : NSWindowController
+/* ------------------------------------------------------------------ Network Device Browser window (Cmd-3): AVB devices; none can be discovered here, the table shows the original's empty state */
+@interface AMSNetworkWindow : NSWindowController <NSTableViewDataSource>
 @end
 @implementation AMSNetworkWindow
 - (instancetype)init
 {
-	NSWindow *w = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 640, 420) styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable backing:NSBackingStoreBuffered defer:NO];
-	self = [super initWithWindow:w]; [w setTitle:@"MIDI Network Setup"]; [w setReleasedWhenClosed:NO]; [w center];
-	NSTextField *t = [NSTextField labelWithString:@"Network MIDI sessions are not available in this version."]; [t setTextColor:[NSColor secondaryLabelColor]]; [t sizeToFit];
-	NSRect b = [[w contentView] bounds]; [t setFrameOrigin:NSMakePoint((b.size.width - t.frame.size.width) / 2, b.size.height / 2)]; [t setAutoresizingMask:NSViewMinXMargin | NSViewMaxXMargin | NSViewMinYMargin | NSViewMaxYMargin]; [[w contentView] addSubview:t];
-	return self;
+	NSWindow *w = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 580, 305) styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable backing:NSBackingStoreBuffered defer:NO];
+	self = [super initWithWindow:w]; [w setTitle:@"Network Device Browser"]; [w setReleasedWhenClosed:NO]; NSView *c = [w contentView]; NSRect b = [c bounds];
+	NSScrollView *sc = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 40, b.size.width, b.size.height - 40)]; [sc setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable]; [sc setHasVerticalScroller:YES];
+	NSTableView *tv = [[NSTableView alloc] initWithFrame:[sc bounds]];
+	for (NSArray *d in @[@[@"d", @"Device", @180], @[@"c", @"Configuration", @165], @[@"m", @"Manufacturer", @100], @[@"o", @"Model", @100]]) { NSTableColumn *tc = [[NSTableColumn alloc] initWithIdentifier:d[0]]; [[tc headerCell] setStringValue:d[1]]; [tc setWidth:[d[2] doubleValue]]; [tv addTableColumn:tc]; }
+	[tv setDataSource:self]; [sc setDocumentView:tv]; [c addSubview:sc];
+	NSTextField *t = [NSTextField labelWithString:@"No AVB devices detected on your network"]; [t setTextColor:[NSColor secondaryLabelColor]]; [t setAlignment:NSTextAlignmentCenter]; [t setFrame:NSMakeRect(0, 12, b.size.width, 17)]; [t setAutoresizingMask:NSViewWidthSizable | NSViewMaxYMargin]; [c addSubview:t];
+	[w setFrameAutosaveName:@"NetworkDeviceBrowser"]; if (![w setFrameUsingName:@"NetworkDeviceBrowser"]) [w center]; return self;
 }
+- (NSInteger)numberOfRowsInTableView:(NSTableView *)t { return 0; }
 @end
 
 /* ------------------------------------------------------------------ application */
@@ -231,16 +258,21 @@ static NSString *RateText(Float64 r)
 @end
 @implementation AMSApp
 { AMSAudioWindow *audio; AMSMIDIWindow *midi; AMSNetworkWindow *net; }
-- (void)showAudio:(id)s { if (!audio) audio = [AMSAudioWindow new]; [audio showWindow:nil]; }
-- (void)showMIDI:(id)s { if (!midi) midi = [AMSMIDIWindow new]; [midi showWindow:nil]; }
-- (void)showNetwork:(id)s { if (!net) net = [AMSNetworkWindow new]; [net showWindow:nil]; }
+- (void)toggle:(NSWindowController *)w { if ([[w window] isVisible]) [[w window] orderOut:nil]; else [w showWindow:nil]; }
+- (void)showAudio:(id)s { if (!audio) audio = [AMSAudioWindow new]; [self toggle:audio]; }
+- (void)showMIDI:(id)s { if (!midi) midi = [AMSMIDIWindow new]; [self toggle:midi]; }
+- (void)showNetwork:(id)s { if (!net) net = [AMSNetworkWindow new]; [self toggle:net]; }
 - (void)showHelp:(id)s { [[NSWorkspace sharedWorkspace] openURL:[NSURL URLWithString:@"https://support.apple.com/guide/audio-midi-setup/welcome/mac"]]; }
 - (void)applicationDidFinishLaunching:(NSNotification *)n { [self showAudio:nil]; if (getenv("AMS_MIDI")) [self showMIDI:nil]; [NSApp activateIgnoringOtherApps:YES]; }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)a { return YES; }
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)a hasVisibleWindows:(BOOL)f { if (!f) [self showAudio:nil]; return YES; }
 - (BOOL)validateMenuItem:(NSMenuItem *)mi
 {
-	SEL a = [mi action]; if (a == @selector(showAudio:) || a == @selector(showMIDI:) || a == @selector(showNetwork:) || a == @selector(showHelp:)) return YES;
+	SEL a = [mi action];
+	if (a == @selector(showAudio:)) { [mi setTitle:audio && [[audio window] isVisible] ? @"Hide Audio Devices" : @"Show Audio Devices"]; return YES; }
+	if (a == @selector(showMIDI:)) { [mi setTitle:midi && [[midi window] isVisible] ? @"Hide MIDI Studio" : @"Show MIDI Studio"]; return YES; }
+	if (a == @selector(showNetwork:)) { [mi setTitle:net && [[net window] isVisible] ? @"Hide Network Device Browser" : @"Show Network Device Browser"]; return YES; }
+	if (a == @selector(showHelp:)) return YES;
 	return [mi target] != self;
 }
 @end
@@ -255,11 +287,11 @@ static void SEP(NSMenu *m) { [m addItem:[NSMenuItem separatorItem]]; }
 int main(int argc, const char **argv)
 {
 	@autoreleasepool {
-		NSApplication *app = [NSApplication sharedApplication]; AMSApp *d = [AMSApp new]; [app setDelegate:d];
+		[NSWindow setAllowsAutomaticWindowTabbing:NO]; NSApplication *app = [NSApplication sharedApplication]; AMSApp *d = [AMSApp new]; [app setDelegate:d];
 		const NSEventModifierFlags CMD = NSEventModifierFlagCommand, SH = NSEventModifierFlagShift, OPT = NSEventModifierFlagOption;
 		NSMenu *bar = [[NSMenu alloc] initWithTitle:@"AMainMenu"]; NSMenu *m = SUB(bar, @"Audio MIDI Setup");
 		M(m, @"About Audio MIDI Setup", @selector(orderFrontStandardAboutPanel:), nil, 0, nil); SEP(m);
-		M(m, @"Preferences…", nil, @",", CMD, nil); SEP(m);
+		M(m, @"Settings…", nil, @",", CMD, nil); SEP(m);
 		NSMenu *sv = SUB(m, @"Services"); [app setServicesMenu:sv]; SEP(m);
 		M(m, @"Hide Audio MIDI Setup", @selector(hide:), @"h", CMD, nil); M(m, @"Hide Others", @selector(hideOtherApplications:), @"h", CMD | OPT, nil); M(m, @"Show All", @selector(unhideAllApplications:), nil, 0, nil); SEP(m);
 		M(m, @"Quit Audio MIDI Setup", @selector(terminate:), @"q", CMD, nil);
