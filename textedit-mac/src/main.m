@@ -6,9 +6,15 @@
 #import <objc/runtime.h>
 #import <objc/message.h>
 
-/* The ruler (NSRulerView with its accessory view) loads AppKit's NSTextRulerAccessory.nib.  On pearOS today making the text view the first responder of a window with a ruler raises
- * "Could not load nib for text ruler accessory view" and the program then dies in class_createInstance (SIGBUS) while the window is shown: no window.  Until that is solved the ruler is off. */
-static const BOOL kRulerWorks = NO;
+/* The ruler (NSRulerView with its accessory view) loads AppKit's NSTextRulerAccessory.nib from the bundle of AppKit.  When that nib is missing (a cache disk made before macdeps brought it:
+ * macdeps/framework-resources.sh, 2026-12-18) making the text view the first responder of a window with a ruler raises "Could not load nib for text ruler accessory view" and the program
+ * then dies in class_createInstance (SIGBUS).  So the ruler is used only when the nib can be found, as on the Mac. */
+static BOOL RulerWorks(void) {
+	static BOOL ok; static dispatch_once_t once;
+	dispatch_once(&once, ^{ ok = [[NSBundle bundleForClass: NSRulerView.class] pathForResource: @"NSTextRulerAccessory" ofType: @"nib"] != nil; });
+	return ok;
+}
+#define kRulerWorks RulerWorks()
 static BOOL PrefBool(NSString *k, BOOL d) { id v = [NSUserDefaults.standardUserDefaults objectForKey: k]; return v ? [v boolValue] : d; }
 
 @interface TEDocument : NSDocument
