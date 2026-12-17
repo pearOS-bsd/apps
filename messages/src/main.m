@@ -81,7 +81,7 @@ static NSSize BubbleSize(NSString *t, CGFloat maxW) { NSRect r = [t boundingRect
 
 @interface MSController : NSObject <NSApplicationDelegate, NSTableViewDataSource, NSTableViewDelegate, NSToolbarDelegate, NSTextFieldDelegate, NSMenuItemValidation, NSSearchFieldDelegate>
 @property (strong) MSDB *db; @property (strong) NSWindow *window; @property (strong) NSTableView *chatTable, *msgTable; @property (strong) NSArray<MSChat *> *chats, *shownChats; @property (strong) NSArray<MSMsg *> *msgs; @property long long current; @property BOOL composing; @property (copy) NSString *query;
-@property (strong) NSTextField *toField, *input; @property (strong) NSView *pane, *toBar; @property (strong) NSSearchField *search; @property (strong) NSView *side; @property (strong) NSScrollView *msScroll; @property (strong) NSSplitViewController *splitVC; @property (strong) NSSplitViewItem *sideItem;
+@property (strong) NSTextField *toField, *input; @property (strong) NSView *pane, *toBar; @property (strong) NSSearchField *search; @property (strong) NSView *side; @property (strong) NSWindow *signIn; @property (strong) NSTextField *signField; @property (strong) NSButton *signButton; @property (strong) NSScrollView *msScroll; @property (strong) NSSplitViewController *splitVC; @property (strong) NSSplitViewItem *sideItem;
 @end
 
 @implementation MSController
@@ -99,9 +99,27 @@ static NSSize BubbleSize(NSString *t, CGFloat maxW) { NSRect r = [t boundingRect
 	NSSplitViewItem *ci = [NSSplitViewItem splitViewItemWithViewController: vcFor(pane)]; ci.minimumThickness = 300; [svc addSplitViewItem: ci]; self.splitVC = svc; w.contentViewController = svc; [w setContentSize: NSMakeSize(840, 580)]; [w setFrameOrigin: NSMakePoint(160, 100)];
 	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"MessagesToolbar"]; tb.delegate = self; tb.displayMode = NSToolbarDisplayModeIconOnly; w.toolbar = tb; w.toolbarStyle = NSWindowToolbarStyleUnified;
 	self.msgTable.enclosingScrollView.postsFrameChangedNotifications = YES; [NSNotificationCenter.defaultCenter addObserverForName: NSViewFrameDidChangeNotification object: self.msgTable.enclosingScrollView queue: nil usingBlock: ^(NSNotification *x) { [self.msgTable reloadData]; }];
-	[self reload]; if (!self.chats.count) [self newMessage: nil]; else [self selectChat: self.chats.firstObject.rowid]; [w makeKeyAndOrderFront: nil];
+	[self reload]; if (!self.chats.count) [self newMessage: nil]; else [self selectChat: self.chats.firstObject.rowid]; [self showSignIn];
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed: (NSApplication *)a { return NO; }
+/* Not signed in (no iMessage service here, so always): the first window is the sign-in window of the original, laid out as
+ * measured on the Mac VM (640 x 663, icon, heading, text, field, Forgot password?, Cancel / Sign In).  Cancel shows the
+ * conversation window; Sign In cannot reach Apple's service and says so. */
+- (void)showSignIn {
+	NSWindow *s = [[NSWindow alloc] initWithContentRect: NSMakeRect(320, 74, 640, 663) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskFullSizeContentView backing: NSBackingStoreBuffered defer: NO]; s.releasedWhenClosed = NO; s.restorable = NO; s.titlebarAppearsTransparent = YES; s.title = @"Messages"; s.titleVisibility = NSWindowTitleHidden; self.signIn = s; NSView *v = s.contentView; CGFloat W = 640;
+	NSImageView *ic = [NSImageView imageViewWithImage: [NSImage imageWithSize: NSMakeSize(82, 82) flipped: NO drawingHandler: ^BOOL(NSRect r) { NSBezierPath *p = [NSBezierPath bezierPathWithRoundedRect: r xRadius: 19 yRadius: 19]; [[[NSGradient alloc] initWithStartingColor: [NSColor colorWithRed: 0.35 green: 0.9 blue: 0.4 alpha: 1] endingColor: [NSColor colorWithRed: 0.1 green: 0.75 blue: 0.25 alpha: 1]] drawInBezierPath: p angle: -90]; NSImage *g = [NSImage imageWithSystemSymbolName: @"message.fill" accessibilityDescription: nil]; NSImageSymbolConfiguration *c = [[NSImageSymbolConfiguration configurationWithPointSize: 46 weight: NSFontWeightRegular] configurationByApplyingConfiguration: [NSImageSymbolConfiguration configurationWithHierarchicalColor: NSColor.whiteColor]]; NSImage *t = [g imageWithSymbolConfiguration: c]; [t drawInRect: NSMakeRect(NSMidX(r) - t.size.width / 2, NSMidY(r) - t.size.height / 2, t.size.width, t.size.height)]; return YES; }]]; ic.frame = NSMakeRect((W - 82) / 2, 663 - 75 - 82, 82, 82); [v addSubview: ic];
+	NSTextField *h = [NSTextField wrappingLabelWithString: @"Sign in to iMessage with your Apple Account"]; h.font = [NSFont systemFontOfSize: 28 weight: NSFontWeightBold]; h.alignment = NSTextAlignmentCenter; h.frame = NSMakeRect(87, 663 - 244 + 10 - 62, 466, 70); [v addSubview: h];
+	NSTextField *b = [NSTextField wrappingLabelWithString: @"Sign in with your Apple Account to send unlimited messages to any device right from your Mac."]; b.font = [NSFont systemFontOfSize: 13]; b.alignment = NSTextAlignmentCenter; b.frame = NSMakeRect(87, 663 - 320 - 34 + 8, 466, 40); [v addSubview: b];
+	NSTextField *f = [NSTextField textFieldWithString: @""]; f.placeholderString = @"Email or Phone Number"; f.bezelStyle = NSTextFieldRoundedBezel; f.frame = NSMakeRect(212, 663 - 384 - 26, 216, 26); f.delegate = self; self.signField = f; [v addSubview: f];
+	NSButton *fp = [NSButton buttonWithTitle: @"Forgot password?" target: self action: @selector(forgotPassword:)]; fp.bordered = NO; fp.contentTintColor = NSColor.linkColor; fp.frame = NSMakeRect(263, 663 - 458 - 20, 114, 20); [v addSubview: fp];
+	NSBox *sep = [[NSBox alloc] initWithFrame: NSMakeRect(0, 56, W, 1)]; sep.boxType = NSBoxSeparator; [v addSubview: sep];
+	NSButton *c = [NSButton buttonWithTitle: @"Cancel" target: self action: @selector(cancelSignIn:)]; c.frame = NSMakeRect(W - 232 - 20, 13, 72, 30); c.keyEquivalent = @"\033"; [v addSubview: c];
+	NSButton *si = [NSButton buttonWithTitle: @"Sign In" target: self action: @selector(doSignIn:)]; si.frame = NSMakeRect(W - 92 - 8, 13, 72, 30); si.keyEquivalent = @"\r"; si.enabled = NO; self.signButton = si; [v addSubview: si];
+	[s makeKeyAndOrderFront: nil]; [s makeFirstResponder: f];
+}
+- (void)forgotPassword: (id)s { [NSWorkspace.sharedWorkspace openURL: [NSURL URLWithString: @"https://iforgot.apple.com"]]; }
+- (void)cancelSignIn: (id)s { [self.signIn orderOut: nil]; [self.window makeKeyAndOrderFront: nil]; }
+- (void)doSignIn: (id)s { NSAlert *a = [NSAlert new]; a.messageText = @"Could not sign in to iMessage."; a.informativeText = @"This Messages has no connection to Apple's iMessage service, so no account can be signed in. Cancel shows the local conversations."; [a addButtonWithTitle: @"OK"]; [a beginSheetModalForWindow: self.signIn completionHandler: nil]; }
 - (void)application: (NSApplication *)a openURLs: (NSArray<NSURL *> *)urls { for (NSURL *u in urls) { NSString *to = [[u.resourceSpecifier componentsSeparatedByString: @"?"][0] stringByRemovingPercentEncoding]; to = [to stringByReplacingOccurrencesOfString: @"//" withString: @""]; if (to.length) { long long c = [self.db chatFor: to create: YES]; [self reload]; [self selectChat: c]; } } }
 
 - (void)buildPane: (NSView *)p {
@@ -148,7 +166,7 @@ static NSSize BubbleSize(NSString *t, CGFloat maxW) { NSRect r = [t boundingRect
 - (void)goNext: (id)s { [self step: 1]; } - (void)goPrev: (id)s { [self step: -1]; }
 - (void)step: (NSInteger)d { NSInteger r = self.chatTable.selectedRow + d; if (r >= 0 && r < (NSInteger)self.shownChats.count) [self selectChat: self.shownChats[r].rowid]; }
 - (void)focusSearch: (id)s { [self.window makeFirstResponder: self.search]; }
-- (void)controlTextDidChange: (NSNotification *)n { if (n.object == self.search) { self.query = self.search.stringValue; [self reload]; } }
+- (void)controlTextDidChange: (NSNotification *)n { if (n.object == self.signField) { self.signButton.enabled = self.signField.stringValue.length > 0; return; } if (n.object == self.search) { self.query = self.search.stringValue; [self reload]; } }
 - (void)toggleSidebar: (id)s { [self.splitVC toggleSidebar: nil]; }
 - (BOOL)validateMenuItem: (NSMenuItem *)m { SEL a = m.action; if (a == @selector(deleteConversation:)) return self.current != 0; if (a == @selector(sendMessage:)) return self.input.stringValue.length > 0; return YES; }
 
