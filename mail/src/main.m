@@ -219,6 +219,7 @@ static NSString *FormatList(NSDate *d) {
 	NSSplitViewItem *li = [NSSplitViewItem splitViewItemWithViewController: vcFor(ls)]; li.minimumThickness = 250; [svc addSplitViewItem: li]; NSSplitViewItem *ci = [NSSplitViewItem splitViewItemWithViewController: vcFor(pane)]; ci.minimumThickness = 280; [svc addSplitViewItem: ci]; self.splitVC = svc; w.contentViewController = svc; [w setContentSize: NSMakeSize(896, 560)]; [w setFrameOrigin: NSMakePoint(192, 174)];
 	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"Mail.viewer"]; tb.delegate = self; tb.displayMode = NSToolbarDisplayModeIconOnly; w.toolbar = tb; w.toolbarStyle = NSWindowToolbarStyleUnified;
 	[self.outline reloadData]; for (MLRow *r in self.rootRows) [self.outline expandItem: r]; [self.outline selectRowIndexes: [NSIndexSet indexSetWithIndex: 1] byExtendingSelection: NO]; [self reloadBoxes]; [w makeKeyAndOrderFront: nil];
+	if (getenv("PEAR_DEBUG")) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ NSLog(@"win visible=%d frame=%@ alpha=%f level=%ld occ=%lu key=%d screen=%@ appActive=%d hidden=%d", w.visible, NSStringFromRect(w.frame), w.alphaValue, (long)w.level, (unsigned long)w.occlusionState, w.keyWindow, w.screen, NSApp.active, NSApp.hidden); });
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed: (NSApplication *)a { return NO; }
 - (BOOL)application: (NSApplication *)a openFile: (NSString *)f { [self openFile: f]; return YES; }
