@@ -4,6 +4,8 @@ Clock (`com.apple.clock`, 1.1 / 62; the Mac Clock app of macOS 26) as a program 
 
     sh build.sh OUTDIR     # macOS
 
-Compared with the original on the Mac VM: the World Clock screen only (window frame, tab bar, map area and face cards by screenshot); the other three pages were not seen yet.  No sunrise/sunset lines, no alarm editing sheet, no sounds, no continents on the map (artwork not in the repository).
+Compared with the original on the Mac VM (vGPU VM, 2026-12-17): window frame and screenshot side by side; built and run there. Differences are listed below.
 
 CI: the build-only workflow waits for a hosted macOS runner.
+
+Compared (2026-12-17): window frame 128,31,1024,698 against Apple's 128,30,1024,699; tab bar, Stopwatch (the count runs, Lap/Stop buttons), Timers (hr/min/sec, Radial popup, Cancel/Start) and the Alarms empty state ("No Alarms" with the alarm icon) side by side.  Differences: no continents or city marker on the map (artwork not in the repository), no sunrise/sunset lines, small steppers under the Timers digits, no alarm editing sheet, the Timer popup has only the default entry.
