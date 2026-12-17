@@ -1,0 +1,12 @@
+name: pearscriptutility
+# build-only: PearScript Utility on the Mac's AppKit
+on:
+  push:
+    paths: ['pearscriptutility/**', '.github/workflows/pearscriptutility.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh pearscriptutility/build.sh /tmp/o
+      - run: "'/tmp/o/PearScript Utility.app/Contents/MacOS/PearScript Utility' --selftest"
