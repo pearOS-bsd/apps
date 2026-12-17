@@ -79,7 +79,7 @@ typedef NS_ENUM(NSInteger, Smart) { SmartToday, SmartScheduled, SmartAll, SmartF
 
 @interface RemController : NSObject <NSApplicationDelegate, NSTableViewDataSource, NSTableViewDelegate, NSToolbarDelegate, NSSearchFieldDelegate, NSTextFieldDelegate>
 @property (strong) RemStore *store; @property (strong) NSWindow *window; @property (strong) NSTableView *rows, *lists; @property (strong) NSSplitView *split; @property Smart smart; @property (strong) RemList *current; @property (copy) NSString *query;
-@property (strong) NSArray<Reminder *> *shown; @property (strong) NSTextField *head, *count; @property (strong) NSMutableArray<NSButton *> *tiles; @property BOOL showCompleted; @property (strong) NSTextField *empty, *completedLine;
+@property (strong) NSArray<Reminder *> *shown; @property (strong) NSTextField *head, *count; @property (strong) NSMutableArray<NSButton *> *tiles; @property BOOL showCompleted, busy; @property (strong) NSTextField *empty, *completedLine;
 @end
 
 @implementation RemController
@@ -117,6 +117,7 @@ static NSString *SmartColors[] = { @"#4DA3FF", @"#FF6B6B", @"#7B7B80", @"#FF9F0A
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed: (NSApplication *)a { return NO; }
 - (void)refresh {
+	if (self.busy) return; self.busy = YES;
 	for (NSButton *b in self.tiles) { Smart sm = (Smart)b.tag; NSString *n = [NSString stringWithFormat: @"%ld", (long)[self countFor: sm]]; NSColor *col = Hex(SmartColors[sm]);
 		for (NSView *v in [b.subviews copy]) [v removeFromSuperview];
 		b.layer.backgroundColor = [col colorWithAlphaComponent: 0.75].CGColor;
@@ -127,7 +128,7 @@ static NSString *SmartColors[] = { @"#4DA3FF", @"#FF6B6B", @"#7B7B80", @"#FF9F0A
 	[self.lists reloadData]; if (self.smart == SmartNone) { NSInteger i = [self.store.lists indexOfObject: self.current]; if (i != NSNotFound) [self.lists selectRowIndexes: [NSIndexSet indexSetWithIndex: i] byExtendingSelection: NO]; } else [self.lists deselectAll: nil];
 	NSMutableArray *r = [NSMutableArray array]; for (Reminder *x in self.store.items) { if (![self matches: x smart: self.smart list: self.current]) continue; if (self.query.length && [[x.title stringByAppendingString: x.notes ?: @""] rangeOfString: self.query options: NSCaseInsensitiveSearch].location == NSNotFound) continue; [r addObject: x]; }
 	[r sortUsingComparator: ^NSComparisonResult(Reminder *a, Reminder *b) { if (a.done != b.done) return a.done ? NSOrderedDescending : NSOrderedAscending; if (a.due && b.due) return [a.due compare: b.due]; if (a.due != b.due) return a.due ? NSOrderedAscending : NSOrderedDescending; return [a.uid compare: b.uid]; }]; self.shown = r;
-	NSColor *hc = self.smart == SmartNone ? self.current.color : Hex(SmartColors[self.smart]); if (self.smart == SmartToday || self.smart == SmartAll) hc = NSColor.systemBlueColor; self.head.stringValue = self.smart == SmartNone ? self.current.title : Smarts[self.smart]; self.head.textColor = hc; self.count.stringValue = [NSString stringWithFormat: @"%lu", (unsigned long)(self.smart == SmartCompleted ? 0 : r.count)]; self.count.textColor = hc; [self.rows reloadData]; self.empty.hidden = r.count > 0; NSInteger dn = 0; for (Reminder *x in self.store.items) if (x.done && (self.smart != SmartNone || x.list == self.current)) dn++; self.completedLine.stringValue = [NSString stringWithFormat: @"%ld Completed", (long)dn];
+	NSColor *hc = self.smart == SmartNone ? self.current.color : Hex(SmartColors[self.smart]); if (self.smart == SmartToday || self.smart == SmartAll) hc = NSColor.systemBlueColor; self.head.stringValue = self.smart == SmartNone ? self.current.title : Smarts[self.smart]; self.head.textColor = hc; self.count.stringValue = [NSString stringWithFormat: @"%lu", (unsigned long)(self.smart == SmartCompleted ? 0 : r.count)]; self.count.textColor = hc; [self.rows reloadData]; self.empty.hidden = r.count > 0; NSInteger dn = 0; for (Reminder *x in self.store.items) if (x.done && (self.smart != SmartNone || x.list == self.current)) dn++; self.completedLine.stringValue = [NSString stringWithFormat: @"%ld Completed", (long)dn]; self.busy = NO;
 }
 - (void)pickSmart: (NSButton *)b { self.smart = (Smart)b.tag; [self refresh]; }
 - (NSInteger)numberOfRowsInTableView: (NSTableView *)t { return t == self.rows ? (NSInteger)self.shown.count : (NSInteger)self.store.lists.count; }
@@ -144,7 +145,7 @@ static NSString *SmartColors[] = { @"#4DA3FF", @"#FF6B6B", @"#7B7B80", @"#FF9F0A
 	if (r.flagged) { NSImageView *f = [NSImageView imageViewWithImage: [NSImage imageWithSystemSymbolName: @"flag.fill" accessibilityDescription: @"Flagged"]]; f.contentTintColor = NSColor.systemOrangeColor; f.frame = NSMakeRect(560, h - 25, 16, 16); f.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin; [v addSubview: f]; }
 	return v;
 }
-- (void)tableViewSelectionDidChange: (NSNotification *)n { if (n.object == self.lists && self.lists.selectedRow >= 0) { self.smart = SmartNone; self.current = self.store.lists[self.lists.selectedRow]; [self refresh]; } }
+- (void)tableViewSelectionDidChange: (NSNotification *)n { if (self.busy) return; if (n.object == self.lists && self.lists.selectedRow >= 0) { self.smart = SmartNone; self.current = self.store.lists[self.lists.selectedRow]; [self refresh]; } }
 - (void)toggleDone: (NSButton *)b { Reminder *r = self.shown[b.tag]; r.done = !r.done; [self.store save: r]; [self refresh]; }
 - (void)controlTextDidEndEditing: (NSNotification *)n { NSTextField *tf = n.object; if (tf.tag < 0 || tf.tag >= (NSInteger)self.shown.count) return; Reminder *r = self.shown[tf.tag]; if (![r.title isEqual: tf.stringValue]) { r.title = tf.stringValue; if (!r.title.length && !r.notes.length) [self.store remove: r]; else [self.store save: r]; [self refresh]; } else if (!r.title.length) { [self.store remove: r]; [self refresh]; } }
 - (void)newReminder: (id)s { RemList *l = self.smart == SmartNone ? self.current : self.store.lists.firstObject; Reminder *r = [Reminder new]; r.uid = NSUUID.UUID.UUIDString; r.title = @""; r.list = l; r.extra = [NSMutableArray array]; if (self.smart == SmartToday) r.due = NSDate.date; [self.store.items addObject: r]; [self.store save: r]; NSInteger kk = self.smart == SmartCompleted ? 0 : 0; (void)kk; [self refresh];
