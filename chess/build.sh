@@ -25,6 +25,8 @@ cc -O2 -o "$R/pearengine.ChessEngine" "$H/engine/engine.c" "$H/engine/pearengine
 # resources (not the icons, not the tuner, not the licence text of the GPL engine)
 for f in "$U"/Resources/*; do case "$(basename "$f")" in Icons|ChessTuner-Info.plist|MBChess-Info.plist|Chess.txt) ;; *) cp -R "$f" "$R/" ;; esac; done
 cp -R "$U/Styles" "$R/Styles"; cp "$U"/Textures/* "$R/"
+# Xcode flattens the MTL/Meshes groups into Resources: the code looks the files up by name
+for d in "$U"/Resources/MTL/*; do cp "$d"/* "$R/" 2>/dev/null; done; cp "$U"/Resources/Meshes/* "$R/"
 mkdir -p "$R/en.lproj" "$R/Base.lproj"; cp "$U"/en.lproj/Localizable.strings "$U"/en.lproj/Spoken.strings "$R/en.lproj/"
 # nibs: ibtool when Xcode is there, else Apple's compiled ones from the system Chess.app (development fallback, never shipped)
 if xcrun -f ibtool >/dev/null 2>&1; then for x in MainMenu Board About; do xcrun ibtool --compile "$R/Base.lproj/$x.nib" "$U/Base.lproj/$x.xib"; done
