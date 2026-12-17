@@ -96,6 +96,7 @@ static NSSize BubbleSize(NSString *t, CGFloat maxW) { NSRect r = [t boundingRect
 	NSView *pane = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 564, 580)]; self.pane = pane; [self buildPane: pane];
 	NSSplitView *sp = [[NSSplitView alloc] initWithFrame: NSMakeRect(0, 0, 840, 580)]; sp.vertical = YES; sp.dividerStyle = NSSplitViewDividerStyleThin; [sp addSubview: side]; [sp addSubview: pane]; sp.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; w.contentView = sp; [sp setPosition: 276 ofDividerAtIndex: 0];
 	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"MessagesToolbar"]; tb.delegate = self; tb.displayMode = NSToolbarDisplayModeIconOnly; w.toolbar = tb; w.toolbarStyle = NSWindowToolbarStyleUnified;
+	self.msgTable.enclosingScrollView.postsFrameChangedNotifications = YES; [NSNotificationCenter.defaultCenter addObserverForName: NSViewFrameDidChangeNotification object: self.msgTable.enclosingScrollView queue: nil usingBlock: ^(NSNotification *x) { [self.msgTable reloadData]; }];
 	[self reload]; if (!self.chats.count) [self newMessage: nil]; else [self selectChat: self.chats.firstObject.rowid]; [w makeKeyAndOrderFront: nil];
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed: (NSApplication *)a { return NO; }
@@ -121,14 +122,14 @@ static NSSize BubbleSize(NSString *t, CGFloat maxW) { NSRect r = [t boundingRect
 
 #pragma mark tables
 - (NSInteger)numberOfRowsInTableView: (NSTableView *)t { return t == self.chatTable ? (NSInteger)self.shownChats.count : (NSInteger)self.msgs.count; }
-- (CGFloat)tableView: (NSTableView *)t heightOfRow: (NSInteger)r { if (t == self.chatTable) return 64; MSMsg *m = self.msgs[r]; return BubbleSize(m.text, t.bounds.size.width * 0.66).height + 6 + (m.error ? 16 : 0); }
+- (CGFloat)tableView: (NSTableView *)t heightOfRow: (NSInteger)r { if (t == self.chatTable) return 64; MSMsg *m = self.msgs[r]; return BubbleSize(m.text, MAX(t.enclosingScrollView.contentSize.width, 200) * 0.66).height + 6 + (m.error ? 16 : 0); }
 - (NSView *)tableView: (NSTableView *)t viewForTableColumn: (NSTableColumn *)col row: (NSInteger)r {
 	if (t == self.msgTable) { MSBubble *b = [MSBubble new]; MSMsg *m = self.msgs[r]; b.text = m.text; b.mine = m.mine; b.failed = m.error != 0; b.caption = m.error ? @"Not Delivered" : nil; return b; }
 	MSChat *c = self.shownChats[r]; NSTableCellView *v = [[NSTableCellView alloc] initWithFrame: NSMakeRect(0, 0, 250, 64)]; NSImageView *im = [NSImageView imageViewWithImage: Avatar(c.ident, 40)]; im.frame = NSMakeRect(4, 12, 40, 40); [v addSubview: im];
-	NSTextField *n = [NSTextField labelWithString: c.ident]; n.font = [NSFont systemFontOfSize: 13 weight: c.unread ? NSFontWeightBold : NSFontWeightSemibold]; n.frame = NSMakeRect(52, 38, 130, 17); n.autoresizingMask = NSViewWidthSizable; [v addSubview: n];
+	NSTextField *n = [NSTextField labelWithString: c.ident]; n.font = [NSFont systemFontOfSize: 13 weight: c.unread ? NSFontWeightBold : NSFontWeightSemibold]; n.frame = NSMakeRect(52, 38, 130, 17); [v addSubview: n];
 	NSDateFormatter *df = [NSDateFormatter new]; df.dateStyle = [NSCalendar.currentCalendar isDateInToday: c.date] ? NSDateFormatterNoStyle : NSDateFormatterShortStyle; df.timeStyle = [NSCalendar.currentCalendar isDateInToday: c.date] ? NSDateFormatterShortStyle : NSDateFormatterNoStyle;
-	NSTextField *d = [NSTextField labelWithString: [df stringFromDate: c.date]]; d.font = [NSFont systemFontOfSize: 11]; d.textColor = NSColor.secondaryLabelColor; d.alignment = NSTextAlignmentRight; d.frame = NSMakeRect(180, 39, 62, 14); d.autoresizingMask = NSViewMinXMargin; [v addSubview: d];
-	NSTextField *p = [NSTextField wrappingLabelWithString: c.last]; p.font = [NSFont systemFontOfSize: 12]; p.textColor = NSColor.secondaryLabelColor; p.maximumNumberOfLines = 2; p.frame = NSMakeRect(52, 6, 190, 30); p.autoresizingMask = NSViewWidthSizable; [v addSubview: p]; return v;
+	NSTextField *d = [NSTextField labelWithString: [df stringFromDate: c.date]]; d.font = [NSFont systemFontOfSize: 11]; d.textColor = NSColor.secondaryLabelColor; d.alignment = NSTextAlignmentRight; d.frame = NSMakeRect(184, 39, 62, 14); [v addSubview: d];
+	NSTextField *p = [NSTextField wrappingLabelWithString: c.last]; p.font = [NSFont systemFontOfSize: 12]; p.textColor = NSColor.secondaryLabelColor; p.maximumNumberOfLines = 2; p.frame = NSMakeRect(52, 6, 190, 30); p.preferredMaxLayoutWidth = 190; [v addSubview: p]; return v;
 }
 - (BOOL)tableView: (NSTableView *)t shouldSelectRow: (NSInteger)r { return t == self.chatTable; }
 - (void)tableViewSelectionDidChange: (NSNotification *)n { if (n.object != self.chatTable) return; NSInteger r = self.chatTable.selectedRow; if (r >= 0 && r < (NSInteger)self.shownChats.count && self.shownChats[r].rowid != self.current) [self selectChat: self.shownChats[r].rowid]; }
