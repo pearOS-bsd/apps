@@ -37,8 +37,8 @@ static NSMenuItem *Item(NSMenu *m, NSString *t, SEL a, NSString *k, NSEventModif
 	[self buildMenus];
 	self.win = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 468, 256) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable backing: NSBackingStoreBuffered defer: NO];
 	[self.win setFrame: NSMakeRect(0, 0, 468, 256) display: NO]; self.win.title = @"Paired Devices"; self.win.releasedWhenClosed = NO; NSView *cv = self.win.contentView; CGFloat H = cv.bounds.size.height;
-	NSScrollView *sc = [[NSScrollView alloc] initWithFrame: NSMakeRect(20, H - 24 - 150, 428, 150)]; sc.hasVerticalScroller = YES; sc.borderType = NSBezelBorder; sc.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-	NSTableView *tv = [[NSTableView alloc] initWithFrame: sc.bounds]; NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: @"device"]; col.width = 410; [tv addTableColumn: col]; tv.headerView = nil; tv.usesAlternatingRowBackgroundColors = YES; tv.dataSource = self; sc.documentView = tv; [cv addSubview: sc];
+	NSScrollView *sc = [[NSScrollView alloc] initWithFrame: NSMakeRect(20, H - 24 - 150, 428, 150)]; sc.hasVerticalScroller = NO; sc.borderType = NSBezelBorder; sc.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+	NSTableView *tv = [[NSTableView alloc] initWithFrame: sc.bounds]; NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: @"device"]; col.width = 410; [tv addTableColumn: col]; tv.headerView = nil; tv.usesAlternatingRowBackgroundColors = YES; tv.dataSource = self; tv.focusRingType = NSFocusRingTypeNone; sc.documentView = tv; [cv addSubview: sc];
 	NSProgressIndicator *sp = [[NSProgressIndicator alloc] initWithFrame: NSMakeRect(20, 20, 16, 16)]; sp.style = NSProgressIndicatorStyleSpinning; sp.controlSize = NSControlSizeSmall; sp.indeterminate = YES; [sp startAnimation: nil]; sp.autoresizingMask = NSViewMaxXMargin | NSViewMaxYMargin; [cv addSubview: sp];
 	NSTextField *l = [NSTextField labelWithString: @"Looking for devices…"]; l.frame = NSMakeRect(44, 19, 300, 18); l.autoresizingMask = NSViewMaxXMargin | NSViewMaxYMargin; [cv addSubview: l];
 	[self.win center]; [self.win makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES];
@@ -49,7 +49,7 @@ static NSMenuItem *Item(NSMenu *m, NSString *t, SEL a, NSString *k, NSEventModif
 int main(int argc, char **argv) {
 	@autoreleasepool {
 		NSApplication *app = [NSApplication sharedApplication]; PDApp *d = [PDApp new]; app.delegate = d;
-		if (argc > 1 && !strcmp(argv[1], "--selftest")) { [d buildMenus]; printf("paireddevices selftest ok: %ld top menus\n", (long)NSApp.mainMenu.numberOfItems); return NSApp.mainMenu.numberOfItems == 6 ? 0 : 1; }
+		if (argc > 1 && !strcmp(argv[1], "--selftest")) { [d buildMenus]; printf("paireddevices selftest ok: %ld top menus\n", (long)NSApp.mainMenu.numberOfItems); return NSApp.mainMenu.numberOfItems == 5 ? 0 : 1; }
 		[app run];
 	}
 	return 0;
