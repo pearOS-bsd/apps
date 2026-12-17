@@ -4,17 +4,17 @@
 set -e
 H="$(cd "$(dirname "$0")" && pwd)"; U="$H/upstream/Chess-570.1"; OUT="$1"; W="$OUT/work"; APP="$OUT/Chess.app"; C="$APP/Contents"; R="$C/Resources"
 ARCH="${ARCH:-$(uname -m)}"; MIN=14.0; VER="${CH_VERSION:-3.18}"; BLD="${CH_BUILD:-3.18}"
-rm -rf "$W" "$APP"; mkdir -p "$W/obj" "$C/MacOS" "$R"
-cp -R "$U/Sources" "$W/Sources"; cp "$U"/MBChess-Bridging-Header.h "$U"/*.swift "$W/"
+[ -n "$KEEP" ] || rm -rf "$W"; rm -rf "$APP"; mkdir -p "$W/obj" "$W/Sources" "$C/MacOS" "$R"
+rsync -a --checksum "$U/Sources/" "$W/Sources/"; cp "$U"/MBChess-Bridging-Header.h "$U"/*.swift "$W/"
 for p in "$H"/port/*.patch; do [ -f "$p" ] && patch -s -d "$W" -p1 < "$p"; done
-lex -t "$W/Sources/MBCEngineCommands.l" > "$W/Sources/MBCEngineCommands.c"
+lex -R -t "$W/Sources/MBCEngineCommands.l" > "$W/Sources/MBCEngineCommands.c"
 ARC=$(grep 'COMPILER_FLAGS = "-fobjc-arc"' "$U/MBChess.xcodeproj/project.pbxproj" | sed 's/.*fileRef = [0-9A-F]* \/\* \([^ ]*\) \*\/.*/\1/' | sort -u)
-CF="-arch $ARCH -mmacosx-version-min=$MIN -I$W/Sources -I$W -w -g0 -O1"
+CF="-arch $ARCH -mmacosx-version-min=$MIN -I$W/Sources -I$W -w -Wno-c++11-narrowing -g0 -O1"
 # Swift (SharePlay) first: it makes MBChess-Swift.h that the Objective-C++ files import
-swiftc -c -parse-as-library -module-name MBChess -target $ARCH-apple-macos$MIN -import-objc-header "$W/MBChess-Bridging-Header.h" -Xcc -I"$W/Sources" -emit-objc-header -emit-objc-header-path "$W/Sources/MBChess-Swift.h" "$W"/*.swift -o "$W/obj/swift.o" -wmo
+swiftc -c -parse-as-library -module-name Chess -target $ARCH-apple-macos$MIN -import-objc-header "$W/MBChess-Bridging-Header.h" -Xcc -I"$W/Sources" -emit-objc-header -emit-objc-header-path "$W/Sources/Chess-Swift.h" "$W"/*.swift -o "$W/obj/swift.o" -wmo
 for f in "$W"/Sources/*.mm "$W"/Sources/*.m "$W"/Sources/*.c "$W"/Sources/MBCDebug.cp; do
-  b=$(basename "$f"); o="$W/obj/$b.o"; fl="-fno-objc-arc"; echo "$ARC" | grep -qx "$b" && fl="-fobjc-arc"
-  case "$f" in *.mm|*.cp) clang -x c++ -std=gnu++17 $fl $CF -c "$f" -o "$o" ;; *.m) clang -x objective-c $fl $CF -c "$f" -o "$o" ;; *.c) clang -x c $CF -c "$f" -o "$o" ;; esac
+  b=$(basename "$f"); o="$W/obj/$b.o"; [ -n "$KEEP" ] && [ -e "$o" ] && [ ! "$f" -nt "$o" ] && continue; fl="-fno-objc-arc"; echo "$ARC" | grep -qx "$b" && fl="-fobjc-arc"
+  case "$f" in *.mm) clang -x objective-c++ -std=gnu++17 $fl $CF -c "$f" -o "$o" ;; *.cp) clang -x c++ -std=gnu++17 $CF -c "$f" -o "$o" ;; *.m) clang -x objective-c $fl $CF -c "$f" -o "$o" ;; *.c) clang -x c $CF -c "$f" -o "$o" ;; esac
 done
 clang++ -arch $ARCH -mmacosx-version-min=$MIN "$W"/obj/*.o -o "$C/MacOS/Chess" -Wl,-rpath,/usr/lib/swift -framework Cocoa -framework Metal -framework MetalKit -framework MetalPerformanceShaders -framework ScreenCaptureKit -framework GameKit -framework GroupActivities -framework UserNotifications -framework OpenGL -framework Carbon -framework CoreMedia -framework Combine -framework SystemConfiguration -framework QuartzCore -framework ModelIO -framework SceneKit -framework AVFoundation -framework CoreGraphics
 # the engine: ours, from scratch (Apple's Sjeng is GPL and is not used)
