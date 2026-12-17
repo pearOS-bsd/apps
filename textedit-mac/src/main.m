@@ -6,6 +6,9 @@
 #import <objc/runtime.h>
 #import <objc/message.h>
 
+/* The ruler (NSRulerView with its accessory view) loads AppKit's NSTextRulerAccessory.nib.  On pearOS today making the text view the first responder of a window with a ruler raises
+ * "Could not load nib for text ruler accessory view" and the program then dies in class_createInstance (SIGBUS) while the window is shown: no window.  Until that is solved the ruler is off. */
+static const BOOL kRulerWorks = NO;
 static BOOL PrefBool(NSString *k, BOOL d) { id v = [NSUserDefaults.standardUserDefaults objectForKey: k]; return v ? [v boolValue] : d; }
 
 @interface TEDocument : NSDocument
@@ -74,21 +77,27 @@ static NSAttributedStringDocumentType DocType(NSString *uti) {
 - (void)makeWindowControllers {
 	CGFloat cw = 603, ch = 505; NSRect f = NSMakeRect(118, 238, cw, ch);
 	NSWindow *w = [[NSWindow alloc] initWithContentRect: f styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable backing: NSBackingStoreBuffered defer: NO];
+	NSScrollView *sv = nil; NSTextView *t = nil;
+	@try {
 	w.minSize = NSMakeSize(300, 160); w.tabbingMode = NSWindowTabbingModeAutomatic; w.releasedWhenClosed = NO;
-	NSScrollView *sv = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 603, 400)]; sv.hasVerticalScroller = YES; sv.hasHorizontalScroller = YES; sv.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; sv.borderType = NSNoBorder;
+	sv = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 603, 400)]; sv.hasVerticalScroller = YES; sv.hasHorizontalScroller = YES; sv.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; sv.borderType = NSNoBorder;
 	NSLayoutManager *lm = [NSLayoutManager new]; [self.storage addLayoutManager: lm];
 	NSTextContainer *tc = [[NSTextContainer alloc] initWithSize: NSMakeSize(1e7, 1e7)]; tc.widthTracksTextView = NO; [lm addTextContainer: tc];
-	NSTextView *t = [[NSTextView alloc] initWithFrame: NSMakeRect(0, 0, 603, 400) textContainer: tc]; t.minSize = NSMakeSize(0, 0); t.maxSize = NSMakeSize(1e7, 1e7); t.verticallyResizable = YES; t.horizontallyResizable = YES; t.autoresizingMask = NSViewWidthSizable;
-	t.richText = self.rich; t.importsGraphics = self.rich; t.allowsUndo = YES; t.usesFindBar = YES; t.incrementalSearchingEnabled = YES; t.usesRuler = self.rich; t.usesFontPanel = YES; t.automaticSpellingCorrectionEnabled = PrefBool(@"CorrectSpellingAutomatically", YES);
+	t = [[NSTextView alloc] initWithFrame: NSMakeRect(0, 0, 603, 400) textContainer: tc]; t.minSize = NSMakeSize(0, 0); t.maxSize = NSMakeSize(1e7, 1e7); t.verticallyResizable = YES; t.horizontallyResizable = YES; t.autoresizingMask = NSViewWidthSizable;
+	t.richText = self.rich; t.importsGraphics = self.rich; t.allowsUndo = YES; t.usesFindBar = YES; t.incrementalSearchingEnabled = YES; t.usesRuler = self.rich && kRulerWorks; t.usesFontPanel = YES; t.automaticSpellingCorrectionEnabled = PrefBool(@"CorrectSpellingAutomatically", YES);
 	t.allowsDocumentBackgroundColorChange = YES; t.continuousSpellCheckingEnabled = PrefBool(@"CheckSpellingAsYouType", YES); t.grammarCheckingEnabled = PrefBool(@"CheckGrammarWithSpelling", NO);
-	sv.documentView = t; sv.hasHorizontalRuler = YES; sv.rulersVisible = self.rich && PrefBool(@"ShowRuler", YES);
+	sv.documentView = t;
+	/* the ruler loads AppKit's NSTextRulerAccessory.nib; where that nib is missing AppKit raises NSGenericException "Could not load nib for text ruler accessory view" and, uncaught, nothing after this line runs: no window controller, no window.  A document window without a ruler is better than none. */
+	@try { if (kRulerWorks) { sv.hasHorizontalRuler = YES; sv.rulersVisible = self.rich && PrefBool(@"ShowRuler", YES); } } @catch (NSException *e) { NSLog(@"TextEdit: no ruler (%@)", e.reason); sv.rulersVisible = NO; }
 	w.contentView = sv;
 	if (self.rich) { NSTitlebarAccessoryViewController *acc = [NSTitlebarAccessoryViewController new]; acc.layoutAttribute = NSLayoutAttributeBottom; TEFormatBar *bar = [[TEFormatBar alloc] initWithFrame: NSMakeRect(0, 0, 603, 32) text: t]; acc.view = bar; [w addTitlebarAccessoryViewController: acc]; }
-	if (sv.horizontalRulerView) sv.horizontalRulerView.accessoryView = nil;       /* the format bar above is the original's: no stock ruler accessory */
+	@try { if (sv.horizontalRulerView) sv.horizontalRulerView.accessoryView = nil; } @catch (NSException *e) { NSLog(@"TextEdit: ruler accessory (%@)", e.reason); }       /* the format bar above is the original's: no stock ruler accessory */
 	static NSPoint cascade; static int count;
 	[w setFrame: NSMakeRect(118 + 29 * (count % 12), 238 - 29 * (count % 12), cw, ch) display: NO]; count++; (void)cascade;       /* the frame is the whole window: title bar, format bar, ruler and text */
-	NSWindowController *wc = [[NSWindowController alloc] initWithWindow: w]; [self addWindowController: wc]; [w makeFirstResponder: t];
-	dispatch_async(dispatch_get_main_queue(), ^{ sv.horizontalRulerView.reservedThicknessForAccessoryView = 0; sv.horizontalRulerView.accessoryView = nil; });
+	} @catch (NSException *e) { NSLog(@"TextEdit: the window is made without part of its views (%@)", e.reason); }
+	NSWindowController *wc = [[NSWindowController alloc] initWithWindow: w]; [self addWindowController: wc];
+	@try { [w makeFirstResponder: t]; } @catch (NSException *e) { NSLog(@"TextEdit: first responder (%@)", e.reason); { FILE *f_ = fopen("/tmp/te.log", "a"); fputs("EXC makeFirstResponder\n", f_); fclose(f_); } }
+	dispatch_async(dispatch_get_main_queue(), ^{ @try { sv.horizontalRulerView.reservedThicknessForAccessoryView = 0; sv.horizontalRulerView.accessoryView = nil; } @catch (NSException *e) {} });
 }
 @end
 
