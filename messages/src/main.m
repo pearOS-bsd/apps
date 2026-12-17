@@ -81,7 +81,7 @@ static NSSize BubbleSize(NSString *t, CGFloat maxW) { NSRect r = [t boundingRect
 
 @interface MSController : NSObject <NSApplicationDelegate, NSTableViewDataSource, NSTableViewDelegate, NSToolbarDelegate, NSTextFieldDelegate, NSMenuItemValidation, NSSearchFieldDelegate>
 @property (strong) MSDB *db; @property (strong) NSWindow *window; @property (strong) NSTableView *chatTable, *msgTable; @property (strong) NSArray<MSChat *> *chats, *shownChats; @property (strong) NSArray<MSMsg *> *msgs; @property long long current; @property BOOL composing; @property (copy) NSString *query;
-@property (strong) NSTextField *toField, *input; @property (strong) NSView *pane, *toBar; @property (strong) NSSearchField *search; @property (strong) NSView *side;
+@property (strong) NSTextField *toField, *input; @property (strong) NSView *pane, *toBar; @property (strong) NSSearchField *search; @property (strong) NSView *side; @property (strong) NSScrollView *msScroll; @property (strong) NSSplitViewController *splitVC; @property (strong) NSSplitViewItem *sideItem;
 @end
 
 @implementation MSController
@@ -92,9 +92,11 @@ static NSSize BubbleSize(NSString *t, CGFloat maxW) { NSRect r = [t boundingRect
 	NSVisualEffectView *side = [[NSVisualEffectView alloc] initWithFrame: NSMakeRect(0, 0, 276, 580)]; side.material = NSVisualEffectMaterialSidebar; side.blendingMode = NSVisualEffectBlendingModeBehindWindow; self.side = side;
 	NSSearchField *sf = [[NSSearchField alloc] initWithFrame: NSMakeRect(10, 580 - 84, 256, 28)]; sf.placeholderString = @"Search"; sf.delegate = self; sf.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin; [side addSubview: sf]; self.search = sf;
 	NSScrollView *cs = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 276, 580 - 92)]; cs.drawsBackground = NO; cs.hasVerticalScroller = YES; cs.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-	NSTableView *ct = [[NSTableView alloc] initWithFrame: cs.bounds]; ct.headerView = nil; ct.style = NSTableViewStyleSourceList; ct.backgroundColor = NSColor.clearColor; ct.rowHeight = 64; NSTableColumn *c1 = [[NSTableColumn alloc] initWithIdentifier: @"c"]; c1.resizingMask = NSTableColumnAutoresizingMask; [ct addTableColumn: c1]; ct.dataSource = self; ct.delegate = self; cs.documentView = ct; self.chatTable = ct; [side addSubview: cs];
+	NSTableView *ct = [[NSTableView alloc] initWithFrame: cs.bounds]; ct.headerView = nil; ct.style = NSTableViewStyleSourceList; ct.backgroundColor = NSColor.clearColor; ct.rowHeight = 64; NSTableColumn *c1 = [[NSTableColumn alloc] initWithIdentifier: @"c"]; c1.resizingMask = NSTableColumnAutoresizingMask; c1.width = 250; ct.columnAutoresizingStyle = NSTableViewLastColumnOnlyAutoresizingStyle; [ct addTableColumn: c1]; ct.dataSource = self; ct.delegate = self; cs.documentView = ct; self.chatTable = ct; [side addSubview: cs];
 	NSView *pane = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 564, 580)]; self.pane = pane; [self buildPane: pane];
-	NSSplitView *sp = [[NSSplitView alloc] initWithFrame: NSMakeRect(0, 0, 840, 580)]; sp.vertical = YES; sp.dividerStyle = NSSplitViewDividerStyleThin; [sp addSubview: side]; [sp addSubview: pane]; sp.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; w.contentView = sp; [sp setPosition: 276 ofDividerAtIndex: 0];
+	NSViewController *(^vcFor)(NSView *) = ^NSViewController *(NSView *v) { NSViewController *c = [NSViewController new]; c.view = v; return c; };
+	NSSplitViewController *svc = [NSSplitViewController new]; NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: vcFor(side)]; si.minimumThickness = 200; si.maximumThickness = 360; si.canCollapse = YES; self.sideItem = si; [svc addSplitViewItem: si];
+	NSSplitViewItem *ci = [NSSplitViewItem splitViewItemWithViewController: vcFor(pane)]; ci.minimumThickness = 300; [svc addSplitViewItem: ci]; self.splitVC = svc; w.contentViewController = svc; [w setContentSize: NSMakeSize(840, 580)]; [w setFrameOrigin: NSMakePoint(160, 100)];
 	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"MessagesToolbar"]; tb.delegate = self; tb.displayMode = NSToolbarDisplayModeIconOnly; w.toolbar = tb; w.toolbarStyle = NSWindowToolbarStyleUnified;
 	self.msgTable.enclosingScrollView.postsFrameChangedNotifications = YES; [NSNotificationCenter.defaultCenter addObserverForName: NSViewFrameDidChangeNotification object: self.msgTable.enclosingScrollView queue: nil usingBlock: ^(NSNotification *x) { [self.msgTable reloadData]; }];
 	[self reload]; if (!self.chats.count) [self newMessage: nil]; else [self selectChat: self.chats.firstObject.rowid]; [w makeKeyAndOrderFront: nil];
@@ -103,18 +105,18 @@ static NSSize BubbleSize(NSString *t, CGFloat maxW) { NSRect r = [t boundingRect
 - (void)application: (NSApplication *)a openURLs: (NSArray<NSURL *> *)urls { for (NSURL *u in urls) { NSString *to = [[u.resourceSpecifier componentsSeparatedByString: @"?"][0] stringByRemovingPercentEncoding]; to = [to stringByReplacingOccurrencesOfString: @"//" withString: @""]; if (to.length) { long long c = [self.db chatFor: to create: YES]; [self reload]; [self selectChat: c]; } } }
 
 - (void)buildPane: (NSView *)p {
-	CGFloat W = 564, H = 580; NSView *bar = [[NSView alloc] initWithFrame: NSMakeRect(0, H - 100, W, 36)]; bar.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin; self.toBar = bar;
+	CGFloat W = 564, H = 580; NSView *bar = [[NSView alloc] initWithFrame: NSMakeRect(0, H - 88, W, 36)]; bar.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin; self.toBar = bar;
 	NSTextField *l = [NSTextField labelWithString: @"To:"]; l.textColor = NSColor.secondaryLabelColor; l.frame = NSMakeRect(16, 9, 30, 18); [bar addSubview: l];
 	NSTextField *t = [NSTextField textFieldWithString: @""]; t.bordered = NO; t.drawsBackground = NO; t.focusRingType = NSFocusRingTypeNone; t.frame = NSMakeRect(46, 8, W - 60, 20); t.autoresizingMask = NSViewWidthSizable; t.placeholderString = @"Name, phone number or email"; self.toField = t; [bar addSubview: t];
 	NSBox *sep = [[NSBox alloc] initWithFrame: NSMakeRect(0, 0, W, 1)]; sep.boxType = NSBoxSeparator; sep.autoresizingMask = NSViewWidthSizable; [bar addSubview: sep]; [p addSubview: bar];
-	NSScrollView *ms = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 52, W, H - 52 - 52)]; ms.hasVerticalScroller = YES; ms.drawsBackground = NO; ms.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; ms.automaticallyAdjustsContentInsets = NO; ms.contentInsets = NSEdgeInsetsMake(52, 0, 0, 0);
-	NSTableView *mt = [[NSTableView alloc] initWithFrame: ms.bounds]; mt.headerView = nil; mt.backgroundColor = NSColor.clearColor; mt.selectionHighlightStyle = NSTableViewSelectionHighlightStyleNone; mt.intercellSpacing = NSMakeSize(0, 0); NSTableColumn *c = [[NSTableColumn alloc] initWithIdentifier: @"m"]; c.resizingMask = NSTableColumnAutoresizingMask; [mt addTableColumn: c]; mt.dataSource = self; mt.delegate = self; ms.documentView = mt; self.msgTable = mt; [p addSubview: ms];
+	NSScrollView *ms = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 52, W, H - 52 - 52)]; ms.hasVerticalScroller = YES; self.msScroll = ms; ms.drawsBackground = NO; ms.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; 
+	NSTableView *mt = [[NSTableView alloc] initWithFrame: ms.bounds]; mt.headerView = nil; mt.backgroundColor = NSColor.clearColor; mt.selectionHighlightStyle = NSTableViewSelectionHighlightStyleNone; mt.intercellSpacing = NSMakeSize(0, 0); NSTableColumn *c = [[NSTableColumn alloc] initWithIdentifier: @"m"]; c.resizingMask = NSTableColumnAutoresizingMask; c.width = 540; mt.columnAutoresizingStyle = NSTableViewLastColumnOnlyAutoresizingStyle; [mt addTableColumn: c]; mt.dataSource = self; mt.delegate = self; ms.documentView = mt; self.msgTable = mt; [p addSubview: ms];
 	NSTextField *in = [NSTextField textFieldWithString: @""]; in.placeholderString = @"iMessage"; in.frame = NSMakeRect(16, 12, W - 32, 28); in.autoresizingMask = NSViewWidthSizable; in.bezelStyle = NSTextFieldRoundedBezel; in.delegate = self; in.target = self; in.action = @selector(sendMessage:); in.font = [NSFont systemFontOfSize: 13]; self.input = in; [p addSubview: in];
 }
 - (void)reload {
 	self.chats = [self.db chats]; NSMutableArray *r = [NSMutableArray array]; for (MSChat *c in self.chats) { if (self.query.length && [[c.ident stringByAppendingString: c.last] rangeOfString: self.query options: NSCaseInsensitiveSearch].location == NSNotFound) continue; [r addObject: c]; } self.shownChats = r; [self.chatTable reloadData];
 	self.msgs = self.current ? [self.db messagesOf: self.current] : @[]; [self.msgTable reloadData]; if (self.msgs.count) [self.msgTable scrollRowToVisible: self.msgs.count - 1];
-	self.toBar.hidden = !self.composing; for (NSView *v in self.pane.subviews) if ([v isKindOfClass: NSScrollView.class]) { NSScrollView *sv = (NSScrollView *)v; sv.contentInsets = NSEdgeInsetsMake(self.composing ? 88 : 52, 0, 0, 0); }
+	self.toBar.hidden = !self.composing; { NSRect f = self.msScroll.frame; CGFloat top = self.composing ? 36 : 0; f.size.height = self.pane.bounds.size.height - 52 - 52 - top; self.msScroll.frame = f; }
 	[self updateTitle];
 }
 - (void)updateTitle { MSChat *c = nil; for (MSChat *x in self.chats) if (x.rowid == self.current) c = x; self.window.title = self.composing ? @"New Message" : (c ? c.ident : @"Messages"); self.window.subtitle = @""; }
@@ -147,7 +149,7 @@ static NSSize BubbleSize(NSString *t, CGFloat maxW) { NSRect r = [t boundingRect
 - (void)step: (NSInteger)d { NSInteger r = self.chatTable.selectedRow + d; if (r >= 0 && r < (NSInteger)self.shownChats.count) [self selectChat: self.shownChats[r].rowid]; }
 - (void)focusSearch: (id)s { [self.window makeFirstResponder: self.search]; }
 - (void)controlTextDidChange: (NSNotification *)n { if (n.object == self.search) { self.query = self.search.stringValue; [self reload]; } }
-- (void)toggleSidebar: (id)s { NSSplitView *sp = (NSSplitView *)self.window.contentView; [sp setPosition: self.side.frame.size.width > 1 ? 0 : 276 ofDividerAtIndex: 0]; }
+- (void)toggleSidebar: (id)s { [self.splitVC toggleSidebar: nil]; }
 - (BOOL)validateMenuItem: (NSMenuItem *)m { SEL a = m.action; if (a == @selector(deleteConversation:)) return self.current != 0; if (a == @selector(sendMessage:)) return self.input.stringValue.length > 0; return YES; }
 
 #pragma mark toolbar
