@@ -37,9 +37,6 @@ static NSMutableArray<NSString *> *Places(void) {
 	NSDictionary *b = @{NSFontAttributeName: [NSFont systemFontOfSize: 18 weight: NSFontWeightBold], NSForegroundColorAttributeName: NSColor.whiteColor}, *s = @{NSFontAttributeName: [NSFont systemFontOfSize: 11], NSForegroundColorAttributeName: NSColor.whiteColor};
 	[_place drawAtPoint: NSMakePoint(12, 8) withAttributes: b];
 	NSDateFormatter *f = [NSDateFormatter new]; f.dateFormat = @"HH:mm"; [[f stringFromDate: NSDate.date] drawAtPoint: NSMakePoint(12, 33) withAttributes: s];
-	[@"--°" drawAtPoint: NSMakePoint(NSWidth(self.bounds) - 12 - [@"--°" sizeWithAttributes: @{NSFontAttributeName: [NSFont systemFontOfSize: 34 weight: NSFontWeightLight]}].width, 4) withAttributes: @{NSFontAttributeName: [NSFont systemFontOfSize: 34 weight: NSFontWeightLight], NSForegroundColorAttributeName: NSColor.whiteColor}];
-	[@"No data" drawAtPoint: NSMakePoint(12, NSHeight(self.bounds) - 30) withAttributes: s];
-	NSString *hl = @"H:--°  L:--°"; [hl drawAtPoint: NSMakePoint(NSWidth(self.bounds) - 12 - [hl sizeWithAttributes: s].width, NSHeight(self.bounds) - 30) withAttributes: @{NSFontAttributeName: [NSFont systemFontOfSize: 11 weight: NSFontWeightSemibold], NSForegroundColorAttributeName: NSColor.whiteColor}];
 }
 @end
 
@@ -89,32 +86,10 @@ static NSMutableArray<NSString *> *Places(void) {
 	_list = [[WXFlip alloc] initWithFrame: NSMakeRect(0, 0, 272, 8 + _places.count * 104)];
 	for (NSUInteger i = 0; i < _places.count; i++) { WXCard *c = [[WXCard alloc] initWithFrame: NSMakeRect(10, 4 + i * 104, 252, 96)]; c.bordered = NO; c.title = @""; c.place = _places[i]; c.tag = i; c.on = (NSInteger)i == _sel; c.target = self; c.action = @selector(pick:); c.toolTip = _places[i]; [_list addSubview: c]; }
 	_side.documentView = _list;
-	CGFloat W = 768; WXFlip *d = [[WXFlip alloc] initWithFrame: NSMakeRect(0, 0, W, 1262)]; WXFlip *outer = d; d = [[WXFlip alloc] initWithFrame: NSMakeRect(0, 52, W, 1210)]; [outer addSubview: d];
-	NSString *p = _places.count ? _places[_sel] : @"";
-	[d addSubview: [self label: p font: [NSFont systemFontOfSize: 28] alpha: 1 frame: NSMakeRect(0, 21, W, 34)]];
-	[d addSubview: [self label: @"--°" font: [NSFont systemFontOfSize: 80 weight: NSFontWeightThin] alpha: 1 frame: NSMakeRect(0, 52, W, 92)]];
-	[d addSubview: [self label: @"No data" font: [NSFont systemFontOfSize: 16 weight: NSFontWeightMedium] alpha: 0.8 frame: NSMakeRect(0, 140, W, 20)]];
-	[d addSubview: [self label: @"H:--°  L:--°" font: [NSFont systemFontOfSize: 14 weight: NSFontWeightMedium] alpha: 0.9 frame: NSMakeRect(0, 160, W, 18)]];
-	WXPanel *hourly = [[WXPanel alloc] initWithFrame: NSMakeRect(57, 200, 654, 145) title: @"Hourly Forecast" symbol: @"clock"]; hourly.value.hidden = YES; [d addSubview: hourly];
-	NSDateFormatter *hf = [NSDateFormatter new]; hf.dateFormat = @"HH"; NSInteger h0 = [[hf stringFromDate: NSDate.date] integerValue];
-	for (int i = 0; i < 12; i++) { CGFloat x = 10 + i * 51.5; NSString *t = i == 0 ? @"Now" : [NSString stringWithFormat: @"%02ld", (long)((h0 + i) % 24)];
-		[hourly addSubview: [self label: t font: [NSFont systemFontOfSize: 12 weight: NSFontWeightSemibold] alpha: 0.9 frame: NSMakeRect(x, 40, 44, 16)]];
-		NSImageView *g = [NSImageView imageViewWithImage: [NSImage imageWithSystemSymbolName: @"cloud.fill" accessibilityDescription: nil]]; g.contentTintColor = [NSColor colorWithWhite: 1 alpha: 0.35]; g.frame = NSMakeRect(x + 10, 62, 24, 24); [hourly addSubview: g];
-		[hourly addSubview: [self label: @"--°" font: [NSFont systemFontOfSize: 13 weight: NSFontWeightSemibold] alpha: 0.9 frame: NSMakeRect(x, 100, 44, 18)]]; }
-	WXPanel *ten = [[WXPanel alloc] initWithFrame: NSMakeRect(72, 360, 305, 465) title: @"10-Day Forecast" symbol: @"calendar"]; ten.value.hidden = YES; [d addSubview: ten];
-	NSDateFormatter *df = [NSDateFormatter new]; df.dateFormat = @"EEE";
-	for (int i = 0; i < 10; i++) { CGFloat y = 36 + i * 42.5; NSString *day = i == 0 ? @"Today" : [df stringFromDate: [NSDate dateWithTimeIntervalSinceNow: i * 86400.0]];
-		NSBox *line = [[NSBox alloc] initWithFrame: NSMakeRect(8, y, 289, 1)]; line.boxType = NSBoxSeparator; [ten addSubview: line];
-		NSTextField *dl = [self label: day font: [NSFont systemFontOfSize: 14 weight: NSFontWeightSemibold] alpha: 1 frame: NSMakeRect(10, y + 12, 80, 18)]; dl.alignment = NSTextAlignmentLeft; [ten addSubview: dl];
-		[ten addSubview: [self label: @"--°" font: [NSFont systemFontOfSize: 14] alpha: 0.5 frame: NSMakeRect(130, y + 12, 36, 18)]]; [ten addSubview: [self label: @"--°" font: [NSFont systemFontOfSize: 14 weight: NSFontWeightMedium] alpha: 0.9 frame: NSMakeRect(260, y + 12, 36, 18)]];
-		NSBox *bar = [[NSBox alloc] initWithFrame: NSMakeRect(170, y + 20, 86, 4)]; bar.boxType = NSBoxCustom; bar.fillColor = [NSColor colorWithWhite: 1 alpha: 0.15]; bar.borderWidth = 0; bar.cornerRadius = 2; [ten addSubview: bar]; }
-	WXPanel *pr = [[WXPanel alloc] initWithFrame: NSMakeRect(392, 360, 305, 305) title: @"Precipitation" symbol: @"umbrella.fill"]; pr.value.hidden = YES; [d addSubview: pr];
-	NSView *map = [[NSView alloc] initWithFrame: NSMakeRect(10, 36, 285, 259)]; map.wantsLayer = YES; map.layer.cornerRadius = 10; map.layer.backgroundColor = [NSColor colorWithWhite: 1 alpha: 0.1].CGColor; [pr addSubview: map];
-	[map addSubview: [self label: @"Couldn't display the map." font: [NSFont systemFontOfSize: 13] alpha: 0.5 frame: NSMakeRect(0, 120, 285, 18)]];
-	NSArray *small = @[@[@"UV Index", @"sun.max.fill", @392, @680], @[@"Sunrise", @"sunrise.fill", @552, @680], @[@"Wind", @"wind", @72, @840], @[@"Precipitation", @"drop.fill", @232, @840], @[@"Feels Like", @"thermometer.medium", @392, @840], @[@"Moon", @"moon.fill", @552, @840], @[@"Visibility", @"eye.fill", @72, @1000], @[@"Humidity", @"humidity.fill", @232, @1000], @[@"Pressure", @"gauge.medium", @392, @1000], @[@"Averages", @"chart.line.uptrend.xyaxis", @552, @1000]];
-	for (NSArray *s in small) [d addSubview: [[WXPanel alloc] initWithFrame: NSMakeRect([s[2] doubleValue], [s[3] doubleValue], 145, 145) title: s[0] symbol: s[1]]];
-	[d addSubview: [self label: [@"Weather for " stringByAppendingString: p] font: [NSFont systemFontOfSize: 11] alpha: 0.6 frame: NSMakeRect(0, 1176, W, 14)]];
-	_main.documentView = outer; outer.frame = NSMakeRect(0, 0, NSWidth(_main.frame), 1262); d.frame = NSMakeRect(0, 52, NSWidth(_main.frame), 1210);
+	CGFloat W = 768; WXFlip *d = [[WXFlip alloc] initWithFrame: NSMakeRect(0, 0, W, 640)]; NSString *p = _places.count ? _places[_sel] : @"";
+	[d addSubview: [self label: p font: [NSFont systemFontOfSize: 28] alpha: 1 frame: NSMakeRect(0, 73, W, 34)]];
+	NSTextField *m = [self label: @"Weather data is not available: the forecasts, maps and air quality come from Apple's WeatherKit service, which needs credentials we do not have.  Not implemented." font: [NSFont systemFontOfSize: 13] alpha: 0.6 frame: NSMakeRect(184, 280, 400, 60)]; m.lineBreakMode = NSLineBreakByWordWrapping; m.maximumNumberOfLines = 4; m.cell.wraps = YES; [d addSubview: m];
+	_main.documentView = d;
 }
 @end
 
