@@ -27,7 +27,7 @@
 	NSBox *l1 = [[NSBox alloc] initWithFrame: NSMakeRect(0, 66, 640, 1)]; l1.boxType = NSBoxSeparator; [v addSubview: l1];
 	NSBox *l2 = [[NSBox alloc] initWithFrame: NSMakeRect(0, 586, 640, 1)]; l2.boxType = NSBoxSeparator; [v addSubview: l2];
 	NSImageView *ic = [NSImageView imageViewWithImage: NSApp.applicationIconImage]; ic.frame = NSMakeRect(279, 75, 82, 82); [v addSubview: ic];
-	NSTextField *h = [NSTextField wrappingLabelWithString: @"Sign in to Phone with your account"]; h.font = [NSFont systemFontOfSize: 26 weight: NSFontWeightBold]; h.alignment = NSTextAlignmentCenter; h.frame = NSMakeRect(87, 181, 466, 62); [v addSubview: h];
+	NSTextField *h = [NSTextField wrappingLabelWithString: @"Sign in to Phone with your Pear Account"]; h.font = [NSFont systemFontOfSize: 26 weight: NSFontWeightBold]; h.alignment = NSTextAlignmentCenter; h.frame = NSMakeRect(87, 181, 466, 62); [v addSubview: h];
 	NSTextField *t = [NSTextField labelWithString: @"Activate Phone to make or receive calls from this computer"]; t.font = [NSFont systemFontOfSize: 13]; t.alignment = NSTextAlignmentCenter; t.frame = NSMakeRect(87, 257, 466, 18); [v addSubview: t];
 	_field = [[NSTextField alloc] initWithFrame: NSMakeRect(213, 300, 214, 26)]; _field.placeholderString = @"Email or Phone Number"; _field.alignment = NSTextAlignmentCenter; _field.delegate = self; _field.bezeled = YES; _field.bezelStyle = NSTextFieldRoundedBezel; [v addSubview: _field];
 	NSButton *fp = [NSButton buttonWithTitle: @"Forgot password?" target: self action: @selector(forgot:)]; fp.bordered = NO; fp.contentTintColor = NSColor.linkColor; fp.frame = NSMakeRect(263, 376, 114, 18);
@@ -41,7 +41,7 @@
 - (void)controlTextDidChange: (NSNotification *)n { _sign.enabled = _field.stringValue.length > 0; }
 - (void)forgot: (id)s { [self signIn: s]; }
 - (void)signIn: (id)s {
-	NSAlert *a = [NSAlert new]; a.messageText = @"Sign-in is not available."; a.informativeText = @"This system has no account service, so Phone cannot be activated."; [a beginSheetModalForWindow: _win completionHandler: nil];
+	NSAlert *a = [NSAlert new]; a.messageText = @"Sign-in is not available."; a.informativeText = @"This system has no Pear Account service, so Phone cannot be activated."; [a beginSheetModalForWindow: _win completionHandler: nil];
 }
 @end
 

@@ -59,13 +59,13 @@
 			[_sheet addSubview: [self label: rows[i][2] font: [NSFont systemFontOfSize: 13] color: g frame: NSMakeRect(222, y + 16, 480, 16)]];
 		}
 		[_sheet addSubview: [self badge: @"person.2.circle" frame: NSMakeRect(188, 428, 28, 24) size: 18]];
-		[_sheet addSubview: [self label: @"Pames keeps the list of your games on this computer. Signing in to an online account is optional and not available here: this system has no game service, so nothing is sent anywhere." font: [NSFont systemFontOfSize: 10] color: g frame: NSMakeRect(188, 454, 442, 52)]];
+		[_sheet addSubview: [self label: @"Pames keeps the list of your games on this computer. Signing in to a Pear Account is optional and not available here: this system has no game service, so nothing is sent anywhere." font: [NSFont systemFontOfSize: 10] color: g frame: NSMakeRect(188, 454, 442, 52)]];
 		NSButton *b = [self pill: @"Continue" action: @selector(next:) frame: NSMakeRect(626, 540, 154, 40)]; [_sheet addSubview: b];
 	} else {
 		[_sheet addSubview: [self label: @"Sign In to Pames" font: [NSFont systemFontOfSize: 17 weight: NSFontWeightBold] color: [NSColor colorWithWhite: 0.9 alpha: 1] frame: NSMakeRect(168, 163, 400, 24)]];
-		[_sheet addSubview: [self label: @"To use this app, sign in with your account." font: [NSFont systemFontOfSize: 17] color: g frame: NSMakeRect(168, 184, 377, 43)]];
-		NSButton *b = [self pill: @"Continue with Account" action: NULL frame: NSMakeRect(572, 540, 208, 40)]; b.enabled = NO; [_sheet addSubview: b];
-		[_sheet addSubview: [self label: @"No account service is available on this system." font: [NSFont systemFontOfSize: 11] color: g frame: NSMakeRect(168, 556, 380, 16)]];
+		[_sheet addSubview: [self label: @"To use this app, sign in with your Pear Account." font: [NSFont systemFontOfSize: 17] color: g frame: NSMakeRect(168, 184, 377, 43)]];
+		NSButton *b = [self pill: @"Continue with Pear Account" action: NULL frame: NSMakeRect(572, 540, 208, 40)]; b.enabled = NO; [_sheet addSubview: b];
+		[_sheet addSubview: [self label: @"No Pear Account service is available on this system." font: [NSFont systemFontOfSize: 11] color: g frame: NSMakeRect(168, 556, 380, 16)]];
 	}
 }
 - (NSButton *)pill: (NSString *)t action: (SEL)a frame: (NSRect)f {
