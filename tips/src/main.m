@@ -6,25 +6,8 @@
 #import "menu.h"
 #import <objc/runtime.h>
 
-static NSArray<NSDictionary *> *Collections(void) {
-	return @[
-		@{@"title": @"What's New", @"sub": @"in pearOS", @"symbol": @"sparkles", @"tips": @[
-			@{@"t": @"Find files with Spotlight", @"b": @"Press Command-Space and start typing.  Spotlight finds applications, documents, folders and messages, and does quick calculations.", @"s": @"magnifyingglass"},
-			@{@"t": @"Use the Dock", @"b": @"Click an icon to open an application.  Drag icons to rearrange them; drag a folder to the right side to keep it at hand.", @"s": @"dock.rectangle"},
-			@{@"t": @"Open the Control Center", @"b": @"Click the switches icon in the menu bar for Wi-Fi, Bluetooth, brightness, volume and more.", @"s": @"switch.2"}]},
-		@{@"title": @"Welcome", @"sub": @"Get to know your computer", @"symbol": @"hand.wave", @"tips": @[
-			@{@"t": @"Snap windows to the edges", @"b": @"Drag a window to the left or right edge of the screen to fill half of it, or to the top to fill all of it.", @"s": @"rectangle.split.2x1"},
-			@{@"t": @"Switch between applications", @"b": @"Hold Command and press Tab to move between open applications.  Press the Grave key to move between the windows of one application.", @"s": @"command"},
-			@{@"t": @"Change the wallpaper", @"b": @"Open System Settings and choose Wallpaper to pick a picture or a colour for your desktop.", @"s": @"photo"}]},
-		@{@"title": @"Essentials", @"sub": @"Must-know features you'll love", @"symbol": @"star", @"tips": @[
-			@{@"t": @"Preview with Space", @"b": @"Select a file in Finder and press the Space bar to see a Quick Look of it without opening an application.", @"s": @"eye"},
-			@{@"t": @"Tag your files", @"b": @"Use File > Tags to colour-code documents, then find them in the sidebar of Finder.", @"s": @"tag"},
-			@{@"t": @"Take a screenshot", @"b": @"Press Shift-Command-3 for the whole screen, Shift-Command-4 to select an area, Shift-Command-5 for the options.", @"s": @"camera.viewfinder"},
-			@{@"t": @"Type special characters", @"b": @"Hold a letter key to see accented variations, then press the number under the one you want.", @"s": @"character.cursor.ibeam"}]}];
-}
-static NSArray *Featured(void) {
-	return @[@[@"list.star", @"New features in pearOS", @"Discover what's new in pearOS.", @0], @[@"magnifyingglass", @"Find anything with Spotlight", @"Open applications, files and answers without lifting your hands off the keyboard.", @0], @[@"person.crop.circle.badge.checkmark", @"Add a personal touch", @"Change your wallpaper, add widgets to your desktop, and more.", @2]];
-}
+static NSArray<NSDictionary *> *Collections(void) { return @[]; } /* Apple's tips and user guides are an online service: nothing is invented here */
+static NSArray *Featured(void) { return @[]; }
 
 #pragma mark Views
 
@@ -55,7 +38,7 @@ static NSArray *Featured(void) {
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed: (NSApplication *)a { return YES; }
 - (void)buildWindow {
 	_win = [[NSWindow alloc] initWithContentRect: NSMakeRect(210, 71, 908, 698) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing: NSBackingStoreBuffered defer: NO];
-	_win.title = @"Tips"; _win.titleVisibility = NSWindowTitleHidden; _win.minSize = NSMakeSize(540, 400); _win.releasedWhenClosed = NO; _win.restorable = NO; _win.frameAutosaveName = @"";
+	_win.title = @"Tips"; _win.titleVisibility = NSWindowTitleHidden; _win.minSize = NSMakeSize(540, 400); _win.releasedWhenClosed = NO; _win.restorable = NO;
 	_split = [NSSplitViewController new];
 	NSViewController *sv = [NSViewController new]; NSScrollView *ss = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 220, 600)];
 	_table = [[NSTableView alloc] initWithFrame: ss.bounds]; _table.headerView = nil; _table.rowHeight = 32; _table.style = NSTableViewStyleSourceList;
@@ -97,11 +80,7 @@ static NSArray *Featured(void) {
 	NSString *k = p[@"k"];
 	if ([k isEqual: @"home"]) {
 		NSTextField *h = [self label: @"Need help? Find answers here." font: [NSFont systemFontOfSize: 34 weight: NSFontWeightMedium] color: nil frame: NSMakeRect((W - 485) / 2, 70, 485, 43)]; h.alignment = NSTextAlignmentCenter; [doc addSubview: h];
-		NSSearchField *sf = [[NSSearchField alloc] initWithFrame: NSMakeRect((W - 535) / 2, 125, 535, 36)]; sf.placeholderString = @"“Take a screenshot” or “Text size”"; sf.font = [NSFont systemFontOfSize: 13]; sf.delegate = (id)self; [doc addSubview: sf];
-		NSView *g = [[TPFlip alloc] initWithFrame: NSMakeRect(32, 231, 275, 260)]; g.wantsLayer = YES; g.layer.cornerRadius = 18; g.layer.masksToBounds = YES;
-		CAGradientLayer *gl = [CAGradientLayer layer]; gl.frame = g.bounds; gl.colors = @[(id)[NSColor colorWithRed: 0.2 green: 0.75 blue: 0.45 alpha: 1].CGColor, (id)[NSColor colorWithRed: 0.05 green: 0.45 blue: 0.3 alpha: 1].CGColor]; [g.layer addSublayer: gl]; [doc addSubview: g];
-		NSTextField *gt = [self label: @"pearOS User Guide" font: [NSFont systemFontOfSize: 22 weight: NSFontWeightBold] color: NSColor.whiteColor frame: NSMakeRect(16, 190, 243, 28)]; [g addSubview: gt];
-		[g addSubview: [self label: @"See the full guide for your computer." font: [NSFont systemFontOfSize: 12 weight: NSFontWeightMedium] color: NSColor.whiteColor frame: NSMakeRect(16, 218, 243, 34)]];
+		NSSearchField *sf = [[NSSearchField alloc] initWithFrame: NSMakeRect((W - 535) / 2, 125, 535, 36)]; sf.placeholderString = @"“Take a screenshot” or “Text size”"; sf.font = [NSFont systemFontOfSize: 13]; sf.enabled = NO; [doc addSubview: sf];
 		CGFloat ry = 231; NSArray *f = Featured(); for (NSUInteger i = 0; i < f.count; i++) {
 			[doc addSubview: [self symbol: f[i][0] size: 26 frame: NSMakeRect(358, ry + 20, 44, 44)]];
 			[doc addSubview: [self label: f[i][1] font: [NSFont systemFontOfSize: 13 weight: NSFontWeightSemibold] color: nil frame: NSMakeRect(425, ry + 20, 430, 17)]];
@@ -109,13 +88,11 @@ static NSArray *Featured(void) {
 			if (i < f.count - 1) { NSBox *line = [[NSBox alloc] initWithFrame: NSMakeRect(425, ry + 85, 434, 1)]; line.boxType = NSBoxSeparator; [doc addSubview: line]; }
 			[doc addSubview: [self hit: NSMakeRect(337, ry, 522, 86) target: @{@"k": @"collection", @"i": f[i][3]}]]; ry += 86;
 		}
-		[doc addSubview: [self label: @"Tips" font: [NSFont systemFontOfSize: 28 weight: NSFontWeightBold] color: nil frame: NSMakeRect(32, 520, 300, 36)]];
-		NSArray *c = Collections(); for (NSUInteger i = 0; i < c.count; i++) { [doc addSubview: [self cardFor: c[i] at: NSMakeRect(20 + i * 211, 612, 216, 178)]]; [doc addSubview: [self hit: NSMakeRect(20 + i * 211, 612, 216, 178) target: @{@"k": @"collection", @"i": @(i)}]]; }
-		{ NSButton *all = [NSButton buttonWithTitle: @"See All" target: self action: @selector(goHome:)]; all.bordered = NO; all.contentTintColor = NSColor.controlAccentColor; all.frame = NSMakeRect(W - 130, 895, 66, 24); [doc addSubview: all];
-		  NSArray *cats = @[@"Productivity", @"Exploration", @"Communication", @"Entertainment & Home", @"Creativity", @"Utilities"]; CGFloat cx = 32; for (NSString *ct in cats) { NSButton *b = [NSButton buttonWithTitle: ct target: nil action: NULL]; b.bezelStyle = NSBezelStyleRounded; b.frame = NSMakeRect(cx, 938, [ct sizeWithAttributes: @{NSFontAttributeName: [NSFont systemFontOfSize: 13]}].width + 28, 28); [doc addSubview: b]; cx += NSWidth(b.frame) + 8; }
-		  [doc addSubview: [self label: @"User Guides" font: [NSFont systemFontOfSize: 28 weight: NSFontWeightBold] color: nil frame: NSMakeRect(32, 890, 400, 36)]];
-		  [doc addSubview: [self label: @"The user guides are an online service of Apple's: not available here." font: [NSFont systemFontOfSize: 12] color: NSColor.tertiaryLabelColor frame: NSMakeRect(32, 985, 500, 16)]]; }
-		y = 1060;
+		NSTextField *msg = [self label: @"Tips and user guides are an online service of Apple's that we do not have.  Not implemented." font: [NSFont systemFontOfSize: 13] color: NSColor.secondaryLabelColor frame: NSMakeRect((W - 500) / 2, 250, 500, 20)]; msg.alignment = NSTextAlignmentCenter; [doc addSubview: msg];
+		{ NSButton *all = [NSButton buttonWithTitle: @"See All" target: self action: @selector(goHome:)]; all.bordered = NO; all.enabled = NO; all.contentTintColor = NSColor.controlAccentColor; all.frame = NSMakeRect(W - 130, 895, 66, 24); [doc addSubview: all];
+		  NSArray *cats = @[@"Productivity", @"Exploration", @"Communication", @"Entertainment & Home", @"Creativity", @"Utilities"]; CGFloat cx = 32; for (NSString *ct in cats) { NSButton *b = [NSButton buttonWithTitle: ct target: nil action: NULL]; b.enabled = NO; b.bezelStyle = NSBezelStyleRounded; b.frame = NSMakeRect(cx, 938, [ct sizeWithAttributes: @{NSFontAttributeName: [NSFont systemFontOfSize: 13]}].width + 28, 28); [doc addSubview: b]; cx += NSWidth(b.frame) + 8; }
+		  }
+		y = 600;
 	} else if ([k isEqual: @"collection"]) {
 		NSDictionary *c = Collections()[[p[@"i"] integerValue]]; [doc addSubview: [self label: c[@"title"] font: [NSFont systemFontOfSize: 28 weight: NSFontWeightBold] color: nil frame: NSMakeRect(32, 70, W - 64, 36)]];
 		[doc addSubview: [self label: c[@"sub"] font: [NSFont systemFontOfSize: 15] color: NSColor.secondaryLabelColor frame: NSMakeRect(32, 108, W - 64, 22)]]; y = 150; NSArray *t = c[@"tips"];
