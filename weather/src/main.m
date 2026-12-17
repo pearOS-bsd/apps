@@ -43,7 +43,7 @@ static NSMutableArray<NSString *> *Places(void) {
 @interface WXApp : NSObject <NSApplicationDelegate, NSSearchFieldDelegate>
 @end
 @implementation WXApp {
-	NSWindow *_win; NSView *_bg, *_panel; NSMutableArray<NSString *> *_places; NSInteger _sel; WXFlip *_list; NSScrollView *_side, *_main; NSTextField *_city, *_temp, *_cond, *_hl, *_foot; NSSearchField *_search; NSNumber *_fahr;
+	NSWindow *_win; NSSplitViewController *_splitVC; NSView *_bg, *_panel; NSMutableArray<NSString *> *_places; NSInteger _sel; WXFlip *_list; NSScrollView *_side, *_main; NSTextField *_city, *_temp, *_cond, *_hl, *_foot; NSSearchField *_search; NSNumber *_fahr;
 }
 - (void)applicationDidFinishLaunching: (NSNotification *)n {
 	_places = Places(); _sel = 0; _fahr = @([[NSUserDefaults.standardUserDefaults stringForKey: @"TemperatureUnit"] isEqual: @"F"]);
@@ -65,18 +65,19 @@ static NSMutableArray<NSString *> *Places(void) {
 - (void)buildWindow {
 	_win = [[NSWindow alloc] initWithContentRect: NSMakeRect(168, 80, 1048, 640) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing: NSBackingStoreBuffered defer: NO];
 	_win.title = @"Weather"; _win.titleVisibility = NSWindowTitleHidden; _win.titlebarAppearsTransparent = YES; _win.minSize = NSMakeSize(700, 420); _win.releasedWhenClosed = NO; _win.restorable = NO; _win.appearance = [NSAppearance appearanceNamed: NSAppearanceNameDarkAqua];
-	/* plain views, not a split view controller: the content must run under the title bar, as the original's does */
-	NSView *bg = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 1048, 640)]; bg.wantsLayer = YES; CAGradientLayer *gl = [CAGradientLayer layer]; gl.colors = @[(id)[NSColor colorWithRed: 0.30 green: 0.33 blue: 0.37 alpha: 1].CGColor, (id)[NSColor colorWithRed: 0.11 green: 0.13 blue: 0.15 alpha: 1].CGColor]; bg.layer = gl; _win.contentView = bg; _bg = bg;
-	_main = [[NSScrollView alloc] initWithFrame: NSMakeRect(280, 0, 768, 640)]; _main.drawsBackground = NO; _main.hasVerticalScroller = YES; _main.scrollerStyle = NSScrollerStyleOverlay; _main.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; _main.automaticallyAdjustsContentInsets = NO; _main.contentInsets = NSEdgeInsetsZero; _main.contentView.drawsBackground = NO; [bg addSubview: _main];
-	NSVisualEffectView *sv = [[NSVisualEffectView alloc] initWithFrame: NSMakeRect(8, 8, 272, 624)]; sv.material = NSVisualEffectMaterialSidebar; sv.blendingMode = NSVisualEffectBlendingModeWithinWindow; sv.state = NSVisualEffectStateActive; sv.wantsLayer = YES; sv.layer.cornerRadius = 22; sv.layer.masksToBounds = YES; sv.autoresizingMask = NSViewHeightSizable | NSViewMaxXMargin; [bg addSubview: sv]; _panel = sv;
+	/* the standard AppKit layout: an NSSplitViewController with a sidebar item (AppKit draws the floating glass panel); the gradient is the split view's own layer, so it runs under the title bar and behind the panel */
+	_main = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 768, 640)]; _main.drawsBackground = NO; _main.hasVerticalScroller = YES; _main.scrollerStyle = NSScrollerStyleOverlay; _main.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; _main.automaticallyAdjustsContentInsets = NO; _main.contentInsets = NSEdgeInsetsZero; _main.contentView.drawsBackground = NO;
+	NSView *sv = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 272, 640)]; sv.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; _panel = sv;
 	/* inside the panel (272 x 624): the Sidebar button at the top right, the search field (240 x 36), then the cards */
 	NSButton *tg = [NSButton buttonWithImage: [NSImage imageWithSystemSymbolName: @"sidebar.left" accessibilityDescription: @"Sidebar"] target: self action: @selector(toggleSidebar:)]; tg.bordered = NO; tg.frame = NSMakeRect(228, 572, 44, 52); tg.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin; [sv addSubview: tg];
 	_search = [[NSSearchField alloc] initWithFrame: NSMakeRect(16, 484, 240, 36)]; _search.placeholderString = @"Search"; _search.delegate = self; _search.autoresizingMask = NSViewMinYMargin; [sv addSubview: _search];
 	_side = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 272, 480)]; _side.drawsBackground = NO; _side.hasVerticalScroller = NO; _side.autoresizingMask = NSViewHeightSizable; _side.automaticallyAdjustsContentInsets = NO; _side.contentInsets = NSEdgeInsetsZero; _side.contentView.drawsBackground = NO; [sv addSubview: _side];
+	NSViewController *sideVC = [NSViewController new]; sideVC.view = sv; NSViewController *mainVC = [NSViewController new]; mainVC.view = _main;
+	NSSplitViewController *svc = [NSSplitViewController new]; NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sideVC]; si.minimumThickness = 240; si.maximumThickness = 340; [svc addSplitViewItem: si]; [svc addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: mainVC]];
+	NSRect keep = _win.frame; _splitVC = svc; _win.contentViewController = svc; [_win setFrame: keep display: NO]; _bg = svc.view;
+	_bg.wantsLayer = YES; CAGradientLayer *gl = [CAGradientLayer layer]; gl.colors = @[(id)[NSColor colorWithRed: 0.30 green: 0.33 blue: 0.37 alpha: 1].CGColor, (id)[NSColor colorWithRed: 0.11 green: 0.13 blue: 0.15 alpha: 1].CGColor]; _bg.layer = gl;
 }
-- (void)toggleSidebar: (id)s {
-	BOOL hide = !_panel.hidden; _panel.hidden = hide; NSRect b = _bg.bounds; _main.frame = NSMakeRect(hide ? 0 : 280, 0, NSWidth(b) - (hide ? 0 : 280), NSHeight(b));
-}
+- (void)toggleSidebar: (id)s { [_splitVC toggleSidebar: s]; }
 - (void)controlTextDidEndEditing: (NSNotification *)n {
 	NSString *t = [_search.stringValue stringByTrimmingCharactersInSet: NSCharacterSet.whitespaceCharacterSet]; if (!t.length || [_places containsObject: t]) return;
 	[_places addObject: t]; [NSUserDefaults.standardUserDefaults setObject: _places forKey: @"LocationNames"]; _search.stringValue = @""; _sel = _places.count - 1; [self refresh];

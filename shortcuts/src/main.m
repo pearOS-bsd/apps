@@ -11,23 +11,15 @@
 @interface SCFlip : NSView @end
 @implementation SCFlip - (BOOL)isFlipped { return YES; } @end
 
-/* a sidebar row: symbol, title, a blue pill when selected */
-@interface SCRow : SCFlip @property (copy) NSString *title, *symbol; @property BOOL on; @property (weak) id target; @property NSInteger page; @end
+/* an entry of the sidebar's source list: a section header or a page (symbol, title) */
+@interface SCRow : NSObject @property (copy) NSString *title, *symbol; @property BOOL header; @property NSInteger page; @end
 @implementation SCRow
-- (void)drawRect: (NSRect)r {
-	NSColor *fg = NSColor.labelColor;
-	if (_on) { [[NSColor controlAccentColor] setFill]; [[NSBezierPath bezierPathWithRoundedRect: NSInsetRect(self.bounds, 0, 0) xRadius: 9 yRadius: 9] fill]; fg = NSColor.whiteColor; }
-	NSImage *im = [NSImage imageWithSystemSymbolName: _symbol accessibilityDescription: nil];
-	if (im) { NSImage *t = [im copy]; [t lockFocus]; [fg set]; NSRectFillUsingOperation(NSMakeRect(0, 0, t.size.width, t.size.height), NSCompositingOperationSourceIn); [t unlockFocus]; [t drawInRect: NSMakeRect(15, 8, 16, 16) fromRect: NSZeroRect operation: NSCompositingOperationSourceOver fraction: 1 respectFlipped: YES hints: nil]; }
-	[_title drawAtPoint: NSMakePoint(32, 7) withAttributes: @{NSFontAttributeName: [NSFont systemFontOfSize: 13], NSForegroundColorAttributeName: fg}];
-}
-- (void)mouseDown: (NSEvent *)e { [_target performSelector: @selector(pick:) withObject: self]; }
 @end
 
-@interface SCApp : NSObject <NSApplicationDelegate>
+@interface SCApp : NSObject <NSApplicationDelegate, NSTableViewDataSource, NSTableViewDelegate>
 @end
 @implementation SCApp {
-	NSWindow *_win; NSView *_side, *_page, *_tool; NSArray<SCRow *> *_rows; NSInteger _cur; NSTextField *_title; NSSearchField *_search; NSButton *_add, *_back, *_fwd; NSSegmentedControl *_mode; NSProgressIndicator *_spin;
+	NSWindow *_win; NSSplitViewController *_splitVC; NSView *_side, *_page, *_tool; NSArray<SCRow *> *_rows; NSTableView *_list; NSInteger _cur; NSTextField *_title; NSSearchField *_search; NSButton *_add, *_back, *_fwd; NSSegmentedControl *_mode; NSProgressIndicator *_spin;
 }
 static NSArray *Pages(void) { return @[@"Gallery", @"Automation", @"All Shortcuts", @"Share Sheet", @"Quick Actions"]; }
 - (void)applicationDidFinishLaunching: (NSNotification *)n {
@@ -50,19 +42,22 @@ static NSArray *Pages(void) { return @[@"Gallery", @"Automation", @"All Shortcut
 - (void)buildWindow {
 	_win = [[NSWindow alloc] initWithContentRect: NSMakeRect(140, 800 - 48 - 630, 1000, 630) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing: NSBackingStoreBuffered defer: NO];
 	_win.title = @"All Shortcuts"; _win.titleVisibility = NSWindowTitleHidden; _win.titlebarAppearsTransparent = YES; _win.releasedWhenClosed = NO; _win.restorable = NO; _win.minSize = NSMakeSize(700, 400);
-	NSView *bg = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 1000, 630)]; _win.contentView = bg;
-	_page = [[SCFlip alloc] initWithFrame: NSMakeRect(225, 0, 775, 630)]; _page.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [bg addSubview: _page];
-	NSVisualEffectView *sv = [[NSVisualEffectView alloc] initWithFrame: NSMakeRect(8, 8, 217, 614)]; sv.material = NSVisualEffectMaterialSidebar; sv.blendingMode = NSVisualEffectBlendingModeBehindWindow; sv.state = NSVisualEffectStateActive; sv.wantsLayer = YES; sv.layer.cornerRadius = 24; sv.layer.masksToBounds = YES; sv.autoresizingMask = NSViewHeightSizable | NSViewMaxXMargin; [bg addSubview: sv]; _side = sv;
-	NSView *l = [[SCFlip alloc] initWithFrame: NSMakeRect(0, 0, 217, 614)]; l.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [sv addSubview: l];
-	NSMutableArray *rows = [NSMutableArray array]; NSArray *sym = @[@"square.grid.2x2", @"checkmark.circle", @"square.stack", @"square.and.arrow.up", @"gearshape"]; CGFloat ys[] = {44, 76, 140, 172, 204};
-	for (NSInteger i = 0; i < 5; i++) { SCRow *r = [[SCRow alloc] initWithFrame: NSMakeRect(10, ys[i], 197, 32)]; r.title = Pages()[i]; r.symbol = sym[i]; r.target = self; r.page = i; [l addSubview: r]; [rows addObject: r]; }
+	/* the standard AppKit layout: an NSSplitViewController with a sidebar item; AppKit draws the floating glass panel around the sidebar's view */
+	_page = [[SCFlip alloc] initWithFrame: NSMakeRect(0, 0, 775, 630)]; _page.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+	NSView *sv = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 217, 630)]; sv.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; _side = sv;
+	/* the source list: Gallery, Automation, the Library section header, All Shortcuts, Share Sheet, Quick Actions */
+	NSMutableArray *rows = [NSMutableArray array]; NSArray *sym = @[@"square.grid.2x2", @"checkmark.circle", @"square.stack", @"square.and.arrow.up", @"gearshape"];
+	for (NSInteger i = 0; i < 5; i++) { if (i == 2) { SCRow *h = [SCRow new]; h.header = YES; h.title = @"Library"; h.page = -1; [rows addObject: h]; } SCRow *r = [SCRow new]; r.title = Pages()[i]; r.symbol = sym[i]; r.page = i; [rows addObject: r]; }
 	_rows = rows;
-	NSTextField *lib = [self label: @"Library" font: [NSFont systemFontOfSize: 11 weight: NSFontWeightSemibold] color: NSColor.tertiaryLabelColor frame: NSMakeRect(16, 126, 100, 14) center: NO]; [l addSubview: lib];
+	NSScrollView *ls = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 217, 630 - 44)]; ls.drawsBackground = NO; ls.hasVerticalScroller = YES; ls.autohidesScrollers = YES; ls.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+	_list = [[NSTableView alloc] initWithFrame: ls.bounds]; _list.style = NSTableViewStyleSourceList; _list.headerView = nil; _list.backgroundColor = NSColor.clearColor; _list.floatsGroupRows = NO; NSTableColumn *lc = [[NSTableColumn alloc] initWithIdentifier: @"s"]; lc.resizingMask = NSTableColumnAutoresizingMask; [_list addTableColumn: lc]; _list.dataSource = self; _list.delegate = self; ls.documentView = _list; [sv addSubview: ls];
 	/* toolbar items in the title bar */
-	NSButton *folder = [NSButton buttonWithImage: [NSImage imageWithSystemSymbolName: @"folder.badge.plus" accessibilityDescription: @"new folder"] target: nil action: NULL]; folder.bordered = NO; folder.frame = NSMakeRect(137, 12, 44, 28); folder.enabled = NO; folder.autoresizingMask = NSViewMinYMargin; [bg addSubview: folder positioned: NSWindowAbove relativeTo: sv];
-	[bg addSubview: folder positioned: NSWindowAbove relativeTo: nil];
+	NSButton *folder = [NSButton buttonWithImage: [NSImage imageWithSystemSymbolName: @"folder.badge.plus" accessibilityDescription: @"new folder"] target: nil action: NULL]; folder.bordered = NO; folder.frame = NSMakeRect(137, 12, 44, 28); folder.enabled = NO; folder.autoresizingMask = NSViewMinYMargin;
 	NSButton *tg = [NSButton buttonWithImage: [NSImage imageWithSystemSymbolName: @"sidebar.left" accessibilityDescription: @"Sidebar"] target: self action: @selector(toggleSidebar:)]; tg.bordered = NO; tg.frame = NSMakeRect(181, 600 - 0, 44, 28);
-	tg.frame = NSMakeRect(181, 630 - 40, 44, 28); folder.frame = NSMakeRect(137, 630 - 40, 44, 28); tg.autoresizingMask = NSViewMinYMargin; folder.autoresizingMask = NSViewMinYMargin; [bg addSubview: tg];
+	tg.frame = NSMakeRect(173, 630 - 40, 44, 28); folder.frame = NSMakeRect(129, 630 - 40, 44, 28); tg.autoresizingMask = NSViewMinYMargin | NSViewMinXMargin; folder.autoresizingMask = NSViewMinYMargin | NSViewMinXMargin; [sv addSubview: tg]; [sv addSubview: folder];
+	NSViewController *sideVC = [NSViewController new]; sideVC.view = sv; NSViewController *mainVC = [NSViewController new]; mainVC.view = _page;
+	NSSplitViewController *svc = [NSSplitViewController new]; NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sideVC]; si.minimumThickness = 200; si.maximumThickness = 300; [svc addSplitViewItem: si]; [svc addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: mainVC]];
+	NSRect keep = _win.frame; _splitVC = svc; _win.contentViewController = svc; [_win setFrame: keep display: NO]; [_win layoutIfNeeded]; [_list sizeLastColumnToFit];
 	_title = [self label: @"" font: [NSFont systemFontOfSize: 15 weight: NSFontWeightSemibold] color: NSColor.labelColor frame: NSMakeRect(20, 18, 300, 20) center: NO]; [_page addSubview: _title];
 	_search = [[NSSearchField alloc] initWithFrame: NSMakeRect(710 - 225 + 225 - 225 + 0, 12, 198, 28)]; _search.placeholderString = @"Search"; _search.autoresizingMask = NSViewMinXMargin; [_page addSubview: _search];
 	_search.frame = NSMakeRect(775 - 198 - 7, 11, 198, 28);
@@ -73,12 +68,29 @@ static NSArray *Pages(void) { return @[@"Gallery", @"Automation", @"All Shortcut
 	NSBox *line = [[NSBox alloc] initWithFrame: NSMakeRect(0, 51, 775, 1)]; line.boxType = NSBoxSeparator; line.autoresizingMask = NSViewWidthSizable; [_page addSubview: line];
 	_spin = [[NSProgressIndicator alloc] initWithFrame: NSMakeRect(0, 0, 16, 16)]; _spin.style = NSProgressIndicatorStyleSpinning; _spin.controlSize = NSControlSizeSmall; _spin.displayedWhenStopped = NO;
 }
-- (void)toggleSidebar: (id)s { BOOL hide = !_side.hidden; _side.hidden = hide; _page.frame = NSMakeRect(hide ? 0 : 225, 0, hide ? 1000 : 775, 630); }
+- (void)toggleSidebar: (id)s { [_splitVC toggleSidebar: s]; }
 - (void)modeChanged: (id)s { /* icon and list view show the same empty page while the library is empty */ }
-- (void)pick: (SCRow *)r { [self show: r.page]; }
+#pragma mark Sidebar source list
+- (NSInteger)numberOfRowsInTableView: (NSTableView *)t { return _rows.count; }
+- (BOOL)tableView: (NSTableView *)t isGroupRow: (NSInteger)row { return _rows[row].header; }
+- (BOOL)tableView: (NSTableView *)t shouldSelectRow: (NSInteger)row { return !_rows[row].header; }
+- (NSView *)tableView: (NSTableView *)t viewForTableColumn: (NSTableColumn *)c row: (NSInteger)row {
+	SCRow *r = _rows[row]; NSTableCellView *v = [t makeViewWithIdentifier: r.header ? @"hdr" : @"item" owner: self];
+	if (!v) {
+		v = [NSTableCellView new]; v.identifier = r.header ? @"hdr" : @"item"; NSTextField *f = [NSTextField labelWithString: @""]; f.lineBreakMode = NSLineBreakByTruncatingTail; f.translatesAutoresizingMaskIntoConstraints = NO; [v addSubview: f]; v.textField = f;
+		if (r.header) { f.font = [NSFont systemFontOfSize: 11 weight: NSFontWeightSemibold]; f.textColor = NSColor.secondaryLabelColor; [NSLayoutConstraint activateConstraints: @[[f.leadingAnchor constraintEqualToAnchor: v.leadingAnchor constant: 2], [f.trailingAnchor constraintEqualToAnchor: v.trailingAnchor], [f.centerYAnchor constraintEqualToAnchor: v.centerYAnchor]]]; }
+		else { NSImageView *iv = [NSImageView new]; iv.translatesAutoresizingMaskIntoConstraints = NO; [v addSubview: iv]; v.imageView = iv; [NSLayoutConstraint activateConstraints: @[[iv.leadingAnchor constraintEqualToAnchor: v.leadingAnchor constant: 2], [iv.centerYAnchor constraintEqualToAnchor: v.centerYAnchor], [iv.widthAnchor constraintEqualToConstant: 20], [f.leadingAnchor constraintEqualToAnchor: iv.trailingAnchor constant: 7], [f.trailingAnchor constraintEqualToAnchor: v.trailingAnchor], [f.centerYAnchor constraintEqualToAnchor: v.centerYAnchor]]]; }
+	}
+	v.textField.stringValue = r.title; if (!r.header) v.imageView.image = [NSImage imageWithSystemSymbolName: r.symbol accessibilityDescription: nil];
+	return v;
+}
+- (void)tableViewSelectionDidChange: (NSNotification *)n {
+	NSInteger row = _list.selectedRow; if (row < 0 || row >= (NSInteger)_rows.count) return;
+	if (_rows[row].page != _cur) [self show: _rows[row].page];
+}
 - (void)show: (NSInteger)p {
 	_cur = p; [NSUserDefaults.standardUserDefaults setInteger: p + 1 forKey: @"SelectedPage"];
-	for (SCRow *r in _rows) { r.on = r.page == p; [r setNeedsDisplay: YES]; }
+	for (NSUInteger i = 0; i < _rows.count; i++) if (_rows[i].page == p && (NSInteger)i != _list.selectedRow) [_list selectRowIndexes: [NSIndexSet indexSetWithIndex: i] byExtendingSelection: NO];
 	_title.stringValue = Pages()[p]; _win.title = Pages()[p]; _title.frame = NSMakeRect(p == 0 ? 84 : 20, 18, 300, 20);
 	_back.hidden = _fwd.hidden = p != 0; _add.hidden = p == 0; _mode.hidden = p == 1 || p == 0; _search.hidden = p == 1;
 	for (NSView *v in [_page.subviews copy]) if ([v.identifier isEqual: @"content"]) [v removeFromSuperview];
