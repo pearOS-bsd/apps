@@ -1,0 +1,10 @@
+name: music
+on:
+  push:
+    paths: ['music/**', '.github/workflows/music.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh music/build.sh /tmp/o
