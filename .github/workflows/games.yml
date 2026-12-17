@@ -1,0 +1,10 @@
+name: games
+on:
+  push:
+    paths: ['games/**', 'common/**', '.github/workflows/games.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh games/build.sh /tmp/o
