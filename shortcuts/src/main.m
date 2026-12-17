@@ -38,7 +38,7 @@ static NSArray *Pages(void) { return @[@"Gallery", @"Automation", @"All Shortcut
 		if ([mi.title isEqual: @"Window"]) NSApp.windowsMenu = mi.submenu; if ([mi.title isEqual: @"Help"]) NSApp.helpMenu = mi.submenu;
 	}
 	[self buildWindow]; [self show: [NSUserDefaults.standardUserDefaults integerForKey: @"SelectedPage"] == 0 ? 2 : [NSUserDefaults.standardUserDefaults integerForKey: @"SelectedPage"] - 1];
-	[_win makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES];
+	[_win makeKeyAndOrderFront: nil]; [_win makeFirstResponder: nil]; [NSApp activateIgnoringOtherApps: YES];
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed: (NSApplication *)a { return YES; }
 - (BOOL)validateMenuItem: (NSMenuItem *)i { return i.action != NULL; }
