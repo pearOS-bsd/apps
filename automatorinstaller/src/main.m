@@ -3,7 +3,7 @@
  * file URL is refused ("Can't open non-file URL"), a file whose type is not a workflow is refused ("... which is not a Workflow"), a workflow is
  * opened with the Automator application (openURLs:withApplicationAtURL:), a failure is shown with presentError:, and a timer ends the process.
  * Not written: the install of plugin-type workflows (Service, Folder Action, Print / Image Capture plug-ins ...) into ~/Library, which the original does
- * through Automator.framework's private plugin API; ours opens every workflow in Automator.  The timer's period of the original is not known (3 s here).
+ * through Automator.framework's private plugin API; ours opens every workflow in Automator.  The timer's period of the original read from the Mac VM log: the process ended 5 s after launch (5 s here).
  * Written for pearOS (docs/development/apps/automatorinstaller.md). */
 #import <Cocoa/Cocoa.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
