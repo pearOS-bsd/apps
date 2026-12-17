@@ -42,7 +42,7 @@ static NSString *HTMLText(NSString *h) {
 }
 /* headers: lower-case name -> decoded value; returns offset of the body in s */
 static NSUInteger SplitHeaders(NSString *s, NSMutableDictionary *h, NSMutableArray *order) {
-	NSUInteger pos = 0, n = s.length; NSString *curName = nil; NSMutableString *cur = nil;
+	NSUInteger pos = 0, n = s.length; __block NSString *curName = nil; NSMutableString *cur = nil;
 	void (^flush)(void) = ^{ if (curName) { NSString *v = [cur stringByTrimmingCharactersInSet: NSCharacterSet.whitespaceCharacterSet]; if (!h[curName]) h[curName] = v; [order addObject: @[ curName, v ]]; } curName = nil; };
 	while (pos < n) {
 		NSRange nl = [s rangeOfCharacterFromSet: NSCharacterSet.newlineCharacterSet options: 0 range: NSMakeRange(pos, n - pos)]; NSUInteger end = nl.location == NSNotFound ? n : nl.location; NSString *line = [s substringWithRange: NSMakeRange(pos, end - pos)];
@@ -139,15 +139,15 @@ static NSString *FormatList(NSDate *d) {
 #pragma mark Compose
 
 @interface MLCompose : NSWindowController <NSWindowDelegate>
-@property (strong) NSTextField *to, *cc, *subject, *from; @property (strong) NSTextView *body; @property (weak) id owner; @property (copy) NSString *inReplyTo;
+@property (strong) NSTextField *to, *cc, *subject, *from; @property (strong) NSTextView *body; @property (weak) id mailOwner; @property (copy) NSString *inReplyTo;
 + (MLCompose *)open: (id)owner to: (NSString *)to cc: (NSString *)cc subject: (NSString *)s body: (NSString *)b inReplyTo: (NSString *)irt;
 @end
-@interface MLController : NSObject <NSApplicationDelegate> - (MLStore *)store; - (void)composeRetain: (MLCompose *)c; - (void)composeDone: (MLCompose *)c; - (void)reloadBoxes; @end
+@interface MLController : NSObject <NSApplicationDelegate> @property (strong, nonatomic) MLStore *store; - (void)composeRetain: (MLCompose *)c; - (void)composeDone: (MLCompose *)c; - (void)reloadBoxes; @end
 
 @implementation MLCompose
 + (MLCompose *)open: (MLController *)owner to: (NSString *)to cc: (NSString *)cc subject: (NSString *)s body: (NSString *)b inReplyTo: (NSString *)irt {
 	NSWindow *w = [[NSWindow alloc] initWithContentRect: NSMakeRect(300, 120, 668, 566) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable backing: NSBackingStoreBuffered defer: NO]; w.releasedWhenClosed = NO; w.minSize = NSMakeSize(420, 300); w.title = s.length ? s : @"New Message";
-	MLCompose *c = [[MLCompose alloc] initWithWindow: w]; c.owner = owner; c.inReplyTo = irt; w.delegate = c; NSView *v = w.contentView; CGFloat W = 668, y = 566;
+	MLCompose *c = [[MLCompose alloc] initWithWindow: w]; c.mailOwner = owner; c.inReplyTo = irt; w.delegate = c; NSView *v = w.contentView; CGFloat W = 668; __block CGFloat y = 566;
 	NSTextField *(^row)(NSString *, NSString *, BOOL) = ^NSTextField *(NSString *lab, NSString *val, BOOL editable) {
 		y -= 30; NSTextField *l = [NSTextField labelWithString: [lab stringByAppendingString: @":"]]; l.alignment = NSTextAlignmentRight; l.textColor = NSColor.secondaryLabelColor; l.frame = NSMakeRect(8, y + 4, 62, 18); l.autoresizingMask = NSViewMinYMargin; [v addSubview: l];
 		NSTextField *t = [NSTextField textFieldWithString: val ?: @""]; t.bordered = NO; t.drawsBackground = NO; t.focusRingType = NSFocusRingTypeNone; t.editable = editable; t.frame = NSMakeRect(76, y + 3, W - 90, 20); t.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin; [v addSubview: t];
@@ -168,12 +168,12 @@ static NSString *FormatList(NSDate *d) {
 	NSData *b = [[self.body.string stringByReplacingOccurrencesOfString: @"\n" withString: @"\r\n"] dataUsingEncoding: NSUTF8StringEncoding]; [m appendFormat: @"Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"];
 	NSString *b64 = [b base64EncodedStringWithOptions: NSDataBase64Encoding76CharacterLineLength | NSDataBase64EncodingEndLineWithCarriageReturn | NSDataBase64EncodingEndLineWithLineFeed]; [m appendString: b64]; return m;
 }
-- (void)saveDraft: (id)s { [[self.owner store] add: [self rfc822] flags: FRead | FDraft to: @"Drafts"]; [self.owner reloadBoxes]; }
+- (void)saveDraft: (id)s { [[self.mailOwner store] add: [self rfc822] flags: FRead | FDraft to: @"Drafts"]; [self.mailOwner reloadBoxes]; }
 - (void)send: (id)s {
 	NSAlert *a = [NSAlert new]; a.messageText = @"The message cannot be sent."; a.informativeText = @"There is no mail account set up in this Mail (no SMTP server is available here). The message can be saved in Drafts."; [a addButtonWithTitle: @"Save Draft"]; [a addButtonWithTitle: @"Cancel"];
 	if ([a runModal] == NSAlertFirstButtonReturn) { [self saveDraft: nil]; [self.window close]; }
 }
-- (void)windowWillClose: (NSNotification *)n { [self.owner composeDone: self]; }
+- (void)windowWillClose: (NSNotification *)n { [self.mailOwner composeDone: self]; }
 @end
 
 #pragma mark Controller
@@ -193,13 +193,12 @@ static NSString *FormatList(NSDate *d) {
 @end
 
 @interface MLController () <NSOutlineViewDataSource, NSOutlineViewDelegate, NSTableViewDataSource, NSTableViewDelegate, NSToolbarDelegate, NSMenuItemValidation, NSSearchFieldDelegate, NSSplitViewDelegate>
-@property (strong) MLStore *store; @property (strong) NSWindow *window; @property (strong) NSOutlineView *outline; @property (strong) NSTableView *table; @property (strong) NSSplitView *split; @property (strong) NSView *sideView;
+@property (strong) NSWindow *window; @property (strong) NSOutlineView *outline; @property (strong) NSTableView *table; @property (strong) NSSplitView *split; @property (strong) NSView *sideView;
 @property (strong) NSArray<MLRow *> *rootRows; @property (copy) NSString *box; @property (strong) NSArray<MLMsg *> *msgs, *shown; @property (copy) NSString *query; @property (strong) NSTextView *bodyView; @property (strong) NSView *pane, *emptyLabel; @property (strong) NSTextField *hFrom, *hSubj, *hTo, *hDate, *hAtts;
 @property (strong) NSMutableArray<MLCompose *> *composers; @property (strong) NSSearchToolbarItem *searchItem; @property BOOL unreadOnly;
 @end
 
 @implementation MLController
-- (MLStore *)store { return _store; }
 - (void)composeRetain: (MLCompose *)c { [self.composers addObject: c]; } - (void)composeDone: (MLCompose *)c { [self.composers removeObject: c]; }
 - (void)applicationDidFinishLaunching: (NSNotification *)n {
 	self.store = [MLStore new]; self.composers = [NSMutableArray array]; self.query = @""; self.box = @"Inbox"; [NSApp setMainMenu: [self buildMenu]];
