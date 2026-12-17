@@ -1,0 +1,12 @@
+name: imagecapture
+# build-only: Image Capture on the Mac's AppKit
+on:
+  push:
+    paths: ['imagecapture/**', '.github/workflows/imagecapture.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh imagecapture/build.sh /tmp/o
+      - run: "'/tmp/o/Image Capture.app/Contents/MacOS/Image Capture' --selftest"
