@@ -96,7 +96,7 @@ static NSAttributedStringDocumentType DocType(NSString *uti) {
 	[w setFrame: NSMakeRect(118 + 29 * (count % 12), 238 - 29 * (count % 12), cw, ch) display: NO]; count++; (void)cascade;       /* the frame is the whole window: title bar, format bar, ruler and text */
 	} @catch (NSException *e) { NSLog(@"TextEdit: the window is made without part of its views (%@)", e.reason); }
 	NSWindowController *wc = [[NSWindowController alloc] initWithWindow: w]; [self addWindowController: wc];
-	@try { [w makeFirstResponder: t]; } @catch (NSException *e) { NSLog(@"TextEdit: first responder (%@)", e.reason); { FILE *f_ = fopen("/tmp/te.log", "a"); fputs("EXC makeFirstResponder\n", f_); fclose(f_); } }
+	@try { [w makeFirstResponder: t]; } @catch (NSException *e) { NSLog(@"TextEdit: first responder (%@)", e.reason); }
 	dispatch_async(dispatch_get_main_queue(), ^{ @try { sv.horizontalRulerView.reservedThicknessForAccessoryView = 0; sv.horizontalRulerView.accessoryView = nil; } @catch (NSException *e) {} });
 }
 @end
