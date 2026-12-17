@@ -42,7 +42,7 @@ static NSString *HTMLText(NSString *h) {
 }
 /* headers: lower-case name -> decoded value; returns offset of the body in s */
 static NSUInteger SplitHeaders(NSString *s, NSMutableDictionary *h, NSMutableArray *order) {
-	NSUInteger pos = 0, n = s.length; __block NSString *curName = nil; NSMutableString *cur = nil;
+	NSUInteger pos = 0, n = s.length; __block NSString *curName = nil; __block NSMutableString *cur = nil;
 	void (^flush)(void) = ^{ if (curName) { NSString *v = [cur stringByTrimmingCharactersInSet: NSCharacterSet.whitespaceCharacterSet]; if (!h[curName]) h[curName] = v; [order addObject: @[ curName, v ]]; } curName = nil; };
 	while (pos < n) {
 		NSRange nl = [s rangeOfCharacterFromSet: NSCharacterSet.newlineCharacterSet options: 0 range: NSMakeRange(pos, n - pos)]; NSUInteger end = nl.location == NSNotFound ? n : nl.location; NSString *line = [s substringWithRange: NSMakeRange(pos, end - pos)];
