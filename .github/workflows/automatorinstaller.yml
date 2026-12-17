@@ -1,0 +1,12 @@
+name: automatorinstaller
+# build-only: Automator Installer on the Mac's AppKit
+on:
+  push:
+    paths: ['automatorinstaller/**', '.github/workflows/automatorinstaller.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh automatorinstaller/build.sh /tmp/o
+      - run: "'/tmp/o/Automator Installer.app/Contents/MacOS/Automator Installer' --selftest"
