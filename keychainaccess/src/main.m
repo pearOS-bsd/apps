@@ -167,7 +167,7 @@ static NSMenu *Stub(NSMenu *m, NSString *t, NSArray *items) { NSMenu *s = Sub(m,
 	NSMenu *bar = [NSMenu new]; NSApp.mainMenu = bar;
 	NSMenu *app = Sub(bar, @"Keychain Access"), *file = Sub(bar, @"File"), *edit = Sub(bar, @"Edit"), *view = Sub(bar, @"View"), *win = Sub(bar, @"Window"), *help = Sub(bar, @"Help");
 	{ MI a[] = { { "About Keychain Access", "", 0, "orderFrontStandardAboutPanel:" }, { 0 }, { "Settings\u2026", ",", 0, "notAvailable:" }, { 0 } }; Items(app, a, 4); }
-	Stub(app, @"Certificate Assistant", @[ @"Open\u2026", @"Create a Certificate\u2026", @"Create a Certificate Authority\u2026", @"Create a Certificate For Someone Else as a Certificate Authority...", @"Request a Certificate From a Certificate Authority\u2026", @"Set the default Certificate Authority...", @"Evaluate a Certificate\u2026" ]);
+	Stub(app, @"Certificate Assistant", @[ @"Open\u2026", @"Create a Certificate\u2026", @"Create a Certificate Authority...", @"Create a Certificate For Someone Else as a Certificate Authority...", @"Request a Certificate From a Certificate Authority\u2026", @"Set the default Certificate Authority...", @"Evaluate Certificates..." ]);
 	{ MI a[] = { { "Ticket Viewer", "k", 2, "notAvailable:" }, { 0 } }; Items(app, a, 2); }
 	NSApp.servicesMenu = Sub(app, @"Services");
 	{ MI a[] = { { 0 }, { "Hide Keychain Access", "h", 0, "hide:" }, { "Hide Others", "h", 2, "hideOtherApplications:" }, { "Show All", "", 0, "unhideAllApplications:" }, { 0 }, { "Quit Keychain Access", "q", 0, "terminate:" } }; Items(app, a, 6); }
