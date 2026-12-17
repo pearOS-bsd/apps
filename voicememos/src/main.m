@@ -72,7 +72,7 @@ static NSString *Dur(double d) { int s = (int)d; return s >= 3600 ? [NSString st
 	NSArray<VMRec *> *_all, *_shown; NSArray<NSString *> *_items; NSInteger _filter; AVAudioPlayer *_player; AVAudioRecorder *_recorder; NSTimer *_timer;
 }
 - (void)applicationDidFinishLaunching: (NSNotification *)n {
-	_items = @[@"All Recordings", @"Favorites", @"Recently Deleted"]; [self buildMenu]; [self buildWindow]; [self reload];
+	_items = @[@"All Recordings"]; [self buildMenu]; [self buildWindow]; [self reload];
 	[_win makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES];
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed: (NSApplication *)a { return YES; }
@@ -122,7 +122,9 @@ static NSString *Dur(double d) { int s = (int)d; return s >= 3600 ? [NSString st
 	_win.contentViewController = sc; [_win setFrame: NSMakeRect(128, 800 - 31 - 698, 1024, 698) display: NO];
 	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"main"]; tb.displayMode = NSToolbarDisplayModeIconOnly; tb.delegate = self; _win.toolbar = tb; _win.toolbarStyle = NSWindowToolbarStyleUnified;
 	[_side expandItem: nil];
-	NSTitlebarAccessoryViewController *acc = [NSTitlebarAccessoryViewController new]; NSButton *tg = [NSButton buttonWithImage: [NSImage imageWithSystemSymbolName: @"sidebar.left" accessibilityDescription: @"Sidebar"] target: nil action: @selector(toggleSidebar:)]; tg.bezelStyle = NSBezelStyleTexturedRounded; tg.frame = NSMakeRect(0, 0, 48, 28); acc.view = tg; acc.layoutAttribute = NSLayoutAttributeLeft; [_win addTitlebarAccessoryViewController: acc];
+	NSTitlebarAccessoryViewController *acc = [NSTitlebarAccessoryViewController new]; NSView *box = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 100, 28)];
+	NSButton *nf = [NSButton buttonWithImage: [NSImage imageWithSystemSymbolName: @"folder.badge.plus" accessibilityDescription: @"New Folder"] target: nil action: NULL]; nf.bezelStyle = NSBezelStyleTexturedRounded; nf.frame = NSMakeRect(0, 0, 44, 28); nf.enabled = NO; nf.toolTip = @"New Folder (not implemented)"; [box addSubview: nf];
+	NSButton *tg = [NSButton buttonWithImage: [NSImage imageWithSystemSymbolName: @"sidebar.left" accessibilityDescription: @"Sidebar"] target: nil action: @selector(toggleSidebar:)]; tg.bezelStyle = NSBezelStyleTexturedRounded; tg.frame = NSMakeRect(52, 0, 44, 28); [box addSubview: tg]; acc.view = box; acc.layoutAttribute = NSLayoutAttributeLeft; [_win addTitlebarAccessoryViewController: acc];
 }
 - (NSArray *)toolbarDefaultItemIdentifiers: (NSToolbar *)t { return @[NSToolbarFlexibleSpaceItemIdentifier, @"search"]; }
 - (NSArray *)toolbarAllowedItemIdentifiers: (NSToolbar *)t { return [self toolbarDefaultItemIdentifiers: t]; }
