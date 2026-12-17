@@ -13,6 +13,23 @@
 static NSString *const kPanes[] = {@"Profile First Aid", @"Profiles", @"Devices", @"Filters", @"Calculator"};
 static NSString *const kSyms[] = {@"cross.case", @"doc.text", @"display", @"slider.horizontal.3", @"function"};
 
+/* the ColorSync iterators take C callbacks; the user pointer carries the array or the report */
+static bool ProfileName(CFDictionaryRef info, void *u) {
+	NSDictionary *d = (__bridge NSDictionary *)info; NSString *n = d[(__bridge NSString *)kColorSyncProfileDescription] ?: [d[(__bridge NSString *)kColorSyncProfileURL] lastPathComponent];
+	[(__bridge NSMutableArray *)u addObject: n ?: @"(unnamed)"]; return true;
+}
+static bool DeviceName(CFDictionaryRef info, void *u) {
+	NSDictionary *d = (__bridge NSDictionary *)info; NSString *n = d[(__bridge NSString *)kColorSyncDeviceDescription]; if (n) [(__bridge NSMutableArray *)u addObject: n]; return true;
+}
+typedef struct { void *out; int *counts; } VerifyCtx;
+static bool VerifyOne(CFDictionaryRef info, void *u) {
+	VerifyCtx *c = u; NSMutableString *out = (__bridge NSMutableString *)c->out; NSDictionary *d = (__bridge NSDictionary *)info; NSURL *url = d[(__bridge NSString *)kColorSyncProfileURL]; if (!url) return true;
+	ColorSyncProfileRef pr = ColorSyncProfileCreateWithURL((__bridge CFURLRef)url, NULL); if (!pr) return true; c->counts[0]++;
+	CFErrorRef err = NULL; bool ok = ColorSyncProfileVerify(pr, &err, NULL);
+	if (!ok) { c->counts[1]++; [out appendFormat: @"%@: %@\n", url.lastPathComponent, err ? (__bridge_transfer NSString *)CFErrorCopyDescription(err) : @"failed"]; }
+	if (err) CFRelease(err); CFRelease(pr); return true;
+}
+
 @interface CSApp : NSObject <NSApplicationDelegate, NSToolbarDelegate, NSTableViewDataSource, NSTableViewDelegate>
 @end
 @implementation CSApp {
@@ -49,16 +66,12 @@ static NSString *const kSyms[] = {@"cross.case", @"doc.text", @"display", @"slid
 #pragma mark Panes
 - (NSArray<NSString *> *)profileNames {
 	NSMutableArray *a = [NSMutableArray array];
-	ColorSyncIterateInstalledProfiles(^bool(CFDictionaryRef info, void *u) {
-		NSDictionary *d = (__bridge NSDictionary *)info; NSString *n = d[(__bridge NSString *)kColorSyncProfileDescription] ?: [d[(__bridge NSString *)kColorSyncProfileURL] lastPathComponent]; [a addObject: n ?: @"(unnamed)"]; return true;
-	}, NULL, NULL, NULL);
+	ColorSyncIterateInstalledProfiles(ProfileName, NULL, (__bridge void *)a, NULL);
 	return [a sortedArrayUsingSelector: @selector(localizedCaseInsensitiveCompare:)];
 }
 - (NSArray<NSString *> *)deviceNames {
 	NSMutableArray *a = [NSMutableArray array];
-	ColorSyncIterateDeviceProfiles(^bool(CFDictionaryRef info, void *u) {
-		NSDictionary *d = (__bridge NSDictionary *)info; NSString *n = d[(__bridge NSString *)kColorSyncDeviceDescription]; if (n) [a addObject: n]; return true;
-	}, NULL);
+	ColorSyncIterateDeviceProfiles(DeviceName, (__bridge void *)a);
 	return a;
 }
 - (NSArray<NSString *> *)filterNames {
@@ -92,15 +105,10 @@ static NSString *const kSyms[] = {@"cross.case", @"doc.text", @"display", @"slid
 - (id)tableView: (NSTableView *)t objectValueForTableColumn: (NSTableColumn *)c row: (NSInteger)r { return _rows[r]; }
 #pragma mark Profile First Aid
 - (void)verify: (id)s {
-	NSMutableString *out = [NSMutableString stringWithString: @"Verifying installed profiles:\n\n"]; __block int total = 0, bad = 0;
-	ColorSyncIterateInstalledProfiles(^bool(CFDictionaryRef info, void *u) {
-		NSDictionary *d = (__bridge NSDictionary *)info; NSURL *url = d[(__bridge NSString *)kColorSyncProfileURL]; if (!url) return true;
-		ColorSyncProfileRef pr = ColorSyncProfileCreateWithURL((__bridge CFURLRef)url, NULL); if (!pr) return true; total++;
-		CFErrorRef err = NULL; bool ok = ColorSyncProfileVerify(pr, &err, NULL);
-		if (!ok) { bad++; [out appendFormat: @"%@: %@\n", url.lastPathComponent, err ? (__bridge NSString *)CFErrorCopyDescription(err) : @"failed"]; }
-		if (err) CFRelease(err); CFRelease(pr); return true;
-	}, NULL, NULL, NULL);
-	[out appendFormat: @"\n%d profiles checked, %d with problems.\n", total, bad]; _text.string = out;
+	NSMutableString *out = [NSMutableString stringWithString: @"Verifying installed profiles:\n\n"]; int counts[2] = {0, 0};
+	VerifyCtx ctx = {(__bridge void *)out, counts};
+	ColorSyncIterateInstalledProfiles(VerifyOne, NULL, &ctx, NULL);
+	[out appendFormat: @"\n%d profiles checked, %d with problems.\n", counts[0], counts[1]]; _text.string = out;
 }
 - (void)repair: (id)s { NSBeep(); }
 - (void)help: (id)s { NSBeep(); }

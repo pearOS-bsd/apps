@@ -6,6 +6,7 @@
  * original's welcome page is its own artwork: ours is a plain dark gradient.  The wording is ours.
  * Written for pearOS (docs/development/DEFAULT-APPS.md), BSD-2-Clause. */
 #import <Cocoa/Cocoa.h>
+#import <QuartzCore/QuartzCore.h>
 #import "../../common/MenuSpec.h"
 #import "MenuSpecData.h"
 
