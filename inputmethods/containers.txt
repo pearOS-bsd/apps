@@ -1,0 +1,9 @@
+KoreanIM|com.apple.KIM-Container|1.0|133|KIM_Container|korean-input-method
+SCIM|com.apple.SCIM-Container|104|519|SCIM_Container|chinese-input-method
+TCIM|com.apple.TCIM-Container|104|519|TCIM_Container|chinese-input-method
+TYIM|com.apple.TYIM-Container|104|519|TCIM_Container|chinese-input-method
+VietnameseIM|com.apple.VIM-Container|1.0|80|VIM_Container|
+PressAndHold|com.apple.PAH-Container|1.0|65|PAH_Container|
+TrackpadIM|com.apple.TrackpadIM-Container|1.0|198|TrackpadIM_Container|
+TransliterationIM|com.apple.TransliterationIM-Container|1.0|102|HIM_Container|
+EmojiFunctionRowIM|com.apple.EmojiFunctionRowItem-Container|1.0|353|EmojiFunctionRowIM|
