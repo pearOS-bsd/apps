@@ -1,0 +1,12 @@
+name: paireddevices
+# build-only: Paired Devices on the Mac's AppKit
+on:
+  push:
+    paths: ['paireddevices/**', '.github/workflows/paireddevices.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh paireddevices/build.sh /tmp/o
+      - run: "'/tmp/o/Paired Devices.app/Contents/MacOS/Paired Devices' --selftest"
