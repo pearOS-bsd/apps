@@ -156,7 +156,7 @@ int main(int argc, char **argv)
 	M(m, @"Secure Keyboard Entry", @selector(toggleSecureKeyboard:), nil, 0, d); SEP(m);
 	NSMenu *sv = SUB(m, @"Services"); [app setServicesMenu:sv]; SEP(m);
 	M(m, @"Hide Terminal", @selector(hide:), @"h", CMD, nil); M(m, @"Hide Others", @selector(hideOtherApplications:), @"h", CMD | OPT, nil); M(m, @"Show All", @selector(unhideAllApplications:), nil, 0, nil); SEP(m);
-	M(m, @"Quit Terminal", @selector(terminate:), @"q", CMD, nil); M(m, @"Quit and Keep Windows", @selector(quitAndKeepWindows:), @"q", CMD | OPT, d);
+	M(m, @"Quit Terminal", @selector(terminate:), @"q", CMD, nil);
 
 	m = SUB(bar, @"Shell");
 	NSMenu *nws = SUB(m, @"New Window"); NSString *dn = [TermProfile defaultProfile]->name;
