@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key><string>com.apple.ColorSyncCalibrator</string>
+	<key>CFBundleName</key><string>Display Calibrator</string>
+	<key>CFBundleExecutable</key><string>Display Calibrator</string>
+	<key>CFBundleIconFile</key><string>Calibrator</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleSignature</key><string>cali</string>
+	<key>CFBundleShortVersionString</key><string>4.19</string>
+	<key>CFBundleVersion</key><string>4.19</string>
+	<key>CFBundleGetInfoString</key><string>4.19</string>
+	<key>CSDisplayCalibrator</key><true/>
+	<key>LSHasLocalizedDisplayName</key><true/>
+	<key>LSMinimumSystemVersion</key><string>14.0</string>
+	<key>NSPrincipalClass</key><string>NSApplication</string>
+	<key>PaneListLong</key>
+	<array><string>IntroductionPane</string><string>SetupPane</string><string>NativeGammaPane</string><string>NativeGammaExpertPane</string><string>NativeGammaExpertPane</string><string>NativeGammaExpertPane</string><string>NativeGammaExpertPane</string><string>NativeGammaExpertPane</string><string>TargetGammaPane</string><string>TargetWhitePane</string><string>AdminPane</string><string>NamePane</string><string>NameAsciiPane</string><string>BuildingPane</string><string>ConclusionPane</string></array>
+	<key>PaneListShort</key>
+	<array><string>IntroductionPane</string><string>SetupPane</string><string>TargetWhitePane</string><string>AdminPane</string><string>NamePane</string><string>NameAsciiPane</string><string>BuildingPane</string><string>ConclusionPane</string></array>
+</dict>
+</plist>
