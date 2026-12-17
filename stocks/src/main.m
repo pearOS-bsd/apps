@@ -80,7 +80,8 @@ static NSString *Shown(NSString *s) { return [s hasPrefix: @"^"] ? [s substringF
 	_status = [self label: @"" font: [NSFont systemFontOfSize: 11 weight: NSFontWeightSemibold] color: NSColor.secondaryLabelColor frame: NSMakeRect(18, 14, 300, 16)]; [sv addSubview: _status];
 	NSViewController *sideVC = [NSViewController new]; sideVC.view = sv; NSViewController *mainVC = [NSViewController new]; mainVC.view = _main;
 	NSSplitViewController *svc = [NSSplitViewController new]; NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sideVC]; si.minimumThickness = 260; si.maximumThickness = 420; [svc addSplitViewItem: si]; [svc addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: mainVC]];
-	NSRect keep = _win.frame; _splitVC = svc; _sideItem = si; _win.contentViewController = svc; [_win setFrame: keep display: NO]; _bg = svc.view;
+	NSRect keep = _win.frame; NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"STTB"]; tb.displayMode = NSToolbarDisplayModeIconOnly; _win.toolbar = tb; _win.toolbarStyle = NSWindowToolbarStyleUnified;  /* unified (empty) toolbar: the panel runs up to the top of the window */
+	_splitVC = svc; _sideItem = si; _win.contentViewController = svc; [_win setFrame: keep display: NO]; _bg = svc.view;
 	[self rebuildSidebar]; [self rebuildMain];
 	if (![NSUserDefaults.standardUserDefaults boolForKey: @"WelcomeShown"]) [self showWelcome];
 	[_win setFrame: NSMakeRect(128, 800 - 31 - 698, 1024, 698) display: NO]; [_win makeFirstResponder: nil];

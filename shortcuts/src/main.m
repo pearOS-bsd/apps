@@ -57,7 +57,8 @@ static NSArray *Pages(void) { return @[@"Gallery", @"Automation", @"All Shortcut
 	tg.frame = NSMakeRect(173, 630 - 40, 44, 28); folder.frame = NSMakeRect(129, 630 - 40, 44, 28); tg.autoresizingMask = NSViewMinYMargin | NSViewMinXMargin; folder.autoresizingMask = NSViewMinYMargin | NSViewMinXMargin; [sv addSubview: tg]; [sv addSubview: folder];
 	NSViewController *sideVC = [NSViewController new]; sideVC.view = sv; NSViewController *mainVC = [NSViewController new]; mainVC.view = _page;
 	NSSplitViewController *svc = [NSSplitViewController new]; NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sideVC]; si.minimumThickness = 200; si.maximumThickness = 300; [svc addSplitViewItem: si]; [svc addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: mainVC]];
-	NSRect keep = _win.frame; _splitVC = svc; _win.contentViewController = svc; [_win setFrame: keep display: NO]; [_win layoutIfNeeded]; [_list sizeLastColumnToFit];
+	NSRect keep = _win.frame; NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"SCTB"]; tb.displayMode = NSToolbarDisplayModeIconOnly; _win.toolbar = tb; _win.toolbarStyle = NSWindowToolbarStyleUnified;  /* unified (empty) toolbar: the panel runs up to the top of the window */
+	_splitVC = svc; _win.contentViewController = svc; [_win setFrame: keep display: NO]; [_win layoutIfNeeded]; [_list sizeLastColumnToFit];
 	_title = [self label: @"" font: [NSFont systemFontOfSize: 15 weight: NSFontWeightSemibold] color: NSColor.labelColor frame: NSMakeRect(20, 18, 300, 20) center: NO]; [_page addSubview: _title];
 	_search = [[NSSearchField alloc] initWithFrame: NSMakeRect(710 - 225 + 225 - 225 + 0, 12, 198, 28)]; _search.placeholderString = @"Search"; _search.autoresizingMask = NSViewMinXMargin; [_page addSubview: _search];
 	_search.frame = NSMakeRect(775 - 198 - 7, 11, 198, 28);

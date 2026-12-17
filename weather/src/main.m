@@ -74,7 +74,8 @@ static NSMutableArray<NSString *> *Places(void) {
 	_side = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 272, 480)]; _side.drawsBackground = NO; _side.hasVerticalScroller = NO; _side.autoresizingMask = NSViewHeightSizable; _side.automaticallyAdjustsContentInsets = NO; _side.contentInsets = NSEdgeInsetsZero; _side.contentView.drawsBackground = NO; [sv addSubview: _side];
 	NSViewController *sideVC = [NSViewController new]; sideVC.view = sv; NSViewController *mainVC = [NSViewController new]; mainVC.view = _main;
 	NSSplitViewController *svc = [NSSplitViewController new]; NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sideVC]; si.minimumThickness = 240; si.maximumThickness = 340; [svc addSplitViewItem: si]; [svc addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: mainVC]];
-	NSRect keep = _win.frame; _splitVC = svc; _win.contentViewController = svc; [_win setFrame: keep display: NO]; _bg = svc.view;
+	NSRect keep = _win.frame; NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"WXTB"]; tb.displayMode = NSToolbarDisplayModeIconOnly; _win.toolbar = tb; _win.toolbarStyle = NSWindowToolbarStyleUnified;  /* unified (empty) toolbar: the panel runs up to the top of the window */
+	_splitVC = svc; _win.contentViewController = svc; [_win setFrame: keep display: NO]; _bg = svc.view;
 	_bg.wantsLayer = YES; CAGradientLayer *gl = [CAGradientLayer layer]; gl.colors = @[(id)[NSColor colorWithRed: 0.30 green: 0.33 blue: 0.37 alpha: 1].CGColor, (id)[NSColor colorWithRed: 0.11 green: 0.13 blue: 0.15 alpha: 1].CGColor]; _bg.layer = gl;
 }
 - (void)toggleSidebar: (id)s { [_splitVC toggleSidebar: s]; }

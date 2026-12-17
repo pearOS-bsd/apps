@@ -60,7 +60,8 @@
 	}
 	NSViewController *sideVC = [NSViewController new]; sideVC.view = sv; NSViewController *mainVC = [NSViewController new]; mainVC.view = bg;
 	NSSplitViewController *svc = [NSSplitViewController new]; NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sideVC]; si.minimumThickness = 220; si.maximumThickness = 320; [svc addSplitViewItem: si]; [svc addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: mainVC]];
-	NSRect keep = _main.frame; _main.contentViewController = svc; [_main setFrame: keep display: NO];
+	NSRect keep = _main.frame; NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"FFTB"]; tb.displayMode = NSToolbarDisplayModeIconOnly; _main.toolbar = tb; _main.toolbarStyle = NSWindowToolbarStyleUnified;  /* unified (empty) toolbar: the panel runs up to the top of the window */
+	_main.contentViewController = svc; [_main setFrame: keep display: NO];
 	[_main makeKeyAndOrderFront: nil];
 }
 @end

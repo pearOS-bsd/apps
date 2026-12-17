@@ -33,7 +33,8 @@
 	[self tab: tabs];
 	NSViewController *sideVC = [NSViewController new]; sideVC.view = sv; NSViewController *mainVC = [NSViewController new]; mainVC.view = bg;
 	NSSplitViewController *svc = [NSSplitViewController new]; NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sideVC]; si.minimumThickness = 240; si.maximumThickness = 340; [svc addSplitViewItem: si]; [svc addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: mainVC]];
-	NSRect keep = _win.frame; _win.contentViewController = svc; [_win setFrame: keep display: NO];
+	NSRect keep = _win.frame; NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"FITB"]; tb.displayMode = NSToolbarDisplayModeIconOnly; _win.toolbar = tb; _win.toolbarStyle = NSWindowToolbarStyleUnified;  /* unified (empty) toolbar: the panel runs up to the top of the window */
+	_win.contentViewController = svc; [_win setFrame: keep display: NO];
 	svc.view.wantsLayer = YES; svc.view.layer.backgroundColor = [NSColor colorWithRed: 0.90 green: 0.93 blue: 0.95 alpha: 1].CGColor;
 	/* map controls (dimmed: no map service) */
 	NSView *ctl = [[FIFlip alloc] initWithFrame: NSMakeRect(724 - 8 - 112, 12, 112, 34)]; ctl.autoresizingMask = NSViewMinXMargin; [bg addSubview: ctl];

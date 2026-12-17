@@ -86,7 +86,7 @@ static NSString *const kTile = @"tile";
 	NSRect f = NSMakeRect(140, 96, 1000, 650);
 	NSWindow *w = [[NSWindow alloc] initWithContentRect: f styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing: NSBackingStoreBuffered defer: NO];
 	w.minSize = NSMakeSize(480, 300); w.releasedWhenClosed = NO; w.titleVisibility = NSWindowTitleHidden; w.titlebarAppearsTransparent = YES; [w setFrameAutosaveName: @"Font Book Window"]; self.window = w;
-	NSScrollView *ss = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 158, 600)]; ss.drawsBackground = NO; ss.hasVerticalScroller = YES; ss.autohidesScrollers = YES; ss.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+	NSScrollView *ss = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 150, 600)]; ss.drawsBackground = NO; ss.hasVerticalScroller = YES; ss.autohidesScrollers = YES; ss.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
 	NSOutlineView *o = [[NSOutlineView alloc] initWithFrame: ss.bounds]; o.style = NSTableViewStyleSourceList; o.headerView = nil; o.backgroundColor = NSColor.clearColor; o.rowSizeStyle = NSTableViewRowSizeStyleDefault;
 	NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: @"c"]; col.resizingMask = NSTableColumnAutoresizingMask; [o addTableColumn: col]; o.outlineTableColumn = col; o.dataSource = self; o.delegate = self; ss.documentView = o; self.outline = o;
 	NSCollectionView *g = [[NSCollectionView alloc] initWithFrame: NSMakeRect(0, 0, 780, 650)]; NSCollectionViewFlowLayout *lay = [NSCollectionViewFlowLayout new]; lay.itemSize = NSMakeSize(117, 143); lay.minimumInteritemSpacing = 8; lay.minimumLineSpacing = 24; lay.sectionInset = NSEdgeInsetsMake(27, 27, 14, 27); g.collectionViewLayout = lay; g.dataSource = self; g.selectable = YES; g.backgroundColors = @[ NSColor.textBackgroundColor ]; [g registerClass: FBTile.class forItemWithIdentifier: kTile]; self.grid = g;
@@ -95,7 +95,7 @@ static NSString *const kTile = @"tile";
 	NSTableColumn *tc = [[NSTableColumn alloc] initWithIdentifier: @"row"]; tc.resizingMask = NSTableColumnAutoresizingMask; tc.width = 820; [tv addTableColumn: tc]; tv.columnAutoresizingStyle = NSTableViewUniformColumnAutoresizingStyle; self.rows = tv;
 	/* the standard AppKit sidebar: a source list in an NSSplitViewItem sidebar; AppKit draws the floating glass panel */
 	NSViewController *sideVC = [NSViewController new]; sideVC.view = ss; NSViewController *mainVC = [NSViewController new]; mainVC.view = gs;
-	NSSplitViewController *svc = [NSSplitViewController new]; NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sideVC]; si.minimumThickness = 158; si.maximumThickness = 260; [svc addSplitViewItem: si]; [svc addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: mainVC]];
+	NSSplitViewController *svc = [NSSplitViewController new]; NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sideVC]; si.minimumThickness = 150; si.maximumThickness = 260; [svc addSplitViewItem: si]; [svc addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: mainVC]];
 	NSRect keep = w.frame; self.splitVC = svc; w.contentViewController = svc; [w setFrame: keep display: NO];
 	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"FBToolbar"]; tb.delegate = self; tb.displayMode = NSToolbarDisplayModeIconOnly; w.toolbar = tb; w.toolbarStyle = NSWindowToolbarStyleUnified;
 	for (FBSource *h in self.sources) [o expandItem: h];

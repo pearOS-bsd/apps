@@ -50,7 +50,8 @@
 	_note = [NSTextField wrappingLabelWithString: @"The store is not available on this system: there is no store service to ask."]; _note.font = [NSFont systemFontOfSize: 13]; _note.textColor = NSColor.secondaryLabelColor; _note.frame = NSMakeRect(42, 110, 500, 36); [bg addSubview: _note];
 	NSViewController *sideVC = [NSViewController new]; sideVC.view = sv; NSViewController *mainVC = [NSViewController new]; mainVC.view = bg;
 	NSSplitViewController *svc = [NSSplitViewController new]; NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sideVC]; si.minimumThickness = 200; si.maximumThickness = 320; [svc addSplitViewItem: si]; [svc addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: mainVC]];
-	NSRect keep = _win.frame; _win.contentViewController = svc; [_win setFrame: keep display: NO];
+	NSRect keep = _win.frame; NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"PSTB"]; tb.displayMode = NSToolbarDisplayModeIconOnly; _win.toolbar = tb; _win.toolbarStyle = NSWindowToolbarStyleUnified;  /* unified (empty) toolbar: the panel runs up to the top of the window */
+	_win.contentViewController = svc; [_win setFrame: keep display: NO];
 	[self show: 0]; [_win makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES];
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed: (NSApplication *)a { return YES; }

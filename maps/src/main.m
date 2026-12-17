@@ -68,7 +68,8 @@ static NSArray<NSString *> *FilesFor(NSDictionary *spec) {
 	for (PRow *r in rows) if (!r.header && !_sel && ![r.key isEqual: @"search"]) { _sel = r.key; break; }
 	NSViewController *sideVC = [NSViewController new]; sideVC.view = p; NSViewController *mainVC = [NSViewController new]; mainVC.view = mainv;
 	NSSplitViewController *svc = [NSSplitViewController new]; NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sideVC]; si.minimumThickness = 180; si.maximumThickness = 320; si.preferredThicknessFraction = sw / W; [svc addSplitViewItem: si]; [svc addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: mainVC]];
-	NSRect keep = _win.frame; _splitVC = svc; _sideItem = si; _win.contentViewController = svc; [_win setFrame: keep display: NO]; _bg = svc.view;
+	NSRect keep = _win.frame; NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"PTB"]; tb.displayMode = NSToolbarDisplayModeIconOnly; _win.toolbar = tb; _win.toolbarStyle = NSWindowToolbarStyleUnified;  /* the unified (empty) toolbar: the sidebar panel runs up to the top of the window, the traffic lights sit in it, as in the original */
+	_splitVC = svc; _sideItem = si; _win.contentViewController = svc; [_win setFrame: keep display: NO]; _bg = svc.view;
 	[_srcList reloadData]; for (NSUInteger i = 0; i < rows.count; i++) if ([_rows[i].key isEqual: _sel]) [_srcList selectRowIndexes: [NSIndexSet indexSetWithIndex: i] byExtendingSelection: NO];
 	[_win layoutIfNeeded]; [_srcList sizeLastColumnToFit]; [self select: _sel ?: @""];
 	if ([c[@"player"] boolValue]) [self buildPlayer: W sidebar: sw into: mainv];
