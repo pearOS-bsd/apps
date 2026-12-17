@@ -70,7 +70,13 @@ static void YahooQuote(NSString *sym, NSString *range, void (^done)(SQuote *)) {
 		for (NSUInteger i = 0; i < cl.count; i++) if ([cl[i] isKindOfClass: NSNumber.class]) { if (isnan(op)) op = [cl[i] doubleValue]; [vals addObject: cl[i]]; if (i < tm.count) [ts addObject: tm[i]]; }
 		q.series = vals; q.times = ts; q.open = [range isEqual: @"1D"] ? Num([[res[@"indicators"][@"quote"] firstObject][@"open"] firstObject]) : NAN;
 		if (![range isEqual: @"1D"] && vals.count) q.prev = [vals.firstObject doubleValue];
-		done(q);
+		if (![range isEqual: @"1D"]) { done(q); return; }
+		/* the chart's own previous close is stale for some indices: the daily bars give the real previous session (as the original shows it) */
+		NSString *u2 = [NSString stringWithFormat: @"https://query1.finance.yahoo.com/v8/finance/chart/%@?range=5d&interval=1d&includePrePost=false", Enc(sym)];
+		HTTPJSON(u2, nil, nil, ^(id j2, NSString *e2) {
+			NSArray *dc = [[[[[j2 objectForKey: @"chart"] objectForKey: @"result"] firstObject][@"indicators"][@"quote"] firstObject][@"close"] copy]; NSMutableArray *c2 = [NSMutableArray array]; for (id x in dc) if ([x isKindOfClass: NSNumber.class]) [c2 addObject: x];
+			if (c2.count >= 2) q.prev = [c2[c2.count - 2] doubleValue]; done(q);
+		});
 	});
 }
 
