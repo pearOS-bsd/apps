@@ -35,7 +35,7 @@ static NSMenuItem *Item(NSMenu *m, NSString *t, SEL a, NSString *k, NSEventModif
 - (BOOL)outlineView: (NSOutlineView *)ov isItemExpandable: (id)item { return [item isKindOfClass: NSString.class]; }
 - (BOOL)outlineView: (NSOutlineView *)ov isGroupItem: (id)item { return [item isKindOfClass: NSString.class]; }
 - (BOOL)outlineView: (NSOutlineView *)ov shouldSelectItem: (id)item { return ![item isKindOfClass: NSString.class]; }
-- (NSView *)outlineView: (NSOutlineView *)ov viewForTableColumn: (NSTableColumn *)c item: (id)item {
+- (NSView *)outlineView: (NSOutlineView *)ov viewForTableColumn: (NSTableColumn *)col item: (id)item {
 	NSTextField *t = [NSTextField labelWithString: [item isKindOfClass: NSString.class] ? item : ((ICDevice *)item).name ?: @""];
 	if ([item isKindOfClass: NSString.class]) { t.font = [NSFont systemFontOfSize: 11 weight: NSFontWeightSemibold]; t.textColor = NSColor.secondaryLabelColor; }
 	if (![item isKindOfClass: NSString.class]) return t;
