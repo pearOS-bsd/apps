@@ -5,6 +5,8 @@
 #import <ImageIO/ImageIO.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #include <sqlite3.h>
+#import "../../common/MenuSpec.h"
+#import "MenuSpecData.h"
 
 #define APPLE_EPOCH 978307200.0                                  /* Core Data stores seconds since 2001-01-01 */
 
@@ -95,20 +97,26 @@
 - (void)keyDown: (NSEvent *)e { if (e.keyCode == 36) { NSIndexPath *p = self.selectionIndexPaths.anyObject; if (p && self.onOpen) { self.onOpen(p.section, p.item); return; } } [super keyDown: e]; }
 @end
 
+/* the selected row of the original's sidebar is a light grey pill with the accent colour on its icon and text, not the strong accent fill */
+@interface PhRow : NSTableRowView @end
+@implementation PhRow
+- (BOOL)isEmphasized { return NO; }
+@end
+
 @interface SideItem : NSObject @property (copy) NSString *title, *symbol; @property (assign) int kind; @property (strong) Album *album; @property (strong) NSArray<SideItem *> *kids; @property (assign) BOOL header; @end   /* kind: 0 library 1 favourites 2 recents 3 videos 4 deleted 5 album 6 empty-state */
 @implementation SideItem @end
 
 @interface PApp : NSObject <NSApplicationDelegate, NSWindowDelegate, NSToolbarDelegate, NSOutlineViewDataSource, NSOutlineViewDelegate, NSCollectionViewDataSource, NSCollectionViewDelegateFlowLayout, NSSplitViewDelegate, NSMenuItemValidation>
 @property (strong) Library *lib; @property (strong) NSWindow *win; @property (strong) NSSplitViewController *splitVC; @property (strong) NSOutlineView *side; @property (strong) NSArray<SideItem *> *roots; @property (strong) GridView *grid; @property (strong) NSScrollView *gridScroll; @property (strong) NSView *content;
 @property (strong) NSArray<NSArray<Asset *> *> *sections; @property (strong) NSArray *sectionDays; @property (strong) SideItem *cur; @property (assign) int mode; @property (assign) CGFloat cell; @property (copy) NSString *query;
-@property (strong) NSView *viewer; @property (strong) NSImageView *big; @property (strong) NSArray<Asset *> *flat; @property (assign) NSInteger viewIdx; @property (strong) NSTextField *empty; @property (strong) NSSegmentedControl *seg;
+@property (strong) NSView *viewer; @property (strong) NSImageView *big; @property (strong) NSArray<Asset *> *flat; @property (assign) NSInteger viewIdx; @property (strong) NSView *welcome; @property (strong) NSTextField *empty; @property (strong) NSSegmentedControl *seg;
 @end
 @implementation PApp
 - (void)applicationDidFinishLaunching: (NSNotification *)n {
-	self.lib = [Library new]; self.cell = 150; self.mode = 2; [self buildMenus];
+	self.lib = [Library new]; self.cell = 150; self.mode = 3; [self buildMenus];
 	SideItem *(^mk)(NSString *, NSString *, int) = ^SideItem *(NSString *t, NSString *s, int k) { SideItem *i = [SideItem new]; i.title = t; i.symbol = s; i.kind = k; return i; };
 	self.roots = [NSArray array]; [self rebuildSide];
-	NSRect f = NSMakeRect(0, 0, 1100, 700); self.win = [[NSWindow alloc] initWithContentRect: f styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing: NSBackingStoreBuffered defer: NO];
+	NSRect f = NSMakeRect(0, 0, 1200, 699);      /* the original's window on the Mac VM: 1200 x 699 at 40,30 */ self.win = [[NSWindow alloc] initWithContentRect: f styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing: NSBackingStoreBuffered defer: NO];
 	self.win.title = @"Photos"; self.win.delegate = self; self.win.restorable = NO; self.win.releasedWhenClosed = NO; self.win.minSize = NSMakeSize(640, 400); [self.win setFrameAutosaveName: @"PhotosMain"];
 	NSScrollView *ss = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 220, f.size.height)]; self.side = [[NSOutlineView alloc] initWithFrame: ss.bounds]; NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: @"c"]; [self.side addTableColumn: col]; self.side.outlineTableColumn = col; col.resizingMask = NSTableColumnAutoresizingMask; col.minWidth = 180; col.width = 205; self.side.columnAutoresizingStyle = NSTableViewLastColumnOnlyAutoresizingStyle; self.side.headerView = nil; self.side.style = NSTableViewStyleSourceList; self.side.dataSource = self; self.side.delegate = self; ss.documentView = self.side; ss.hasVerticalScroller = YES; ss.drawsBackground = NO;
 	ss.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
@@ -120,12 +128,12 @@
 	self.empty = [NSTextField labelWithString: @""]; self.empty.font = [NSFont systemFontOfSize: 22 weight: NSFontWeightSemibold]; self.empty.textColor = NSColor.secondaryLabelColor; self.empty.alignment = NSTextAlignmentCenter; self.empty.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin | NSViewMaxYMargin; self.empty.frame = NSMakeRect(0, f.size.height / 2 - 20, self.content.bounds.size.width, 60); self.empty.maximumNumberOfLines = 3; [self.content addSubview: self.empty];
 	/* the standard AppKit sidebar: the source list is the sidebar item's view; AppKit draws the floating glass panel */
 	NSViewController *sideVC = [NSViewController new]; sideVC.view = ss; NSViewController *mainVC = [NSViewController new]; mainVC.view = self.content;
-	NSSplitViewController *svc = [NSSplitViewController new]; NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sideVC]; si.minimumThickness = 160; si.maximumThickness = 320; [svc addSplitViewItem: si]; [svc addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: mainVC]];
+	NSSplitViewController *svc = [NSSplitViewController new]; NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sideVC]; si.minimumThickness = 160; si.maximumThickness = 320; si.preferredThicknessFraction = 208.0 / 1200.0; [svc addSplitViewItem: si]; [svc addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: mainVC]];
 	self.splitVC = svc; NSRect keep = self.win.frame; self.win.contentViewController = svc; [self.win setFrame: keep display: NO]; (void)mk;
 	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"PhotosToolbar"]; tb.delegate = self; tb.displayMode = NSToolbarDisplayModeIconOnly; self.win.toolbar = tb; self.win.toolbarStyle = NSWindowToolbarStyleUnified;
 	[self.win registerForDraggedTypes: @[NSPasteboardTypeFileURL]];
-	self.cur = self.roots.firstObject.kids.firstObject; [self.side expandItem: nil expandChildren: YES]; [self.side selectRowIndexes: [NSIndexSet indexSetWithIndex: 1] byExtendingSelection: NO];
-	[self.win center]; [self.win makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES]; [self refresh];
+	self.cur = self.roots.firstObject; [self.side expandItem: nil expandChildren: YES]; [self.side selectRowIndexes: [NSIndexSet indexSetWithIndex: 0] byExtendingSelection: NO];
+	[self.win setFrameOrigin: NSMakePoint(40, NSScreen.screens.firstObject.frame.size.height - 30 - 699)]; [self.win makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES]; [self refresh];
 	const char *to = getenv("PHOTOS_TEST_OPEN"); if (to && self.flat.count) { self.viewIdx = MIN((NSInteger)atoi(to), (NSInteger)self.flat.count - 1); [self showViewer]; }
 	const char *imp = getenv("PHOTOS_IMPORT"); if (imp) { for (NSString *p in [@(imp) componentsSeparatedByString: @":"]) [self importPath: p]; [self.lib reload]; [self refresh]; }
 }
@@ -133,25 +141,29 @@
 - (BOOL)application: (NSApplication *)a openFile: (NSString *)f { [self importPath: f]; [self.lib reload]; [self refresh]; return YES; }
 - (void)rebuildSide {
 	SideItem *(^mk)(NSString *, NSString *, int) = ^SideItem *(NSString *t, NSString *s, int k) { SideItem *i = [SideItem new]; i.title = t; i.symbol = s; i.kind = k; return i; };
-	SideItem *lib = mk(@"Library", nil, -1); lib.header = YES; lib.kids = @[mk(@"Photos", @"photo.on.rectangle", 0), mk(@"Memories", @"memories", 6), mk(@"Favorites", @"heart", 1), mk(@"Recents", @"clock", 2), mk(@"People", @"person.2", 6), mk(@"Places", @"map", 6)];
-	SideItem *med = mk(@"Media Types", nil, -1); med.header = YES; med.kids = @[mk(@"Videos", @"video", 3)];
-	SideItem *alb = mk(@"Albums", nil, -1); alb.header = YES; NSMutableArray *k = [NSMutableArray array]; for (Album *a in self.lib.albums) { SideItem *i = mk(a.title, @"rectangle.stack", 5); i.album = a; [k addObject: i]; } [k addObject: mk(@"Recently Deleted", @"trash", 4)]; alb.kids = k;
-	self.roots = @[lib, med, alb]; [self.side reloadData]; [self.side expandItem: nil expandChildren: YES];
+	/* the rows of the original's sidebar (accessibility tree read on the Mac VM, 2026-12-17): Library, Collections, the Pinned section, then the headers Albums, Utilities, Projects */
+	SideItem *lib = mk(@"Library", @"photo.on.rectangle", 0), *col = mk(@"Collections", @"rectangle.stack", 6);
+	SideItem *pin = mk(@"Pinned", nil, -1); pin.header = YES; pin.kids = @[mk(@"Favorites", @"heart", 1), mk(@"Recently Saved", @"square.and.arrow.down", 2), mk(@"Map", @"map", 6), mk(@"Videos", @"video", 3), mk(@"Screenshots", @"camera.viewfinder", 6), mk(@"People & Pets", @"person.crop.circle", 6), mk(@"Recently Deleted", @"trash", 4)];
+	SideItem *alb = mk(@"Albums", nil, -1); alb.header = YES; NSMutableArray *k = [NSMutableArray array]; for (Album *a in self.lib.albums) { SideItem *i = mk(a.title, @"rectangle.stack", 5); i.album = a; [k addObject: i]; } alb.kids = k;
+	SideItem *uti = mk(@"Utilities", nil, -1); uti.header = YES; SideItem *prj = mk(@"Projects", nil, -1); prj.header = YES;
+	self.roots = @[lib, col, pin, alb, uti, prj]; [self.side reloadData]; [self.side expandItem: nil expandChildren: YES];
 }
 - (NSInteger)outlineView: (NSOutlineView *)o numberOfChildrenOfItem: (SideItem *)i { return i ? i.kids.count : self.roots.count; }
 - (id)outlineView: (NSOutlineView *)o child: (NSInteger)n ofItem: (SideItem *)i { return i ? i.kids[n] : self.roots[n]; }
 - (BOOL)outlineView: (NSOutlineView *)o isItemExpandable: (SideItem *)i { return i.kids.count > 0; }
 - (BOOL)outlineView: (NSOutlineView *)o isGroupItem: (SideItem *)i { return i.header; }
 - (BOOL)outlineView: (NSOutlineView *)o shouldSelectItem: (SideItem *)i { return !i.header; }
+- (CGFloat)outlineView: (NSOutlineView *)o heightOfRowByItem: (SideItem *)i { return i.header ? 19 : 32; }          /* rows of 32 points and section headers of 19, as the original's source list */
+- (NSTableRowView *)outlineView: (NSOutlineView *)o rowViewForItem: (SideItem *)i { return i.header ? nil : [PhRow new]; }
 - (NSView *)outlineView: (NSOutlineView *)o viewForTableColumn: (NSTableColumn *)c item: (SideItem *)i {
 	NSTableCellView *v = [o makeViewWithIdentifier: i.header ? @"h" : @"i" owner: self];
 	if (!v) { v = [NSTableCellView new]; v.identifier = i.header ? @"h" : @"i"; NSTextField *t = [NSTextField labelWithString: @""]; t.translatesAutoresizingMaskIntoConstraints = NO; [v addSubview: t]; v.textField = t;
 		if (!i.header) { NSImageView *im = [NSImageView new]; im.translatesAutoresizingMaskIntoConstraints = NO; [v addSubview: im]; v.imageView = im; [NSLayoutConstraint activateConstraints: @[[im.leadingAnchor constraintEqualToAnchor: v.leadingAnchor constant: 2], [im.centerYAnchor constraintEqualToAnchor: v.centerYAnchor], [im.widthAnchor constraintEqualToConstant: 18], [t.leadingAnchor constraintEqualToAnchor: im.trailingAnchor constant: 6]]]; }
 		else [t.leadingAnchor constraintEqualToAnchor: v.leadingAnchor constant: 2].active = YES; [t.centerYAnchor constraintEqualToAnchor: v.centerYAnchor].active = YES; [t.trailingAnchor constraintLessThanOrEqualToAnchor: v.trailingAnchor].active = YES; }
-	v.textField.stringValue = i.title; if (i.header) v.textField.font = [NSFont systemFontOfSize: 11 weight: NSFontWeightSemibold], v.textField.textColor = NSColor.secondaryLabelColor; else { v.imageView.image = [NSImage imageWithSystemSymbolName: i.symbol accessibilityDescription: i.title]; v.imageView.contentTintColor = NSColor.controlAccentColor; }
+	v.textField.stringValue = i.title; if (i.header) v.textField.font = [NSFont systemFontOfSize: 11 weight: NSFontWeightSemibold], v.textField.textColor = NSColor.secondaryLabelColor; else { v.imageView.image = [NSImage imageWithSystemSymbolName: i.symbol accessibilityDescription: i.title]; v.imageView.contentTintColor = i == self.cur ? NSColor.controlAccentColor : NSColor.labelColor; }
 	return v;
 }
-- (void)outlineViewSelectionDidChange: (NSNotification *)n { SideItem *i = [self.side itemAtRow: self.side.selectedRow]; if (i && !i.header) { self.cur = i; [self closeViewer]; [self refresh]; } }
+- (void)outlineViewSelectionDidChange: (NSNotification *)n { SideItem *i = [self.side itemAtRow: self.side.selectedRow]; if (i && !i.header) { self.cur = i; [self.side reloadDataForRowIndexes: [NSIndexSet indexSetWithIndexesInRange: NSMakeRange(0, self.side.numberOfRows)] columnIndexes: [NSIndexSet indexSetWithIndex: 0]]; [self closeViewer]; [self refresh]; } }
 - (NSArray<Asset *> *)visible {
 	NSMutableArray *r = [NSMutableArray array]; NSArray *src = self.lib.assets;
 	if (self.cur.kind == 5) src = [self.lib assetsIn: self.cur.album];
@@ -166,9 +178,23 @@
 		if (!lastKey || ![k isEqualToDate: lastKey]) { [secs addObject: [NSMutableArray array]]; [days addObject: k]; lastKey = k; } [secs.lastObject addObject: a]; }
 	self.sections = secs; self.sectionDays = days; self.flat = v; [self.grid reloadData];
 	NSString *msg = self.cur.kind == 6 ? [NSString stringWithFormat: @"%@ need the photo analysis services,\nwhich pearOS does not have yet.", self.cur.title] : v.count ? @"" : self.cur.kind == 4 ? @"No Deleted Photos or Videos" : self.cur.kind == 1 ? @"No Favorites" : @"Drag photos here, or choose File > Import";
-	self.empty.stringValue = msg; self.empty.hidden = msg.length == 0; self.gridScroll.hidden = self.cur.kind == 6;
+	BOOL fresh = !v.count && self.cur.kind == 0 && !self.query.length;      /* an empty library shows the original's "Welcome to Photos" page */
+	if (fresh && !self.welcome) [self buildWelcome]; self.welcome.hidden = !fresh; if (fresh) msg = @"";
+	self.empty.stringValue = msg; self.empty.hidden = msg.length == 0; self.gridScroll.hidden = self.cur.kind == 6 || fresh;
 	NSString *t = self.cur.kind == 0 ? @"Photos" : self.cur.title; self.win.title = t; self.win.subtitle = v.count ? [NSString stringWithFormat: @"%lu Photos", (unsigned long)v.count] : @"";
 	[self.win.toolbar validateVisibleItems];
+}
+/* "Welcome to Photos" as the original lays it out (positions read on the Mac VM: heading 328 x 45, one line of 409 x 23, hints 142 x 32 under 60 point icons); of its four hints only the two this program does are shown */
+- (void)buildWelcome {
+	CGFloat W = NSWidth(self.content.bounds), H = NSHeight(self.content.bounds); NSView *w = [[NSView alloc] initWithFrame: self.content.bounds]; w.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+	NSTextField *(^lab)(NSString *, NSFont *, NSColor *, NSRect) = ^NSTextField *(NSString *t, NSFont *f, NSColor *c, NSRect r) { NSTextField *x = [NSTextField wrappingLabelWithString: t]; x.font = f; x.textColor = c; x.alignment = NSTextAlignmentCenter; x.frame = r; x.autoresizingMask = NSViewMinXMargin | NSViewMaxXMargin | NSViewMinYMargin | NSViewMaxYMargin; return x; };
+	[w addSubview: lab(@"Welcome to Photos", [NSFont systemFontOfSize: 34 weight: NSFontWeightSemibold], NSColor.labelColor, NSMakeRect(W / 2 - 200, H - 280 - 45, 400, 45))];
+	[w addSubview: lab(@"To get started with Photos, do any of the following:", [NSFont systemFontOfSize: 17], NSColor.labelColor, NSMakeRect(W / 2 - 230, H - 333 - 23, 460, 23))];
+	NSArray *hints = @[ @[@"photo.on.rectangle", @"Drag pictures directly into Photos."], @[@"square.and.arrow.down", @"Choose Import from the File menu."] ];
+	for (NSUInteger i = 0; i < hints.count; i++) { CGFloat cx = W / 2 + (i ? 82.5 : -82.5);
+		NSImageView *iv = [NSImageView imageViewWithImage: [NSImage imageWithSystemSymbolName: hints[i][0] ?: @"photo" accessibilityDescription: nil]]; iv.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize: 40 weight: NSFontWeightLight]; iv.contentTintColor = NSColor.tertiaryLabelColor; iv.frame = NSMakeRect(cx - 30, H - 415 - 50, 60, 50); iv.autoresizingMask = NSViewMinXMargin | NSViewMaxXMargin | NSViewMinYMargin | NSViewMaxYMargin; [w addSubview: iv];
+		[w addSubview: lab(hints[i][1], [NSFont systemFontOfSize: 12], NSColor.secondaryLabelColor, NSMakeRect(cx - 71, H - 459 - 32, 142, 32))]; }
+	self.welcome = w; [self.content addSubview: w positioned: NSWindowAbove relativeTo: self.gridScroll];
 }
 - (NSInteger)numberOfSectionsInCollectionView: (NSCollectionView *)c { return self.sections.count; }
 - (NSInteger)collectionView: (NSCollectionView *)c numberOfItemsInSection: (NSInteger)s { return self.sections[s].count; }
@@ -208,36 +234,32 @@
 - (void)toggleFav: (id)s { NSArray<Asset *> *sel = [self selected]; BOOL on = !sel.firstObject.fav; for (Asset *a in sel) { a.fav = on; [self.lib set: @"ZFAVORITE" to: on for: a]; } [self refresh]; if (self.viewer) [self showViewer]; }
 - (void)trash: (id)s { NSArray *sel = [self selected]; BOOL restore = self.cur.kind == 4; for (Asset *a in sel) [self.lib set: @"ZTRASHEDSTATE" to: !restore for: a]; [self.lib reload]; if (self.viewer) { [self closeViewer]; return; } [self refresh]; }
 - (void)eraseAll: (id)s { [self.lib eraseTrashed]; [self refresh]; }
-- (void)chooseMode: (NSSegmentedControl *)c { self.mode = (int)c.selectedSegment; [self refresh]; }
+- (void)chooseMode: (NSSegmentedControl *)c { self.mode = (int[]){0, 1, 3}[c.selectedSegment]; [self refresh]; }      /* the original's segments: Years, Months, All Photos */
+- (void)viewMode: (NSMenuItem *)i { self.mode = [i.title isEqual: @"Years"] ? 0 : [i.title isEqual: @"Months"] ? 1 : 3; self.seg.selectedSegment = self.mode == 3 ? 2 : self.mode; [self refresh]; }
 - (void)zoom: (NSSlider *)s { self.cell = s.doubleValue; [self.grid.collectionViewLayout invalidateLayout]; }
 - (void)search: (NSSearchField *)f { self.query = f.stringValue; [self refresh]; }
 - (void)toggleSidebar: (id)s { [self.splitVC toggleSidebar: s]; }
-- (BOOL)validateMenuItem: (NSMenuItem *)i { if (i.action == @selector(toggleFav:)) { Asset *a = [self selected].firstObject; i.title = a.fav ? @"Unfavorite Photo" : @"Favorite Photo"; return a != nil; } if (i.action == @selector(trash:)) { i.title = self.cur.kind == 4 ? @"Recover Photo" : @"Delete Photo"; return [self selected].count > 0; } if (i.action == @selector(addToAlbum:)) return [self selected].count > 0; return YES; }
+- (BOOL)validateMenuItem: (NSMenuItem *)i { if (i.action == @selector(toggleFav:)) { Asset *a = [self selected].firstObject; i.title = a.fav ? @"Remove from Favorites" : @"Add to Favorites"; return a != nil; }
+	if (i.action == @selector(viewMode:)) { i.state = [i.title isEqual: @"Years"] ? self.mode == 0 : [i.title isEqual: @"Months"] ? self.mode == 1 : self.mode == 3; return YES; } if (i.action == @selector(trash:)) { i.title = self.cur.kind == 4 ? @"Recover Photo" : @"Delete Photo"; return [self selected].count > 0; } if (i.action == @selector(addToAlbum:)) return [self selected].count > 0; return YES; }
 - (BOOL)validateToolbarItem: (NSToolbarItem *)t { return YES; }
 - (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers: (NSToolbar *)t { return @[NSToolbarToggleSidebarItemIdentifier, NSToolbarSidebarTrackingSeparatorItemIdentifier, NSToolbarFlexibleSpaceItemIdentifier, @"back", @"mode", @"zoom", @"fav", @"trash", @"search"]; }
-- (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers: (NSToolbar *)t { return @[NSToolbarToggleSidebarItemIdentifier, NSToolbarSidebarTrackingSeparatorItemIdentifier, @"back", NSToolbarFlexibleSpaceItemIdentifier, @"mode", @"zoom", NSToolbarFlexibleSpaceItemIdentifier, @"fav", @"trash", @"search"]; }
+- (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers: (NSToolbar *)t { return @[NSToolbarToggleSidebarItemIdentifier, NSToolbarSidebarTrackingSeparatorItemIdentifier, NSToolbarFlexibleSpaceItemIdentifier, @"mode", NSToolbarFlexibleSpaceItemIdentifier, @"search"]; }   /* the toolbar of the original with a library: sidebar button, Years / Months / All Photos, search */
 - (NSToolbarItem *)toolbar: (NSToolbar *)t itemForItemIdentifier: (NSToolbarItemIdentifier)ident willBeInsertedIntoToolbar: (BOOL)f {
 	NSToolbarItem *i = [[NSToolbarItem alloc] initWithItemIdentifier: ident];
-	if ([ident isEqualToString: @"mode"]) { self.seg = [NSSegmentedControl segmentedControlWithLabels: @[@"Years", @"Months", @"Days", @"All Photos"] trackingMode: NSSegmentSwitchTrackingSelectOne target: self action: @selector(chooseMode:)]; self.seg.selectedSegment = self.mode; i.view = self.seg; i.label = @"View"; }
+	if ([ident isEqualToString: @"mode"]) { self.seg = [NSSegmentedControl segmentedControlWithLabels: @[@"Years", @"Months", @"All Photos"] trackingMode: NSSegmentSwitchTrackingSelectOne target: self action: @selector(chooseMode:)]; self.seg.selectedSegment = self.mode == 3 ? 2 : self.mode; i.view = self.seg; i.label = @"View"; }
 	else if ([ident isEqualToString: @"zoom"]) { NSSlider *s = [NSSlider sliderWithValue: self.cell minValue: 70 maxValue: 300 target: self action: @selector(zoom:)]; s.frame = NSMakeRect(0, 0, 110, 20); i.view = s; i.label = @"Zoom"; }
-	else if ([ident isEqualToString: @"search"]) { NSSearchToolbarItem *s = [[NSSearchToolbarItem alloc] initWithItemIdentifier: ident]; s.searchField.target = self; s.searchField.action = @selector(search:); s.searchField.placeholderString = @"Search"; return s; }
+	else if ([ident isEqualToString: @"search"]) { NSSearchToolbarItem *s = [[NSSearchToolbarItem alloc] initWithItemIdentifier: ident]; s.searchField.target = self; s.searchField.action = @selector(search:); s.searchField.placeholderString = @"Search"; s.preferredWidthForSearchField = 327; return s; }
 	else { NSArray *m = @{ @"back": @[@"chevron.left", @"Back", @"back:"], @"fav": @[@"heart", @"Favorite", @"toggleFav:"], @"trash": @[@"trash", @"Delete", @"trash:"] }[ident]; if (m) { i.image = [NSImage imageWithSystemSymbolName: m[0] accessibilityDescription: m[1]]; i.label = m[1]; i.target = self; i.action = NSSelectorFromString(m[2]); } }
 	return i;
 }
 - (void)buildMenus {
-	NSMenu *bar = [NSMenu new]; NSApp.mainMenu = bar;
-	#define ITEM(menu, title, sel, key, tgt) ({ NSMenuItem *_i = [menu addItemWithTitle: title action: sel keyEquivalent: key]; _i.target = tgt; _i; })
-	NSEventModifierFlags opt = NSEventModifierFlagCommand | NSEventModifierFlagOption, sh = NSEventModifierFlagCommand | NSEventModifierFlagShift;
-	NSMenu *app = [self sub: @"Photos" of: bar]; ITEM(app, @"About Photos", @selector(orderFrontStandardAboutPanel:), @"", NSApp); [app addItem: NSMenuItem.separatorItem];
-	ITEM(app, @"Settings…", @selector(noop:), @",", self); [app addItem: NSMenuItem.separatorItem]; ITEM(app, @"Erase Deleted Items", @selector(eraseAll:), @"", self); [app addItem: NSMenuItem.separatorItem];
-	NSMenu *sv = [NSMenu new]; ITEM(app, @"Services", nil, @"", nil).submenu = sv; NSApp.servicesMenu = sv; [app addItem: NSMenuItem.separatorItem];
-	ITEM(app, @"Hide Photos", @selector(hide:), @"h", NSApp); ITEM(app, @"Hide Others", @selector(hideOtherApplications:), @"h", NSApp).keyEquivalentModifierMask = opt; ITEM(app, @"Show All", @selector(unhideAllApplications:), @"", NSApp); [app addItem: NSMenuItem.separatorItem]; ITEM(app, @"Quit Photos", @selector(terminate:), @"q", NSApp);
-	NSMenu *f = [self sub: @"File" of: bar]; ITEM(f, @"New Album", @selector(newAlbum:), @"n", self); [f addItem: NSMenuItem.separatorItem]; ITEM(f, @"Import…", @selector(importFiles:), @"i", self).keyEquivalentModifierMask = sh; [f addItem: NSMenuItem.separatorItem]; ITEM(f, @"Close", @selector(performClose:), @"w", nil);
-	NSMenu *e = [self sub: @"Edit" of: bar]; ITEM(e, @"Undo", @selector(undo:), @"z", nil); ITEM(e, @"Redo", @selector(redo:), @"Z", nil); [e addItem: NSMenuItem.separatorItem]; ITEM(e, @"Cut", @selector(cut:), @"x", nil); ITEM(e, @"Copy", @selector(copy:), @"c", nil); ITEM(e, @"Paste", @selector(paste:), @"v", nil); ITEM(e, @"Select All", @selector(selectAll:), @"a", nil); ITEM(e, @"Deselect All", @selector(deselectAll:), @"A", nil);
-	NSMenu *im = [self sub: @"Image" of: bar]; ITEM(im, @"Favorite Photo", @selector(toggleFav:), @".", self); [im addItem: NSMenuItem.separatorItem]; ITEM(im, @"Delete Photo", @selector(trash:), @"\b", self);
-	NSMenu *v = [self sub: @"View" of: bar]; ITEM(v, @"Zoom In", @selector(zoomIn:), @"+", self); ITEM(v, @"Zoom Out", @selector(zoomOut:), @"-", self); [v addItem: NSMenuItem.separatorItem]; ITEM(v, @"Show Sidebar", @selector(toggleSidebar:), @"s", self).keyEquivalentModifierMask = opt; ITEM(v, @"Enter Full Screen", @selector(toggleFullScreen:), @"f", nil).keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagControl; [v addItem: NSMenuItem.separatorItem]; ITEM(v, @"Next Photo", @selector(nextPic:), @"]", self); ITEM(v, @"Previous Photo", @selector(prevPic:), @"[", self);
-	NSMenu *w = [self sub: @"Window" of: bar]; ITEM(w, @"Minimize", @selector(performMiniaturize:), @"m", nil); ITEM(w, @"Zoom", @selector(performZoom:), @"", nil); [w addItem: NSMenuItem.separatorItem]; ITEM(w, @"Bring All to Front", @selector(arrangeInFront:), @"", NSApp); NSApp.windowsMenu = w;
-	NSMenu *h = [self sub: @"Help" of: bar]; NSApp.helpMenu = h; ITEM(h, @"Photos Help", @selector(showHelp:), @"?", NSApp);
+	/* the menu tree of the original (read on the Mac VM, MenuSpecData.h); the items this program implements are bound to its own actions, the rest stay greyed */
+	NSMenu *bar = MSBuild(kMenuSpec, @"Photos", @{ @"New Album": @"newAlbum:", @"Import…": @"importFiles:", @"Erase Deleted Items": @"eraseAll:", @"Add to Favorites": @"toggleFav:", @"Delete Photo": @"trash:", @"Years": @"viewMode:", @"Months": @"viewMode:", @"All Photos": @"viewMode:", @"Hide Sidebar": @"toggleSidebar:", @"Show Sidebar": @"toggleSidebar:", @"Zoom In": @"zoomIn:", @"Zoom Out": @"zoomOut:", @"Deselect All": @"deselectAll:", @"Settings…": @"noop:" }, self, @{});
+	NSApp.mainMenu = bar;
+	for (NSMenuItem *mi in bar.itemArray) {
+		if (mi == bar.itemArray.firstObject) for (NSMenuItem *x in mi.submenu.itemArray) if ([x.title isEqual: @"Services"]) { NSMenu *sv = [[NSMenu alloc] initWithTitle: @"Services"]; x.submenu = sv; NSApp.servicesMenu = sv; }
+		if ([mi.title isEqual: @"Window"]) NSApp.windowsMenu = mi.submenu; if ([mi.title isEqual: @"Help"]) NSApp.helpMenu = mi.submenu;
+	}
 }
 - (void)noop: (id)s {}
 - (void)deselectAll: (id)s { [self.grid deselectAll: nil]; }
