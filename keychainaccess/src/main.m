@@ -72,12 +72,14 @@ static void Collect(NSString *kcName, NSString *path, NSMutableArray *out) {
 @property (strong) NSTableView *table;
 @property (strong) NSTextField *previewName, *previewKind, *previewInfo;
 @property (strong) NSSearchField *search;
+@property (assign) NSInteger cat;                /* category row of the original's check boxes above the table: 0 All Items ... 5 Certificates */
+@property (strong) NSArray<NSButton *> *catButtons;
 @property (strong) NSMutableArray<KAItem *> *all;
 @property (strong) NSArray<KAItem *> *shown;
 @property (strong) NSArray *sideItems;          /* section strings and @[kind, title, payload] */
 @end
 
-static NSString *DateStr(NSDate *d) { if (!d) return @"--"; NSDateFormatter *f = [NSDateFormatter new]; f.dateStyle = NSDateFormatterMediumStyle; f.timeStyle = NSDateFormatterShortStyle; return [f stringFromDate: d]; }
+static NSString *DateStr(NSDate *d) { if (!d) return @"--"; NSDateFormatter *f = [NSDateFormatter new]; f.dateStyle = NSDateFormatterMediumStyle; f.timeStyle = NSDateFormatterMediumStyle; return [f stringFromDate: d]; }
 
 @implementation KAApp
 - (void)reload {
@@ -90,13 +92,12 @@ static NSString *DateStr(NSDate *d) { if (!d) return @"--"; NSDateFormatter *f =
 	NSString *q = self.search.stringValue.lowercaseString; NSMutableArray *a = [NSMutableArray array];
 	for (KAItem *it in self.all) {
 		if (sel && [sel[0] isEqual: @"kc"] && ![it.keychain isEqual: sel[1]]) continue;
-		if (sel && [sel[0] isEqual: @"cat"] && [sel[2] intValue] && it.category != [sel[2] intValue]) continue;
-		if (sel && [sel[0] isEqual: @"cat"]) { NSInteger kr = [self.side selectedRow]; (void)kr; }
+		if (self.cat && it.category != self.cat) continue;
 		if (q.length && ![[it.name lowercaseString] containsString: q] && ![[it.kind lowercaseString] containsString: q] && ![[it.account lowercaseString] containsString: q]) continue;
 		[a addObject: it];
 	}
 	[a sortUsingComparator: ^NSComparisonResult(KAItem *x, KAItem *y) { return [x.name localizedCaseInsensitiveCompare: y.name]; }];
-	self.shown = a; [self.table reloadData]; [self updatePreview];
+	self.shown = a; [self.table reloadData]; if (a.count && self.table.selectedRow < 0) [self.table selectRowIndexes: [NSIndexSet indexSetWithIndex: 0] byExtendingSelection: NO]; [self updatePreview];     /* the original opens with the first item chosen and its summary shown */
 }
 #pragma mark sidebar: keychains on top, categories below, like the original
 - (NSInteger)outlineView: (NSOutlineView *)o numberOfChildrenOfItem: (id)item { return !item ? self.sideItems.count : 0; }
@@ -145,6 +146,7 @@ static NSString *DateStr(NSDate *d) { if (!d) return @"--"; NSDateFormatter *f =
 }
 - (void)lockKeychain: (id)s { NSInteger r = self.side.selectedRow; NSArray *sel = r >= 0 ? [self.side itemAtRow: r] : nil; if (![sel[0] isEqual: @"kc"]) return;
 	for (NSArray *k in KeychainDefs()) if ([k[0] isEqual: sel[1]] && [k[1] length]) { SecKeychainRef kc = NULL; if (SecKeychainOpen([k[1] fileSystemRepresentation], &kc) == errSecSuccess && kc) { SecKeychainLock(kc); CFRelease(kc); } } }
+- (void)pickCategory: (NSButton *)b { self.cat = b.tag; for (NSButton *o in self.catButtons) { o.state = o == b ? NSControlStateValueOn : NSControlStateValueOff; o.layer.backgroundColor = (o == b ? [NSColor colorWithWhite: 0.5 alpha: 0.25] : NSColor.clearColor).CGColor; } [self refilter]; }
 - (void)lockAll: (id)s { SecKeychainLockAll(); }
 - (void)refresh: (id)s { [self reload]; }
 - (void)notAvailable: (id)s {}
@@ -165,7 +167,7 @@ static NSMenu *Stub(NSMenu *m, NSString *t, NSArray *items) { NSMenu *s = Sub(m,
 	NSMenu *bar = [NSMenu new]; NSApp.mainMenu = bar;
 	NSMenu *app = Sub(bar, @"Keychain Access"), *file = Sub(bar, @"File"), *edit = Sub(bar, @"Edit"), *view = Sub(bar, @"View"), *win = Sub(bar, @"Window"), *help = Sub(bar, @"Help");
 	{ MI a[] = { { "About Keychain Access", "", 0, "orderFrontStandardAboutPanel:" }, { 0 }, { "Settings\u2026", ",", 0, "notAvailable:" }, { 0 } }; Items(app, a, 4); }
-	Stub(app, @"Certificate Assistant", @[ @"Open\u2026", @"Create a Certificate\u2026", @"Create a Certificate Authority\u2026", @"Create a Certificate for Someone Else as a Certificate Authority\u2026", @"Set the default Certificate Authority", @"Evaluate a Certificate\u2026" ]);
+	Stub(app, @"Certificate Assistant", @[ @"Open\u2026", @"Create a Certificate\u2026", @"Create a Certificate Authority\u2026", @"Create a Certificate For Someone Else as a Certificate Authority...", @"Request a Certificate From a Certificate Authority\u2026", @"Set the default Certificate Authority...", @"Evaluate a Certificate\u2026" ]);
 	{ MI a[] = { { "Ticket Viewer", "k", 2, "notAvailable:" }, { 0 } }; Items(app, a, 2); }
 	NSApp.servicesMenu = Sub(app, @"Services");
 	{ MI a[] = { { 0 }, { "Hide Keychain Access", "h", 0, "hide:" }, { "Hide Others", "h", 2, "hideOtherApplications:" }, { "Show All", "", 0, "unhideAllApplications:" }, { 0 }, { "Quit Keychain Access", "q", 0, "terminate:" } }; Items(app, a, 6); }
@@ -173,9 +175,10 @@ static NSMenu *Stub(NSMenu *m, NSString *t, NSArray *items) { NSMenu *s = Sub(m,
 		{ 0 }, { "Add Keychain...", "a", 1, "notAvailable:" }, { "Delete Keychain", "", 0, "notAvailable:" }, { 0 }, { "Close", "w", 0, "performClose:" }, { "Close All", "w", 2, "closeAll:" }, { 0 }, { "Go There", "", 0, "notAvailable:" }, { "Get Info", "i", 0, "getInfo:" }, { 0 }, { "Lock \u201cKeychain\u201d", "l", 0, "lockKeychain:" } }; Items(file, a, 17); }
 	{ MI a[] = { { "Undo", "z", 0, "undo:" }, { "Redo", "z", 1, "redo:" }, { 0 }, { "Cut", "x", 0, "cut:" }, { "Copy", "c", 0, "copy:" }, { "Copy Password to Clipboard", "c", 1, "notAvailable:" }, { "Paste", "v", 0, "paste:" }, { "Delete", "", 0, "delete:" }, { "Select All", "a", 0, "selectAll:" }, { 0 },
 		{ "\u201cKeychain\u201d Settings\u2026", "", 0, "notAvailable:" }, { "Change \u201cKeychain\u201d Password\u2026", "", 0, "notAvailable:" }, { 0 } }; Items(edit, a, 13); }
-	Stub(edit, @"Find", @[ @"Find\u2026", @"Find Next", @"Find Previous" ]);
-	{ MI a[] = { { 0 }, { "AutoFill", "", 0, "notAvailable:" }, { "Start Dictation\u2026", "", 0, "notAvailable:" }, { "Emoji & Symbols", "", 0, "orderFrontCharacterPalette:" } }; Items(edit, a, 4); }
-	Stub(view, @"Sort By", @[ @"Name", @"Kind", @"Date Modified", @"Date Expires", @"Keychain" ]);
+	{ MI a[] = { { "Find", "f", 2, "notAvailable:" }, { 0 } }; Items(edit, a, 2); }                       /* the original's Edit menu has this one Find item (option-command-F) */
+	Stub(edit, @"AutoFill", @[ @"Contact\u2026", @"Passwords\u2026", @"Credit Card\u2026" ]);
+	{ MI a[] = { { "Start Dictation\u2026", "", 0, "notAvailable:" }, { "Emoji & Symbols", "", 0, "orderFrontCharacterPalette:" } }; Items(edit, a, 2); }
+	Stub(view, @"Sort By", @[ @"Name", @"Kind", @"Date Modified", @"Expires", @"Keychain" ]);
 	{ MI a[] = { { 0 }, { "Show Expired Certificates", "", 0, "notAvailable:" }, { 0 }, { "Hide Summary", "", 0, "notAvailable:" }, { "Show Invisible Items", "", 0, "notAvailable:" }, { 0 }, { "Show Sidebar", "s", 4, "toggleSidebar:" }, { "Enter Full Screen", "f", 4, "toggleFullScreen:" } }; Items(view, a, 8); }
 	{ MI a[] = { { "Minimize", "m", 0, "performMiniaturize:" }, { "Minimize All", "m", 2, "miniaturizeAll:" }, { "Zoom", "", 0, "performZoom:" }, { "Zoom All", "", 0, "zoomAll:" }, { 0 }, { "Bring All to Front", "", 0, "arrangeInFront:" } }; Items(win, a, 6); }
 	NSApp.windowsMenu = win; NSApp.helpMenu = help;
@@ -184,10 +187,11 @@ static NSMenu *Stub(NSMenu *m, NSString *t, NSArray *items) { NSMenu *s = Sub(m,
 - (void)closeAll: (id)s { for (NSWindow *w in NSApp.windows) [w performClose: nil]; }
 - (void)zoomAll: (id)s { for (NSWindow *w in NSApp.windows) [w performZoom: nil]; }
 - (void)applicationDidFinishLaunching: (NSNotification *)n {
-	self.sideItems = @[ @[ @"hdr", @"Default Keychains" ], @[ @"kc", @"login" ], @[ @"kc", @"Local Items" ], @[ @"hdr", @"System Keychains" ], @[ @"kc", @"System" ], @[ @"kc", @"System Roots" ],
-		@[ @"hdr", @"Category" ], @[ @"cat", @"All Items", @0 ], @[ @"cat", @"Passwords", @1 ], @[ @"cat", @"Secure Notes", @2 ], @[ @"cat", @"My Certificates", @3 ], @[ @"cat", @"Keys", @4 ], @[ @"cat", @"Certificates", @5 ] ];
+	/* the original (macOS 26.7.2, read on the Mac VM 2026-12-17): window 877 x 533 at 0,140; sidebar of the four keychains only (148 points wide); the categories are
+	 * six check boxes in a row above the summary box and the table; the toolbar has the title, Add Item, Info and a 327 point search field */
+	self.sideItems = @[ @[ @"hdr", @"Default Keychains" ], @[ @"kc", @"login" ], @[ @"kc", @"Local Items" ], @[ @"hdr", @"System Keychains" ], @[ @"kc", @"System" ], @[ @"kc", @"System Roots" ] ];
 	[self buildMenus];
-	self.win = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 880, 560) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing: NSBackingStoreBuffered defer: NO];
+	self.win = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 877, 533) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing: NSBackingStoreBuffered defer: NO];
 	self.win.title = @"Keychain Access"; self.win.minSize = NSMakeSize(600, 360); self.win.releasedWhenClosed = NO; 
 	NSSplitViewController *sv = [NSSplitViewController new];
 	NSScrollView *sc = [NSScrollView new]; self.side = [NSOutlineView new]; self.side.headerView = nil; self.side.style = NSTableViewStyleSourceList;
@@ -197,27 +201,32 @@ static NSMenu *Stub(NSMenu *m, NSString *t, NSArray *items) { NSMenu *s = Sub(m,
 	self.previewKind = [NSTextField labelWithString: @""]; self.previewKind.textColor = NSColor.secondaryLabelColor;
 	self.previewInfo = [NSTextField labelWithString: @""]; self.previewInfo.textColor = NSColor.secondaryLabelColor; self.previewInfo.font = [NSFont systemFontOfSize: 11];
 	NSStackView *pv = [NSStackView stackViewWithViews: @[ self.previewName, self.previewKind, self.previewInfo ]]; pv.orientation = NSUserInterfaceLayoutOrientationVertical; pv.alignment = NSLayoutAttributeLeading; pv.spacing = 2; pv.edgeInsets = NSEdgeInsetsMake(10, 14, 10, 14);
-	self.table = [NSTableView new]; self.table.dataSource = self; self.table.delegate = self; self.table.usesAlternatingRowBackgroundColors = YES; self.table.allowsMultipleSelection = NO;
-	for (NSArray *col in @[ @[ @"name", @"Name", @260 ], @[ @"kind", @"Kind", @150 ], @[ @"mod", @"Date Modified", @150 ], @[ @"exp", @"Expires", @150 ], @[ @"kc", @"Keychain", @100 ] ]) {
+	self.table = [NSTableView new]; self.table.dataSource = self; self.table.delegate = self; self.table.usesAlternatingRowBackgroundColors = YES; self.table.rowHeight = 18; self.table.allowsMultipleSelection = NO;
+	for (NSArray *col in @[ @[ @"name", @"Name", @226 ], @[ @"kind", @"Kind", @123 ], @[ @"mod", @"Date Modified", @151 ], @[ @"exp", @"Expires", @151 ], @[ @"kc", @"Keychain", @89 ] ]) {
 		NSTableColumn *tc = [[NSTableColumn alloc] initWithIdentifier: col[0]]; tc.title = col[1]; tc.width = [col[2] doubleValue]; tc.minWidth = 60; [self.table addTableColumn: tc]; }
 	self.table.target = self; self.table.doubleAction = @selector(getInfo:);
 	NSScrollView *ts = [NSScrollView new]; ts.documentView = self.table; ts.hasVerticalScroller = YES;
-	NSStackView *right = [NSStackView stackViewWithViews: @[ pv, ts ]]; right.orientation = NSUserInterfaceLayoutOrientationVertical; right.spacing = 0; right.distribution = NSStackViewDistributionFill; right.alignment = NSLayoutAttributeLeading;
+	NSMutableArray<NSButton *> *cb = [NSMutableArray array];
+	for (NSString *t in @[ @"All Items", @"Passwords", @"Secure Notes", @"My Certificates", @"Keys", @"Certificates" ]) { NSButton *b = [NSButton buttonWithTitle: t target: self action: @selector(pickCategory:)]; [b setButtonType: NSButtonTypePushOnPushOff]; b.bordered = NO; b.font = [NSFont systemFontOfSize: 12]; b.wantsLayer = YES; b.layer.cornerRadius = 6; [b.widthAnchor constraintEqualToConstant: ceil(b.intrinsicContentSize.width) + 20].active = YES; [b.heightAnchor constraintEqualToConstant: 24].active = YES; b.tag = (NSInteger)cb.count; b.state = cb.count == 0 ? NSControlStateValueOn : NSControlStateValueOff;
+		b.layer.backgroundColor = (cb.count == 0 ? [NSColor colorWithWhite: 0.5 alpha: 0.25] : NSColor.clearColor).CGColor; [cb addObject: b]; }      /* the original: plain text with a grey pill behind the chosen one */
+	self.catButtons = cb; NSStackView *bar = [NSStackView stackViewWithViews: cb]; bar.orientation = NSUserInterfaceLayoutOrientationHorizontal; bar.spacing = 1; bar.edgeInsets = NSEdgeInsetsMake(6, 8, 6, 8); bar.distribution = NSStackViewDistributionGravityAreas;
+	NSStackView *right = [NSStackView stackViewWithViews: @[ bar, pv, ts ]]; right.orientation = NSUserInterfaceLayoutOrientationVertical; right.spacing = 0; right.distribution = NSStackViewDistributionFill; right.alignment = NSLayoutAttributeLeading; right.edgeInsets = NSEdgeInsetsMake(52, 0, 0, 0);   /* below the 52 point toolbar: the category row starts at y 192 of the window as in the original */
+	[bar.widthAnchor constraintEqualToAnchor: right.widthAnchor].active = YES; [bar.heightAnchor constraintEqualToConstant: 36].active = YES; [pv.heightAnchor constraintEqualToConstant: 106].active = YES;
 	[pv.widthAnchor constraintEqualToAnchor: right.widthAnchor].active = YES; [ts.widthAnchor constraintEqualToAnchor: right.widthAnchor].active = YES;
 	NSViewController *detVC = [NSViewController new]; detVC.view = right;
-	NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sideVC]; si.minimumThickness = 160; si.maximumThickness = 300;
+	NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sideVC]; si.minimumThickness = 140; si.maximumThickness = 300; si.preferredThicknessFraction = 148.0 / 877.0;
 	[sv addSplitViewItem: si]; [sv addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: detVC]];
-	self.win.contentViewController = sv; [self.win setContentSize: NSMakeSize(880, 560)]; [self.win center];
+	self.win.contentViewController = sv; [self.win setContentSize: NSMakeSize(877, 533)]; [self.win setFrameOrigin: NSMakePoint(0, NSScreen.screens.firstObject.frame.size.height - 140 - 533)];
 	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"KeychainAccessToolbar"]; tb.delegate = (id)self; tb.displayMode = NSToolbarDisplayModeIconOnly; self.win.toolbar = tb;
 	[self.side reloadData]; [self.side selectRowIndexes: [NSIndexSet indexSetWithIndex: 1] byExtendingSelection: NO];
 	[self reload]; [self.win makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES];
 }
-- (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers: (NSToolbar *)t { return @[ @"lock", @"add", @"info", NSToolbarFlexibleSpaceItemIdentifier, @"search" ]; }
-- (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers: (NSToolbar *)t { return @[ @"lock", @"add", @"info", NSToolbarFlexibleSpaceItemIdentifier, @"search" ]; }
+- (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers: (NSToolbar *)t { return @[ @"add", @"info", NSToolbarFlexibleSpaceItemIdentifier, @"search" ]; }
+- (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers: (NSToolbar *)t { return @[ @"add", @"info", NSToolbarFlexibleSpaceItemIdentifier, @"search" ]; }
 - (NSToolbarItem *)toolbar: (NSToolbar *)t itemForItemIdentifier: (NSToolbarItemIdentifier)ident willBeInsertedIntoToolbar: (BOOL)flag {
-	if ([ident isEqual: @"search"]) { NSToolbarItem *it = [[NSToolbarItem alloc] initWithItemIdentifier: ident]; self.search = [[NSSearchField alloc] initWithFrame: NSMakeRect(0, 0, 200, 24)]; self.search.delegate = self; self.search.placeholderString = @"Search"; it.view = self.search; it.label = @"Search"; return it; }
-	NSToolbarItem *it = [[NSToolbarItem alloc] initWithItemIdentifier: ident]; NSDictionary *sym = @{ @"lock": @"lock", @"add": @"plus", @"info": @"info.circle" };
-	it.label = @{ @"lock": @"Lock", @"add": @"New Password Item", @"info": @"Info" }[ident]; it.toolTip = ident; it.target = self; it.action = @{ @"lock": @"lockKeychain:", @"add": @"notAvailable:", @"info": @"getInfo:" }[ident] ? NSSelectorFromString(@{ @"lock": @"lockKeychain:", @"add": @"notAvailable:", @"info": @"getInfo:" }[ident]) : nil;
+	if ([ident isEqual: @"search"]) { NSToolbarItem *it = [[NSToolbarItem alloc] initWithItemIdentifier: ident]; self.search = [[NSSearchField alloc] initWithFrame: NSMakeRect(0, 0, 327, 24)]; [self.search.widthAnchor constraintEqualToConstant: 327].active = YES; self.search.delegate = self; self.search.placeholderString = @"Search"; it.view = self.search; it.label = @"Search"; return it; }
+	NSToolbarItem *it = [[NSToolbarItem alloc] initWithItemIdentifier: ident]; NSDictionary *sym = @{ @"lock": @"lock", @"add": @"square.and.pencil", @"info": @"info.circle" };
+	it.label = @{ @"lock": @"Lock", @"add": @"Add Item", @"info": @"Info" }[ident]; it.toolTip = ident; it.target = self; it.action = @{ @"lock": @"lockKeychain:", @"add": @"notAvailable:", @"info": @"getInfo:" }[ident] ? NSSelectorFromString(@{ @"lock": @"lockKeychain:", @"add": @"notAvailable:", @"info": @"getInfo:" }[ident]) : nil;
 	if (@available(macOS 11.0, *)) it.image = [NSImage imageWithSystemSymbolName: sym[ident] accessibilityDescription: ident]; return it;
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed: (NSApplication *)a { return YES; }
