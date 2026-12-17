@@ -70,7 +70,7 @@ static NSArray<CTCard *> *ParseVCards(NSString *text) {
 	for (NSString *raw in [text componentsSeparatedByCharactersInSet: NSCharacterSet.newlineCharacterSet]) {
 		if ((raw.length && ([raw characterAtIndex: 0] == ' ' || [raw characterAtIndex: 0] == '\t')) && lines.count) lines[lines.count - 1] = [lines.lastObject stringByAppendingString: [raw substringFromIndex: 1]]; else if (raw.length) [lines addObject: raw];
 	}
-	CTCard *c = nil; NSMutableDictionary<NSString *, NSMutableDictionary *> *grp = nil;
+	__block CTCard *c = nil; __block NSMutableDictionary<NSString *, NSMutableDictionary *> *grp = nil;
 	void (^finish)(void) = ^{ if (!c) return; for (NSString *g in grp) { NSMutableDictionary *e = grp[g]; NSString *lab = e[@"X-ABLabel"]; NSString *kind = e[@"kind"]; NSMutableDictionary *d = e[@"item"]; if (!kind) continue;
 			if (lab.length) { lab = [lab stringByReplacingOccurrencesOfString: @"_$!<" withString: @""]; lab = [lab stringByReplacingOccurrencesOfString: @">!$_" withString: @""]; d[@"label"] = lab.lowercaseString; }
 			[[c valueForKey: kind] addObject: d]; }
@@ -121,7 +121,7 @@ static NSImage *Avatar(CTCard *c, CGFloat size) {
 	NSImage *im = [NSImage imageWithSize: NSMakeSize(size, size) flipped: NO drawingHandler: ^BOOL(NSRect r) {
 		NSBezierPath *p = [NSBezierPath bezierPathWithOvalInRect: r]; [p addClip];
 		if (c.photo) { NSImage *ph = [[NSImage alloc] initWithData: c.photo]; if (ph) { [ph drawInRect: r]; return YES; } }
-		[[NSGradient alloc] initWithStartingColor: [NSColor colorWithWhite: 0.78 alpha: 1] endingColor: [NSColor colorWithWhite: 0.58 alpha: 1]]; NSGradient *g = [[NSGradient alloc] initWithStartingColor: [NSColor colorWithWhite: 0.80 alpha: 1] endingColor: [NSColor colorWithWhite: 0.60 alpha: 1]]; [g drawInRect: r angle: -90];
+		NSGradient *g = [[NSGradient alloc] initWithStartingColor: [NSColor colorWithWhite: 0.80 alpha: 1] endingColor: [NSColor colorWithWhite: 0.60 alpha: 1]]; [g drawInRect: r angle: -90];
 		NSString *s = c.initials; NSDictionary *at = @{ NSFontAttributeName: [NSFont systemFontOfSize: size * 0.4 weight: NSFontWeightMedium], NSForegroundColorAttributeName: NSColor.whiteColor }; NSSize ts = [s sizeWithAttributes: at]; [s drawAtPoint: NSMakePoint(NSMidX(r) - ts.width / 2, NSMidY(r) - ts.height / 2) withAttributes: at]; return YES; }];
 	return im;
 }
@@ -209,24 +209,24 @@ static NSTextField *Lbl(NSString *s, NSFont *f, NSColor *c, NSRect r) { NSTextFi
 	[self commitEditFields]; CTCard *c = self.selected; CGFloat W = 460; NSView *v = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, W, 800)]; v.wantsLayer = YES;
 	if (!c) { NSTextField *t = Lbl(@"No Card Selected", [NSFont systemFontOfSize: 20 weight: NSFontWeightSemibold], NSColor.tertiaryLabelColor, NSMakeRect(0, 150, W, 26)); t.alignment = NSTextAlignmentCenter; [v addSubview: t]; v.frame = NSMakeRect(0, 0, W, 330); self.cardScroll.documentView = v; self.editButton.title = @"Edit"; return; }
 	if (self.editing) { [self buildEditForm: v]; self.cardScroll.documentView = v; [v scrollPoint: NSMakePoint(0, v.frame.size.height)]; return; }
-	CGFloat y = 12; /* top-down */ NSMutableArray<NSView *> *vs = [NSMutableArray array];
+	__block CGFloat y = 12; /* top-down */ NSMutableArray<NSView *> *vs = [NSMutableArray array];
 	NSImageView *im = [NSImageView imageViewWithImage: Avatar(c, 112)]; im.frame = NSMakeRect((W - 112) / 2, 0, 112, 112); [vs addObject: im]; y += 112;
-	NSTextField *nm = Lbl(c.displayName, [NSFont systemFontOfSize: 24 weight: NSFontWeightBold], NSColor.labelColor, NSMakeRect(20, 0, W - 40, 30)); nm.alignment = NSTextAlignmentCenter; nm.lineBreakMode = NSLineBreakByTruncatingTail; [vs addObject: nm]; CGFloat tops[64]; int k = 0; tops[k++] = 12; tops[k++] = y + 8; y += 8 + 30;
-	if (c.org.length && !c.company) { NSTextField *o = Lbl(c.org, [NSFont systemFontOfSize: 13], NSColor.labelColor, NSMakeRect(20, 0, W - 40, 18)); o.alignment = NSTextAlignmentCenter; [vs addObject: o]; tops[k++] = y + 2; y += 20; }
+	NSTextField *nm = Lbl(c.displayName, [NSFont systemFontOfSize: 24 weight: NSFontWeightBold], NSColor.labelColor, NSMakeRect(20, 0, W - 40, 30)); nm.alignment = NSTextAlignmentCenter; nm.lineBreakMode = NSLineBreakByTruncatingTail; [vs addObject: nm]; NSMutableArray<NSNumber *> *tops = [NSMutableArray arrayWithObject: @12]; [tops addObject: @(y + 8)]; y += 8 + 30;
+	if (c.org.length && !c.company) { NSTextField *o = Lbl(c.org, [NSFont systemFontOfSize: 13], NSColor.labelColor, NSMakeRect(20, 0, W - 40, 18)); o.alignment = NSTextAlignmentCenter; [vs addObject: o]; [tops addObject: @(y + 2)]; y += 20; }
 	y += 18;
 	void (^row)(NSString *, NSString *, BOOL) = ^(NSString *label, NSString *value, BOOL link) {
 		NSTextField *l = Lbl(label, [NSFont systemFontOfSize: 11], NSColor.secondaryLabelColor, NSMakeRect(60, 0, W - 120, 14)); NSTextField *vv = Lbl(value, [NSFont systemFontOfSize: 13], link ? NSColor.linkColor : NSColor.labelColor, NSMakeRect(60, 0, W - 120, 18)); vv.selectable = YES; vv.lineBreakMode = NSLineBreakByWordWrapping; vv.maximumNumberOfLines = 0; vv.preferredMaxLayoutWidth = W - 120;
-		NSSize sz = [vv.cell cellSizeForBounds: NSMakeRect(0, 0, W - 120, 1000)]; vv.frame = NSMakeRect(60, 0, W - 120, MAX(18, sz.height)); [vs addObject: l]; [vs addObject: vv]; tops[k++] = y; tops[k++] = y + 14; y += 14 + vv.frame.size.height + 10; };
+		NSSize sz = [vv.cell cellSizeForBounds: NSMakeRect(0, 0, W - 120, 1000)]; vv.frame = NSMakeRect(60, 0, W - 120, MAX(18, sz.height)); [vs addObject: l]; [vs addObject: vv]; [tops addObject: @(y)]; [tops addObject: @(y + 14)]; y += 14 + vv.frame.size.height + 10; };
 	/* tops[] for rows: label at y, value at y+14 */
 	for (NSDictionary *p in c.phones) row(p[@"label"], p[@"value"], NO);
 	for (NSDictionary *p in c.emails) row(p[@"label"], p[@"value"], YES);
 	for (NSDictionary *p in c.urls) row(p[@"label"], p[@"value"], YES);
 	for (NSDictionary *p in c.addrs) row(p[@"label"], Join(p, @[ @"street", @"city", @"state", @"zip", @"country" ]), NO);
 	if (c.nick.length) row(@"nickname", c.nick, NO); if (c.bday.length) row(@"birthday", c.bday, NO);
-	NSTextField *nl = Lbl(@"Notes", [NSFont systemFontOfSize: 11], NSColor.secondaryLabelColor, NSMakeRect(60, 0, 100, 14)); [vs addObject: nl]; tops[k++] = y; NSTextField *nv = Lbl(c.note.length ? c.note : @"", [NSFont systemFontOfSize: 13], NSColor.labelColor, NSMakeRect(60, 0, W - 120, 40)); nv.lineBreakMode = NSLineBreakByWordWrapping; nv.maximumNumberOfLines = 0; nv.selectable = YES; NSSize ns = [nv.cell cellSizeForBounds: NSMakeRect(0, 0, W - 120, 1000)]; nv.frame = NSMakeRect(60, 0, W - 120, MAX(40, ns.height)); [vs addObject: nv]; tops[k++] = y + 16; y += 16 + nv.frame.size.height + 16;
-	NSButton *b1 = [NSButton buttonWithTitle: @"Share Contact" target: self action: @selector(exportCurrent:)]; b1.bordered = NO; b1.contentTintColor = NSColor.linkColor; b1.frame = NSMakeRect(60, 0, 200, 18); b1.alignment = NSTextAlignmentLeft; [vs addObject: b1]; tops[k++] = y; y += 26;
-	NSButton *b2 = [NSButton buttonWithTitle: @"Delete Contact" target: self action: @selector(deleteCard:)]; b2.bordered = NO; b2.contentTintColor = NSColor.systemRedColor; b2.frame = NSMakeRect(60, 0, 200, 18); b2.alignment = NSTextAlignmentLeft; [vs addObject: b2]; tops[k++] = y; y += 34;
-	CGFloat H = MAX(y, 330); v.frame = NSMakeRect(0, 0, W, H); for (NSUInteger i = 0; i < vs.count; i++) { NSView *s = vs[i]; NSRect f = s.frame; f.origin.y = H - tops[i] - f.size.height; s.frame = f; [v addSubview: s]; }
+	NSTextField *nl = Lbl(@"Notes", [NSFont systemFontOfSize: 11], NSColor.secondaryLabelColor, NSMakeRect(60, 0, 100, 14)); [vs addObject: nl]; [tops addObject: @(y)]; NSTextField *nv = Lbl(c.note.length ? c.note : @"", [NSFont systemFontOfSize: 13], NSColor.labelColor, NSMakeRect(60, 0, W - 120, 40)); nv.lineBreakMode = NSLineBreakByWordWrapping; nv.maximumNumberOfLines = 0; nv.selectable = YES; NSSize ns = [nv.cell cellSizeForBounds: NSMakeRect(0, 0, W - 120, 1000)]; nv.frame = NSMakeRect(60, 0, W - 120, MAX(40, ns.height)); [vs addObject: nv]; [tops addObject: @(y + 16)]; y += 16 + nv.frame.size.height + 16;
+	NSButton *b1 = [NSButton buttonWithTitle: @"Share Contact" target: self action: @selector(exportCurrent:)]; b1.bordered = NO; b1.contentTintColor = NSColor.linkColor; b1.frame = NSMakeRect(60, 0, 200, 18); b1.alignment = NSTextAlignmentLeft; [vs addObject: b1]; [tops addObject: @(y)]; y += 26;
+	NSButton *b2 = [NSButton buttonWithTitle: @"Delete Contact" target: self action: @selector(deleteCard:)]; b2.bordered = NO; b2.contentTintColor = NSColor.systemRedColor; b2.frame = NSMakeRect(60, 0, 200, 18); b2.alignment = NSTextAlignmentLeft; [vs addObject: b2]; [tops addObject: @(y)]; y += 34;
+	CGFloat H = MAX(y, 330); v.frame = NSMakeRect(0, 0, W, H); for (NSUInteger i = 0; i < vs.count; i++) { NSView *s = vs[i]; NSRect f = s.frame; f.origin.y = H - tops[i].doubleValue - f.size.height; s.frame = f; [v addSubview: s]; }
 	self.cardScroll.documentView = v; [v scrollPoint: NSMakePoint(0, H)];
 }
 
