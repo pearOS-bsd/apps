@@ -1,0 +1,10 @@
+name: home
+on:
+  push:
+    paths: ['home/**', '.github/workflows/home.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh home/build.sh /tmp/o

@@ -95,7 +95,7 @@
 	SEL a = [mi action];
 	if (a == @selector(toggleOptionAsMeta:)) { [mi setState:[TermView optionAsMeta] ? NSOnState : NSOffState]; return YES; }
 	if (a == @selector(toggleAutoMark:)) { [mi setState:[TermView autoMarkPrompts] ? NSOnState : NSOffState]; return YES; }
-	if (a == @selector(toggleShowMarks:)) { [mi setState:[TermView showMarks] ? NSOnState : NSOffState]; return YES; }
+	if (a == @selector(toggleShowMarks:)) { [mi setTitle:[TermView showMarks] ? @"Hide Marks" : @"Show Marks"]; return YES; }
 	if (a == @selector(toggleMouseReporting:)) { [mi setState:[TermView allowMouseReporting] ? NSOnState : NSOffState]; return YES; }
 	if (a == @selector(toggleSecureKeyboard:)) { [mi setState:[[NSUserDefaults standardUserDefaults] boolForKey:@"SecureKeyboardEntry"] ? NSOnState : NSOffState]; return YES; }
 	if (a == @selector(toggleTabBar:)) { TermWindowController *c = [self wc]; [mi setTitle:[c tabBarShown] ? @"Hide Tab Bar" : @"Show Tab Bar"]; return c != nil; }
@@ -146,65 +146,87 @@ int main(int argc, char **argv)
 	TermApp *d = [[TermApp alloc] init]; [app setDelegate:(id)d];
 	const NSUInteger CMD = NSCommandKeyMask, SH = NSShiftKeyMask, OPT = NSAlternateKeyMask, CTL = NSControlKeyMask;
 	NSMenu *bar = [[[NSMenu alloc] initWithTitle:@"MainMenu"] autorelease];
+	/* the menus, titles, order, key equivalents and enabled states of Terminal.app on macOS 26.7.2, read from the running original on the Mac VM (docs/development/apps/terminal.md) */
+	NSString *UP = [NSString stringWithFormat:@"%C", (unichar)NSUpArrowFunctionKey], *DN = [NSString stringWithFormat:@"%C", (unichar)NSDownArrowFunctionKey];
+	NSString *HOME = [NSString stringWithFormat:@"%C", (unichar)NSHomeFunctionKey], *END = [NSString stringWithFormat:@"%C", (unichar)NSEndFunctionKey];
+	NSString *PGUP = [NSString stringWithFormat:@"%C", (unichar)NSPageUpFunctionKey], *PGDN = [NSString stringWithFormat:@"%C", (unichar)NSPageDownFunctionKey], *RET = @"\r";
 	NSMenu *m = SUB(bar, @"Terminal");
 	M(m, @"About Terminal", @selector(orderFrontStandardAboutPanel:), nil, 0, nil); SEP(m);
-	M(m, @"Settings…", @selector(showSettings:), @",", CMD, d);                       /* the Settings window follows */
-	NSMenu *sv = SUB(m, @"Services"); [app setServicesMenu:sv]; SEP(m);
+	M(m, @"Settings…", @selector(showSettings:), @",", CMD, d);
 	M(m, @"Secure Keyboard Entry", @selector(toggleSecureKeyboard:), nil, 0, d); SEP(m);
+	NSMenu *sv = SUB(m, @"Services"); [app setServicesMenu:sv]; SEP(m);
 	M(m, @"Hide Terminal", @selector(hide:), @"h", CMD, nil); M(m, @"Hide Others", @selector(hideOtherApplications:), @"h", CMD | OPT, nil); M(m, @"Show All", @selector(unhideAllApplications:), nil, 0, nil); SEP(m);
 	M(m, @"Quit Terminal", @selector(terminate:), @"q", CMD, nil);
 
 	m = SUB(bar, @"Shell");
-	NSMenuItem *nw = M(m, @"New Window", @selector(newWindow:), @"n", CMD, d); (void)nw;
-	profileItems(SUB(m, @"New Window with Profile"), @selector(newWindow:), d);
-	M(m, @"New Tab", @selector(newTab:), @"t", CMD, d);
-	profileItems(SUB(m, @"New Tab with Profile"), @selector(newTab:), d);
-	M(m, @"New Command…", @selector(newCommand:), @"n", CMD | SH, d); M(m, @"New Remote Connection…", @selector(newRemoteConnection:), @"k", CMD | SH, d); SEP(m);
-	M(m, @"Open…", @selector(openDocument:), @"o", CMD, d); SUB(m, @"Open Recent"); SEP(m);
-	M(m, @"Close Tab", @selector(closeTab:), @"w", CMD, d); M(m, @"Close Window", @selector(closeWindow:), @"w", CMD | SH, d); M(m, @"Split Pane", @selector(splitPane:), @"d", CMD, d); M(m, @"Close Split Pane", @selector(closeSplitPane:), @"d", CMD | SH, d); SEP(m);
-	M(m, @"Save Windows as Group…", @selector(saveWindowGroup:), nil, 0, d); M(m, @"Open Window Group", @selector(openWindowGroup:), nil, 0, d); SEP(m);
-	M(m, @"Export Settings…", @selector(exportSettings:), nil, 0, d); M(m, @"Export Text As…", @selector(exportText:), @"s", CMD | OPT, d); M(m, @"Export Selected Text As…", @selector(exportSelectedText:), nil, 0, d); SEP(m);
-	M(m, @"Print…", @selector(print:), @"p", CMD, nil); M(m, @"Page Setup…", @selector(runPageLayout:), @"p", CMD | SH, nil); SEP(m);
-	M(m, @"Show Inspector", @selector(showInspector:), @"i", CMD, d); M(m, @"Edit Title", @selector(editTitle:), nil, 0, d); M(m, @"Edit Background Colour", @selector(editBackground:), nil, 0, d); SEP(m);
-	NSMenu *st = SUB(m, @"Settings"); profileItems(st, @selector(changeProfile:), d); SEP(st); M(st, @"Use Settings as Default", @selector(useSettingsAsDefault:), nil, 0, d);
+	NSMenu *nws = SUB(m, @"New Window"); NSString *dn = [TermProfile defaultProfile]->name;
+	NSMenuItem *i = M(nws, [@"New Window with Profile - " stringByAppendingString:dn], @selector(newWindow:), @"n", CMD, d); [i setRepresentedObject:[TermProfile defaultProfile]];
+	M(nws, @"New Window with Same Command", @selector(newWindowSameCommand:), @"n", CMD | CTL, d); SEP(nws); profileItems(nws, @selector(newWindow:), d);
+	NSMenu *nts = SUB(m, @"New Tab");
+	i = M(nts, [@"New Tab with Profile – " stringByAppendingString:dn], @selector(newTab:), @"t", CMD, d); [i setRepresentedObject:[TermProfile defaultProfile]];
+	M(nts, @"New Tab with Same Command", @selector(newTabSameCommand:), @"t", CMD | CTL, d); SEP(nts); profileItems(nts, @selector(newTab:), d);
+	M(m, @"New Command…", @selector(newCommand:), @"n", CMD | SH, d); M(m, @"New Remote Connection…", @selector(newRemoteConnection:), @"k", CMD | SH, d);
+	M(m, @"Open…", @selector(openDocument:), @"o", CMD, d); SEP(m);
+	M(m, @"Close Window", @selector(closeWindow:), @"w", CMD, d); M(m, @"Close All", @selector(closeAllWindows:), @"w", CMD | OPT, d); SEP(m);
+	M(m, @"Use Settings as Default", @selector(useSettingsAsDefault:), nil, 0, d); M(m, @"Export Settings…", @selector(exportSettings:), nil, 0, d); SEP(m);
+	M(m, @"Export Text As…", @selector(exportText:), @"s", CMD, d); M(m, @"Export Selected Text As…", @selector(exportSelectedText:), @"s", CMD | SH, d); SEP(m);
+	M(m, @"Show Inspector", @selector(showInspector:), @"i", CMD, d); M(m, @"Edit Title", @selector(editTitle:), @"i", CMD | SH, d); M(m, @"Edit Background Color", @selector(editBackground:), @"i", CMD | OPT, d); SEP(m);
+	M(m, @"Reset", @selector(resetTerminal:), @"r", CMD | OPT, nil); M(m, @"Hard Reset", @selector(hardResetTerminal:), @"r", CMD | OPT | CTL, nil); SEP(m);
+	M(m, @"Print Selection…", @selector(printSelection:), @"p", CMD | OPT, d); M(m, @"Print…", @selector(print:), @"p", CMD, nil);
 
 	m = SUB(bar, @"Edit");
 	M(m, @"Undo", @selector(undo:), @"z", CMD, nil); M(m, @"Redo", @selector(redo:), @"z", CMD | SH, nil); SEP(m);
 	M(m, @"Cut", @selector(cut:), @"x", CMD, nil); M(m, @"Copy", @selector(copy:), @"c", CMD, nil);
-	NSMenu *cs = SUB(m, @"Copy Special"); M(cs, @"Copy Plain Text", @selector(copyPlain:), nil, 0, d); M(cs, @"Copy Without Background Colour", @selector(copyPlain:), nil, 0, d);
-	M(m, @"Paste", @selector(paste:), @"v", CMD, nil); M(m, @"Paste Selection", @selector(pasteSelection:), nil, 0, d); M(m, @"Paste Escaped Text", @selector(pasteEscaped:), nil, 0, d); SEP(m);
-	M(m, @"Select All", @selector(selectAll:), @"a", CMD, nil); SEP(m);
+	NSMenu *cs = SUB(m, @"Copy Special"); M(cs, @"Copy Without Background Color", @selector(copyPlain:), @"c", CMD | SH | CTL, d); M(cs, @"Copy Plain Text", @selector(copyPlain:), @"c", CMD | SH | OPT, d); SEP(cs);
+	M(cs, @"Style for “Copy” Command", NULL, nil, 0, nil); M(cs, @"Terminal’s Settings (Default)", @selector(copyStyle:), nil, 0, d); M(cs, @"Plain Text", @selector(copyStyle:), nil, 0, d); profileItems(cs, @selector(copyStyle:), d);
+	M(m, @"Paste", @selector(paste:), @"v", CMD, nil); M(m, @"Paste Escaped Text", @selector(pasteEscaped:), @"v", CMD | CTL, d); M(m, @"Paste Selection", @selector(pasteSelection:), @"v", CMD | SH, d); M(m, @"Paste Escaped Selection", @selector(pasteEscapedSelection:), @"v", CMD | SH | CTL, d);
+	M(m, @"Select All", @selector(selectAll:), @"a", CMD, nil); M(m, @"Select Between Marks", @selector(selectBetweenMarks:), @"a", CMD | SH, d); SEP(m);
+	NSMenu *mk = SUB(m, @"Marks"); M(mk, @"Automatically Mark Prompt Lines", @selector(toggleAutoMark:), nil, 0, d); SEP(mk);
+	M(mk, @"Mark Line and Send Return", @selector(markLineAndReturn:), RET, CMD, d); M(mk, @"Send Return Without Marking", @selector(returnWithoutMark:), RET, CMD | SH, d); SEP(mk);
+	M(mk, @"Mark", @selector(markLine:), @"u", CMD, nil); M(mk, @"Mark as Bookmark", @selector(markAsBookmark:), @"u", CMD | OPT, nil); M(mk, @"Unmark", @selector(unmarkLine:), @"u", CMD | SH, nil);
+	NSMenu *bk = SUB(m, @"Bookmarks"); M(bk, @"Insert Bookmark", @selector(insertBookmark:), @"m", CMD | SH, nil); M(bk, @"Insert Bookmark with Name…", @selector(insertNamedBookmark:), @"m", CMD | SH | OPT, d); SEP(bk); M(bk, @"No Bookmarks", NULL, nil, 0, nil);
+	NSMenu *nv = SUB(m, @"Navigate");
+	M(nv, @"Jump to Previous Mark", @selector(jumpToPreviousMark:), UP, CMD, nil); M(nv, @"Select to Previous Mark", @selector(selectToPreviousMark:), UP, CMD | SH, d);
+	M(nv, @"Jump to Next Mark", @selector(jumpToNextMark:), DN, CMD, nil); M(nv, @"Select to Next Mark", @selector(selectToNextMark:), DN, CMD | SH, d);
+	M(nv, @"Jump to Previous Bookmark", @selector(jumpToPreviousBookmark:), UP, CMD | OPT, nil); M(nv, @"Select to Previous Bookmark", @selector(selectToPreviousBookmark:), UP, CMD | OPT | SH, d);
+	M(nv, @"Jump to Next Bookmark", @selector(jumpToNextBookmark:), DN, CMD | OPT, nil); M(nv, @"Select to Next Bookmark", @selector(selectToNextBookmark:), DN, CMD | OPT | SH, d); SEP(m);
+	M(m, @"Clear to Previous Mark", @selector(clearToPreviousMark:), @"l", CMD, nil); M(m, @"Clear to Previous Bookmark", @selector(clearToPreviousBookmark:), @"l", CMD | OPT, d); M(m, @"Clear to Start", @selector(clearToStart:), @"k", CMD, nil); SEP(m);
+	M(m, @"Clear Scrollback", @selector(clearScrollback:), @"k", CMD | OPT, nil); M(m, @"Clear Screen", @selector(clearScreen:), @"l", CMD | CTL, nil); M(m, @"Fill Screen", @selector(fillScreen:), @"l", CMD | CTL | OPT, d); SEP(m);
 	NSMenu *fm = SUB(m, @"Find");
-	M(fm, @"Find…", @selector(showFindBar:), @"f", CMD, d); M(fm, @"Find Next", @selector(findNext:), @"g", CMD, d); M(fm, @"Find Previous", @selector(findPrevious:), @"g", CMD | SH, d);
-	M(fm, @"Use Selection for Find", @selector(useSelectionForFind:), @"e", CMD, d); M(fm, @"Hide Find Bar", @selector(hideFindBar:), nil, 0, d);
-	SEP(m); M(m, @"Clear Screen", @selector(clearScreen:), @"k", CMD, nil); M(m, @"Clear Scrollback", @selector(clearScrollback:), @"k", CMD | OPT, nil); M(m, @"Clear to Start", @selector(clearToStart:), nil, 0, nil);
-	SEP(m); M(m, @"Reset", @selector(resetTerminal:), nil, 0, nil); M(m, @"Hard Reset", @selector(hardResetTerminal:), nil, 0, nil);
+	M(fm, @"Find…", @selector(showFindBar:), @"f", CMD, d); M(fm, @"Find Next", @selector(findNext:), @"g", CMD, d); M(fm, @"Find Previous", @selector(findPrevious:), @"g", CMD | SH, d); SEP(fm);
+	M(fm, @"Select All", @selector(findSelectAll:), nil, 0, d); M(fm, @"Select All in Selection", @selector(findSelectAllInSelection:), nil, 0, d); SEP(fm);
+	M(fm, @"Hide Find Bar", @selector(hideFindBar:), @"f", CMD | SH, d); SEP(fm);
+	M(fm, @"Use Selection for Find", @selector(useSelectionForFind:), @"e", CMD, d); M(fm, @"Jump to Selection", @selector(jumpToSelection:), @"j", CMD, d);
+	SEP(m); M(m, @"Show Colors", @selector(showColors:), @"c", CMD | SH, d); SEP(m);
+	M(m, @"Use Option as Meta Key", @selector(toggleOptionAsMeta:), @"o", CMD | OPT, d); M(m, @"Num Lock", @selector(toggleNumLock:), nil, 0, d); SEP(m);
+	NSMenu *af = SUB(m, @"AutoFill"); M(af, @"Contact…", NULL, nil, 0, nil); M(af, @"Passwords…", NULL, nil, 0, nil); M(af, @"Credit Card…", NULL, nil, 0, nil);
+	M(m, @"Start Dictation…", @selector(startDictation:), nil, 0, nil); M(m, @"Emoji & Symbols", @selector(orderFrontCharacterPalette:), nil, 0, nil);
 
 	m = SUB(bar, @"View");
-	M(m, @"Show Tab Bar", @selector(toggleTabBar:), @"t", CMD | SH, d); SEP(m);
-	M(m, @"Bigger", @selector(biggerFont:), @"+", CMD, nil); M(m, @"Smaller", @selector(smallerFont:), @"-", CMD, nil); M(m, @"Default Font Size", @selector(defaultFontSize:), @"0", CMD, nil); SEP(m);
-	M(m, @"Show Colours", @selector(showColors:), @"c", CMD | SH, d); SEP(m);
-	M(m, @"Allow Mouse Reporting", @selector(toggleMouseReporting:), nil, 0, d); M(m, @"Use Option as Meta Key", @selector(toggleOptionAsMeta:), nil, 0, d); SEP(m);
-	NSMenu *nv = SUB(m, @"Navigate");
-	M(nv, @"Line Up", @selector(scrollLineUp:), nil, 0, nil); M(nv, @"Line Down", @selector(scrollLineDown:), nil, 0, nil); M(nv, @"Page Up", @selector(scrollPageUp:), nil, 0, nil); M(nv, @"Page Down", @selector(scrollPageDown:), nil, 0, nil);
-	M(nv, @"Scroll to Top", @selector(scrollToTop:), nil, 0, nil); M(nv, @"Scroll to Bottom", @selector(scrollToBottom:), nil, 0, nil); SEP(m);
+	M(m, @"Show All Tabs", @selector(showAllTabs:), @"\\", CMD | SH, d); M(m, @"Show Tab Bar", @selector(toggleTabBar:), @"t", CMD | SH, d); M(m, @"Hide Marks", @selector(toggleShowMarks:), nil, 0, d); SEP(m);
+	M(m, @"Show Alternate Screen", @selector(toggleAlternateScreen:), nil, 0, d); M(m, @"Hide Alternate Screen", NULL, nil, 0, nil); SEP(m);
+	M(m, @"Allow Mouse Reporting", @selector(toggleMouseReporting:), @"r", CMD, d); SEP(m);
+	M(m, @"Split Pane", @selector(splitPane:), @"d", CMD, d); M(m, @"Close Split Pane", @selector(closeSplitPane:), @"d", CMD | SH, d); SEP(m);
+	M(m, @"Default Font Size", @selector(defaultFontSize:), @"0", CMD, nil); M(m, @"Bigger", @selector(biggerFont:), @"+", CMD, nil); M(m, @"Smaller", @selector(smallerFont:), @"-", CMD, nil); SEP(m);
+	M(m, @"Scroll to Top", @selector(scrollToTop:), HOME, CMD, nil); M(m, @"Scroll to Bottom", @selector(scrollToBottom:), END, CMD, nil); SEP(m);
+	M(m, @"Page Up", @selector(scrollPageUp:), PGUP, CMD, nil); M(m, @"Page Down", @selector(scrollPageDown:), PGDN, CMD, nil); SEP(m);
+	M(m, @"Line Up", @selector(scrollLineUp:), PGUP, CMD | OPT, nil); M(m, @"Line Down", @selector(scrollLineDown:), PGDN, CMD | OPT, nil); SEP(m);
 	M(m, @"Enter Full Screen", @selector(toggleFullScreen:), @"f", CMD | CTL, nil);
 
-	m = SUB(bar, @"Marks"); NSMenuItem *dummy = nil; (void)dummy;
-	M(m, @"Mark", @selector(markLine:), @"u", CMD, nil); M(m, @"Unmark", @selector(unmarkLine:), @"u", CMD | SH, nil); M(m, @"Mark as Bookmark", @selector(markAsBookmark:), @"b", CMD | OPT, nil);
-	M(m, @"Insert Bookmark", @selector(insertBookmark:), nil, 0, nil); SEP(m);
-	M(m, @"Jump to Previous Mark", @selector(jumpToPreviousMark:), @"\uf700", CMD | CTL, nil); M(m, @"Jump to Next Mark", @selector(jumpToNextMark:), @"\uf701", CMD | CTL, nil);
-	M(m, @"Jump to Previous Bookmark", @selector(jumpToPreviousBookmark:), @"\uf700", CMD | OPT, nil); M(m, @"Jump to Next Bookmark", @selector(jumpToNextBookmark:), @"\uf701", CMD | OPT, nil); SEP(m);
-	M(m, @"Clear to Previous Mark", @selector(clearToPreviousMark:), nil, 0, nil); SEP(m);
-	M(m, @"Automatically Mark Prompt Lines", @selector(toggleAutoMark:), nil, 0, d); M(m, @"Show Marks", @selector(toggleShowMarks:), nil, 0, d);
-
 	m = SUB(bar, @"Window"); [app setWindowsMenu:m];
-	M(m, @"Minimise", @selector(performMiniaturize:), @"m", CMD, nil); M(m, @"Zoom", @selector(performZoom:), nil, 0, nil); SEP(m);
-	M(m, @"Show Previous Tab", @selector(previousTab:), @"\t", CTL | SH, d); M(m, @"Show Next Tab", @selector(nextTab:), @"\t", CTL, d); SEP(m);
-	M(m, @"Cycle Through Windows", @selector(cycleWindows:), @"`", CMD, d); M(m, @"Bring All to Front", @selector(orderFrontAllWindows:), nil, 0, d);
+	M(m, @"Minimize", @selector(performMiniaturize:), @"m", CMD, nil); M(m, @"Minimize All", @selector(miniaturizeAll:), @"m", CMD | OPT, nil); M(m, @"Zoom", @selector(performZoom:), nil, 0, nil); M(m, @"Zoom All", @selector(zoomAllWindows:), nil, 0, d);
+	M(m, @"Fill", @selector(fillWindow:), nil, 0, d); M(m, @"Center", @selector(centerWindow:), nil, 0, nil); SEP(m);
+	M(m, @"Move & Resize", NULL, nil, 0, nil); M(m, @"Full Screen Tile", NULL, nil, 0, nil); SEP(m);
+	M(m, @"Remove Window from Set", NULL, nil, 0, nil); M(m, @"Cycle Through Windows", @selector(cycleWindows:), @"`", CMD, d); SEP(m);
+	NSMenu *ogr = SUB(m, @"Open Window Group"); M(ogr, @"No Window Groups", NULL, nil, 0, nil);
+	M(m, @"Save Windows as Group…", @selector(saveWindowGroup:), nil, 0, d); SEP(m);
+	M(m, @"Show Previous Tab", @selector(previousTab:), @"\t", CTL | SH, d); M(m, @"Show Next Tab", @selector(nextTab:), @"\t", CTL, d); M(m, @"Move Tab to New Window", @selector(moveTabToNewWindow:), nil, 0, d); M(m, @"Merge All Windows", @selector(mergeAllWindows:), nil, 0, d); SEP(m);
+	M(m, @"Return to Default Size", @selector(returnToDefaultSize:), nil, 0, d); M(m, @"Return All to Default Size", @selector(returnAllToDefaultSize:), nil, 0, d); SEP(m);
+	M(m, @"Bring All to Front", @selector(orderFrontAllWindows:), nil, 0, d); M(m, @"Arrange in Front", @selector(arrangeInFront:), nil, 0, nil);
 
 	m = SUB(bar, @"Help"); if ([app respondsToSelector:@selector(setHelpMenu:)]) [app performSelector:@selector(setHelpMenu:) withObject:m];
-	M(m, @"Terminal Help", @selector(showHelp:), @"?", CMD, d);
+	M(m, @"Terminal Help", @selector(showHelp:), @"?", CMD, d); SEP(m);
+	M(m, @"Open man Page for Selection", @selector(openManPage:), @"?", CMD | CTL, d); M(m, @"Search man Page Index for Selection", @selector(searchManPage:), @"/", CMD | CTL | OPT, d);
 	[app setMainMenu:bar];
 	[app run];
 	[pool release];

@@ -1,0 +1,10 @@
+name: terminal
+on:
+  push:
+    paths: ['terminal/**', '.github/workflows/terminal.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh terminal/build.sh /tmp/a

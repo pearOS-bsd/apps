@@ -1,0 +1,10 @@
+name: fontbook
+on:
+  push:
+    paths: ['fontbook/**', '.github/workflows/fontbook.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh fontbook/build.sh /tmp/f

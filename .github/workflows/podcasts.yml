@@ -1,0 +1,10 @@
+name: podcasts
+on:
+  push:
+    paths: ['podcasts/**', '.github/workflows/podcasts.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh podcasts/build.sh /tmp/o

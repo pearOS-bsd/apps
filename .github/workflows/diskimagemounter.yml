@@ -1,0 +1,10 @@
+name: diskimagemounter
+on:
+  push:
+    paths: ['diskimagemounter/**', '.github/workflows/diskimagemounter.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh diskimagemounter/build.sh /tmp/d

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key><string>com.apple.DiskImageMounter</string>
+	<key>CFBundleName</key><string>DiskImageMounter</string>
+	<key>CFBundleDisplayName</key><string>DiskImageMounter</string>
+	<key>CFBundleExecutable</key><string>DiskImageMounter</string>
+	<key>CFBundleIconFile</key><string>AppIcon</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleSignature</key><string>ddsk</string>
+	<key>CFBundleShortVersionString</key><string>VERSION</string>
+	<key>CFBundleVersion</key><string>BUILD</string>
+	<key>LSUIElement</key><true/>
+	<key>LSMinimumSystemVersion</key><string>14.0</string>
+	<key>NSPrincipalClass</key><string>NSApplication</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict><key>CFBundleTypeName</key><string>Disk Image</string><key>CFBundleTypeRole</key><string>Viewer</string><key>CFBundleTypeExtensions</key><array><string>dmg</string><string>udif</string><string>img</string></array><key>LSHandlerRank</key><string>Default</string></dict>
+		<dict><key>CFBundleTypeName</key><string>Disk Image</string><key>CFBundleTypeRole</key><string>Viewer</string><key>CFBundleTypeExtensions</key><array><string>toast</string><string>dvdr</string><string>cdr</string></array><key>LSHandlerRank</key><string>Default</string></dict>
+		<dict><key>CFBundleTypeName</key><string>Disk Image</string><key>CFBundleTypeRole</key><string>Viewer</string><key>CFBundleTypeExtensions</key><array><string>iso</string></array><key>LSHandlerRank</key><string>Default</string></dict>
+		<dict><key>CFBundleTypeName</key><string>Disk Image</string><key>CFBundleTypeRole</key><string>Viewer</string><key>CFBundleTypeExtensions</key><array><string>sparseimage</string></array><key>LSHandlerRank</key><string>Default</string></dict>
+		<dict><key>CFBundleTypeName</key><string>Disk Image</string><key>CFBundleTypeRole</key><string>Viewer</string><key>CFBundleTypeExtensions</key><array><string>sparsebundle</string></array><key>LSHandlerRank</key><string>Default</string></dict>
+		<dict><key>CFBundleTypeName</key><string>Disk Image</string><key>CFBundleTypeRole</key><string>Viewer</string><key>CFBundleTypeExtensions</key><array><string>asif</string></array><key>LSHandlerRank</key><string>Default</string></dict>
+		<dict><key>CFBundleTypeName</key><string>Disk Image</string><key>CFBundleTypeRole</key><string>Viewer</string><key>CFBundleTypeExtensions</key><array><string>smi</string><string>dc42</string><string>dart</string></array><key>LSHandlerRank</key><string>Default</string></dict>
+	</array>
+</dict>
+</plist>

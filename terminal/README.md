@@ -19,3 +19,5 @@ into layers; the window server sees layer-backed windows.
 
 ## What this exercise showed is missing
 See `docs/GAPS.md`, updated as the application is run on WindowServer.
+
+Build check: built and run on the Mac VM (macOS 26.7.2, clang, `sh terminal/build.sh OUT`) on 2026-12-17; the macOS CI workflow is kept but the hosted runner is not available, so it stays queued.
