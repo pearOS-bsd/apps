@@ -1,0 +1,10 @@
+name: audiomidisetup
+on:
+  push:
+    paths: ['audiomidisetup/**', '.github/workflows/audiomidisetup.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh audiomidisetup/build.sh /tmp/a
