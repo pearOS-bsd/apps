@@ -99,7 +99,7 @@
 @implementation SideItem @end
 
 @interface PApp : NSObject <NSApplicationDelegate, NSWindowDelegate, NSToolbarDelegate, NSOutlineViewDataSource, NSOutlineViewDelegate, NSCollectionViewDataSource, NSCollectionViewDelegateFlowLayout, NSSplitViewDelegate, NSMenuItemValidation>
-@property (strong) Library *lib; @property (strong) NSWindow *win; @property (strong) NSOutlineView *side; @property (strong) NSArray<SideItem *> *roots; @property (strong) GridView *grid; @property (strong) NSScrollView *gridScroll; @property (strong) NSView *content;
+@property (strong) Library *lib; @property (strong) NSWindow *win; @property (strong) NSSplitViewController *splitVC; @property (strong) NSOutlineView *side; @property (strong) NSArray<SideItem *> *roots; @property (strong) GridView *grid; @property (strong) NSScrollView *gridScroll; @property (strong) NSView *content;
 @property (strong) NSArray<NSArray<Asset *> *> *sections; @property (strong) NSArray *sectionDays; @property (strong) SideItem *cur; @property (assign) int mode; @property (assign) CGFloat cell; @property (copy) NSString *query;
 @property (strong) NSView *viewer; @property (strong) NSImageView *big; @property (strong) NSArray<Asset *> *flat; @property (assign) NSInteger viewIdx; @property (strong) NSTextField *empty; @property (strong) NSSegmentedControl *seg;
 @end
@@ -110,16 +110,18 @@
 	self.roots = [NSArray array]; [self rebuildSide];
 	NSRect f = NSMakeRect(0, 0, 1100, 700); self.win = [[NSWindow alloc] initWithContentRect: f styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing: NSBackingStoreBuffered defer: NO];
 	self.win.title = @"Photos"; self.win.delegate = self; self.win.restorable = NO; self.win.releasedWhenClosed = NO; self.win.minSize = NSMakeSize(640, 400); [self.win setFrameAutosaveName: @"PhotosMain"];
-	NSSplitView *sp = [[NSSplitView alloc] initWithFrame: [self.win.contentView bounds]]; sp.vertical = YES; sp.dividerStyle = NSSplitViewDividerStyleThin; sp.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; sp.delegate = self;
 	NSScrollView *ss = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 220, f.size.height)]; self.side = [[NSOutlineView alloc] initWithFrame: ss.bounds]; NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: @"c"]; [self.side addTableColumn: col]; self.side.outlineTableColumn = col; col.resizingMask = NSTableColumnAutoresizingMask; col.minWidth = 180; col.width = 205; self.side.columnAutoresizingStyle = NSTableViewLastColumnOnlyAutoresizingStyle; self.side.headerView = nil; self.side.style = NSTableViewStyleSourceList; self.side.dataSource = self; self.side.delegate = self; ss.documentView = self.side; ss.hasVerticalScroller = YES; ss.drawsBackground = NO;
-	NSVisualEffectView *sv = [[NSVisualEffectView alloc] initWithFrame: ss.frame]; sv.material = NSVisualEffectMaterialSidebar; sv.blendingMode = NSVisualEffectBlendingModeBehindWindow; ss.frame = sv.bounds; ss.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [sv addSubview: ss];
-	self.content = [[NSView alloc] initWithFrame: NSMakeRect(221, 0, f.size.width - 221, f.size.height)]; self.content.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+	ss.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+	self.content = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, f.size.width - 221, f.size.height)]; self.content.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
 	NSCollectionViewFlowLayout *lay = [NSCollectionViewFlowLayout new]; lay.minimumInteritemSpacing = 2; lay.minimumLineSpacing = 2; lay.headerReferenceSize = NSMakeSize(0, 32); lay.sectionInset = NSEdgeInsetsMake(0, 6, 10, 6);
 	self.grid = [[GridView alloc] initWithFrame: self.content.bounds]; self.grid.collectionViewLayout = lay; self.grid.dataSource = self; self.grid.delegate = self; self.grid.selectable = YES; self.grid.allowsMultipleSelection = YES; [self.grid registerClass: Cell.class forItemWithIdentifier: @"cell"]; [self.grid registerClass: Header.class forSupplementaryViewOfKind: NSCollectionElementKindSectionHeader withIdentifier: @"head"];
 	__weak PApp *w = self; self.grid.onOpen = ^(NSInteger s, NSInteger i) { [w openViewerAt: s item: i]; };
 	self.gridScroll = [[NSScrollView alloc] initWithFrame: self.content.bounds]; self.gridScroll.documentView = self.grid; self.gridScroll.hasVerticalScroller = YES; self.gridScroll.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [self.content addSubview: self.gridScroll];
 	self.empty = [NSTextField labelWithString: @""]; self.empty.font = [NSFont systemFontOfSize: 22 weight: NSFontWeightSemibold]; self.empty.textColor = NSColor.secondaryLabelColor; self.empty.alignment = NSTextAlignmentCenter; self.empty.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin | NSViewMaxYMargin; self.empty.frame = NSMakeRect(0, f.size.height / 2 - 20, self.content.bounds.size.width, 60); self.empty.maximumNumberOfLines = 3; [self.content addSubview: self.empty];
-	[sp addSubview: sv]; [sp addSubview: self.content]; self.win.contentView = sp; [sp setPosition: 220 ofDividerAtIndex: 0]; (void)mk;
+	/* the standard AppKit sidebar: the source list is the sidebar item's view; AppKit draws the floating glass panel */
+	NSViewController *sideVC = [NSViewController new]; sideVC.view = ss; NSViewController *mainVC = [NSViewController new]; mainVC.view = self.content;
+	NSSplitViewController *svc = [NSSplitViewController new]; NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sideVC]; si.minimumThickness = 160; si.maximumThickness = 320; [svc addSplitViewItem: si]; [svc addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: mainVC]];
+	self.splitVC = svc; NSRect keep = self.win.frame; self.win.contentViewController = svc; [self.win setFrame: keep display: NO]; (void)mk;
 	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"PhotosToolbar"]; tb.delegate = self; tb.displayMode = NSToolbarDisplayModeIconOnly; self.win.toolbar = tb; self.win.toolbarStyle = NSWindowToolbarStyleUnified;
 	[self.win registerForDraggedTypes: @[NSPasteboardTypeFileURL]];
 	self.cur = self.roots.firstObject.kids.firstObject; [self.side expandItem: nil expandChildren: YES]; [self.side selectRowIndexes: [NSIndexSet indexSetWithIndex: 1] byExtendingSelection: NO];
@@ -209,10 +211,7 @@
 - (void)chooseMode: (NSSegmentedControl *)c { self.mode = (int)c.selectedSegment; [self refresh]; }
 - (void)zoom: (NSSlider *)s { self.cell = s.doubleValue; [self.grid.collectionViewLayout invalidateLayout]; }
 - (void)search: (NSSearchField *)f { self.query = f.stringValue; [self refresh]; }
-- (void)toggleSidebar: (id)s { [(NSSplitView *)self.win.contentView.subviews.firstObject.superview setPosition: [self.win.contentView.subviews.firstObject isHidden] ? 220 : 0 ofDividerAtIndex: 0]; }
-- (BOOL)splitView: (NSSplitView *)sv canCollapseSubview: (NSView *)v { return v == sv.subviews.firstObject; }
-- (CGFloat)splitView: (NSSplitView *)sv constrainMinCoordinate: (CGFloat)p ofSubviewAt: (NSInteger)i { return 160; }
-- (CGFloat)splitView: (NSSplitView *)sv constrainMaxCoordinate: (CGFloat)p ofSubviewAt: (NSInteger)i { return 320; }
+- (void)toggleSidebar: (id)s { [self.splitVC toggleSidebar: s]; }
 - (BOOL)validateMenuItem: (NSMenuItem *)i { if (i.action == @selector(toggleFav:)) { Asset *a = [self selected].firstObject; i.title = a.fav ? @"Unfavorite Photo" : @"Favorite Photo"; return a != nil; } if (i.action == @selector(trash:)) { i.title = self.cur.kind == 4 ? @"Recover Photo" : @"Delete Photo"; return [self selected].count > 0; } if (i.action == @selector(addToAlbum:)) return [self selected].count > 0; return YES; }
 - (BOOL)validateToolbarItem: (NSToolbarItem *)t { return YES; }
 - (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers: (NSToolbar *)t { return @[NSToolbarToggleSidebarItemIdentifier, NSToolbarSidebarTrackingSeparatorItemIdentifier, NSToolbarFlexibleSpaceItemIdentifier, @"back", @"mode", @"zoom", @"fav", @"trash", @"search"]; }
