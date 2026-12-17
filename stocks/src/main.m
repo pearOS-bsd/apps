@@ -49,7 +49,7 @@ static NSString *Shown(NSString *s) { return [s hasPrefix: @"^"] ? [s substringF
 @end
 @implementation STApp {
 	NSWindow *_win; NSView *_bg, *_panel, *_welcome; NSScrollView *_side, *_main; NSSearchField *_search; NSTextField *_status;
-	NSMutableArray<NSDictionary *> *_list; NSMutableDictionary<NSString *, SQuote *> *_quotes; NSMutableDictionary<NSString *, NSArray *> *_news; NSString *_sel; NSString *_range; SQuote *_detail; NSTimer *_timer; BOOL _pct;
+	NSMutableArray<NSDictionary *> *_list; NSMutableDictionary<NSString *, SQuote *> *_quotes; NSMutableDictionary<NSString *, NSArray *> *_news; NSString *_sel; NSString *_range; SQuote *_detail; NSTimer *_timer; BOOL _pct; NSInteger _gen;
 }
 - (void)applicationDidFinishLaunching: (NSNotification *)n {
 	_list = Watch(); _quotes = [NSMutableDictionary dictionary]; _news = [NSMutableDictionary dictionary]; _range = @"1D"; _pct = [NSUserDefaults.standardUserDefaults boolForKey: @"ShowPercent"];
@@ -85,9 +85,10 @@ static NSString *Shown(NSString *s) { return [s hasPrefix: @"^"] ? [s substringF
 - (void)toggleSidebar: (id)s { BOOL hide = !_panel.hidden; _panel.hidden = hide; NSRect b = _bg.bounds; _main.frame = NSMakeRect(hide ? 0 : 346, 0, NSWidth(b) - (hide ? 0 : 346), NSHeight(b)); }
 #pragma mark Data
 - (void)refreshAction: (id)s { [self refreshQuotes]; }
-- (void)refreshQuotes {
-	for (NSDictionary *it in _list) { NSString *sym = it[@"s"]; FetchQuote(sym, @"1D", ^(SQuote *q) { self->_quotes[sym] = q; [self rebuildSidebar]; if (!self->_sel) [self rebuildMain]; }); }
-	if (_sel) [self loadDetail];
+- (void)refreshQuotes { [self fetchFrom: 0 generation: ++_gen]; if (_sel) [self loadDetail]; }
+- (void)fetchFrom: (NSUInteger)i generation: (NSInteger)g { /* one symbol after the other: the endpoints throttle bursts */
+	if (i >= _list.count || g != _gen) return; NSString *sym = _list[i][@"s"];
+	FetchQuote(sym, @"1D", ^(SQuote *q) { self->_quotes[sym] = q; [self rebuildSidebar]; if (!self->_sel) [self rebuildMain]; [self fetchFrom: i + 1 generation: g]; });
 }
 - (void)loadDetail {
 	NSString *sym = _sel; FetchQuote(sym, _range, ^(SQuote *q) { if ([sym isEqual: self->_sel]) { self->_detail = q; [self rebuildMain]; } });
