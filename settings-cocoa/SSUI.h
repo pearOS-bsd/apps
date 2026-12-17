@@ -32,5 +32,6 @@ NSInteger SSPrefInt(NSString *domain, NSString *key, NSInteger dflt);
 
 @interface SSFlip : NSView @end                                /* a view with the origin at the top left (the rows' content is laid out top down) */
 
+NSImage *SSAsset(NSString *name);                              /* assets/NAME.png from the bundle's Resources, or nil */
 NSTextField *SSLabel(NSString *s, CGFloat size, NSFontWeight w, NSColor *c);
 NSSwitch *SSSwitch(BOOL on, id target, SEL action);

@@ -15,6 +15,16 @@ void SSPrefSet(NSString *d, NSString *k, id v)
 BOOL SSPrefBool(NSString *d, NSString *k, BOOL dflt) { id v = SSPrefGet(d, k); return [v respondsToSelector: @selector(boolValue)] ? [v boolValue] : dflt; }
 NSInteger SSPrefInt(NSString *d, NSString *k, NSInteger dflt) { id v = SSPrefGet(d, k); return [v respondsToSelector: @selector(integerValue)] ? [v integerValue] : dflt; }
 
+/* Our own pictures (assets/*.png, copied into Contents/Resources by the build scripts); nil when the bundle does not have the file. */
+NSImage *SSAsset(NSString *name)
+{
+	static NSMutableDictionary *cache; if (!cache) cache = [NSMutableDictionary dictionary];
+	id c = cache[name]; if (c) return c == NSNull.null ? nil : c;
+	NSString *p = [NSBundle.mainBundle pathForResource: name ofType: @"png"];
+	NSImage *i = p ? [[NSImage alloc] initWithContentsOfFile: p] : nil;
+	cache[name] = i ?: NSNull.null; return i;
+}
+
 NSTextField *SSLabel(NSString *s, CGFloat size, NSFontWeight w, NSColor *c)
 {
 	NSTextField *f = [NSTextField labelWithString: s ?: @""];

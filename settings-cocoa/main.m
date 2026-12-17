@@ -31,7 +31,7 @@ static const SSEntry kEntries[] = {
 	{ "Desktop & Dock", "com.apple.Desktop-Settings.extension", "dock.rectangle", 0x1c, 0x1c, 0x1e },
 	{ "Displays", "com.apple.Displays-Settings.extension", "sun.max.fill", 0x0a, 0x84, 0xff },
 	{ "Menu Bar", "com.apple.ControlCenter-Settings.extension", "menubar.rectangle", 0x8e, 0x8e, 0x93 },
-	{ "Siri", "com.apple.Siri-Settings.extension", "waveform", 0x5e, 0x5c, 0xe6 },
+	{ "Pear Intelligence & Siri", "com.apple.Siri-Settings.extension", "waveform", 0x5e, 0x5c, 0xe6 },
 	{ "Spotlight", "com.apple.Spotlight-Settings.extension", "magnifyingglass", 0x8e, 0x8e, 0x93 },
 	{ "Wallpaper", "com.apple.Wallpaper-Settings.extension", "photo", 0x32, 0xad, 0xe6 },
 	{ NULL },
@@ -57,6 +57,15 @@ static const SSEntry kEntries[] = {
 #define NENTRIES (sizeof kEntries / sizeof kEntries[0])
 
 static NSString *gRoot = @"";
+static NSString *const kAccountIdent = @"com.apple.systempreferences.AppleIDSettings";
+
+/* the owner's own pictures for entries that have one (assets/, Resources of the bundle); they win over the pane bundle's icon so the sidebar looks the same everywhere */
+static NSImage *OwnEntryIcon(NSString *ident)
+{
+	NSString *n = [ident isEqualToString: @"com.apple.Accessibility-Settings.extension"] ? @"accessib" : [ident isEqualToString: @"com.apple.Siri-Settings.extension"] ? @"pear_intelligence" : nil;
+	NSImage *i = n ? SSAsset(n) : nil; if (!i) return nil;
+	i = [i copy]; i.size = NSMakeSize(24, 24); return i;
+}
 
 @interface SSEntryObj : NSObject
 @property NSString *name, *ident, *symbol;
@@ -136,6 +145,7 @@ static NSImage *Tile(SSEntryObj *e)
 - (NSImage *)iconFor:(SSEntryObj *)e
 {
 	NSImage *i = icons[e.ident]; if (i) return i;
+	i = OwnEntryIcon(e.ident); if (i) return icons[e.ident] = i;
 	SPPane *p = registry[e.ident];
 	icons[e.ident] = Tile(e);
 	if (!p) return icons[e.ident];
@@ -228,20 +238,24 @@ static NSImage *Tile(SSEntryObj *e)
 	if (paneView) { paneView.frame = detail.bounds; paneView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [detail addSubview: paneView]; }
 	/* the sidebar follows (a pane hosted under General keeps General selected) */
 	NSString *sel = entry ? ident : @"com.apple.systempreferences.GeneralSettings";
-	for (NSUInteger r = 0; r < rows.count; r++) if ([rows[r].ident isEqualToString: sel] && table.selectedRow != (NSInteger)r + 1) { navigating = YES; [table selectRowIndexes: [NSIndexSet indexSetWithIndex: r + 1] byExtendingSelection: NO]; navigating = NO; }
+	if ([ident isEqualToString: kAccountIdent] && table.selectedRow != 0) { navigating = YES; [table selectRowIndexes: [NSIndexSet indexSetWithIndex: 0] byExtendingSelection: NO]; navigating = NO; }
+	else for (NSUInteger r = 0; r < rows.count; r++) if ([rows[r].ident isEqualToString: sel] && table.selectedRow != (NSInteger)r + 1) { navigating = YES; [table selectRowIndexes: [NSIndexSet indexSetWithIndex: r + 1] byExtendingSelection: NO]; navigating = NO; }
 	[self updateNav];
 }
 
 /* NSTableView */
 - (NSInteger)numberOfRowsInTableView:(NSTableView *)t { return (NSInteger)rows.count + 1; }       /* row 0: the account */
 - (CGFloat)tableView:(NSTableView *)t heightOfRow:(NSInteger)r { if (r == 0) return 52; return rows[(NSUInteger)r - 1].name ? 30 : 12; }
-- (BOOL)tableView:(NSTableView *)t shouldSelectRow:(NSInteger)r { return r > 0 && rows[(NSUInteger)r - 1].name != nil; }
+- (BOOL)tableView:(NSTableView *)t shouldSelectRow:(NSInteger)r { return r == 0 || rows[(NSUInteger)r - 1].name != nil; }
 - (NSView *)tableView:(NSTableView *)t viewForTableColumn:(NSTableColumn *)c row:(NSInteger)r
 {
-	if (r == 0) {          /* signed out: the row asks to sign in (the service is not available: the row does nothing) */
+	if (r == 0) {          /* signed out: the row asks to sign in (the service is not available: it opens the Pear Account pane, which says so) */
 		NSView *v = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 200, 52)];
-		NSImageView *iv = [NSImageView imageViewWithImage: [NSImage imageWithSystemSymbolName: @"person.crop.circle.fill" accessibilityDescription: nil] ?: [NSImage new]];
-		iv.frame = NSMakeRect(8, 6, 40, 40); iv.contentTintColor = NSColor.tertiaryLabelColor; iv.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize: 36 weight: NSFontWeightRegular]; [v addSubview: iv];
+		NSImage *pic = SSAsset(@"pearid");
+		NSImageView *iv = [NSImageView imageViewWithImage: pic ?: [NSImage imageWithSystemSymbolName: @"person.crop.circle.fill" accessibilityDescription: nil] ?: [NSImage new]];
+		iv.frame = NSMakeRect(8, 6, 40, 40); iv.imageScaling = NSImageScaleProportionallyUpOrDown;
+		if (!pic) { iv.contentTintColor = NSColor.tertiaryLabelColor; iv.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize: 36 weight: NSFontWeightRegular]; }
+		[v addSubview: iv];
 		NSTextField *a = SSLabel(@"Sign in", 13, NSFontWeightSemibold, nil); a.frame = NSMakeRect(56, 28, 140, 17); [v addSubview: a];
 		NSTextField *b = SSLabel(@"with your Pear Account", 11, NSFontWeightRegular, NSColor.secondaryLabelColor); b.font = [NSFont systemFontOfSize: 10]; b.frame = NSMakeRect(54, 10, 126, 14); [v addSubview: b];
 		return v;
@@ -259,7 +273,8 @@ static NSImage *Tile(SSEntryObj *e)
 }
 - (void)tableViewSelectionDidChange:(NSNotification *)n
 {
-	NSInteger r = table.selectedRow; if (navigating || r < 1) return;
+	NSInteger r = table.selectedRow; if (navigating || r < 0) return;
+	if (r == 0) { [self showIdentifier: kAccountIdent]; return; }
 	[self showIdentifier: rows[(NSUInteger)r - 1].ident];
 }
 

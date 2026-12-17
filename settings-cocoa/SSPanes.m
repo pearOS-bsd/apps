@@ -132,6 +132,9 @@ static void SetAppearance(int mode)       /* 0 auto, 1 light, 2 dark */
 }
 static NSImage *ModeIcon(int mode)       /* our own small drawings of a window: light, dark, half and half */
 {
+	/* the owner's own thumbnails (assets/auto.png, light.png, dark.png: 134 x 88 px, shown at 67 x 44 pt) */
+	NSImage *own = SSAsset(mode == 0 ? @"auto" : mode == 1 ? @"light" : @"dark");
+	if (own) { own = [own copy]; own.size = NSMakeSize(67, 44); return own; }
 	return [NSImage imageWithSize: NSMakeSize(58, 38) flipped: YES drawingHandler: ^BOOL(NSRect r) {
 		NSColor *L = [NSColor colorWithWhite: 0.96 alpha: 1], *D = [NSColor colorWithWhite: 0.2 alpha: 1];
 		NSBezierPath *clip = [NSBezierPath bezierPathWithRoundedRect: r xRadius: 6 yRadius: 6]; [clip addClip];
@@ -369,13 +372,27 @@ static NSView *DateTimePane(id<SSNavigator> nav)
 	return Scroller(page);
 }
 
+/* ---- Pear Account (Apple's Apple Account pane, signed out): the owner's picture, a title and one line.  The account service is not available: no sign-in control. ---- */
+static NSView *AccountPane(id<SSNavigator> nav)
+{
+	SSPage *page = NewPage();
+	NSView *v = [[SSFlip alloc] initWithFrame: NSMakeRect(0, 0, 500, 230)];
+	NSImage *pic = SSAsset(@"pearid");
+	NSImageView *iv = [NSImageView imageViewWithImage: pic ?: [NSImage imageWithSystemSymbolName: @"person.crop.circle.fill" accessibilityDescription: nil] ?: [NSImage new]];
+	iv.frame = NSMakeRect(190, 30, 120, 114); iv.imageScaling = NSImageScaleProportionallyUpOrDown; iv.autoresizingMask = NSViewMinXMargin | NSViewMaxXMargin; [v addSubview: iv];
+	NSTextField *t = SSLabel(@"Sign in with your Pear Account", 20, NSFontWeightBold, nil); t.alignment = NSTextAlignmentCenter; t.frame = NSMakeRect(20, 156, 460, 26); t.autoresizingMask = NSViewWidthSizable; [v addSubview: t];
+	NSTextField *d = SSLabel(@"The Pear Account service is not available yet.", 12, NSFontWeightRegular, NSColor.secondaryLabelColor); d.alignment = NSTextAlignmentCenter; d.frame = NSMakeRect(50, 188, 400, 18); d.autoresizingMask = NSViewWidthSizable; [v addSubview: d];
+	[page addView: v];
+	return Scroller(page);
+}
+
 NSString *SSPaneTitle(NSString *ident)
 {
 	static NSDictionary *t; if (!t) t = @{ @"com.apple.SystemProfiler.AboutExtension": @"About", @"com.apple.Software-Update-Settings.extension": @"Software Update", @"com.apple.settings.Storage": @"Storage",
 		@"com.apple.Coverage-Settings.extension": @"AppleCare & Warranty", @"com.apple.AirDrop-Handoff-Settings.extension": @"AirDrop & Continuity", @"com.apple.Passwords-Settings.extension": @"AutoFill & Passwords",
 		@"com.apple.Date-Time-Settings.extension": @"Date & Time", @"com.apple.Localization-Settings.extension": @"Language & Region", @"com.apple.LoginItems-Settings.extension": @"Login Items & Extensions",
 		@"com.apple.Sharing-Settings.extension": @"Sharing", @"com.apple.Startup-Disk-Settings.extension": @"Startup Disk", @"com.apple.Time-Machine-Settings.extension": @"Time Machine",
-		@"com.apple.Profiles-Settings.extension": @"Device Management", @"com.apple.Transfer-Reset-Settings.extension": @"Transfer or Reset" };
+		@"com.apple.systempreferences.AppleIDSettings": @"Pear Account", @"com.apple.Profiles-Settings.extension": @"Device Management", @"com.apple.Transfer-Reset-Settings.extension": @"Transfer or Reset" };
 	return t[ident];
 }
 
@@ -385,6 +402,7 @@ NSView *SSBuildPane(NSString *ident, id<SSNavigator> nav)
 		@"com.apple.systempreferences.GeneralSettings": [^NSView *(id n) { return GeneralPane(n); } copy], @"com.apple.SystemProfiler.AboutExtension": [^NSView *(id n) { return AboutPane(n); } copy],
 		@"com.apple.Appearance-Settings.extension": [^NSView *(id n) { return AppearancePane(n); } copy], @"com.apple.Sound-Settings.extension": [^NSView *(id n) { return SoundPane(n); } copy],
 		@"com.apple.Desktop-Settings.extension": [^NSView *(id n) { return DesktopPane(n); } copy], @"com.apple.Displays-Settings.extension": [^NSView *(id n) { return DisplaysPane(n); } copy],
-		@"com.apple.Date-Time-Settings.extension": [^NSView *(id n) { return DateTimePane(n); } copy] };
+		@"com.apple.Date-Time-Settings.extension": [^NSView *(id n) { return DateTimePane(n); } copy],
+		@"com.apple.systempreferences.AppleIDSettings": [^NSView *(id n) { return AccountPane(n); } copy] };
 	NSView *(^b)(id) = m[ident]; return b ? b(nav) : nil;
 }
