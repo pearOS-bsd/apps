@@ -1,0 +1,10 @@
+name: quicktimeplayer
+on:
+  push:
+    paths: ['quicktimeplayer/**', '.github/workflows/quicktimeplayer.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh quicktimeplayer/build.sh /tmp/q

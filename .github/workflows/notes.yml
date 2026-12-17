@@ -1,0 +1,11 @@
+name: notes
+on:
+  push:
+    paths: ['notes/**', '.github/workflows/notes.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh notes/build.sh /tmp/f
+      - run: "/tmp/f/*.app/Contents/MacOS/* --selftest"

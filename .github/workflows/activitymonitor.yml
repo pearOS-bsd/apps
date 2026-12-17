@@ -1,0 +1,10 @@
+name: activitymonitor
+on:
+  push:
+    paths: ['activitymonitor/**', '.github/workflows/activitymonitor.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh activitymonitor/build.sh /tmp/a
