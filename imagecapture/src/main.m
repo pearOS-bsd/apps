@@ -22,9 +22,9 @@ static NSMenuItem *Item(NSMenu *m, NSString *t, SEL a, NSString *k, NSEventModif
 	Item(a, @"Settings…", nil, @",", CMD); [a addItem: NSMenuItem.separatorItem]; NSApp.servicesMenu = Sub(a, @"Services"); [a addItem: NSMenuItem.separatorItem];
 	Item(a, [@"Hide " stringByAppendingString: n], @selector(hide:), @"h", CMD); Item(a, @"Hide Others", @selector(hideOtherApplications:), @"h", CMD | NSEventModifierFlagOption); Item(a, @"Show All", @selector(unhideAllApplications:), @"", 0);
 	[a addItem: NSMenuItem.separatorItem]; Item(a, [@"Quit " stringByAppendingString: n], @selector(terminate:), @"q", CMD);
-	NSMenu *f = Sub(bar, @"File"); Item(f, @"Close", @selector(performClose:), @"w", CMD);
-	NSMenu *e = Sub(bar, @"Edit"); Item(e, @"Undo", @selector(undo:), @"z", CMD); Item(e, @"Redo", @selector(redo:), @"Z", CMD); [e addItem: NSMenuItem.separatorItem];
+		NSMenu *e = Sub(bar, @"Edit"); Item(e, @"Undo", @selector(undo:), @"z", CMD); Item(e, @"Redo", @selector(redo:), @"Z", CMD); [e addItem: NSMenuItem.separatorItem];
 	Item(e, @"Cut", @selector(cut:), @"x", CMD); Item(e, @"Copy", @selector(copy:), @"c", CMD); Item(e, @"Paste", @selector(paste:), @"v", CMD); Item(e, @"Select All", @selector(selectAll:), @"a", CMD);
+	NSMenu *v = Sub(bar, @"View"); Item(v, @"Enter Full Screen", @selector(toggleFullScreen:), @"f", CMD | NSEventModifierFlagControl);
 	NSMenu *w = Sub(bar, @"Window"); Item(w, @"Minimize", @selector(performMiniaturize:), @"m", CMD); Item(w, @"Zoom", @selector(performZoom:), @"", 0); [w addItem: NSMenuItem.separatorItem]; Item(w, @"Bring All to Front", @selector(arrangeInFront:), @"", 0); NSApp.windowsMenu = w;
 	NSMenu *h = Sub(bar, @"Help"); Item(h, [n stringByAppendingString: @" Help"], @selector(showHelp:), @"?", CMD); NSApp.helpMenu = h;
 	NSApp.mainMenu = bar;
@@ -38,13 +38,17 @@ static NSMenuItem *Item(NSMenu *m, NSString *t, SEL a, NSString *k, NSEventModif
 - (NSView *)outlineView: (NSOutlineView *)ov viewForTableColumn: (NSTableColumn *)c item: (id)item {
 	NSTextField *t = [NSTextField labelWithString: [item isKindOfClass: NSString.class] ? item : ((ICDevice *)item).name ?: @""];
 	if ([item isKindOfClass: NSString.class]) { t.font = [NSFont systemFontOfSize: 11 weight: NSFontWeightSemibold]; t.textColor = NSColor.secondaryLabelColor; }
-	return t;
+	if (![item isKindOfClass: NSString.class]) return t;
+	NSTableCellView *c = [NSTableCellView new]; NSTextField *n = [NSTextField labelWithString: [NSString stringWithFormat: @"%lu", (unsigned long)[self sectionRows: item].count]]; n.font = [NSFont systemFontOfSize: 10]; n.textColor = NSColor.secondaryLabelColor; n.alignment = NSTextAlignmentCenter; n.wantsLayer = YES; n.layer.borderWidth = 1; n.layer.cornerRadius = 4; n.layer.borderColor = NSColor.tertiaryLabelColor.CGColor;
+	t.translatesAutoresizingMaskIntoConstraints = NO; n.translatesAutoresizingMaskIntoConstraints = NO; [c addSubview: t]; [c addSubview: n];
+	[NSLayoutConstraint activateConstraints: @[ [t.leadingAnchor constraintEqualToAnchor: c.leadingAnchor], [t.centerYAnchor constraintEqualToAnchor: c.centerYAnchor], [n.trailingAnchor constraintEqualToAnchor: c.trailingAnchor constant: -4], [n.centerYAnchor constraintEqualToAnchor: c.centerYAnchor], [n.widthAnchor constraintEqualToConstant: 20] ]];
+	return c;
 }
 - (void)outlineViewSelectionDidChange: (NSNotification *)n {
 	id it = [self.outline itemAtRow: self.outline.selectedRow];
 	self.message.stringValue = [it isKindOfClass: ICDevice.class] ? ((ICDevice *)it).name ?: @"" : @"No camera or scanner selected.";
 }
-- (void)deviceBrowser: (ICDeviceBrowser *)b didAddDevice: (ICDevice *)d moreComing: (BOOL)more { (d.type & ICDeviceLocationTypeMaskRemote ? self.shared : self.local) addObject: d; if (!more) [self.outline reloadData]; [self.outline expandItem: nil expandChildren: YES]; }
+- (void)deviceBrowser: (ICDeviceBrowser *)b didAddDevice: (ICDevice *)d moreComing: (BOOL)more { [(d.type & ICDeviceLocationTypeMaskRemote ? self.shared : self.local) addObject: d]; if (!more) [self.outline reloadData]; [self.outline expandItem: nil expandChildren: YES]; }
 - (void)deviceBrowser: (ICDeviceBrowser *)b didRemoveDevice: (ICDevice *)d moreGoing: (BOOL)more { [self.local removeObject: d]; [self.shared removeObject: d]; if (!more) [self.outline reloadData]; }
 - (void)applicationDidFinishLaunching: (NSNotification *)note {
 	[self buildMenus]; self.local = [NSMutableArray new]; self.shared = [NSMutableArray new];
