@@ -1,0 +1,10 @@
+name: dictionary
+on:
+  push:
+    paths: ['dictionary/**', '.github/workflows/dictionary.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh dictionary/build.sh /tmp/d

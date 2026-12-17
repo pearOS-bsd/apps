@@ -1,0 +1,10 @@
+name: ticketviewer
+on:
+  push:
+    paths: ['ticketviewer/**', '.github/workflows/ticketviewer.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh ticketviewer/build.sh /tmp/t
