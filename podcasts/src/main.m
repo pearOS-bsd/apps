@@ -67,6 +67,7 @@ static NSArray<NSString *> *FilesFor(NSDictionary *spec) {
 	NSMutableArray *rows = [NSMutableArray array]; _rows = rows;
 	for (NSArray *it in c[@"items"]) { PRow *r = [PRow new]; r.header = [it[0] isEqual: @"header"]; r.key = it[1]; r.title = it[2]; r.symbol = it.count > 3 ? it[3] : nil; [rows addObject: r]; }
 	for (PRow *r in rows) if (!r.header && !_sel && ![r.key isEqual: @"search"]) { _sel = r.key; break; }
+	for (PRow *r in rows) if ([r.title isEqual: @"New"]) _sel = r.key;                    /* the original opens on New (its window is titled New) */
 	NSViewController *sideVC = [NSViewController new]; sideVC.view = p; NSViewController *mainVC = [NSViewController new]; mainVC.view = mainv;
 	NSSplitViewController *svc = [NSSplitViewController new]; NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sideVC]; si.minimumThickness = 180; si.maximumThickness = 320; si.preferredThicknessFraction = sw / W; [svc addSplitViewItem: si]; [svc addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: mainVC]];
 	NSRect keep = _win.frame; NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"PTB"]; tb.displayMode = NSToolbarDisplayModeIconOnly; _win.toolbar = tb; _win.toolbarStyle = NSWindowToolbarStyleUnified;  /* the unified (empty) toolbar: the sidebar panel runs up to the top of the window, the traffic lights sit in it, as in the original */
@@ -84,12 +85,13 @@ static NSArray<NSString *> *FilesFor(NSDictionary *spec) {
 - (void)toggleSidebar: (id)s { [_splitVC toggleSidebar: s]; }
 #pragma mark Sidebar source list
 - (BOOL)tableView: (NSTableView *)t isGroupRow: (NSInteger)row { return t == _srcList && _rows[row].header; }
+- (CGFloat)tableView: (NSTableView *)t heightOfRow: (NSInteger)row { return t == _srcList ? 32 : t.rowHeight; }      /* the original's source list: rows of 32 points, a section header takes 32 with its text low in it (measured on the Mac VM) */
 - (BOOL)tableView: (NSTableView *)t shouldSelectRow: (NSInteger)row { return t != _srcList || !_rows[row].header; }
 - (NSView *)sourceCell: (PRow *)r row: (NSInteger)row {
 	NSTableCellView *v = [_srcList makeViewWithIdentifier: r.header ? @"hdr" : @"item" owner: self];
 	if (!v) {
 		v = [NSTableCellView new]; v.identifier = r.header ? @"hdr" : @"item"; NSTextField *f = [NSTextField labelWithString: @""]; f.lineBreakMode = NSLineBreakByTruncatingTail; f.translatesAutoresizingMaskIntoConstraints = NO; [v addSubview: f]; v.textField = f;
-		if (r.header) { f.font = [NSFont systemFontOfSize: 11 weight: NSFontWeightSemibold]; f.textColor = NSColor.secondaryLabelColor; [NSLayoutConstraint activateConstraints: @[[f.leadingAnchor constraintEqualToAnchor: v.leadingAnchor constant: 2], [f.trailingAnchor constraintEqualToAnchor: v.trailingAnchor], [f.centerYAnchor constraintEqualToAnchor: v.centerYAnchor]]]; }
+		if (r.header) { f.font = [NSFont systemFontOfSize: 11 weight: NSFontWeightSemibold]; f.textColor = NSColor.secondaryLabelColor; [NSLayoutConstraint activateConstraints: @[[f.leadingAnchor constraintEqualToAnchor: v.leadingAnchor constant: 2], [f.trailingAnchor constraintEqualToAnchor: v.trailingAnchor], [f.centerYAnchor constraintEqualToAnchor: v.centerYAnchor constant: 7]]]; }
 		else { NSImageView *iv = [NSImageView new]; iv.translatesAutoresizingMaskIntoConstraints = NO; [v addSubview: iv]; v.imageView = iv; [NSLayoutConstraint activateConstraints: @[[iv.leadingAnchor constraintEqualToAnchor: v.leadingAnchor constant: 2], [iv.centerYAnchor constraintEqualToAnchor: v.centerYAnchor], [iv.widthAnchor constraintEqualToConstant: 20], [f.leadingAnchor constraintEqualToAnchor: iv.trailingAnchor constant: 7], [f.trailingAnchor constraintEqualToAnchor: v.trailingAnchor], [f.centerYAnchor constraintEqualToAnchor: v.centerYAnchor]]]; }
 	}
 	v.textField.stringValue = r.title ?: @"";
