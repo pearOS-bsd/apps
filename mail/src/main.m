@@ -193,7 +193,7 @@ static NSString *FormatList(NSDate *d) {
 @end
 
 @interface MLController () <NSOutlineViewDataSource, NSOutlineViewDelegate, NSTableViewDataSource, NSTableViewDelegate, NSToolbarDelegate, NSMenuItemValidation, NSSearchFieldDelegate, NSSplitViewDelegate>
-@property (strong) NSWindow *window; @property (strong) NSOutlineView *outline; @property (strong) NSTableView *table; @property (strong) NSSplitView *split; @property (strong) NSView *sideView;
+@property (strong) NSWindow *window; @property (strong) NSOutlineView *outline; @property (strong) NSTableView *table; @property (strong) NSSplitViewController *splitVC; @property (strong) NSSplitViewItem *sideItem; @property (strong) NSView *sideView;
 @property (strong) NSArray<MLRow *> *rootRows; @property (copy) NSString *box; @property (strong) NSArray<MLMsg *> *msgs, *shown; @property (copy) NSString *query; @property (strong) NSTextView *bodyView; @property (strong) NSView *pane, *emptyLabel; @property (strong) NSTextField *hFrom, *hSubj, *hTo, *hDate, *hAtts;
 @property (strong) NSMutableArray<MLCompose *> *composers; @property (strong) NSSearchToolbarItem *searchItem; @property BOOL unreadOnly;
 @end
@@ -211,10 +211,12 @@ static NSString *FormatList(NSDate *d) {
 	NSVisualEffectView *side = [[NSVisualEffectView alloc] initWithFrame: NSMakeRect(0, 0, 208, 560)]; side.material = NSVisualEffectMaterialSidebar; side.blendingMode = NSVisualEffectBlendingModeBehindWindow; self.sideView = side;
 	NSScrollView *ss = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 208, 508)]; ss.drawsBackground = NO; ss.hasVerticalScroller = YES; ss.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
 	NSOutlineView *o = [[NSOutlineView alloc] initWithFrame: ss.bounds]; o.style = NSTableViewStyleSourceList; o.headerView = nil; o.backgroundColor = NSColor.clearColor; o.identifier = @"MailboxesOutlineView"; NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: @"c"]; col.resizingMask = NSTableColumnAutoresizingMask; [o addTableColumn: col]; o.outlineTableColumn = col; o.dataSource = self; o.delegate = self; ss.documentView = o; self.outline = o; [side addSubview: ss];
-	NSScrollView *ls = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 327, 560)]; ls.hasVerticalScroller = YES; ls.automaticallyAdjustsContentInsets = NO; ls.contentInsets = NSEdgeInsetsMake(52, 0, 0, 0); ls.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-	NSTableView *tv = [[NSTableView alloc] initWithFrame: ls.bounds]; tv.headerView = nil; tv.rowHeight = 70; tv.identifier = @"Mail.messageList"; NSTableColumn *tc = [[NSTableColumn alloc] initWithIdentifier: @"m"]; tc.resizingMask = NSTableColumnAutoresizingMask; [tv addTableColumn: tc]; tv.dataSource = self; tv.delegate = self; tv.doubleAction = @selector(openSelected:); tv.target = self; ls.documentView = tv; self.table = tv;
+	NSScrollView *ls = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 327, 560)]; ls.hasVerticalScroller = YES; ls.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+	NSTableView *tv = [[NSTableView alloc] initWithFrame: ls.bounds]; tv.headerView = nil; tv.rowHeight = 70; tv.identifier = @"Mail.messageList"; NSTableColumn *tc = [[NSTableColumn alloc] initWithIdentifier: @"m"]; tc.resizingMask = NSTableColumnAutoresizingMask; tc.width = 327; tv.columnAutoresizingStyle = NSTableViewLastColumnOnlyAutoresizingStyle; [tv addTableColumn: tc]; tv.dataSource = self; tv.delegate = self; tv.doubleAction = @selector(openSelected:); tv.target = self; ls.documentView = tv; self.table = tv;
 	NSView *pane = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 360, 560)]; self.pane = pane; [self buildPane: pane];
-	NSSplitView *sp = [[NSSplitView alloc] initWithFrame: NSMakeRect(0, 0, 896, 560)]; sp.vertical = YES; sp.dividerStyle = NSSplitViewDividerStyleThin; [sp addSubview: side]; [sp addSubview: ls]; [sp addSubview: pane]; sp.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; sp.delegate = self; w.contentView = sp; self.split = sp; [sp setPosition: 208 ofDividerAtIndex: 0]; [sp setPosition: 535 ofDividerAtIndex: 1];
+	NSViewController *(^vcFor)(NSView *) = ^NSViewController *(NSView *v) { NSViewController *c = [NSViewController new]; c.view = v; return c; };
+	NSSplitViewController *svc = [NSSplitViewController new]; NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: vcFor(side)]; si.minimumThickness = 150; si.maximumThickness = 300; si.canCollapse = YES; self.sideItem = si; [svc addSplitViewItem: si];
+	NSSplitViewItem *li = [NSSplitViewItem splitViewItemWithViewController: vcFor(ls)]; li.minimumThickness = 250; [svc addSplitViewItem: li]; NSSplitViewItem *ci = [NSSplitViewItem splitViewItemWithViewController: vcFor(pane)]; ci.minimumThickness = 280; [svc addSplitViewItem: ci]; self.splitVC = svc; w.contentViewController = svc; [w setContentSize: NSMakeSize(896, 560)]; [w setFrameOrigin: NSMakePoint(192, 174)];
 	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"Mail.viewer"]; tb.delegate = self; tb.displayMode = NSToolbarDisplayModeIconOnly; w.toolbar = tb; w.toolbarStyle = NSWindowToolbarStyleUnified;
 	[self.outline reloadData]; for (MLRow *r in self.rootRows) [self.outline expandItem: r]; [self.outline selectRowIndexes: [NSIndexSet indexSetWithIndex: 1] byExtendingSelection: NO]; [self reloadBoxes]; [w makeKeyAndOrderFront: nil];
 }
@@ -223,12 +225,12 @@ static NSString *FormatList(NSDate *d) {
 - (void)application: (NSApplication *)a openURLs: (NSArray<NSURL *> *)urls { for (NSURL *u in urls) if ([u.scheme isEqual: @"mailto"]) { NSString *to = [u.resourceSpecifier componentsSeparatedByString: @"?"][0]; NSURLComponents *c = [NSURLComponents componentsWithString: u.absoluteString]; NSString *subj = nil, *body = nil; for (NSURLQueryItem *q in c.queryItems) { if ([q.name.lowercaseString isEqual: @"subject"]) subj = q.value; if ([q.name.lowercaseString isEqual: @"body"]) body = q.value; } [MLCompose open: self to: to.stringByRemovingPercentEncoding cc: nil subject: subj body: body inReplyTo: nil]; } }
 - (void)buildPane: (NSView *)p {
 	NSTextField *e = [NSTextField labelWithString: @"No Message Selected"]; e.font = [NSFont systemFontOfSize: 26 weight: NSFontWeightMedium]; e.textColor = NSColor.tertiaryLabelColor; e.alignment = NSTextAlignmentCenter; e.frame = NSMakeRect(0, 262, 360, 35); e.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin | NSViewMaxYMargin; [p addSubview: e]; self.emptyLabel = e;
-	CGFloat W = 360; NSView *hdr = [[NSView alloc] initWithFrame: NSMakeRect(0, 430, W, 130)]; hdr.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin; hdr.identifier = @"hdr";
+	CGFloat W = 360; NSView *hdr = [[NSView alloc] initWithFrame: NSMakeRect(0, 378, W, 130)]; hdr.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin; hdr.identifier = @"hdr";
 	self.hFrom = [NSTextField labelWithString: @""]; self.hFrom.font = [NSFont systemFontOfSize: 15 weight: NSFontWeightSemibold]; self.hFrom.frame = NSMakeRect(16, 82, W - 32, 20); self.hSubj = [NSTextField labelWithString: @""]; self.hSubj.font = [NSFont systemFontOfSize: 13 weight: NSFontWeightMedium]; self.hSubj.frame = NSMakeRect(16, 60, W - 32, 18);
 	self.hTo = [NSTextField labelWithString: @""]; self.hTo.font = [NSFont systemFontOfSize: 12]; self.hTo.textColor = NSColor.secondaryLabelColor; self.hTo.frame = NSMakeRect(16, 40, W - 32, 16); self.hDate = [NSTextField labelWithString: @""]; self.hDate.font = [NSFont systemFontOfSize: 12]; self.hDate.textColor = NSColor.secondaryLabelColor; self.hDate.frame = NSMakeRect(16, 22, W - 32, 16);
 	self.hAtts = [NSTextField labelWithString: @""]; self.hAtts.font = [NSFont systemFontOfSize: 12]; self.hAtts.textColor = NSColor.secondaryLabelColor; self.hAtts.frame = NSMakeRect(16, 4, W - 32, 16);
 	for (NSView *x in @[ self.hFrom, self.hSubj, self.hTo, self.hDate, self.hAtts ]) { x.autoresizingMask = NSViewWidthSizable; [hdr addSubview: x]; } [p addSubview: hdr];
-	NSScrollView *sv = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, W, 430)]; sv.hasVerticalScroller = YES; sv.drawsBackground = NO; sv.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; sv.identifier = @"body"; NSTextView *tv = [[NSTextView alloc] initWithFrame: NSMakeRect(0, 0, W, 430)]; tv.editable = NO; tv.drawsBackground = NO; tv.font = [NSFont systemFontOfSize: 13]; tv.textContainerInset = NSMakeSize(12, 8); tv.autoresizingMask = NSViewWidthSizable; tv.verticallyResizable = YES; tv.minSize = NSMakeSize(0, 0); tv.maxSize = NSMakeSize(1e7, 1e7); tv.textContainer.widthTracksTextView = YES; tv.automaticLinkDetectionEnabled = YES; sv.documentView = tv; self.bodyView = tv; [p addSubview: sv]; [self showMessage: nil];
+	NSScrollView *sv = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, W, 378)]; sv.hasVerticalScroller = YES; sv.drawsBackground = NO; sv.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; sv.identifier = @"body"; NSTextView *tv = [[NSTextView alloc] initWithFrame: NSMakeRect(0, 0, W, 430)]; tv.editable = NO; tv.drawsBackground = NO; tv.font = [NSFont systemFontOfSize: 13]; tv.textContainerInset = NSMakeSize(12, 8); tv.autoresizingMask = NSViewWidthSizable; tv.verticallyResizable = YES; tv.minSize = NSMakeSize(0, 0); tv.maxSize = NSMakeSize(1e7, 1e7); tv.textContainer.widthTracksTextView = YES; tv.automaticLinkDetectionEnabled = YES; sv.documentView = tv; self.bodyView = tv; [p addSubview: sv]; [self showMessage: nil];
 }
 - (void)showMessage: (MLMsg *)m {
 	for (NSView *v in self.pane.subviews) if (v != self.emptyLabel) v.hidden = (m == nil); self.emptyLabel.hidden = (m != nil); if (!m) return;
@@ -290,8 +292,7 @@ static NSString *FormatList(NSDate *d) {
 - (void)toggleFilter: (NSButton *)b { self.unreadOnly = !self.unreadOnly; [self reload]; }
 - (void)focusSearch: (id)s { [self.window makeFirstResponder: self.searchItem.searchField]; }
 - (void)controlTextDidChange: (NSNotification *)n { if (n.object == self.searchItem.searchField) { self.query = self.searchItem.searchField.stringValue; [self reload]; } }
-- (void)toggleSidebar: (id)s { BOOL hide = self.sideView.frame.size.width > 1; [self.split setPosition: hide ? 0 : 208 ofDividerAtIndex: 0]; }
-- (BOOL)splitView: (NSSplitView *)sv canCollapseSubview: (NSView *)v { return v == self.sideView; }
+- (void)toggleSidebar: (id)s { [self.splitVC toggleSidebar: nil]; }
 - (void)openFile: (NSString *)f {
 	NSString *raw = nil; if ([f.pathExtension isEqual: @"emlx"]) { MLMsg *m = MsgFromEMLX(f); raw = m.raw; } else raw = L1([NSData dataWithContentsOfFile: f]); if (!raw.length) return;
 	[self.store add: raw flags: 0 to: @"Inbox"]; [self reloadBoxes];
@@ -303,7 +304,7 @@ static NSString *FormatList(NSDate *d) {
 }
 - (BOOL)validateMenuItem: (NSMenuItem *)m {
 	SEL a = m.action; BOOL has = self.current != nil; if (a == @selector(reply:) || a == @selector(replyAll:) || a == @selector(forward:) || a == @selector(archive:) || a == @selector(junk:) || a == @selector(deleteMessage:) || a == @selector(toggleRead:) || a == @selector(toggleFlag:)) { if (a == @selector(toggleRead:)) m.title = (has && self.current.unread) ? @"Mark as Read" : @"Mark as Unread"; if (a == @selector(toggleFlag:)) m.title = (has && (self.current.flags & FFlagged)) ? @"Unflag" : @"Flag"; return has; }
-	if (a == @selector(toggleSidebar:)) m.title = self.sideView.frame.size.width > 1 ? @"Hide Sidebar" : @"Show Sidebar"; return YES;
+	if (a == @selector(toggleSidebar:)) m.title = !self.sideItem.collapsed ? @"Hide Sidebar" : @"Show Sidebar"; return YES;
 }
 
 #pragma mark toolbar
