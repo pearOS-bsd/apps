@@ -2,6 +2,7 @@
  * (Fonts, Languages, Collections, Smart Collections), the grid of typefaces, the search field and the toolbar.
  * Written for pearOS (docs/development/DEFAULT-APPS.md).  Fonts come from NSFontManager. */
 #import <Cocoa/Cocoa.h>
+#import "../../common/SafeSymbol.h"
 
 #pragma mark Model
 
@@ -124,7 +125,7 @@ static NSString *const kTile = @"tile";
 		if (!i.header) { NSImageView *im = [NSImageView new]; im.translatesAutoresizingMaskIntoConstraints = NO; [v addSubview: im]; v.imageView = im; [NSLayoutConstraint activateConstraints: @[ [im.leadingAnchor constraintEqualToAnchor: v.leadingAnchor constant: 2], [im.centerYAnchor constraintEqualToAnchor: v.centerYAnchor], [im.widthAnchor constraintEqualToConstant: 18], [t.leadingAnchor constraintEqualToAnchor: im.trailingAnchor constant: 6], [t.centerYAnchor constraintEqualToAnchor: v.centerYAnchor] ]]; }
 		else [NSLayoutConstraint activateConstraints: @[ [t.leadingAnchor constraintEqualToAnchor: v.leadingAnchor constant: 2], [t.centerYAnchor constraintEqualToAnchor: v.centerYAnchor] ]]; }
 	v.textField.stringValue = i.title; if (i.header) { v.textField.font = [NSFont systemFontOfSize: 11 weight: NSFontWeightSemibold]; v.textField.textColor = NSColor.secondaryLabelColor; }
-	else v.imageView.image = [NSImage imageWithSystemSymbolName: i.symbol accessibilityDescription: nil];
+	else v.imageView.image = [NSImage pearSymbol: i.symbol accessibilityDescription: nil];
 	return v;
 }
 - (void)outlineViewSelectionDidChange: (NSNotification *)n { FBSource *s = [self.outline itemAtRow: self.outline.selectedRow]; if (s && !s.header) { self.current = s; [self reload]; } }
@@ -153,14 +154,14 @@ static NSString *const kTile = @"tile";
 - (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers: (NSToolbar *)t { return [self toolbarDefaultItemIdentifiers: t]; }
 - (NSToolbarItem *)toolbar: (NSToolbar *)t itemForItemIdentifier: (NSToolbarItemIdentifier)i willBeInsertedIntoToolbar: (BOOL)b {
 	NSToolbarItem *it = [[NSToolbarItem alloc] initWithItemIdentifier: i];
-	if ([i isEqual: @"sidebar"]) { it.image = [NSImage imageWithSystemSymbolName: @"sidebar.leading" accessibilityDescription: @"Sidebar"]; it.target = self; it.action = @selector(toggleSidebar:); it.label = @"Sidebar"; }
+	if ([i isEqual: @"sidebar"]) { it.image = [NSImage pearSymbol: @"sidebar.leading" accessibilityDescription: @"Sidebar"]; it.target = self; it.action = @selector(toggleSidebar:); it.label = @"Sidebar"; }
 	else if ([i isEqual: @"title"]) {
 		self.title_ = [NSTextField labelWithString: @"All Fonts"]; self.title_.font = [NSFont systemFontOfSize: 13 weight: NSFontWeightBold]; self.subtitle = [NSTextField labelWithString: @""]; self.subtitle.font = [NSFont systemFontOfSize: 11]; self.subtitle.textColor = NSColor.secondaryLabelColor;
 		NSStackView *st = [NSStackView stackViewWithViews: @[ self.title_, self.subtitle ]]; st.orientation = NSUserInterfaceLayoutOrientationVertical; st.alignment = NSLayoutAttributeLeading; st.spacing = 0; it.view = st; }
-	else if ([i isEqual: @"mode"]) { NSSegmentedControl *m = [NSSegmentedControl segmentedControlWithImages: @[ [NSImage imageWithSystemSymbolName: @"square.grid.2x2" accessibilityDescription: @"Grid"], [NSImage imageWithSystemSymbolName: @"rectangle.grid.1x2" accessibilityDescription: @"Sample"], [NSImage imageWithSystemSymbolName: @"list.bullet" accessibilityDescription: @"List"] ] trackingMode: NSSegmentSwitchTrackingSelectOne target: self action: @selector(modeChanged:)]; m.selectedSegment = 0; self.mode = m; it.view = m; it.label = @"View"; }
+	else if ([i isEqual: @"mode"]) { NSSegmentedControl *m = [NSSegmentedControl segmentedControlWithImages: @[ [NSImage pearSymbol: @"square.grid.2x2" accessibilityDescription: @"Grid"], [NSImage pearSymbol: @"rectangle.grid.1x2" accessibilityDescription: @"Sample"], [NSImage pearSymbol: @"list.bullet" accessibilityDescription: @"List"] ] trackingMode: NSSegmentSwitchTrackingSelectOne target: self action: @selector(modeChanged:)]; m.selectedSegment = 0; self.mode = m; it.view = m; it.label = @"View"; }
 	else if ([i isEqual: @"size"]) { NSSlider *s = [NSSlider sliderWithValue: 1 minValue: 0.6 maxValue: 2 target: self action: @selector(sizeChanged:)]; s.controlSize = NSControlSizeSmall; [s.widthAnchor constraintEqualToConstant: 110].active = YES; self.slider = s; NSTextField *sm = [NSTextField labelWithString: @"A"], *lg = [NSTextField labelWithString: @"A"]; sm.font = [NSFont systemFontOfSize: 9]; lg.font = [NSFont systemFontOfSize: 13]; NSStackView *st = [NSStackView stackViewWithViews: @[ sm, s, lg ]]; st.spacing = 6; st.alignment = NSLayoutAttributeCenterY; it.view = st; it.label = @"Size"; }
-	else if ([i isEqual: @"filter"]) { it.image = [NSImage imageWithSystemSymbolName: @"line.3.horizontal.decrease.circle" accessibilityDescription: @"Filter"]; it.label = @"Filter"; }
-	else if ([i isEqual: @"info"]) { it.image = [NSImage imageWithSystemSymbolName: @"info.circle" accessibilityDescription: @"Info"]; it.label = @"Info"; }
+	else if ([i isEqual: @"filter"]) { it.image = [NSImage pearSymbol: @"line.3.horizontal.decrease.circle" accessibilityDescription: @"Filter"]; it.label = @"Filter"; }
+	else if ([i isEqual: @"info"]) { it.image = [NSImage pearSymbol: @"info.circle" accessibilityDescription: @"Info"]; it.label = @"Info"; }
 	else if ([i isEqual: @"search"]) { NSSearchField *sf = [[NSSearchField alloc] initWithFrame: NSMakeRect(0, 0, 200, 28)]; sf.placeholderString = @"Search"; sf.delegate = self; [sf.widthAnchor constraintEqualToConstant: 200].active = YES; it.view = sf; it.label = @"Search"; }
 	return it;
 }

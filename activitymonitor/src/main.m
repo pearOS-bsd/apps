@@ -2,6 +2,7 @@
  * tabs), the search field, the toolbar and the load panel at the bottom.  Process data come from libproc (proc_listpids, proc_pidinfo),
  * the system load from host_statistics: the same calls the original makes.  Written for pearOS (docs/development/DEFAULT-APPS.md). */
 #import <Cocoa/Cocoa.h>
+#import "../../common/SafeSymbol.h"
 #include <libproc.h>
 #include <mach/mach.h>
 #include <mach/mach_time.h>
@@ -185,9 +186,9 @@ static NSArray *Columns(NSInteger tab, NSSet *extra, NSSet *removed) {
 - (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers: (NSToolbar *)t { return [self toolbarDefaultItemIdentifiers: t]; }
 - (NSToolbarItem *)toolbar: (NSToolbar *)t itemForItemIdentifier: (NSToolbarItemIdentifier)i willBeInsertedIntoToolbar: (BOOL)b {
 	NSToolbarItem *it = [[NSToolbarItem alloc] initWithItemIdentifier: i];
-	if ([i isEqual: @"stop"]) { it.image = [NSImage imageWithSystemSymbolName: @"xmark.circle" accessibilityDescription: @"Stop"]; it.target = self; it.action = @selector(quitProcess:); it.label = @"Stop"; }
-	else if ([i isEqual: @"info"]) { it.image = [NSImage imageWithSystemSymbolName: @"info.circle" accessibilityDescription: @"Inspect"]; it.label = @"Inspect"; }
-	else if ([i isEqual: @"action"]) { NSMenuToolbarItem *m = [[NSMenuToolbarItem alloc] initWithItemIdentifier: i]; m.image = [NSImage imageWithSystemSymbolName: @"ellipsis.circle" accessibilityDescription: @"Action"]; m.menu = [NSMenu new]; m.label = @"Action"; return m; }
+	if ([i isEqual: @"stop"]) { it.image = [NSImage pearSymbol: @"xmark.circle" accessibilityDescription: @"Stop"]; it.target = self; it.action = @selector(quitProcess:); it.label = @"Stop"; }
+	else if ([i isEqual: @"info"]) { it.image = [NSImage pearSymbol: @"info.circle" accessibilityDescription: @"Inspect"]; it.label = @"Inspect"; }
+	else if ([i isEqual: @"action"]) { NSMenuToolbarItem *m = [[NSMenuToolbarItem alloc] initWithItemIdentifier: i]; m.image = [NSImage pearSymbol: @"ellipsis.circle" accessibilityDescription: @"Action"]; m.menu = [NSMenu new]; m.label = @"Action"; return m; }
 	else if ([i isEqual: @"tabs"]) { NSSegmentedControl *s = [NSSegmentedControl segmentedControlWithLabels: @[ @"CPU", @"Memory", @"Energy", @"Disk", @"Network" ] trackingMode: NSSegmentSwitchTrackingSelectOne target: self action: @selector(tabChanged:)]; s.selectedSegment = 0; it.view = s; it.label = @"View"; }
 	else if ([i isEqual: @"search"]) { NSSearchField *sf = [[NSSearchField alloc] initWithFrame: NSMakeRect(0, 0, 160, 28)]; self.search = sf; sf.delegate = self; sf.placeholderString = @"Search"; [sf.widthAnchor constraintEqualToConstant: 160].active = YES; it.view = sf; it.label = @"Search"; }
 	return it;

@@ -3,6 +3,7 @@
  * from what the original shows on the Mac VM (accessibility tree and screenshots, 2026-12-16).  Window frame, sidebar rows and menus are the original's (accessibility tree read after the first-run dialog).
  * The configuration of this program (frame, sidebar, first-run page, menus) is the JSON string below. */
 #import "menu.h"
+#import "../../common/SafeSymbol.h"
 
 static NSDictionary *Cfg(void) {
 	static NSDictionary *d;
@@ -28,7 +29,7 @@ static NSArray<NSString *> *FilesFor(NSDictionary *spec) {
 	if (_header) { [_title drawAtPoint: NSMakePoint(14, 10) withAttributes: @{NSFontAttributeName: [NSFont systemFontOfSize: 11 weight: NSFontWeightSemibold], NSForegroundColorAttributeName: NSColor.tertiaryLabelColor}]; return; }
 	if (_on) { [[NSColor colorWithWhite: 0.5 alpha: 0.28] setFill]; [[NSBezierPath bezierPathWithRoundedRect: NSInsetRect(self.bounds, 6, 1) xRadius: 8 yRadius: 8] fill]; }
 	NSColor *tint = _on ? Accent() : NSColor.secondaryLabelColor;
-	NSImage *im = [NSImage imageWithSystemSymbolName: _symbol accessibilityDescription: nil];
+	NSImage *im = [NSImage pearSymbol: _symbol accessibilityDescription: nil];
 	if (im) { im = [im imageWithSymbolConfiguration: [NSImageSymbolConfiguration configurationWithPaletteColors: @[tint]]]; [im drawInRect: NSMakeRect(16, 7, 18, 18) fromRect: NSZeroRect operation: NSCompositingOperationSourceOver fraction: 1 respectFlipped: YES hints: nil]; }
 	[_title drawAtPoint: NSMakePoint(44, 8) withAttributes: @{NSFontAttributeName: [NSFont systemFontOfSize: 13], NSForegroundColorAttributeName: _on ? Accent() : NSColor.labelColor}];
 }
@@ -61,12 +62,12 @@ static NSArray<NSString *> *FilesFor(NSDictionary *spec) {
 	NSView *bg = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, W, H)]; bg.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; _win.contentView = bg; _bg = bg;
 	_content = [[PFlip alloc] initWithFrame: NSMakeRect(sw + 16, 0, W - sw - 16, H)]; _content.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [bg addSubview: _content];
 	CGFloat ph = H - 16; NSVisualEffectView *p = [[NSVisualEffectView alloc] initWithFrame: NSMakeRect(8, 8, sw, ph)]; p.material = NSVisualEffectMaterialSidebar; p.blendingMode = NSVisualEffectBlendingModeBehindWindow; p.state = NSVisualEffectStateActive; p.wantsLayer = YES; p.layer.cornerRadius = 22; p.layer.masksToBounds = YES; p.autoresizingMask = NSViewHeightSizable | NSViewMaxXMargin; [bg addSubview: p]; _panel = p;
-	NSButton *tg = [NSButton buttonWithImage: [NSImage imageWithSystemSymbolName: @"sidebar.left" accessibilityDescription: @"Sidebar"] target: self action: @selector(toggleSidebar:)]; tg.bordered = NO; tg.frame = NSMakeRect(sw - 44, ph - 52, 44, 52); tg.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin; [p addSubview: tg];
+	NSButton *tg = [NSButton buttonWithImage: [NSImage pearSymbol: @"sidebar.left" accessibilityDescription: @"Sidebar"] target: self action: @selector(toggleSidebar:)]; tg.bordered = NO; tg.frame = NSMakeRect(sw - 44, ph - 52, 44, 52); tg.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin; [p addSubview: tg];
 	CGFloat top = 44, bottom = [c[@"footer"] count] ? 64 : 8;
 	if ([c[@"searchPlaceholder"] length]) { NSSearchField *s = [[NSSearchField alloc] initWithFrame: NSMakeRect(12, ph - 44 - 30, sw - 24, 30)]; s.placeholderString = c[@"searchPlaceholder"]; s.autoresizingMask = NSViewMinYMargin; [p addSubview: s]; top = 84; }
 	_side = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, bottom, sw, ph - bottom - top)]; _side.drawsBackground = NO; _side.hasVerticalScroller = NO; _side.automaticallyAdjustsContentInsets = NO; _side.contentInsets = NSEdgeInsetsZero; _side.contentView.drawsBackground = NO; _side.autoresizingMask = NSViewHeightSizable; [p addSubview: _side];
 	if ([c[@"footer"] count]) {
-		NSImageView *av = [NSImageView imageViewWithImage: [NSImage imageWithSystemSymbolName: @"person.crop.circle.fill" accessibilityDescription: @"account"]]; av.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize: 26 weight: NSFontWeightRegular]; av.contentTintColor = NSColor.tertiaryLabelColor; av.frame = NSMakeRect(12, 16, 38, 32); [p addSubview: av];
+		NSImageView *av = [NSImageView imageViewWithImage: [NSImage pearSymbol: @"person.crop.circle.fill" accessibilityDescription: @"account"]]; av.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize: 26 weight: NSFontWeightRegular]; av.contentTintColor = NSColor.tertiaryLabelColor; av.frame = NSMakeRect(12, 16, 38, 32); [p addSubview: av];
 		[p addSubview: [self label: c[@"footer"][0] font: [NSFont systemFontOfSize: 13] color: nil frame: NSMakeRect(56, 30, sw - 70, 17)]]; [p addSubview: [self label: c[@"footer"][1] font: [NSFont systemFontOfSize: 10] color: NSColor.secondaryLabelColor frame: NSMakeRect(56, 15, sw - 70, 14)]];
 	}
 	NSMutableArray *rows = [NSMutableArray array]; CGFloat y = 4; _rows = rows; PFlip *doc = [[PFlip alloc] initWithFrame: NSMakeRect(0, 0, sw, 600)];
@@ -81,7 +82,7 @@ static NSArray<NSString *> *FilesFor(NSDictionary *spec) {
 - (void)buildPlayer: (CGFloat)W sidebar: (CGFloat)sw {
 	NSView *pl = [[NSView alloc] initWithFrame: NSMakeRect(sw + 16 + 30, 21, W - sw - 16 - 60, 50)]; pl.wantsLayer = YES; pl.layer.cornerRadius = 16; pl.layer.backgroundColor = [NSColor colorWithWhite: 0.5 alpha: 0.18].CGColor; pl.autoresizingMask = NSViewWidthSizable;
 	NSArray *g = @[@"shuffle", @"backward.fill", @"play.fill", @"forward.fill", @"repeat"]; CGFloat cx = 22;
-	for (NSString *s in g) { NSImageView *v = [NSImageView imageViewWithImage: [NSImage imageWithSystemSymbolName: s accessibilityDescription: nil]]; v.contentTintColor = NSColor.tertiaryLabelColor; v.frame = NSMakeRect(cx, 14, 24, 22); [pl addSubview: v]; cx += 44; }
+	for (NSString *s in g) { NSImageView *v = [NSImageView imageViewWithImage: [NSImage pearSymbol: s accessibilityDescription: nil]]; v.contentTintColor = NSColor.tertiaryLabelColor; v.frame = NSMakeRect(cx, 14, 24, 22); [pl addSubview: v]; cx += 44; }
 	[_bg addSubview: pl];
 }
 - (void)toggleSidebar: (id)s {
@@ -104,8 +105,8 @@ static NSArray<NSString *> *FilesFor(NSDictionary *spec) {
 	}
 	BOOL map = [Cfg()[@"map"] boolValue];
 	if (map) { _content.wantsLayer = YES; _content.layer.backgroundColor = [NSColor colorWithRed: 0.78 green: 0.84 blue: 0.88 alpha: 1].CGColor;
-		NSArray *ic = @[@"map.fill", @"location", @"plus", @"minus"]; for (NSUInteger i = 0; i < ic.count; i++) { NSButton *b = [NSButton buttonWithImage: [NSImage imageWithSystemSymbolName: ic[i] accessibilityDescription: nil] target: nil action: NULL]; b.bezelStyle = NSBezelStyleCircular; b.frame = NSMakeRect(W - 48, 60 + i * 44, 34, 34); b.autoresizingMask = NSViewMinXMargin; b.enabled = NO; [_content addSubview: b]; } }
-	NSImageView *iv = [NSImageView imageViewWithImage: [NSImage imageWithSystemSymbolName: [self symbolFor: key] ?: @"questionmark" accessibilityDescription: nil]]; iv.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize: 56 weight: NSFontWeightLight]; iv.contentTintColor = Accent(); iv.frame = NSMakeRect(0, H / 2 - 110, W - (map ? 0 : 0), 70); iv.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin | NSViewMaxYMargin; [_content addSubview: iv];
+		NSArray *ic = @[@"map.fill", @"location", @"plus", @"minus"]; for (NSUInteger i = 0; i < ic.count; i++) { NSButton *b = [NSButton buttonWithImage: [NSImage pearSymbol: ic[i] accessibilityDescription: nil] target: nil action: NULL]; b.bezelStyle = NSBezelStyleCircular; b.frame = NSMakeRect(W - 48, 60 + i * 44, 34, 34); b.autoresizingMask = NSViewMinXMargin; b.enabled = NO; [_content addSubview: b]; } }
+	NSImageView *iv = [NSImageView imageViewWithImage: [NSImage pearSymbol: [self symbolFor: key] ?: @"questionmark" accessibilityDescription: nil]]; iv.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize: 56 weight: NSFontWeightLight]; iv.contentTintColor = Accent(); iv.frame = NSMakeRect(0, H / 2 - 110, W - (map ? 0 : 0), 70); iv.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin | NSViewMaxYMargin; [_content addSubview: iv];
 	NSTextField *t = [self label: title font: [NSFont systemFontOfSize: 22 weight: NSFontWeightBold] color: nil frame: NSMakeRect(0, H / 2 - 30, W, 28)]; t.alignment = NSTextAlignmentCenter; t.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin | NSViewMaxYMargin; [_content addSubview: t];
 	NSTextField *m = [self wrap: Cfg()[@"message"] font: [NSFont systemFontOfSize: 13] color: NSColor.secondaryLabelColor frame: NSMakeRect(W / 2 - 200, H / 2 + 6, 400, 60)]; m.alignment = NSTextAlignmentCenter; m.autoresizingMask = NSViewMinXMargin | NSViewMaxXMargin | NSViewMinYMargin | NSViewMaxYMargin; [_content addSubview: m];
 }
@@ -120,7 +121,7 @@ static NSArray<NSString *> *FilesFor(NSDictionary *spec) {
 - (NSView *)iconView: (NSString *)sym size: (CGFloat)sz {
 	NSView *v = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, sz, sz)]; v.wantsLayer = YES; v.layer.cornerRadius = sz * 0.22; v.layer.masksToBounds = YES; NSColor *a = Accent();
 	CAGradientLayer *g = [CAGradientLayer layer]; g.frame = v.bounds; g.colors = @[(id)[a blendedColorWithFraction: 0.35 ofColor: NSColor.whiteColor].CGColor, (id)a.CGColor]; [v.layer addSublayer: g];
-	NSImageView *i = [NSImageView imageViewWithImage: [NSImage imageWithSystemSymbolName: sym accessibilityDescription: nil]]; i.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize: sz * 0.5 weight: NSFontWeightRegular]; i.contentTintColor = NSColor.whiteColor; i.frame = v.bounds; [v addSubview: i]; return v;
+	NSImageView *i = [NSImageView imageViewWithImage: [NSImage pearSymbol: sym accessibilityDescription: nil]]; i.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize: sz * 0.5 weight: NSFontWeightRegular]; i.contentTintColor = NSColor.whiteColor; i.frame = v.bounds; [v addSubview: i]; return v;
 }
 - (void)showFirstRun {
 	NSDictionary *s = Cfg()[@"sheet"]; NSString *style = s[@"style"]; BOOL page = [style isEqual: @"page"], dialog = [style isEqual: @"dialog"];
@@ -134,7 +135,7 @@ static NSArray<NSString *> *FilesFor(NSDictionary *spec) {
 	for (NSUInteger i = 0; i < lines.count; i++) { NSTextField *t = [self label: lines[i] font: [NSFont systemFontOfSize: hs weight: page ? NSFontWeightHeavy : NSFontWeightBold] color: ([s[@"twoColor"] boolValue] && i == lines.count - 1) ? acc : nil frame: NSMakeRect(mx, y, cw, lh)]; if (!page && !dialog && !s[@"symbol"]) t.alignment = NSTextAlignmentCenter; [v addSubview: t]; y += lh; }
 	y += 8; NSTextField *b = [self wrap: s[@"body"] font: [NSFont systemFontOfSize: page ? 15 : 13] color: nil frame: NSMakeRect(mx, y, cw, 56)]; if (!s[@"symbol"]) b.alignment = NSTextAlignmentCenter; [v addSubview: b];
 	if ([s[@"note"] length]) [v addSubview: [self label: s[@"note"] font: [NSFont systemFontOfSize: 10] color: NSColor.secondaryLabelColor frame: NSMakeRect(mx, y + 62, cw, 14)]];
-	if ([s[@"privacy"] length]) { CGFloat py = page ? 468 : h - (dialog ? 181 : 258); NSImageView *pi = [NSImageView imageViewWithImage: [NSImage imageWithSystemSymbolName: @"person.2.fill" accessibilityDescription: @"Personal Data Use"]]; pi.contentTintColor = acc; pi.frame = NSMakeRect(mx - 2, py, 34, 24); [v addSubview: pi]; [v addSubview: [self wrap: s[@"privacy"] font: [NSFont systemFontOfSize: 10.5] color: NSColor.secondaryLabelColor frame: NSMakeRect(mx, py + 30, cw, 70)]]; }
+	if ([s[@"privacy"] length]) { CGFloat py = page ? 468 : h - (dialog ? 181 : 258); NSImageView *pi = [NSImageView imageViewWithImage: [NSImage pearSymbol: @"person.2.fill" accessibilityDescription: @"Personal Data Use"]]; pi.contentTintColor = acc; pi.frame = NSMakeRect(mx - 2, py, 34, 24); [v addSubview: pi]; [v addSubview: [self wrap: s[@"privacy"] font: [NSFont systemFontOfSize: 10.5] color: NSColor.secondaryLabelColor frame: NSMakeRect(mx, py + 30, cw, 70)]]; }
 	NSButton *go = [NSButton buttonWithTitle: s[@"primary"] target: self action: @selector(dismissFirstRun:)]; go.bezelStyle = NSBezelStyleRounded; go.controlSize = NSControlSizeLarge; go.bezelColor = acc; go.keyEquivalent = @"\r";
 	CGFloat bw = [s[@"buttonWidth"] doubleValue] ?: 140, bh = dialog ? 28 : (page ? 38 : 36), by = page ? 600 : h - (dialog ? 50 : 72);
 	go.frame = NSMakeRect(page ? 318 : (w - bw) / 2 + ([s[@"secondary"] length] ? 60 : 0), by, bw, bh); [v addSubview: go];

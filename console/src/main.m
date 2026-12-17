@@ -3,6 +3,7 @@
  * viewer.  Messages come from `log stream --style ndjson` (the unified log, the same source as the original); where there is no
  * `log` (FreeBSD) it follows /var/log/messages.  Written for pearOS (docs/development/DEFAULT-APPS.md), BSD-2-Clause. */
 #import <Cocoa/Cocoa.h>
+#import "../../common/SafeSymbol.h"
 #import "../../common/MenuSpec.h"
 #import "MenuSpecData.h"
 
@@ -42,7 +43,7 @@ static NSDictionary *ColWidth(void) { return @{ @"Time": @170, @"Date & Time": @
 	NSViewController *svc = [NSViewController new]; svc.view = ss; NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: svc]; si.minimumThickness = 150; si.maximumThickness = 320; si.canCollapse = YES;
 	/* content */
 	NSView *content = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 820, 500)]; content.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; self.tableHost = content;
-	NSButton *sb = [NSButton buttonWithImage: [NSImage imageWithSystemSymbolName: @"sidebar.left" accessibilityDescription: @"Sources"] target: self action: @selector(toggleSources:)]; sb.bordered = NO; sb.frame = NSMakeRect(8, 419, 22, 22); sb.autoresizingMask = NSViewMinYMargin; sb.contentTintColor = NSColor.secondaryLabelColor; sb.imageScaling = NSImageScaleProportionallyDown; [content addSubview: sb];
+	NSButton *sb = [NSButton buttonWithImage: [NSImage pearSymbol: @"sidebar.left" accessibilityDescription: @"Sources"] target: self action: @selector(toggleSources:)]; sb.bordered = NO; sb.frame = NSMakeRect(8, 419, 22, 22); sb.autoresizingMask = NSViewMinYMargin; sb.contentTintColor = NSColor.secondaryLabelColor; sb.imageScaling = NSImageScaleProportionallyDown; [content addSubview: sb];
 	self.allBtn = [self tabButton: @"All Messages" x: 36 sel: @selector(showAll:)]; self.errBtn = [self tabButton: @"Errors and Faults" x: 126 sel: @selector(showErrors:)]; [content addSubview: self.allBtn]; [content addSubview: self.errBtn]; [self updateTabs];
 	NSSplitView *vs = [[NSSplitView alloc] initWithFrame: NSMakeRect(0, 0, 820, 412)]; vs.vertical = NO; vs.dividerStyle = NSSplitViewDividerStyleThin; vs.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; vs.identifier = @"vsplit";
 	NSScrollView *ts = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 820, 300)]; ts.hasVerticalScroller = YES; ts.hasHorizontalScroller = YES; ts.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
@@ -50,7 +51,7 @@ static NSDictionary *ColWidth(void) { return @{ @"Time": @170, @"Date & Time": @
 	/* empty state sits over the table */
 	NSView *em = [[NSView alloc] initWithFrame: ts.bounds]; em.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; self.empty = em;
 	NSTextField *e1 = [self label: @"No Messages" size: 17 weight: NSFontWeightBold color: NSColor.secondaryLabelColor]; NSTextField *e2 = [self label: @"Streaming log messages will impact system performance." size: 11 weight: NSFontWeightRegular color: NSColor.secondaryLabelColor];
-	NSButton *e3 = [NSButton buttonWithTitle: @"Start streaming" target: self action: @selector(toggleStream:)]; e3.bordered = NO; e3.image = [NSImage imageWithSystemSymbolName: @"play.circle" accessibilityDescription: nil]; e3.imagePosition = NSImageLeft; e3.contentTintColor = NSColor.controlAccentColor; e3.font = [NSFont systemFontOfSize: 12];
+	NSButton *e3 = [NSButton buttonWithTitle: @"Start streaming" target: self action: @selector(toggleStream:)]; e3.bordered = NO; e3.image = [NSImage pearSymbol: @"play.circle" accessibilityDescription: nil]; e3.imagePosition = NSImageLeft; e3.contentTintColor = NSColor.controlAccentColor; e3.font = [NSFont systemFontOfSize: 12];
 	self.emptyTitle = e1; NSStackView *stk = [NSStackView stackViewWithViews: @[ e1, e2, e3 ]]; stk.orientation = NSUserInterfaceLayoutOrientationVertical; stk.spacing = 8; stk.alignment = NSLayoutAttributeCenterX; stk.translatesAutoresizingMaskIntoConstraints = NO; [em addSubview: stk]; [stk.centerXAnchor constraintEqualToAnchor: em.centerXAnchor].active = YES; [stk.centerYAnchor constraintEqualToAnchor: em.centerYAnchor constant: 10].active = YES;
 	NSView *tableWrap = [[NSView alloc] initWithFrame: ts.bounds]; tableWrap.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [tableWrap addSubview: ts]; [tableWrap addSubview: em]; self.tableHost = content;
 	/* info pane */
@@ -140,7 +141,7 @@ static NSDictionary *ColWidth(void) { return @{ @"Time": @170, @"Date & Time": @
 	if (t == self.side) { NSArray *it = self.sideItems[r]; NSTableCellView *v = [t makeViewWithIdentifier: @"sideCell" owner: self];
 		if (!v) { v = [[NSTableCellView alloc] initWithFrame: NSMakeRect(0, 0, 160, 28)]; v.identifier = @"sideCell"; NSImageView *im = [NSImageView new]; im.translatesAutoresizingMaskIntoConstraints = NO; [v addSubview: im]; v.imageView = im; NSTextField *x = [NSTextField labelWithString: @""]; x.translatesAutoresizingMaskIntoConstraints = NO; x.lineBreakMode = NSLineBreakByTruncatingTail; [v addSubview: x]; v.textField = x; [NSLayoutConstraint activateConstraints: @[ [im.leadingAnchor constraintEqualToAnchor: v.leadingAnchor constant: 2], [im.centerYAnchor constraintEqualToAnchor: v.centerYAnchor], [im.widthAnchor constraintEqualToConstant: 20], [im.heightAnchor constraintEqualToConstant: 20], [x.leadingAnchor constraintEqualToAnchor: im.trailingAnchor constant: 6], [x.trailingAnchor constraintEqualToAnchor: v.trailingAnchor constant: -2], [x.centerYAnchor constraintEqualToAnchor: v.centerYAnchor] ]]; }
 		if ([it[0] isEqual: @"header"]) { v.textField.stringValue = it[1]; v.textField.font = [NSFont systemFontOfSize: 11 weight: NSFontWeightSemibold]; v.textField.textColor = NSColor.secondaryLabelColor; v.imageView.image = nil; }
-		else { v.textField.stringValue = it[1]; v.textField.font = [NSFont systemFontOfSize: 13]; v.textField.textColor = NSColor.labelColor; v.imageView.image = [NSImage imageWithSystemSymbolName: [it[0] isEqual: @"device"] ? @"desktopcomputer" : it[2] accessibilityDescription: it[1]]; v.imageView.contentTintColor = NSColor.labelColor; }
+		else { v.textField.stringValue = it[1]; v.textField.font = [NSFont systemFontOfSize: 13]; v.textField.textColor = NSColor.labelColor; v.imageView.image = [NSImage pearSymbol: [it[0] isEqual: @"device"] ? @"desktopcomputer" : it[2] accessibilityDescription: it[1]]; v.imageView.contentTintColor = NSColor.labelColor; }
 		return v; }
 	if (t == self.reportTable) { NSTextField *x = [NSTextField labelWithString: self.reportFiles[r]]; return x; }
 	CMessage *m = self.shown[r]; NSString *k = c.identifier; NSTableCellView *v = [t makeViewWithIdentifier: k owner: self];
@@ -161,7 +162,7 @@ static NSDictionary *ColWidth(void) { return @{ @"Time": @170, @"Date & Time": @
 }
 
 #pragma mark actions
-- (void)updatePlay { self.playItem.image = [NSImage imageWithSystemSymbolName: self.streaming ? @"pause.circle" : @"play.circle" accessibilityDescription: @"Streaming"]; self.playItem.label = self.streaming ? @"Pause" : @"Start"; }
+- (void)updatePlay { self.playItem.image = [NSImage pearSymbol: self.streaming ? @"pause.circle" : @"play.circle" accessibilityDescription: @"Streaming"]; self.playItem.label = self.streaming ? @"Pause" : @"Start"; }
 - (void)toggleStream: (id)s { if (self.streaming) [self stopStream]; else [self startStream]; }
 - (void)clear: (id)s { [self.all removeAllObjects]; [self.pendingMsgs removeAllObjects]; [self refilter]; }
 - (void)reload: (id)s { [self clear: s]; if (!self.streaming && [self hasLogTool]) { NSTask *t = [NSTask new]; t.executableURL = [NSURL fileURLWithPath: @"/usr/bin/log"]; t.arguments = @[ @"show", @"--style", @"ndjson", @"--last", @"1m" ]; NSPipe *p = [NSPipe pipe]; t.standardOutput = p; t.standardError = NSFileHandle.fileHandleWithNullDevice; if ([t launchAndReturnError: nil]) { NSData *d = [p.fileHandleForReading readDataToEndOfFile]; [self.buf setLength: 0]; [self consume: d ndjson: YES]; [self flushPending]; } } }
@@ -203,11 +204,11 @@ static NSDictionary *ColWidth(void) { return @{ @"Time": @170, @"Date & Time": @
 - (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers: (NSToolbar *)t { return [self toolbarDefaultItemIdentifiers: t]; }
 - (NSToolbarItem *)toolbar: (NSToolbar *)t itemForItemIdentifier: (NSToolbarItemIdentifier)i willBeInsertedIntoToolbar: (BOOL)b {
 	NSToolbarItem *it = [[NSToolbarItem alloc] initWithItemIdentifier: i]; it.target = self;
-	if ([i isEqual: @"play"]) { it.image = [NSImage imageWithSystemSymbolName: @"play.circle" accessibilityDescription: @"Start streaming"]; it.action = @selector(toggleStream:); it.label = @"Start"; self.playItem = it; }
-	else if ([i isEqual: @"nowgrp"]) { NSToolbarItemGroup *g = [NSToolbarItemGroup groupWithItemIdentifier: i images: @[ [NSImage imageWithSystemSymbolName: @"arrow.up.left.circle.fill" accessibilityDescription: @"Now"], [NSImage imageWithSystemSymbolName: @"point.topleft.down.to.point.bottomright.curvepath" accessibilityDescription: @"Activities"] ] selectionMode: NSToolbarItemGroupSelectionModeMomentary labels: @[ @"Now", @"Activities" ] target: self action: @selector(nowGroup:)]; return g; }
-	else if ([i isEqual: @"cleargrp"]) { NSToolbarItemGroup *g = [NSToolbarItemGroup groupWithItemIdentifier: i images: @[ [NSImage imageWithSystemSymbolName: @"xmark.circle" accessibilityDescription: @"Clear"], [NSImage imageWithSystemSymbolName: @"arrow.clockwise" accessibilityDescription: @"Reload"] ] selectionMode: NSToolbarItemGroupSelectionModeMomentary labels: @[ @"Clear", @"Reload" ] target: self action: @selector(clearGroup:)]; return g; }
-	else if ([i isEqual: @"info"]) { it.image = [NSImage imageWithSystemSymbolName: @"info.circle.fill" accessibilityDescription: @"Info"]; it.action = @selector(toggleInfoPane:); it.label = @"Info"; }
-	else if ([i isEqual: @"share"]) { it.image = [NSImage imageWithSystemSymbolName: @"square.and.arrow.up" accessibilityDescription: @"Share"]; it.action = @selector(noop:); it.label = @"Share"; }
+	if ([i isEqual: @"play"]) { it.image = [NSImage pearSymbol: @"play.circle" accessibilityDescription: @"Start streaming"]; it.action = @selector(toggleStream:); it.label = @"Start"; self.playItem = it; }
+	else if ([i isEqual: @"nowgrp"]) { NSToolbarItemGroup *g = [NSToolbarItemGroup groupWithItemIdentifier: i images: @[ [NSImage pearSymbol: @"arrow.up.left.circle.fill" accessibilityDescription: @"Now"], [NSImage pearSymbol: @"point.topleft.down.to.point.bottomright.curvepath" accessibilityDescription: @"Activities"] ] selectionMode: NSToolbarItemGroupSelectionModeMomentary labels: @[ @"Now", @"Activities" ] target: self action: @selector(nowGroup:)]; return g; }
+	else if ([i isEqual: @"cleargrp"]) { NSToolbarItemGroup *g = [NSToolbarItemGroup groupWithItemIdentifier: i images: @[ [NSImage pearSymbol: @"xmark.circle" accessibilityDescription: @"Clear"], [NSImage pearSymbol: @"arrow.clockwise" accessibilityDescription: @"Reload"] ] selectionMode: NSToolbarItemGroupSelectionModeMomentary labels: @[ @"Clear", @"Reload" ] target: self action: @selector(clearGroup:)]; return g; }
+	else if ([i isEqual: @"info"]) { it.image = [NSImage pearSymbol: @"info.circle.fill" accessibilityDescription: @"Info"]; it.action = @selector(toggleInfoPane:); it.label = @"Info"; }
+	else if ([i isEqual: @"share"]) { it.image = [NSImage pearSymbol: @"square.and.arrow.up" accessibilityDescription: @"Share"]; it.action = @selector(noop:); it.label = @"Share"; }
 	else if ([i isEqual: @"search"]) { NSSearchToolbarItem *si = [[NSSearchToolbarItem alloc] initWithItemIdentifier: i]; self.search = si.searchField; self.search.delegate = self; self.search.placeholderString = @"Search"; si.resignsFirstResponderWithCancel = YES; return si; }
 	return it;
 }

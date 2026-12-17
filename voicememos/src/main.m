@@ -3,6 +3,7 @@
  * Written for pearOS (docs/development/DEFAULT-APPS.md).  Recordings are m4a files in the group container, as the original keeps them;
  * titles are read from CloudRecordings.db (Core Data, table ZCLOUDRECORDING) when it exists.  iCloud sync is not done. */
 #import "menu.h"
+#import "../../common/SafeSymbol.h"
 #import <AVFoundation/AVFoundation.h>
 #import <sqlite3.h>
 
@@ -86,7 +87,7 @@ static NSString *Dur(double d) { int s = (int)d; return s >= 3600 ? [NSString st
 "Help\n  Voice Memos Help\n", self, @{@"Start New Recording": @[@"newRec:", @"n", @(NSEventModifierFlagCommand)], @"Play/Pause Recording": @[@"playPause:", @" ", @0], @"Jump Backward 15s": @[@"skipBack:", @"", @0], @"Jump Forward 15s": @[@"skipFwd:", @"", @0]});
 }
 - (NSButton *)symbol: (NSString *)s sel: (SEL)a size: (CGFloat)sz {
-	NSButton *b = [NSButton buttonWithImage: [NSImage imageWithSystemSymbolName: s accessibilityDescription: nil] target: self action: a];
+	NSButton *b = [NSButton buttonWithImage: [NSImage pearSymbol: s accessibilityDescription: nil] target: self action: a];
 	b.bordered = NO; b.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize: sz weight: NSFontWeightRegular]; return b;
 }
 - (void)buildWindow {
@@ -102,7 +103,7 @@ static NSString *Dur(double d) { int s = (int)d; return s >= 3600 ? [NSString st
 	NSScrollView *ls = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 70, 320, 570)]; ls.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; _table = [[NSTableView alloc] initWithFrame: ls.bounds]; _table.headerView = nil; _table.rowHeight = 56;
 	NSTableColumn *tc = [[NSTableColumn alloc] initWithIdentifier: @"t"]; tc.resizingMask = NSTableColumnAutoresizingMask; [_table addTableColumn: tc]; _table.dataSource = self; _table.delegate = self; ls.documentView = _table; ls.hasVerticalScroller = NO; [lv addSubview: ls];
 	_empty = [[NSView alloc] initWithFrame: NSMakeRect(0, 200, 320, 200)]; _empty.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin | NSViewMaxYMargin;
-	NSImageView *fi = [NSImageView imageViewWithImage: [NSImage imageWithSystemSymbolName: @"folder" accessibilityDescription: nil]]; fi.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize: 48 weight: NSFontWeightLight]; fi.contentTintColor = NSColor.tertiaryLabelColor; fi.frame = NSMakeRect(130, 110, 60, 56); [_empty addSubview: fi];
+	NSImageView *fi = [NSImageView imageViewWithImage: [NSImage pearSymbol: @"folder" accessibilityDescription: nil]]; fi.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize: 48 weight: NSFontWeightLight]; fi.contentTintColor = NSColor.tertiaryLabelColor; fi.frame = NSMakeRect(130, 110, 60, 56); [_empty addSubview: fi];
 	NSTextField *e1 = [NSTextField labelWithString: @"No Recordings"]; e1.font = [NSFont systemFontOfSize: 17 weight: NSFontWeightBold]; e1.alignment = NSTextAlignmentCenter; e1.frame = NSMakeRect(0, 78, 320, 22); [_empty addSubview: e1];
 	NSTextField *e2 = [NSTextField labelWithString: @"Click the Record button to start a Voice Memo"]; e2.font = [NSFont systemFontOfSize: 11]; e2.textColor = NSColor.secondaryLabelColor; e2.alignment = NSTextAlignmentCenter; e2.frame = NSMakeRect(0, 58, 320, 14); [_empty addSubview: e2]; [lv addSubview: _empty];
 	_rec = [NSButton buttonWithTitle: @"" target: self action: @selector(toggleRec:)]; _rec.bordered = NO; _rec.wantsLayer = YES; _rec.layer.cornerRadius = 20; _rec.layer.backgroundColor = [NSColor colorWithRed: 1 green: 0.22 blue: 0.24 alpha: 1].CGColor; _rec.toolTip = @"Record"; _rec.frame = NSMakeRect(140, 20, 40, 40); _rec.autoresizingMask = NSViewMinXMargin | NSViewMaxXMargin | NSViewMaxYMargin; [lv addSubview: _rec];
@@ -123,14 +124,14 @@ static NSString *Dur(double d) { int s = (int)d; return s >= 3600 ? [NSString st
 	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"main"]; tb.displayMode = NSToolbarDisplayModeIconOnly; tb.delegate = self; _win.toolbar = tb; _win.toolbarStyle = NSWindowToolbarStyleUnified;
 	[_side expandItem: nil];
 	NSTitlebarAccessoryViewController *acc = [NSTitlebarAccessoryViewController new]; NSView *box = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 100, 28)];
-	NSButton *nf = [NSButton buttonWithImage: [NSImage imageWithSystemSymbolName: @"folder.badge.plus" accessibilityDescription: @"New Folder"] target: nil action: NULL]; nf.bezelStyle = NSBezelStyleTexturedRounded; nf.frame = NSMakeRect(0, 0, 44, 28); nf.enabled = NO; nf.toolTip = @"New Folder (not implemented)"; [box addSubview: nf];
-	NSButton *tg = [NSButton buttonWithImage: [NSImage imageWithSystemSymbolName: @"sidebar.left" accessibilityDescription: @"Sidebar"] target: nil action: @selector(toggleSidebar:)]; tg.bezelStyle = NSBezelStyleTexturedRounded; tg.frame = NSMakeRect(52, 0, 44, 28); [box addSubview: tg]; acc.view = box; acc.layoutAttribute = NSLayoutAttributeLeft; [_win addTitlebarAccessoryViewController: acc];
+	NSButton *nf = [NSButton buttonWithImage: [NSImage pearSymbol: @"folder.badge.plus" accessibilityDescription: @"New Folder"] target: nil action: NULL]; nf.bezelStyle = NSBezelStyleTexturedRounded; nf.frame = NSMakeRect(0, 0, 44, 28); nf.enabled = NO; nf.toolTip = @"New Folder (not implemented)"; [box addSubview: nf];
+	NSButton *tg = [NSButton buttonWithImage: [NSImage pearSymbol: @"sidebar.left" accessibilityDescription: @"Sidebar"] target: nil action: @selector(toggleSidebar:)]; tg.bezelStyle = NSBezelStyleTexturedRounded; tg.frame = NSMakeRect(52, 0, 44, 28); [box addSubview: tg]; acc.view = box; acc.layoutAttribute = NSLayoutAttributeLeft; [_win addTitlebarAccessoryViewController: acc];
 }
 - (NSArray *)toolbarDefaultItemIdentifiers: (NSToolbar *)t { return @[NSToolbarFlexibleSpaceItemIdentifier, @"search"]; }
 - (NSArray *)toolbarAllowedItemIdentifiers: (NSToolbar *)t { return [self toolbarDefaultItemIdentifiers: t]; }
 - (NSToolbarItem *)toolbar: (NSToolbar *)t itemForItemIdentifier: (NSString *)i willBeInsertedIntoToolbar: (BOOL)f {
 	if ([i isEqual: @"search"]) { NSSearchToolbarItem *s = [[NSSearchToolbarItem alloc] initWithItemIdentifier: i]; s.searchField.placeholderString = @"Search"; s.preferredWidthForSearchField = 325; return s; }
-	if ([i isEqual: @"toggle"]) { NSToolbarItem *x = [[NSToolbarItem alloc] initWithItemIdentifier: i]; x.image = [NSImage imageWithSystemSymbolName: @"sidebar.left" accessibilityDescription: @"Sidebar"]; x.label = @"Sidebar"; x.action = @selector(toggleSidebar:); x.bordered = YES; return x; }
+	if ([i isEqual: @"toggle"]) { NSToolbarItem *x = [[NSToolbarItem alloc] initWithItemIdentifier: i]; x.image = [NSImage pearSymbol: @"sidebar.left" accessibilityDescription: @"Sidebar"]; x.label = @"Sidebar"; x.action = @selector(toggleSidebar:); x.bordered = YES; return x; }
 	return nil;
 }
 #pragma mark Data
@@ -141,7 +142,7 @@ static NSString *Dur(double d) { int s = (int)d; return s >= 3600 ? [NSString st
 	_shown = r; _empty.hidden = r.count > 0; [_table reloadData]; if (r.count) [_table selectRowIndexes: [NSIndexSet indexSetWithIndex: 0] byExtendingSelection: NO]; else [self show: nil];
 }
 - (void)show: (VMRec *)m {
-	[_player stop]; _player = nil; _play.image = [NSImage imageWithSystemSymbolName: @"play.fill" accessibilityDescription: nil];
+	[_player stop]; _player = nil; _play.image = [NSImage pearSymbol: @"play.fill" accessibilityDescription: nil];
 	_title.stringValue = m.title ?: @""; _date.stringValue = m ? [NSDateFormatter localizedStringFromDate: m.date dateStyle: NSDateFormatterLongStyle timeStyle: NSDateFormatterShortStyle] : @"";
 	_time.stringValue = m ? Dur(m.duration) : @""; _wave.progress = 0; _wave.levels = m ? [self levels: m] : nil; _wave.needsDisplay = YES; for (NSView *v in _detailViews) v.hidden = !m;
 }
@@ -166,19 +167,19 @@ static NSString *Dur(double d) { int s = (int)d; return s >= 3600 ? [NSString st
 - (BOOL)outlineView: (NSOutlineView *)o isItemExpandable: (id)i { return NO; }
 - (NSView *)outlineView: (NSOutlineView *)o viewForTableColumn: (NSTableColumn *)c item: (NSString *)i {
 	NSTableCellView *v = [[NSTableCellView alloc] initWithFrame: NSMakeRect(0, 0, 200, 28)]; NSString *sym = @[@"waveform", @"heart", @"trash"][[_items indexOfObject: i]];
-	NSImageView *iv = [NSImageView imageViewWithImage: [NSImage imageWithSystemSymbolName: sym accessibilityDescription: nil]]; iv.frame = NSMakeRect(6, 5, 18, 18); iv.contentTintColor = NSColor.controlAccentColor;
+	NSImageView *iv = [NSImageView imageViewWithImage: [NSImage pearSymbol: sym accessibilityDescription: nil]]; iv.frame = NSMakeRect(6, 5, 18, 18); iv.contentTintColor = NSColor.controlAccentColor;
 	NSTextField *t = [NSTextField labelWithString: i]; t.frame = NSMakeRect(30, 6, 160, 17); [v addSubview: iv]; [v addSubview: t]; return v;
 }
 - (void)outlineViewSelectionDidChange: (NSNotification *)n { if (_side.selectedRow >= 0) { _filter = _side.selectedRow; [self applyFilter]; } }
 #pragma mark Actions
 - (void)playPause: (id)s {
-	if (_player.playing) { [_player pause]; _play.image = [NSImage imageWithSystemSymbolName: @"play.fill" accessibilityDescription: nil]; [_timer invalidate]; return; }
+	if (_player.playing) { [_player pause]; _play.image = [NSImage pearSymbol: @"play.fill" accessibilityDescription: nil]; [_timer invalidate]; return; }
 	NSInteger r = _table.selectedRow; if (r < 0) return;
 	if (!_player) { _player = [[AVAudioPlayer alloc] initWithContentsOfURL: [NSURL fileURLWithPath: _shown[r].path] error: nil]; _player.delegate = self; }
-	[_player play]; _play.image = [NSImage imageWithSystemSymbolName: @"pause.fill" accessibilityDescription: nil];
+	[_player play]; _play.image = [NSImage pearSymbol: @"pause.fill" accessibilityDescription: nil];
 	_timer = [NSTimer scheduledTimerWithTimeInterval: 0.1 repeats: YES block: ^(NSTimer *t) { self->_wave.progress = self->_player.currentTime / MAX(0.1, self->_player.duration); self->_wave.needsDisplay = YES; self->_time.stringValue = Dur(self->_player.currentTime); }];
 }
-- (void)audioPlayerDidFinishPlaying: (AVAudioPlayer *)p successfully: (BOOL)ok { [_timer invalidate]; _player = nil; _play.image = [NSImage imageWithSystemSymbolName: @"play.fill" accessibilityDescription: nil]; _wave.progress = 0; _wave.needsDisplay = YES; }
+- (void)audioPlayerDidFinishPlaying: (AVAudioPlayer *)p successfully: (BOOL)ok { [_timer invalidate]; _player = nil; _play.image = [NSImage pearSymbol: @"play.fill" accessibilityDescription: nil]; _wave.progress = 0; _wave.needsDisplay = YES; }
 - (void)skipBack: (id)s { _player.currentTime = MAX(0, _player.currentTime - 15); }
 - (void)skipFwd: (id)s { _player.currentTime = MIN(_player.duration, _player.currentTime + 15); }
 - (void)newRec: (id)s { [self toggleRec: s]; }
