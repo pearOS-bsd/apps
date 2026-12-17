@@ -14,8 +14,11 @@ CF="-arch $ARCH -mmacosx-version-min=$MIN -I$W/Sources -I$W -w -Wno-c++11-narrow
 swiftc -c -parse-as-library -module-name Chess -target $ARCH-apple-macos$MIN -import-objc-header "$W/MBChess-Bridging-Header.h" -Xcc -I"$W/Sources" -emit-objc-header -emit-objc-header-path "$W/Sources/Chess-Swift.h" "$W"/*.swift -o "$W/obj/swift.o" -wmo
 for f in "$W"/Sources/*.mm "$W"/Sources/*.m "$W"/Sources/*.c "$W"/Sources/MBCDebug.cp; do
   b=$(basename "$f"); o="$W/obj/$b.o"; [ -n "$KEEP" ] && [ -e "$o" ] && [ ! "$f" -nt "$o" ] && continue; fl="-fno-objc-arc"; echo "$ARC" | grep -qx "$b" && fl="-fobjc-arc"
-  case "$f" in *.mm) clang -x objective-c++ -std=gnu++17 $fl $CF -c "$f" -o "$o" ;; *.cp) clang -x c++ -std=gnu++17 $CF -c "$f" -o "$o" ;; *.m) clang -x objective-c $fl $CF -c "$f" -o "$o" ;; *.c) clang -x c $CF -c "$f" -o "$o" ;; esac
+  while [ "$(jobs -r | wc -l)" -ge 4 ]; do sleep 0.3; done
+  case "$f" in *.mm) clang -x objective-c++ -std=gnu++17 $fl $CF -c "$f" -o "$o" ;; *.cp) clang -x c++ -std=gnu++17 $CF -c "$f" -o "$o" ;; *.m) clang -x objective-c $fl $CF -c "$f" -o "$o" ;; *.c) clang -x c $CF -c "$f" -o "$o" ;; esac &
 done
+wait
+for f in "$W"/Sources/*.mm "$W"/Sources/*.m "$W"/Sources/*.c "$W"/Sources/MBCDebug.cp; do [ -e "$W/obj/$(basename "$f").o" ] || { echo "error: no object for $f"; exit 1; }; done
 clang++ -arch $ARCH -mmacosx-version-min=$MIN "$W"/obj/*.o -o "$C/MacOS/Chess" -Wl,-rpath,/usr/lib/swift -framework Cocoa -framework Metal -framework MetalKit -framework MetalPerformanceShaders -framework ScreenCaptureKit -framework GameKit -framework GroupActivities -framework UserNotifications -framework OpenGL -framework Carbon -framework CoreMedia -framework Combine -framework SystemConfiguration -framework QuartzCore -framework ModelIO -framework SceneKit -framework AVFoundation -framework CoreGraphics
 # the engine: ours, from scratch (Apple's Sjeng is GPL and is not used)
 cc -O2 -o "$R/pearengine.ChessEngine" "$H/engine/engine.c" "$H/engine/pearengine.c"
