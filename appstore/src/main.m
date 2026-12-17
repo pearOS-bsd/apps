@@ -35,8 +35,9 @@
 	}
 	_win = [[NSWindow alloc] initWithContentRect: NSMakeRect(70, 800 - 30 - 699, 1138, 699) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing: NSBackingStoreBuffered defer: NO];
 	_win.title = @"Pear Store"; _win.titleVisibility = NSWindowTitleHidden; _win.titlebarAppearsTransparent = YES; _win.releasedWhenClosed = NO; _win.restorable = NO; _win.minSize = NSMakeSize(700, 400);
-	NSView *bg = [[PSFlip alloc] initWithFrame: NSMakeRect(0, 0, 1138, 699)]; _win.contentView = bg;
-	NSVisualEffectView *sv = [[NSVisualEffectView alloc] initWithFrame: NSMakeRect(8, 8, 220, 683)]; sv.material = NSVisualEffectMaterialSidebar; sv.blendingMode = NSVisualEffectBlendingModeBehindWindow; sv.state = NSVisualEffectStateActive; sv.wantsLayer = YES; sv.layer.cornerRadius = 22; sv.layer.masksToBounds = YES; sv.autoresizingMask = NSViewHeightSizable | NSViewMaxXMargin; [bg addSubview: sv];
+	/* the standard AppKit layout: an NSSplitViewController with a sidebar item; AppKit draws the floating glass panel around the sidebar's view */
+	NSView *bg = [[PSFlip alloc] initWithFrame: NSMakeRect(0, 0, 910, 699)]; bg.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+	NSView *sv = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 228, 699)]; sv.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
 	NSView *l = [[PSFlip alloc] initWithFrame: sv.bounds]; l.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [sv addSubview: l];
 	NSSearchField *s = [[NSSearchField alloc] initWithFrame: NSMakeRect(10, 52, 200, 28)]; s.placeholderString = @"Search"; s.enabled = NO; [l addSubview: s];
 	NSArray *names = @[@"Discover", @"Arcade", @"Create", @"Work", @"Play", @"Develop", @"Categories", @"Updates"], *syms = @[@"star", @"gamecontroller", @"paintbrush.pointed", @"paperplane", @"gamecontroller", @"hammer", @"square.grid.2x2", @"arrow.down.app"];
@@ -45,8 +46,12 @@
 	_rows = rows;
 	NSTextField *acc = [NSTextField labelWithString: @"Sign In"]; acc.font = [NSFont systemFontOfSize: 13 weight: NSFontWeightSemibold]; acc.textColor = NSColor.disabledControlTextColor; acc.frame = NSMakeRect(56, 640, 150, 18); acc.autoresizingMask = NSViewMinYMargin; [l addSubview: acc];
 	NSImageView *av = [NSImageView imageViewWithImage: [NSImage imageWithSystemSymbolName: @"person.crop.circle.fill" accessibilityDescription: nil]]; av.contentTintColor = NSColor.tertiaryLabelColor; av.frame = NSMakeRect(16, 630, 36, 36); av.autoresizingMask = NSViewMinYMargin; [l addSubview: av];
-	_title = [NSTextField labelWithString: @""]; _title.font = [NSFont systemFontOfSize: 28 weight: NSFontWeightBold]; _title.frame = NSMakeRect(270, 56, 500, 40); [bg addSubview: _title];
-	_note = [NSTextField wrappingLabelWithString: @"The store is not available on this system: there is no store service to ask."]; _note.font = [NSFont systemFontOfSize: 13]; _note.textColor = NSColor.secondaryLabelColor; _note.frame = NSMakeRect(270, 110, 500, 36); [bg addSubview: _note];
+	_title = [NSTextField labelWithString: @""]; _title.font = [NSFont systemFontOfSize: 28 weight: NSFontWeightBold]; _title.frame = NSMakeRect(42, 56, 500, 40); [bg addSubview: _title];
+	_note = [NSTextField wrappingLabelWithString: @"The store is not available on this system: there is no store service to ask."]; _note.font = [NSFont systemFontOfSize: 13]; _note.textColor = NSColor.secondaryLabelColor; _note.frame = NSMakeRect(42, 110, 500, 36); [bg addSubview: _note];
+	NSViewController *sideVC = [NSViewController new]; sideVC.view = sv; NSViewController *mainVC = [NSViewController new]; mainVC.view = bg;
+	NSSplitViewController *svc = [NSSplitViewController new]; NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sideVC]; si.minimumThickness = 200; si.maximumThickness = 320; [svc addSplitViewItem: si]; [svc addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: mainVC]];
+	NSRect keep = _win.frame; NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"PSTB"]; tb.displayMode = NSToolbarDisplayModeIconOnly; _win.toolbar = tb; _win.toolbarStyle = NSWindowToolbarStyleUnified;  /* unified (empty) toolbar: the panel runs up to the top of the window */
+	_win.contentViewController = svc; [_win setFrame: keep display: NO];
 	[self show: 0]; [_win makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES];
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed: (NSApplication *)a { return YES; }

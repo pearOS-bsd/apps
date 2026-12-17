@@ -12,7 +12,7 @@ static NSMenuItem *Item(NSMenu *m, NSString *t, SEL a, NSString *k, NSEventModif
 #define CMD NSEventModifierFlagCommand
 
 @interface ICApp : NSObject <NSApplicationDelegate, NSOutlineViewDataSource, NSOutlineViewDelegate, ICDeviceBrowserDelegate>
-@property (strong) NSWindow *win; @property (strong) NSOutlineView *outline; @property (strong) NSTextField *message;
+@property (strong) NSWindow *win; @property (strong) NSSplitViewController *splitVC; @property (strong) NSOutlineView *outline; @property (strong) NSTextField *message;
 @property (strong) ICDeviceBrowser *browser; @property (strong) NSMutableArray<ICDevice *> *local, *shared;
 @end
 @implementation ICApp
@@ -54,13 +54,15 @@ static NSMenuItem *Item(NSMenu *m, NSString *t, SEL a, NSString *k, NSEventModif
 	[self buildMenus]; self.local = [NSMutableArray new]; self.shared = [NSMutableArray new];
 	self.win = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 800, 480) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing: NSBackingStoreBuffered defer: NO];
 	[self.win setFrame: NSMakeRect(0, 0, 800, 480) display: NO]; self.win.title = @"Image Capture"; self.win.releasedWhenClosed = NO; self.win.minSize = NSMakeSize(450, 300);
-	NSSplitView *sv = [[NSSplitView alloc] initWithFrame: [self.win.contentView bounds]]; sv.vertical = YES; sv.dividerStyle = NSSplitViewDividerStyleThin; sv.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
 	NSScrollView *sc = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 240, 480)]; sc.hasVerticalScroller = NO; sc.drawsBackground = NO; sc.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
 	self.outline = [[NSOutlineView alloc] initWithFrame: sc.bounds]; NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: @"d"]; [self.outline addTableColumn: col]; self.outline.outlineTableColumn = col; self.outline.headerView = nil;
-	self.outline.style = NSTableViewStyleSourceList; self.outline.backgroundColor = NSColor.clearColor; self.outline.dataSource = self; self.outline.delegate = self; sc.documentView = self.outline; NSVisualEffectView *ve = [[NSVisualEffectView alloc] initWithFrame: NSMakeRect(0, 0, 240, 480)]; ve.material = NSVisualEffectMaterialSidebar; ve.blendingMode = NSVisualEffectBlendingModeBehindWindow; ve.state = NSVisualEffectStateFollowsWindowActiveState; sc.frame = ve.bounds; [ve addSubview: sc]; [sv addSubview: ve];
-	NSView *right = [[NSView alloc] initWithFrame: NSMakeRect(241, 0, 559, 480)]; self.message = [NSTextField labelWithString: @"No camera or scanner selected."]; self.message.textColor = NSColor.secondaryLabelColor; self.message.alignment = NSTextAlignmentCenter;
-	self.message.frame = NSMakeRect(0, 232, 559, 16); self.message.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin | NSViewMaxYMargin; [right addSubview: self.message]; [sv addSubview: right];
-	[sv setPosition: 240 ofDividerAtIndex: 0]; [sv setHoldingPriority: 260 forSubviewAtIndex: 0]; self.win.contentView = sv; [self.outline reloadData]; [self.outline expandItem: nil expandChildren: YES];
+	self.outline.style = NSTableViewStyleSourceList; self.outline.backgroundColor = NSColor.clearColor; self.outline.dataSource = self; self.outline.delegate = self; sc.documentView = self.outline;	NSView *right = [[NSView alloc] initWithFrame: NSMakeRect(241, 0, 559, 480)]; self.message = [NSTextField labelWithString: @"No camera or scanner selected."]; self.message.textColor = NSColor.secondaryLabelColor; self.message.alignment = NSTextAlignmentCenter;
+	self.message.frame = NSMakeRect(0, 232, 559, 16); self.message.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin | NSViewMaxYMargin; [right addSubview: self.message];
+	/* the standard AppKit sidebar: AppKit draws the floating glass panel around the source list */
+	NSViewController *sideVC = [NSViewController new]; sideVC.view = sc; NSViewController *mainVC = [NSViewController new]; mainVC.view = right;
+	NSSplitViewController *svc = [NSSplitViewController new]; NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sideVC]; si.minimumThickness = 150; si.maximumThickness = 320; si.preferredThicknessFraction = 0.3; [svc addSplitViewItem: si]; [svc addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: mainVC]];
+	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"ICToolbar"]; tb.displayMode = NSToolbarDisplayModeIconOnly; self.win.toolbar = tb; self.win.toolbarStyle = NSWindowToolbarStyleUnified;  /* the unified title bar: the sidebar panel runs up to the top of the window as in the original */
+	self.splitVC = svc; self.win.contentViewController = svc; [self.win setContentSize: NSMakeSize(800, 480)]; [self.outline reloadData]; [self.outline expandItem: nil expandChildren: YES];
 	[self.win center]; [self.win makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES];
 	self.browser = [ICDeviceBrowser new]; self.browser.delegate = self;
 	self.browser.browsedDeviceTypeMask = (ICDeviceTypeMask)(ICDeviceTypeMaskCamera | ICDeviceTypeMaskScanner | ICDeviceLocationTypeMaskLocal | ICDeviceLocationTypeMaskRemote); [self.browser start];

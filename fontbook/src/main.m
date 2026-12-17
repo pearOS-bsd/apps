@@ -60,7 +60,7 @@ static NSArray<FBFamily *> *AllFamilies(void) {
 #pragma mark Controller
 
 @interface FBController : NSObject <NSOutlineViewDataSource, NSOutlineViewDelegate, NSCollectionViewDataSource, NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate, NSToolbarDelegate, NSApplicationDelegate>
-@property (strong) NSWindow *window; @property (strong) NSOutlineView *outline; @property (strong) NSCollectionView *grid; @property (strong) NSSplitView *split;
+@property (strong) NSWindow *window; @property (strong) NSOutlineView *outline; @property (strong) NSCollectionView *grid; @property (strong) NSSplitViewController *splitVC;
 @property (strong) NSArray<FBSource *> *sources; @property (strong) NSArray<FBFamily *> *shown; @property (copy) NSString *query; @property (strong) FBSource *current;
 @property (strong) NSScrollView *gridScroll; @property (strong) NSTableView *rows; @property (strong) NSTextField *title_, *subtitle; @property (strong) NSSlider *slider; @property (strong) NSSegmentedControl *mode;
 @end
@@ -87,16 +87,17 @@ static NSString *const kTile = @"tile";
 	NSRect f = NSMakeRect(140, 96, 1000, 650);
 	NSWindow *w = [[NSWindow alloc] initWithContentRect: f styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing: NSBackingStoreBuffered defer: NO];
 	w.minSize = NSMakeSize(480, 300); w.releasedWhenClosed = NO; w.titleVisibility = NSWindowTitleHidden; w.titlebarAppearsTransparent = YES; [w setFrameAutosaveName: @"Font Book Window"]; self.window = w;
-	NSVisualEffectView *side = [[NSVisualEffectView alloc] initWithFrame: NSMakeRect(0, 0, 158, 650)]; side.material = NSVisualEffectMaterialSidebar; side.blendingMode = NSVisualEffectBlendingModeBehindWindow;
-	NSScrollView *ss = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 158, 600)]; ss.drawsBackground = NO; ss.hasVerticalScroller = YES; ss.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+	NSScrollView *ss = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 150, 600)]; ss.drawsBackground = NO; ss.hasVerticalScroller = YES; ss.autohidesScrollers = YES; ss.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
 	NSOutlineView *o = [[NSOutlineView alloc] initWithFrame: ss.bounds]; o.style = NSTableViewStyleSourceList; o.headerView = nil; o.backgroundColor = NSColor.clearColor; o.rowSizeStyle = NSTableViewRowSizeStyleDefault;
 	NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: @"c"]; col.resizingMask = NSTableColumnAutoresizingMask; [o addTableColumn: col]; o.outlineTableColumn = col; o.dataSource = self; o.delegate = self; ss.documentView = o; self.outline = o;
-	[side addSubview: ss]; ss.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; ss.frame = NSMakeRect(0, 0, 158, 590);
 	NSCollectionView *g = [[NSCollectionView alloc] initWithFrame: NSMakeRect(0, 0, 780, 650)]; NSCollectionViewFlowLayout *lay = [NSCollectionViewFlowLayout new]; lay.itemSize = NSMakeSize(117, 143); lay.minimumInteritemSpacing = 8; lay.minimumLineSpacing = 24; lay.sectionInset = NSEdgeInsetsMake(27, 27, 14, 27); g.collectionViewLayout = lay; g.dataSource = self; g.selectable = YES; g.backgroundColors = @[ NSColor.textBackgroundColor ]; [g registerClass: FBTile.class forItemWithIdentifier: kTile]; self.grid = g;
 	NSScrollView *gs = [[NSScrollView alloc] initWithFrame: NSMakeRect(158, 0, 842, 650)]; gs.documentView = g; gs.hasVerticalScroller = YES; gs.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
 	self.gridScroll = gs; gs.automaticallyAdjustsContentInsets = NO; gs.contentInsets = NSEdgeInsetsMake(52, 0, 0, 0); NSTableView *tv = [[NSTableView alloc] initWithFrame: NSMakeRect(0, 0, 842, 650)]; tv.headerView = nil; tv.dataSource = self; tv.delegate = self; tv.style = NSTableViewStyleInset; tv.usesAlternatingRowBackgroundColors = NO;
 	NSTableColumn *tc = [[NSTableColumn alloc] initWithIdentifier: @"row"]; tc.resizingMask = NSTableColumnAutoresizingMask; tc.width = 820; [tv addTableColumn: tc]; tv.columnAutoresizingStyle = NSTableViewUniformColumnAutoresizingStyle; self.rows = tv;
-	NSSplitView *sp = [[NSSplitView alloc] initWithFrame: NSMakeRect(0, 0, 1000, 650)]; sp.vertical = YES; sp.dividerStyle = NSSplitViewDividerStyleThin; [sp addSubview: side]; [sp addSubview: gs]; sp.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [sp setPosition: 158 ofDividerAtIndex: 0]; self.split = sp; w.contentView = sp;
+	/* the standard AppKit sidebar: a source list in an NSSplitViewItem sidebar; AppKit draws the floating glass panel */
+	NSViewController *sideVC = [NSViewController new]; sideVC.view = ss; NSViewController *mainVC = [NSViewController new]; mainVC.view = gs;
+	NSSplitViewController *svc = [NSSplitViewController new]; NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sideVC]; si.minimumThickness = 150; si.maximumThickness = 260; [svc addSplitViewItem: si]; [svc addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: mainVC]];
+	NSRect keep = w.frame; self.splitVC = svc; w.contentViewController = svc; [w setFrame: keep display: NO];
 	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"FBToolbar"]; tb.delegate = self; tb.displayMode = NSToolbarDisplayModeIconOnly; w.toolbar = tb; w.toolbarStyle = NSWindowToolbarStyleUnified;
 	for (FBSource *h in self.sources) [o expandItem: h];
 	[o selectRowIndexes: [NSIndexSet indexSetWithIndex: 1] byExtendingSelection: NO];
@@ -148,7 +149,7 @@ static NSString *const kTile = @"tile";
 - (void)modeChanged: (NSSegmentedControl *)m { self.gridScroll.documentView = m.selectedSegment == 0 ? (NSView *)self.grid : (NSView *)self.rows; [self.rows reloadData]; [self.rows sizeLastColumnToFit]; [self.gridScroll.contentView scrollToPoint: NSMakePoint(0, -52)]; [self.gridScroll reflectScrolledClipView: self.gridScroll.contentView]; self.slider.enabled = m.selectedSegment == 0; }
 #pragma mark search, toolbar
 - (void)controlTextDidChange: (NSNotification *)n { self.query = [n.object stringValue]; [self reload]; }
-- (void)toggleSidebar: (id)s { [self.split setPosition: [self.split isSubviewCollapsed: self.split.subviews[0]] ? 158 : 0 ofDividerAtIndex: 0]; }
+- (void)toggleSidebar: (id)s { [self.splitVC toggleSidebar: s]; }
 - (void)sizeChanged: (NSSlider *)s { NSCollectionViewFlowLayout *l = (id)self.grid.collectionViewLayout; CGFloat k = s.doubleValue; l.itemSize = NSMakeSize(117 * k, 143 * k); [self.grid reloadData]; }
 - (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers: (NSToolbar *)t { return @[ @"sidebar", NSToolbarSidebarTrackingSeparatorItemIdentifier, @"title", NSToolbarFlexibleSpaceItemIdentifier, @"filter", @"mode", @"size", @"info", @"search" ]; }
 - (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers: (NSToolbar *)t { return [self toolbarDefaultItemIdentifiers: t]; }

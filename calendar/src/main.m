@@ -120,7 +120,7 @@ typedef NS_ENUM(NSInteger, CalMode) { CalDay, CalWeek, CalMonth, CalYear };
 @end
 
 @interface CalController : NSObject <NSApplicationDelegate, NSToolbarDelegate, NSOutlineViewDataSource, NSOutlineViewDelegate, NSSearchFieldDelegate>
-@property (strong) NSWindow *window; @property (strong) CalStore *store; @property (strong) CalView *view; @property (strong) NSOutlineView *outline; @property (strong) NSTextField *title_; @property (strong) NSSegmentedControl *modes; @property (strong) NSSplitView *split;
+@property (strong) NSWindow *window; @property (strong) CalStore *store; @property (strong) CalView *view; @property (strong) NSOutlineView *outline; @property (strong) NSTextField *title_; @property (strong) NSSegmentedControl *modes; @property (strong) NSSplitViewController *splitVC;
 - (void)edit: (CalEvent *)e at: (NSDate *)d allDay: (BOOL)ad; - (void)refresh;
 @end
 
@@ -227,15 +227,16 @@ static NSString *Fmt(NSString *f, NSDate *d) { static NSDateFormatter *df; if (!
 	self.store = [CalStore new]; [self.store load];
 	NSWindow *w = [[NSWindow alloc] initWithContentRect: NSMakeRect(200, 171, 935, 598) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing: NSBackingStoreBuffered defer: NO];
 	w.minSize = NSMakeSize(640, 400); w.releasedWhenClosed = NO; w.titleVisibility = NSWindowTitleHidden; w.titlebarAppearsTransparent = YES; [w setFrameAutosaveName: @"Calendar Window"]; self.window = w;
-	NSVisualEffectView *side = [[NSVisualEffectView alloc] initWithFrame: NSMakeRect(0, 0, 228, 598)]; side.material = NSVisualEffectMaterialSidebar; side.blendingMode = NSVisualEffectBlendingModeBehindWindow;
-	NSScrollView *ss = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 228, 540)]; ss.drawsBackground = NO; ss.hasVerticalScroller = YES; ss.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+	NSScrollView *ss = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 228, 540)]; ss.drawsBackground = NO; ss.hasVerticalScroller = YES; ss.autohidesScrollers = YES; ss.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
 	NSOutlineView *o = [[NSOutlineView alloc] initWithFrame: ss.bounds]; o.style = NSTableViewStyleSourceList; o.headerView = nil; o.backgroundColor = NSColor.clearColor;
-	NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: @"c"]; col.resizingMask = NSTableColumnAutoresizingMask; [o addTableColumn: col]; o.outlineTableColumn = col; o.dataSource = self; o.delegate = self; ss.documentView = o; self.outline = o; [side addSubview: ss];
+	NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: @"c"]; col.resizingMask = NSTableColumnAutoresizingMask; [o addTableColumn: col]; o.outlineTableColumn = col; o.dataSource = self; o.delegate = self; ss.documentView = o; self.outline = o;
 	CalView *v = [[CalView alloc] initWithFrame: NSMakeRect(200, 0, 800, 700)]; v.store = self.store; v.ctl = self; v.date = NSDate.date; v.selected = NSDate.date; v.mode = CalMonth; v.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; self.view = v;
 	NSView *content = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 935, 598)]; content.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [content addSubview: v]; v.frame = NSMakeRect(0, 0, 935, 598 - 100); v.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
 	self.title_ = [NSTextField labelWithString: @""]; self.title_.attributedStringValue = [NSAttributedString new]; self.title_.frame = NSMakeRect(15, 598 - 96, 600, 38); self.title_.autoresizingMask = NSViewMinYMargin; [content addSubview: self.title_];
 	NSSegmentedControl *nv = [NSSegmentedControl segmentedControlWithLabels: @[ @"", @"Today", @"" ] trackingMode: NSSegmentSwitchTrackingMomentary target: self action: @selector(navClicked:)]; [nv setImage: [NSImage imageWithSystemSymbolName: @"chevron.left" accessibilityDescription: @"Previous"] forSegment: 0]; [nv setImage: [NSImage imageWithSystemSymbolName: @"chevron.right" accessibilityDescription: @"Next"] forSegment: 2]; [nv setWidth: 28 forSegment: 0]; [nv setWidth: 60 forSegment: 1]; [nv setWidth: 28 forSegment: 2]; nv.frame = NSMakeRect(935 - 130 - 10, 598 - 88, 130, 26); nv.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin; [content addSubview: nv];
-	NSSplitView *sp = [[NSSplitView alloc] initWithFrame: NSMakeRect(0, 0, 1000, 700)]; sp.vertical = YES; sp.dividerStyle = NSSplitViewDividerStyleThin; [sp addSubview: side]; [sp addSubview: content]; sp.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [sp setPosition: 0 ofDividerAtIndex: 0]; self.split = sp; w.contentView = sp;
+	NSViewController *sideVC = [NSViewController new]; sideVC.view = ss; NSViewController *mainVC = [NSViewController new]; mainVC.view = content;
+	NSSplitViewController *svc = [NSSplitViewController new]; NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sideVC]; si.minimumThickness = 180; si.maximumThickness = 300; si.canCollapse = YES; si.collapsed = YES; [svc addSplitViewItem: si]; [svc addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: mainVC]];
+	NSRect keep = w.frame; self.splitVC = svc; w.contentViewController = svc; [w setFrame: keep display: NO];
 	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"CalToolbar"]; tb.delegate = self; tb.displayMode = NSToolbarDisplayModeIconOnly; w.toolbar = tb; w.toolbarStyle = NSWindowToolbarStyleUnified;
 	[o reloadData]; for (NSInteger i = 0; i < o.numberOfRows; i++) [o expandItem: [o itemAtRow: i]]; [self refresh]; [w makeKeyAndOrderFront: nil];
 }
@@ -265,7 +266,7 @@ static NSString *Fmt(NSString *f, NSDate *d) { static NSDateFormatter *df; if (!
 - (void)prev: (id)s { [self step: -1]; }
 - (void)next: (id)s { [self step: 1]; }
 - (void)today: (id)s { self.view.date = NSDate.date; self.view.selected = NSDate.date; [self refresh]; }
-- (void)toggleSidebar: (id)s { [self.split setPosition: [self.split isSubviewCollapsed: self.split.subviews[0]] ? 228 : 0 ofDividerAtIndex: 0]; }
+- (void)toggleSidebar: (id)s { [self.splitVC toggleSidebar: s]; }
 - (void)newEvent: (id)s { NSDate *d = self.view.selected ?: NSDate.date; d = [Cal() dateBySettingHour: [Cal() component: NSCalendarUnitHour fromDate: NSDate.date] + 1 minute: 0 second: 0 ofDate: d options: 0]; [self edit: nil at: d allDay: NO]; }
 - (void)deleteSelected: (id)s { if (_editing) { [self.store deleteEvent: _editing]; [self refresh]; [_panel orderOut: nil]; } }
 - (void)search: (NSSearchField *)f { self.view.query = f.stringValue; self.view.needsDisplay = YES; }

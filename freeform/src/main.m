@@ -45,8 +45,9 @@
 - (void)openMain {
 	_main = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 800 - 30 - 699, 660, 699) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing: NSBackingStoreBuffered defer: NO];
 	_main.title = @"Untitled"; _main.titleVisibility = NSWindowTitleHidden; _main.titlebarAppearsTransparent = YES; _main.releasedWhenClosed = NO; _main.restorable = NO; _main.minSize = NSMakeSize(500, 300);
-	NSView *bg = [[FFFlip alloc] initWithFrame: NSMakeRect(0, 0, 660, 699)]; _main.contentView = bg;
-	NSVisualEffectView *sv = [[NSVisualEffectView alloc] initWithFrame: NSMakeRect(8, 8, 240, 683)]; sv.material = NSVisualEffectMaterialSidebar; sv.blendingMode = NSVisualEffectBlendingModeBehindWindow; sv.state = NSVisualEffectStateActive; sv.wantsLayer = YES; sv.layer.cornerRadius = 20; sv.layer.masksToBounds = YES; sv.autoresizingMask = NSViewHeightSizable | NSViewMaxXMargin; [bg addSubview: sv];
+	/* the standard AppKit layout: an NSSplitViewController with a sidebar item; AppKit draws the floating glass panel around the sidebar's view */
+	NSView *bg = [[FFFlip alloc] initWithFrame: NSMakeRect(0, 0, 420, 699)]; bg.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+	NSView *sv = [[FFFlip alloc] initWithFrame: NSMakeRect(0, 0, 256, 699)];  /* flipped: the rows below are placed from the top, as in the visual effect view before */ sv.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
 	NSString *dir = [@"~/Library/Application Support/Peeform" stringByExpandingTildeInPath]; NSInteger all = [self countIn: dir];
 	NSTextField *bt = [NSTextField labelWithString: @"Boards"]; bt.font = [NSFont systemFontOfSize: 11 weight: NSFontWeightSemibold]; bt.textColor = NSColor.secondaryLabelColor; bt.frame = NSMakeRect(15, 70, 100, 16); [sv addSubview: bt];
 	NSArray *rows = @[@[@"All Boards", @"square.on.square", @(all)], @[@"Recents", @"clock", @0], @[@"Shared", @"person.2", @0], @[@"Favorites", @"heart", @0]];
@@ -57,6 +58,10 @@
 		NSTextField *l = [NSTextField labelWithString: rows[i][0]]; l.font = [NSFont systemFontOfSize: 13]; l.frame = NSMakeRect(57, y + 9, 130, 18); [sv addSubview: l];
 		NSTextField *c = [NSTextField labelWithString: [rows[i][2] stringValue]]; c.font = [NSFont systemFontOfSize: 13]; c.textColor = NSColor.tertiaryLabelColor; c.alignment = NSTextAlignmentRight; c.frame = NSMakeRect(190, y + 9, 30, 18); [sv addSubview: c];
 	}
+	NSViewController *sideVC = [NSViewController new]; sideVC.view = sv; NSViewController *mainVC = [NSViewController new]; mainVC.view = bg;
+	NSSplitViewController *svc = [NSSplitViewController new]; NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sideVC]; si.minimumThickness = 220; si.maximumThickness = 320; [svc addSplitViewItem: si]; [svc addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: mainVC]];
+	NSRect keep = _main.frame; NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"FFTB"]; tb.displayMode = NSToolbarDisplayModeIconOnly; _main.toolbar = tb; _main.toolbarStyle = NSWindowToolbarStyleUnified;  /* unified (empty) toolbar: the panel runs up to the top of the window */
+	_main.contentViewController = svc; [_main setFrame: keep display: NO];
 	[_main makeKeyAndOrderFront: nil];
 }
 @end

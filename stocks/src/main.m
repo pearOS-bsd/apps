@@ -49,7 +49,7 @@ static NSString *Shown(NSString *s) { return [s hasPrefix: @"^"] ? [s substringF
 @interface STApp : NSObject <NSApplicationDelegate, NSSearchFieldDelegate>
 @end
 @implementation STApp {
-	NSWindow *_win; NSView *_bg, *_panel, *_welcome; NSScrollView *_side, *_main; NSSearchField *_search; NSTextField *_status;
+	NSWindow *_win; NSSplitViewController *_splitVC; NSSplitViewItem *_sideItem; NSView *_bg, *_panel, *_welcome; NSScrollView *_side, *_main; NSSearchField *_search; NSTextField *_status;
 	NSMutableArray<NSDictionary *> *_list; NSMutableDictionary<NSString *, SQuote *> *_quotes; NSMutableDictionary<NSString *, NSArray *> *_news; NSString *_sel; NSString *_range; SQuote *_detail; NSTimer *_timer; BOOL _pct; NSInteger _gen;
 }
 - (void)applicationDidFinishLaunching: (NSNotification *)n {
@@ -72,18 +72,22 @@ static NSString *Shown(NSString *s) { return [s hasPrefix: @"^"] ? [s substringF
 - (void)buildWindow {
 	_win = [[NSWindow alloc] initWithContentRect: NSMakeRect(128, 71, 1024, 698) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing: NSBackingStoreBuffered defer: NO];
 	_win.title = @"Stocks"; _win.titleVisibility = NSWindowTitleHidden; _win.titlebarAppearsTransparent = YES; _win.minSize = NSMakeSize(640, 400); _win.releasedWhenClosed = NO; _win.restorable = NO;
-	NSView *bg = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 1024, 698)]; _win.contentView = bg; _bg = bg;
-	_main = [[NSScrollView alloc] initWithFrame: NSMakeRect(346, 0, 678, 698)]; _main.drawsBackground = NO; _main.hasVerticalScroller = YES; _main.scrollerStyle = NSScrollerStyleOverlay; _main.automaticallyAdjustsContentInsets = NO; _main.contentInsets = NSEdgeInsetsZero; _main.contentView.drawsBackground = NO; _main.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [bg addSubview: _main];
-	NSVisualEffectView *sv = [[NSVisualEffectView alloc] initWithFrame: NSMakeRect(8, 8, 330, 682)]; sv.material = NSVisualEffectMaterialSidebar; sv.blendingMode = NSVisualEffectBlendingModeBehindWindow; sv.state = NSVisualEffectStateActive; sv.wantsLayer = YES; sv.layer.cornerRadius = 22; sv.layer.masksToBounds = YES; sv.autoresizingMask = NSViewHeightSizable | NSViewMaxXMargin; [bg addSubview: sv]; _panel = sv;
+	/* the standard AppKit layout: an NSSplitViewController with a sidebar item; AppKit draws the floating glass panel around the sidebar's view */
+	_main = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 678, 698)]; _main.drawsBackground = NO; _main.hasVerticalScroller = YES; _main.scrollerStyle = NSScrollerStyleOverlay; _main.automaticallyAdjustsContentInsets = NO; _main.contentInsets = NSEdgeInsetsZero; _main.contentView.drawsBackground = NO; _main.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+	NSView *sv = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 330, 698)]; sv.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; _panel = sv;
 	_search = [[NSSearchField alloc] initWithFrame: NSMakeRect(10, 592, 310, 36)]; _search.placeholderString = @"Stocks"; _search.delegate = self; _search.autoresizingMask = NSViewMinYMargin; [sv addSubview: _search];
 	NSPopUpButton *more = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(276, 642, 48, 28) pullsDown: YES]; more.bordered = NO; more.autoresizingMask = NSViewMinYMargin | NSViewMinXMargin; [more addItemWithTitle: @""]; more.itemArray.firstObject.image = [NSImage pearSymbol: @"ellipsis" accessibilityDescription: @"More options"]; [more addItemWithTitle: @"Data Source…"]; more.itemArray.lastObject.target = self; more.itemArray.lastObject.action = @selector(chooseSource:); [sv addSubview: more];
 	_side = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 46, 330, 540)]; _side.drawsBackground = NO; _side.hasVerticalScroller = YES; _side.automaticallyAdjustsContentInsets = NO; _side.contentInsets = NSEdgeInsetsZero; _side.contentView.drawsBackground = NO; _side.autoresizingMask = NSViewHeightSizable; [sv addSubview: _side];
 	_status = [self label: @"" font: [NSFont systemFontOfSize: 11 weight: NSFontWeightSemibold] color: NSColor.secondaryLabelColor frame: NSMakeRect(18, 14, 300, 16)]; [sv addSubview: _status];
+	NSViewController *sideVC = [NSViewController new]; sideVC.view = sv; NSViewController *mainVC = [NSViewController new]; mainVC.view = _main;
+	NSSplitViewController *svc = [NSSplitViewController new]; NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sideVC]; si.minimumThickness = 260; si.maximumThickness = 420; [svc addSplitViewItem: si]; [svc addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: mainVC]];
+	NSRect keep = _win.frame; NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"STTB"]; tb.displayMode = NSToolbarDisplayModeIconOnly; _win.toolbar = tb; _win.toolbarStyle = NSWindowToolbarStyleUnified;  /* unified (empty) toolbar: the panel runs up to the top of the window */
+	_splitVC = svc; _sideItem = si; _win.contentViewController = svc; [_win setFrame: keep display: NO]; _bg = svc.view;
 	[self rebuildSidebar]; [self rebuildMain];
 	if (![NSUserDefaults.standardUserDefaults boolForKey: @"WelcomeShown"]) [self showWelcome];
 	[_win setFrame: NSMakeRect(128, 800 - 31 - 698, 1024, 698) display: NO]; [_win makeFirstResponder: nil];
 }
-- (void)toggleSidebar: (id)s { BOOL hide = !_panel.hidden; _panel.hidden = hide; NSRect b = _bg.bounds; _main.frame = NSMakeRect(hide ? 0 : 346, 0, NSWidth(b) - (hide ? 0 : 346), NSHeight(b)); }
+- (void)toggleSidebar: (id)s { [_splitVC toggleSidebar: s]; }
 #pragma mark Data
 - (void)refreshAction: (id)s { [self refreshQuotes]; }
 - (void)refreshQuotes { [self fetchFrom: 0 generation: ++_gen]; if (_sel) [self loadDetail]; }
@@ -186,7 +190,7 @@ static NSString *Shown(NSString *s) { return [s hasPrefix: @"^"] ? [s substringF
 }
 - (void)showWelcome {
 	/* positions are the original's, read with the accessibility API (window 1024 x 698): y here counts from the bottom */
-	NSView *c = _win.contentView; NSView *w = [[NSView alloc] initWithFrame: c.bounds]; w.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; w.wantsLayer = YES; w.layer.backgroundColor = NSColor.windowBackgroundColor.CGColor; _welcome = w; _panel.hidden = YES; _main.hidden = YES;
+	NSView *c = _win.contentView; NSView *w = [[NSView alloc] initWithFrame: c.bounds]; w.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; w.wantsLayer = YES; w.layer.backgroundColor = NSColor.windowBackgroundColor.CGColor; _welcome = w; _sideItem.collapsed = YES; _main.hidden = YES;
 	NSColor *blue = [NSColor colorWithRed: 0.2 green: 0.62 blue: 1 alpha: 1];
 	NSTextField *a = [NSTextField labelWithString: @"Welcome to"], *b = [NSTextField labelWithString: @"Stocks"]; a.font = b.font = [NSFont systemFontOfSize: 56 weight: NSFontWeightHeavy]; b.textColor = blue; a.alignment = b.alignment = NSTextAlignmentCenter; a.frame = NSMakeRect(337, 565, 350, 66); b.frame = NSMakeRect(337, 499, 350, 66); [w addSubview: a]; [w addSubview: b];
 	NSArray *rows = @[@[@"chart.line.uptrend.xyaxis", @"Market Data", @"View stock quotes, interactive charts, and other financial metrics.", @466, @422], @[@"newspaper", @"Business News", @"Read the latest stories driving the market.", @385, @341], @[@"laptopcomputer.and.iphone", @"On All Your Devices", @"Use iCloud to view your symbols and watchlists across your devices.", @307, @263]];
@@ -199,7 +203,7 @@ static NSString *Shown(NSString *s) { return [s hasPrefix: @"^"] ? [s substringF
 	NSButton *go = [NSButton buttonWithTitle: @"Continue" target: self action: @selector(dismissWelcome:)]; go.bezelStyle = NSBezelStyleRounded; go.keyEquivalent = @"\r"; go.frame = NSMakeRect(332, 40, 360, 35); go.controlSize = NSControlSizeLarge; [w addSubview: go];
 	[c addSubview: w];
 }
-- (void)dismissWelcome: (id)s { [NSUserDefaults.standardUserDefaults setBool: YES forKey: @"WelcomeShown"]; [_welcome removeFromSuperview]; _welcome = nil; _panel.hidden = NO; _main.hidden = NO; }
+- (void)dismissWelcome: (id)s { [NSUserDefaults.standardUserDefaults setBool: YES forKey: @"WelcomeShown"]; [_welcome removeFromSuperview]; _welcome = nil; _sideItem.collapsed = NO; _main.hidden = NO; }
 @end
 
 int main(int argc, char **argv) {

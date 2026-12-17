@@ -79,7 +79,7 @@ static NSColor *Hex(NSString *h) { unsigned v = 0; [[NSScanner scannerWithString
 typedef NS_ENUM(NSInteger, Smart) { SmartToday, SmartScheduled, SmartAll, SmartFlagged, SmartCompleted, SmartNone };
 
 @interface RemController : NSObject <NSApplicationDelegate, NSTableViewDataSource, NSTableViewDelegate, NSToolbarDelegate, NSSearchFieldDelegate, NSTextFieldDelegate>
-@property (strong) RemStore *store; @property (strong) NSWindow *window; @property (strong) NSTableView *rows, *lists; @property (strong) NSSplitView *split; @property Smart smart; @property (strong) RemList *current; @property (copy) NSString *query;
+@property (strong) RemStore *store; @property (strong) NSWindow *window; @property (strong) NSTableView *rows, *lists; @property (strong) NSSplitViewController *splitVC; @property Smart smart; @property (strong) RemList *current; @property (copy) NSString *query;
 @property (strong) NSArray<Reminder *> *shown; @property (strong) NSTextField *head, *count; @property (strong) NSMutableArray<NSButton *> *tiles; @property BOOL showCompleted, busy; @property (strong) NSTextField *empty, *completedLine;
 @end
 
@@ -96,7 +96,7 @@ static NSString *SmartColors[] = { @"#4DA3FF", @"#FF6B6B", @"#7B7B80", @"#FF9F0A
 	self.store = [RemStore new]; [self.store load]; self.smart = SmartNone; self.current = self.store.lists.firstObject; self.query = @"";
 	NSWindow *w = [[NSWindow alloc] initWithContentRect: NSMakeRect(120, 72, 768, 692) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView backing: NSBackingStoreBuffered defer: NO];
 	w.minSize = NSMakeSize(520, 360); w.releasedWhenClosed = NO; w.titleVisibility = NSWindowTitleHidden; w.titlebarAppearsTransparent = YES; [w setFrameAutosaveName: @"Reminders Window"]; self.window = w;
-	NSVisualEffectView *side = [[NSVisualEffectView alloc] initWithFrame: NSMakeRect(0, 0, 368, 692)]; side.material = NSVisualEffectMaterialSidebar; side.blendingMode = NSVisualEffectBlendingModeBehindWindow;
+	NSView *side = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 368, 692)];  /* the sidebar item's view: AppKit draws the floating glass panel behind it */
 	// smart list tiles: Today, Scheduled, All, Completed (Flagged is not shown by default in the original), 164 x 60, two columns
 	self.tiles = [NSMutableArray array]; CGFloat tw = 164, th = 60, top = 692 - 52 - 3;
 	for (int i = 0; i < 4; i++) { Smart sm = (Smart[]){ SmartToday, SmartScheduled, SmartAll, SmartCompleted }[i]; NSButton *b = [[NSButton alloc] initWithFrame: NSMakeRect(22 + (i % 2) * (tw + 5), top - (i / 2 + 1) * th - (i / 2) * 6, tw, th)]; b.bordered = NO; b.wantsLayer = YES; b.layer.cornerRadius = 12; b.title = @""; b.tag = sm; b.target = self; b.action = @selector(pickSmart:); b.autoresizingMask = NSViewMinYMargin; [side addSubview: b]; [self.tiles addObject: b]; }
@@ -112,7 +112,9 @@ static NSString *SmartColors[] = { @"#4DA3FF", @"#FF6B6B", @"#7B7B80", @"#FF9F0A
 	NSTextField *none = [NSTextField labelWithString: @"No Reminders"]; none.font = [NSFont systemFontOfSize: 22]; none.textColor = NSColor.tertiaryLabelColor; none.alignment = NSTextAlignmentCenter; none.frame = NSMakeRect(0, 692 / 2 - 60, 400, 28); none.autoresizingMask = NSViewMinXMargin | NSViewMaxXMargin | NSViewMinYMargin | NSViewMaxYMargin; [main addSubview: none]; self.empty = none;
 	NSTextField *cl = [NSTextField labelWithString: @""]; cl.font = [NSFont systemFontOfSize: 13]; cl.textColor = NSColor.secondaryLabelColor; cl.frame = NSMakeRect(16, 692 - 128, 250, 18); cl.autoresizingMask = NSViewMinYMargin; [main addSubview: cl]; self.completedLine = cl;
 	NSButton *nr = [NSButton buttonWithTitle: @"  New Reminder" target: self action: @selector(newReminder:)]; nr.image = [NSImage pearSymbol: @"plus.circle.fill" accessibilityDescription: nil]; nr.imagePosition = NSImageLeft; nr.bordered = NO; nr.frame = NSMakeRect(20, 8, 160, 24); nr.autoresizingMask = NSViewMaxYMargin; [main addSubview: nr];
-	NSSplitView *sp = [[NSSplitView alloc] initWithFrame: NSMakeRect(0, 0, 880, 620)]; sp.vertical = YES; sp.dividerStyle = NSSplitViewDividerStyleThin; [sp addSubview: side]; [sp addSubview: main]; sp.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [sp setPosition: 368 ofDividerAtIndex: 0]; self.split = sp; w.contentView = sp;
+	NSViewController *sideVC = [NSViewController new]; sideVC.view = side; NSViewController *mainVC = [NSViewController new]; mainVC.view = main;
+	NSSplitViewController *svc = [NSSplitViewController new]; NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sideVC]; si.minimumThickness = 250; si.maximumThickness = 420; si.preferredThicknessFraction = 0.4; [svc addSplitViewItem: si]; [svc addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: mainVC]];
+	NSRect keep = w.frame; self.splitVC = svc; w.contentViewController = svc; [w setFrame: keep display: NO];
 	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"RemToolbar"]; tb.delegate = self; tb.displayMode = NSToolbarDisplayModeIconOnly; w.toolbar = tb; w.toolbarStyle = NSWindowToolbarStyleUnified;
 	[self refresh]; [w makeKeyAndOrderFront: nil];
 }
@@ -155,7 +157,7 @@ static NSString *SmartColors[] = { @"#4DA3FF", @"#FF6B6B", @"#7B7B80", @"#FF9F0A
 - (void)toggleCompleted: (NSMenuItem *)m { self.showCompleted = !self.showCompleted; m.state = self.showCompleted; [self refresh]; }
 - (void)toggleFlag: (id)s { NSInteger r = self.rows.selectedRow; if (r < 0) return; Reminder *x = self.shown[r]; x.flagged = !x.flagged; [self.store save: x]; [self refresh]; }
 - (void)deleteSelected: (id)s { NSInteger r = self.rows.selectedRow; if (r < 0) return; [self.store remove: self.shown[r]]; [self refresh]; }
-- (void)toggleSidebar: (id)s { [self.split setPosition: [self.split isSubviewCollapsed: self.split.subviews[0]] ? 368 : 0 ofDividerAtIndex: 0]; }
+- (void)toggleSidebar: (id)s { [self.splitVC toggleSidebar: s]; }
 - (void)search: (NSSearchField *)f { self.query = f.stringValue; [self refresh]; }
 - (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers: (NSToolbar *)t { return @[ @"addlist", @"sidebar", NSToolbarFlexibleSpaceItemIdentifier, @"add", @"search" ]; }
 - (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers: (NSToolbar *)t { return [self toolbarDefaultItemIdentifiers: t]; }

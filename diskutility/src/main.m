@@ -284,7 +284,7 @@ static NSMenu *Stub(NSMenu *m, NSString *t, NSArray *items) { NSMenu *s = Sub(m,
 	NSSplitViewController *sv = [NSSplitViewController new];
 	NSScrollView *sc = [NSScrollView new]; self.side = [NSOutlineView new]; self.side.headerView = nil; self.side.style = NSTableViewStyleSourceList;
 	NSTableColumn *c = [[NSTableColumn alloc] initWithIdentifier: @"c"]; [self.side addTableColumn: c]; self.side.outlineTableColumn = c;
-	self.side.dataSource = self; self.side.delegate = self; self.side.rowHeight = 28; sc.documentView = self.side; sc.hasVerticalScroller = YES; sc.drawsBackground = NO;
+	self.side.dataSource = self; self.side.delegate = self; self.side.rowHeight = 28; sc.documentView = self.side; sc.hasVerticalScroller = YES; sc.autohidesScrollers = YES; sc.drawsBackground = NO;
 	NSViewController *sideVC = [NSViewController new]; sideVC.view = sc;
 	NSViewController *detVC = [NSViewController new]; self.detail = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 640, 600)]; detVC.view = self.detail;
 	NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sideVC]; si.minimumThickness = 180; si.maximumThickness = 320;
