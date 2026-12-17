@@ -1,0 +1,10 @@
+name: findmy
+on:
+  push:
+    paths: ['findmy/**', 'common/**', '.github/workflows/findmy.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh findmy/build.sh /tmp/o

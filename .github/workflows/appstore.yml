@@ -1,0 +1,10 @@
+name: appstore
+on:
+  push:
+    paths: ['appstore/**', 'common/**', '.github/workflows/appstore.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh appstore/build.sh /tmp/o

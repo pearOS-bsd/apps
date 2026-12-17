@@ -1,0 +1,10 @@
+name: phone
+on:
+  push:
+    paths: ['phone/**', 'common/**', '.github/workflows/phone.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh phone/build.sh /tmp/o

@@ -1,0 +1,10 @@
+name: colorsyncutility
+on:
+  push:
+    paths: ['colorsyncutility/**', 'common/**', '.github/workflows/colorsyncutility.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh colorsyncutility/build.sh /tmp/o

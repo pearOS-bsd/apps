@@ -81,8 +81,8 @@ static NSArray *Pages(void) { return @[@"Gallery", @"Automation", @"All Shortcut
 	for (SCRow *r in _rows) { r.on = r.page == p; [r setNeedsDisplay: YES]; }
 	_title.stringValue = Pages()[p]; _win.title = Pages()[p]; _title.frame = NSMakeRect(p == 0 ? 84 : 20, 18, 300, 20);
 	_back.hidden = _fwd.hidden = p != 0; _add.hidden = p == 0; _mode.hidden = p == 1 || p == 0; _search.hidden = p == 1;
-	for (NSView *v in [_page.subviews copy]) if (v.tag == 99) [v removeFromSuperview];
-	NSView *c = [[SCFlip alloc] initWithFrame: NSMakeRect(0, 52, NSWidth(_page.bounds), NSHeight(_page.bounds) - 52)]; c.tag = 99; c.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [_page addSubview: c];
+	for (NSView *v in [_page.subviews copy]) if ([v.identifier isEqual: @"content"]) [v removeFromSuperview];
+	NSView *c = [[SCFlip alloc] initWithFrame: NSMakeRect(0, 52, NSWidth(_page.bounds), NSHeight(_page.bounds) - 52)]; c.identifier = @"content"; c.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [_page addSubview: c];
 	CGFloat cx = NSWidth(c.bounds) / 2, cy = NSHeight(c.bounds) / 2;
 	NSString *sym = nil, *head = nil, *body = nil; BOOL gallery = p == 0;
 	if (p == 2) { sym = @"square.stack.3d.up.fill"; head = @"No Shortcuts"; body = @"Shortcuts you create, add from the Gallery, or import will appear here."; }

@@ -1,0 +1,10 @@
+name: freeform
+on:
+  push:
+    paths: ['freeform/**', 'common/**', '.github/workflows/freeform.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh freeform/build.sh /tmp/o

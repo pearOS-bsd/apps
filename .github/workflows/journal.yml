@@ -1,0 +1,10 @@
+name: journal
+on:
+  push:
+    paths: ['journal/**', 'common/**', '.github/workflows/journal.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh journal/build.sh /tmp/o
