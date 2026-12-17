@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key><string>com.apple.SummaryService</string>
+	<key>CFBundleName</key><string>Summary Service</string>
+	<key>CFBundleDisplayName</key><string>Summary Service</string>
+	<key>CFBundleExecutable</key><string>SummaryService</string>
+	<key>CFBundleIconFile</key><string>AppIcon</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleSignature</key><string>smry</string>
+	<key>CFBundleShortVersionString</key><string>2.0</string>
+	<key>CFBundleVersion</key><string>2.0</string>
+	<key>LSMinimumSystemVersion</key><string>14.0</string>
+	<key>NSPrincipalClass</key><string>NSApplication</string>
+	<key>NSServices</key>
+	<array>
+		<dict>
+			<key>NSMenuItem</key><dict><key>default</key><string>Summarize</string></dict>
+			<key>NSMessage</key><string>doSummarization</string>
+			<key>NSPortName</key><string>SummaryService</string>
+			<key>NSSendTypes</key><array><string>NSStringPboardType</string></array>
+		</dict>
+	</array>
+</dict>
+</plist>

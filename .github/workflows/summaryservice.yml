@@ -1,0 +1,10 @@
+name: summaryservice
+on:
+  push:
+    paths: ['summaryservice/**', 'common/**', '.github/workflows/summaryservice.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh summaryservice/build.sh /tmp/o
