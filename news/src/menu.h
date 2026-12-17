@@ -19,11 +19,11 @@ static void PMenuAdd(NSMenu *m, NSString *title, id target, NSDictionary *own) {
 		@"Show Sidebar": @[@"toggleSidebar:", @"s", @(NSEventModifierFlagControl | NSEventModifierFlagCommand)], @"Hide Sidebar": @[@"toggleSidebar:", @"s", @(NSEventModifierFlagControl | NSEventModifierFlagCommand)],
 		@"Print…": @[@"print:", @"p", @(NSEventModifierFlagCommand)]};
 	NSMenuItem *it = [m addItemWithTitle: title action: NULL keyEquivalent: @""];
-	NSArray *s = own[title] ?: std[title];
+	NSArray *s = own[[NSString stringWithFormat: @"%@>%@", m.title, title]] ?: own[title] ?: std[title];
 	if ([title hasPrefix: @"Hide "] && ![title isEqual: @"Hide Others"] && ![title hasSuffix: @"Sidebar"] && ![title hasSuffix: @"Toolbar"]) s = @[@"hide:", @"h", @(NSEventModifierFlagCommand)];
 	if ([title hasPrefix: @"Quit "] && ![title isEqual: @"Quit and Keep Windows"]) s = @[@"terminate:", @"q", @(NSEventModifierFlagCommand)];
 	if ([title hasPrefix: @"About "]) s = @[@"orderFrontStandardAboutPanel:", @"", @0];
-	if (s) { it.action = NSSelectorFromString(s[0]); it.keyEquivalent = s[1]; it.keyEquivalentModifierMask = [s[2] unsignedIntegerValue]; if (own[title]) it.target = target; }
+	if (s) { it.action = NSSelectorFromString(s[0]); it.keyEquivalent = s[1]; it.keyEquivalentModifierMask = [s[2] unsignedIntegerValue]; if (own[title] || own[[NSString stringWithFormat: @"%@>%@", m.title, title]]) it.target = target; }
 }
 /* own: title -> @[selector, key, modifiers] for the items the program implements itself (target is the delegate) */
 static void PMenuBuild(NSString *spec, id target, NSDictionary *own) {
