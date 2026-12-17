@@ -141,11 +141,14 @@ typedef NS_ENUM(NSInteger, Row) { RowHeader, RowCard };
 @implementation CTController
 - (instancetype)init { self = [super init]; _store = [CTStore new]; _query = @""; return self; }
 
-- (NSString *)myUID { return [NSUserDefaults.standardUserDefaults stringForKey: @"MyCardUID"]; }
+/* which card is "My Card": kept next to the cards, so it survives a quit that does not flush preferences */
+- (NSString *)myPath { return [self.store.path.stringByDeletingLastPathComponent stringByAppendingPathComponent: @"mycard.uid"]; }
+- (NSString *)myUID { return [[NSString stringWithContentsOfFile: [self myPath] encoding: NSUTF8StringEncoding error: nil] stringByTrimmingCharactersInSet: NSCharacterSet.whitespaceAndNewlineCharacterSet]; }
+- (void)setMyUID: (NSString *)u { [u writeToFile: [self myPath] atomically: YES encoding: NSUTF8StringEncoding error: nil]; }
 - (void)ensureMyCard {
 	if ([self.store cardWithUID: self.myUID] || self.store.cards.count) return; /* first run: a "My Card" from the account's full name */
 	CTCard *c = [CTCard new]; NSString *fn = NSFullUserName(); NSArray *w = [fn componentsSeparatedByString: @" "]; c.first = w.firstObject ?: @""; c.last = w.count > 1 ? [[w subarrayWithRange: NSMakeRange(1, w.count - 1)] componentsJoinedByString: @" "] : @"";
-	[self.store.cards addObject: c]; [NSUserDefaults.standardUserDefaults setObject: c.uid forKey: @"MyCardUID"]; [self.store save];
+	[self.store.cards addObject: c]; [self setMyUID: c.uid]; [self.store save];
 }
 
 - (void)applicationDidFinishLaunching: (NSNotification *)n {
@@ -286,7 +289,7 @@ static NSTextField *Lbl(NSString *s, NSFont *f, NSColor *c, NSRect r) { NSTextFi
 - (void)deleteCard: (id)s { CTCard *c = self.selected; if (!c) return; NSAlert *a = [NSAlert new]; a.messageText = [NSString stringWithFormat: @"Do you want to delete the card for “%@”?", c.displayName]; [a addButtonWithTitle: @"Delete"]; [a addButtonWithTitle: @"Cancel"]; if ([a runModal] != NSAlertFirstButtonReturn) return;
 	[self.store.cards removeObject: c]; for (CTCard *g in self.store.groups) [g.members removeObject: c.uid]; [self.store save]; self.editing = NO; [self rebuildRows]; CTRow *f = [self.rows filteredArrayUsingPredicate: [NSPredicate predicateWithBlock: ^BOOL(CTRow *x, id b) { return x.kind == RowCard; }]].firstObject; [self selectCard: f.card]; }
 - (void)removeFromList: (id)s { if (self.list_ && self.selected) { [self.list_.members removeObject: self.selected.uid]; [self.store save]; [self rebuildRows]; [self selectCard: nil]; } }
-- (void)makeMyCard: (id)s { if (self.selected) { [NSUserDefaults.standardUserDefaults setObject: self.selected.uid forKey: @"MyCardUID"]; [self rebuildRows]; } }
+- (void)makeMyCard: (id)s { if (self.selected) { [self setMyUID: self.selected.uid]; [self rebuildRows]; } }
 - (void)goToMyCard: (id)s { CTCard *c = [self.store cardWithUID: self.myUID]; if (c) [self selectCard: c]; }
 - (void)nextCard: (id)s { [self moveSel: 1]; } - (void)prevCard: (id)s { [self moveSel: -1]; }
 - (void)moveSel: (NSInteger)d { NSInteger r = self.list.selectedRow + d; while (r >= 0 && r < (NSInteger)self.rows.count && self.rows[r].kind != RowCard) r += d; if (r >= 0 && r < (NSInteger)self.rows.count) [self.list selectRowIndexes: [NSIndexSet indexSetWithIndex: r] byExtendingSelection: NO]; }
