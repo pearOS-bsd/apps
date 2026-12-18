@@ -5,12 +5,20 @@
  * Written for pearOS, BSD-2-Clause. */
 #import <Cocoa/Cocoa.h>
 
-/* PearBundleString(path, ...): the same for the bundle at any path (a login item inside Weather.app, a framework's Support app ...). */
+#import "PearApple.h"
+
+/* PearBundleString(path, ...): the text of `key` in `table`.  Order: OUR own table in the running app (Resources/en.lproj/<table>.strings, written from the observed
+ * wording), then, only with PEAR_APPLE_RESOURCES=1 (dev comparison), the bundle at `bundlePath` (Apple's loctable), then `fallback`. */
 __attribute__((unused)) static NSString *PearBundleString(NSString *bundlePath, NSString *table, NSString *key, NSString *fallback) {
-	NSBundle *b = [NSBundle bundleWithPath: bundlePath];
 	NSString *miss = @"\x01missing\x01";
-	NSString *s = b ? [b localizedStringForKey: key value: miss table: table] : nil;
-	return (s && ![s isEqualToString: miss]) ? s : (fallback ?: @"");
+	NSString *s = [NSBundle.mainBundle localizedStringForKey: key value: miss table: table];
+	if (s && ![s isEqualToString: miss]) return s;
+	if (PearAppleResources()) {
+		NSBundle *b = [NSBundle bundleWithPath: bundlePath];
+		s = b ? [b localizedStringForKey: key value: miss table: table] : nil;
+		if (s && ![s isEqualToString: miss]) return s;
+	}
+	return fallback ?: @"";
 }
 __attribute__((unused)) static NSString *PearSystemString(NSString *app, NSString *table, NSString *key, NSString *fallback) {
 	return PearBundleString([NSString stringWithFormat: @"/System/Library/CoreServices/%@.app", app], table, key, fallback);

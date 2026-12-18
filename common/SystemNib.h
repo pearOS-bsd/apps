@@ -5,6 +5,7 @@
  * Custom classes of the app that cannot be loaded come in as their superclasses (AppKit logs a warning).  Header-only, static functions.
  * Written for pearOS, BSD-2-Clause. */
 #import <Cocoa/Cocoa.h>
+#import "PearApple.h"
 
 @interface PearNibOwner : NSObject @end
 @implementation PearNibOwner
@@ -15,7 +16,7 @@
 @end
 
 __attribute__((unused)) static NSArray *PearSystemNib(NSString *bundlePath, NSString *name) {
-	if (getenv("PEAR_NO_SYSTEM_NIB")) return nil;   /* tests: force our own layout */
+	if (!PearAppleResources()) return nil;   /* default: our own layout files (PearLayout.h); PEAR_APPLE_RESOURCES=1 loads Apple's nib to compare */
 	NSBundle *b = [NSBundle bundleWithPath: bundlePath]; if (!b) return nil;
 	NSNib *nib = [[NSNib alloc] initWithNibNamed: name bundle: b]; if (!nib) return nil;
 	NSArray *objs = nil; PearNibOwner *o = [PearNibOwner new];
