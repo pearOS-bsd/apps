@@ -1,0 +1,10 @@
+name: hanjatool
+on:
+  push:
+    paths: ['hanjatool/**', 'common/**', '.github/workflows/hanjatool.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh hanjatool/build.sh /tmp/o
