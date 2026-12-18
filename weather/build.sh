@@ -8,3 +8,4 @@ sed -e "s/VERSION/${APP_VERSION:-6.0}/" -e "s/BUILD/${APP_BUILD:-1318}/" "$H/Inf
 L="$A/Library/LoginItems/WeatherMenu.app/Contents"; mkdir -p "$L/MacOS"
 clang -arch "${ARCH:-$(uname -m)}" -mmacosx-version-min=14.0 -fobjc-arc -Wall -Wno-deprecated-declarations -I"$H/../common" "$H/menu/main.m" -o "$L/MacOS/WeatherMenu" -framework Cocoa
 cp "$H/menu/Info.plist" "$L/Info.plist"
+if [ -d "$H/menu/Resources" ]; then mkdir -p "$L/Resources"; cp -R "$H/menu/Resources/." "$L/Resources/"; fi   # OUR Localizable.strings (en) of the login item
