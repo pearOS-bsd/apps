@@ -1,0 +1,17 @@
+# How apps/common/build-bsd-generic.sh builds this application on FreeBSD (no Mac): the same sources, flags and bundle as build.sh, against the open header tree.
+# Format: see the header of apps/common/build-bsd-generic.sh.  Generated from build.sh on 2026-12-19, then reviewed.
+NAME="ColorPink Utility"
+EXE="ColorPink Utility"
+SRC="src/main.m"
+CFLAGS=""
+FRAMEWORKS="Cocoa ApplicationServices"
+LIBS=""
+PLIST_SUBST="BUNDLEID=com.apple.ColorSyncUtility VERSION=12.2 BUILD=1"
+ICON="glyph:wheel"
+ICON_FILE="AppIcon.icns"
+COPY_RESOURCES=0
+COPY_LAYOUT=0
+MACPATH="/System/Applications/Utilities"
+MACNAME="ColorSync Utility"
+BUNDLE_ID="com.apple.ColorSyncUtility"
+ROLE="app"

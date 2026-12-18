@@ -1,0 +1,17 @@
+# How apps/common/build-bsd-generic.sh builds this application on FreeBSD (no Mac): the same sources, flags and bundle as build.sh, against the open header tree.
+# Format: see the header of apps/common/build-bsd-generic.sh.  Generated from build.sh on 2026-12-19, then reviewed.
+NAME="FindIt"
+EXE="FindIt"
+SRC="src/main.m"
+CFLAGS=""
+FRAMEWORKS="Cocoa MapKit CoreLocation"
+LIBS=""
+PLIST_SUBST="APPID=com.apple.findmy VERSION=4.0 BUILD=442.26.4.19.1"
+ICON="glyph:radar"
+ICON_FILE="AppIcon.icns"
+COPY_RESOURCES=0
+COPY_LAYOUT=0
+MACPATH="/System/Applications"
+MACNAME="FindMy"
+BUNDLE_ID="com.apple.findmy"
+ROLE="app"

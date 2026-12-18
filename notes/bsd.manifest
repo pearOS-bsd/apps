@@ -1,0 +1,17 @@
+# How apps/common/build-bsd-generic.sh builds this application on FreeBSD (no Mac): the same sources, flags and bundle as build.sh, against the open header tree.
+# Format: see the header of apps/common/build-bsd-generic.sh.  Generated from build.sh on 2026-12-19, then reviewed.
+NAME="Notes"
+EXE="Notes"
+SRC="src/main.m"
+CFLAGS=""
+FRAMEWORKS="Cocoa UniformTypeIdentifiers"
+LIBS="sqlite3"
+PLIST_SUBST="VERSION=4.13 BUILD=3146.141.6"
+ICON=""
+ICON_FILE="AppIcon.icns"
+COPY_RESOURCES=0
+COPY_LAYOUT=0
+MACPATH="/System/Applications"
+MACNAME="Notes"
+BUNDLE_ID="com.apple.Notes"
+ROLE="app"

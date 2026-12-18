@@ -1,0 +1,17 @@
+# How apps/common/build-bsd-generic.sh builds this application on FreeBSD (no Mac): the same sources, flags and bundle as build.sh, against the open header tree.
+# Format: see the header of apps/common/build-bsd-generic.sh.  Generated from build.sh on 2026-12-19, then reviewed.
+NAME="Certificate Assistant"
+EXE="Certificate Assistant"
+SRC="src/main.m"
+CFLAGS=""
+FRAMEWORKS="Cocoa Security"
+LIBS=""
+PLIST_SUBST="VERSION=5.0 BUILD=55202"
+ICON="glyph:keys"
+ICON_FILE="AppIcon.icns"
+COPY_RESOURCES=0
+COPY_LAYOUT=0
+MACPATH="/System/Library/CoreServices"
+MACNAME="Certificate Assistant"
+BUNDLE_ID="com.apple.CertificateAssistant"
+ROLE="app"

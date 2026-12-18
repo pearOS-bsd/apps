@@ -1,0 +1,17 @@
+# How apps/common/build-bsd-generic.sh builds this application on FreeBSD (no Mac): the same sources, flags and bundle as build.sh, against the open header tree.
+# Format: see the header of apps/common/build-bsd-generic.sh.  Generated from build.sh on 2026-12-19, then reviewed.
+NAME="Archive Utility"
+EXE="Archive Utility"
+SRC="src/main.m"
+CFLAGS=""
+FRAMEWORKS="Cocoa"
+LIBS=""
+PLIST_SUBST="VERSION=10.15 BUILD=176.6.1"
+ICON=""
+ICON_FILE="AppIcon.icns"
+COPY_RESOURCES=0
+COPY_LAYOUT=0
+MACPATH="/System/Library/CoreServices/Applications"
+MACNAME="Archive Utility"
+BUNDLE_ID="com.apple.archiveutility"
+ROLE="app"

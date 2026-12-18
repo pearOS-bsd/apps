@@ -1,0 +1,17 @@
+# How apps/common/build-bsd-generic.sh builds this application on FreeBSD (no Mac): the same sources, flags and bundle as build.sh, against the open header tree.
+# Format: see the header of apps/common/build-bsd-generic.sh.  Generated from build.sh on 2026-12-19, then reviewed.
+NAME="Bluetooth File Exchange"
+EXE="Bluetooth File Exchange"
+SRC="src/main.m"
+CFLAGS=""
+FRAMEWORKS="Cocoa IOBluetooth"
+LIBS=""
+PLIST_SUBST="VERSION=9.0 BUILD=1"
+ICON="glyph:bolt"
+ICON_FILE="AppIcon.icns"
+COPY_RESOURCES=0
+COPY_LAYOUT=0
+MACPATH="/System/Applications/Utilities"
+MACNAME="Bluetooth File Exchange"
+BUNDLE_ID="com.apple.BluetoothFileExchange"
+ROLE="app"

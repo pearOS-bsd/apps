@@ -1,0 +1,17 @@
+# How apps/common/build-bsd-generic.sh builds this application on FreeBSD (no Mac): the same sources, flags and bundle as build.sh, against the open header tree.
+# Format: see the header of apps/common/build-bsd-generic.sh.  Generated from build.sh on 2026-12-19, then reviewed.
+NAME="Memory Slot Utility"
+EXE="Memory Slot Utility"
+SRC="src/main.m"
+CFLAGS=""
+FRAMEWORKS="Cocoa"
+LIBS=""
+PLIST_SUBST=""
+ICON="mkicon"
+ICON_FILE="AppIcon.icns"
+COPY_RESOURCES=0
+COPY_LAYOUT=0
+MACPATH="/System/Library/CoreServices"
+MACNAME="Memory Slot Utility"
+BUNDLE_ID="com.apple.MemorySlotUtility"
+ROLE="agent"

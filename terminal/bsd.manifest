@@ -1,0 +1,21 @@
+# How apps/common/build-bsd-generic.sh builds this application on FreeBSD (no Mac): the same sources, flags and bundle as build.sh, against the open header tree.
+# Format: see the header of apps/common/build-bsd-generic.sh.  Generated from build.sh on 2026-12-19, then reviewed.
+NAME="Terminal"
+EXE="Terminal"
+SRC="src/vt.c src/pty.c src/TermView.m src/TermWindow.m src/TermProfile.m src/TermSettings.m src/TermInspector.m src/main.m"
+CFLAGS=""
+FRAMEWORKS="Cocoa"
+LIBS="util"
+PLIST_SUBST=""
+PLIST_GEN=1
+PLIST_VERSION="2.15"
+PLIST_CATEGORY="public.app-category.developer-tools"
+ARC=0
+ICON=""
+ICON_FILE="AppIcon.icns"
+COPY_RESOURCES=0
+COPY_LAYOUT=0
+MACPATH="/System/Applications/Utilities"
+MACNAME="Terminal"
+BUNDLE_ID="com.apple.Terminal"
+ROLE="app"

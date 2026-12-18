@@ -1,0 +1,17 @@
+# How apps/common/build-bsd-generic.sh builds this application on FreeBSD (no Mac): the same sources, flags and bundle as build.sh, against the open header tree.
+# Format: see the header of apps/common/build-bsd-generic.sh.  Generated from build.sh on 2026-12-19, then reviewed.
+NAME="WorkoutAlert-Mac"
+EXE="WorkoutAlert-Mac"
+SRC="src/main.m"
+CFLAGS="-I$COMMON"
+FRAMEWORKS="Cocoa QuartzCore"
+LIBS=""
+PLIST_SUBST=""
+ICON=""
+ICON_FILE="AppIcon.icns"
+COPY_RESOURCES=1
+COPY_LAYOUT=0
+MACPATH="/System/Library/CoreServices"
+MACNAME="WorkoutAlert-Mac"
+BUNDLE_ID="com.apple.WorkoutAlert-Mac"
+ROLE="agent"

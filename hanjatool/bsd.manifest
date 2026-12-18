@@ -1,0 +1,17 @@
+# How apps/common/build-bsd-generic.sh builds this application on FreeBSD (no Mac): the same sources, flags and bundle as build.sh, against the open header tree.
+# Format: see the header of apps/common/build-bsd-generic.sh.  Generated from build.sh on 2026-12-19, then reviewed.
+NAME="HanjaTool"
+EXE="HanjaTool"
+SRC="src/main.m"
+CFLAGS="-I$COMMON"
+FRAMEWORKS="Cocoa"
+LIBS="icucore"
+PLIST_SUBST=""
+ICON="glyph:book"
+ICON_FILE="HanjaTool.icns"
+COPY_RESOURCES=0
+COPY_LAYOUT=0
+MACPATH="/System/Library/Input Methods/KoreanIM.app/Contents/PlugIns/KIM_Extension.appex/Contents/Resources"
+MACNAME="HanjaTool"
+BUNDLE_ID="com.apple.inputmethod.Korean.HanjaTool"
+ROLE="agent"
