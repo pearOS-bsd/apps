@@ -1,0 +1,12 @@
+name: folderactionssetup
+# build-only: Folder Actions Setup on the Mac's AppKit
+on:
+  push:
+    paths: ['folderactionssetup/**', 'common/**', '.github/workflows/folderactionssetup.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh folderactionssetup/build.sh /tmp/o
+      - run: "'/tmp/o/Folder Actions Setup.app/Contents/MacOS/Folder Actions Setup' --selftest"
