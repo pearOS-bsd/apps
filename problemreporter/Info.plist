@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key><string>en</string>
+	<key>CFBundleExecutable</key><string>Problem Reporter</string>
+	<key>CFBundleIdentifier</key><string>com.apple.ProblemReporter</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+	<key>CFBundleName</key><string>Problem Reporter</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>1.0</string>
+	<key>CFBundleVersion</key><string>1</string>
+	<key>LSMinimumSystemVersion</key><string>26.7</string>
+	<key>NSPrincipalClass</key><string>NSApplication</string>
+	<key>LSUIElement</key><true/>
+	<key>CFBundleDocumentTypes</key>
+	<array><dict><key>CFBundleTypeName</key><string>Crash report</string><key>CFBundleTypeRole</key><string>Viewer</string><key>CFBundleTypeExtensions</key><array><string>ips</string><string>crash</string></array></dict></array>
+</dict>
+</plist>
