@@ -1,7 +1,7 @@
 /* Directory Utility (com.apple.DirectoryUtility) on the Mac's AppKit and OpenDirectory.  Window 809 x 637, toolbar Services / Search Policy /
  * Directory Editor, the lock and Apply bar: measured on the Mac VM (macOS 26.7.2, Directory Utility 7.0 / 464).  Services lists the two plug-ins the
  * original lists (Active Directory, LDAPv3); Search Policy reads the nodes of /Search and /Contacts; Directory Editor browses the records of a node
- * through OpenDirectory (ODNode / ODRecord), read only.  The lock asks Authorization Services for a right, as the original's lock does.
+ * through OpenDirectory (ODNode / ODRecord), read only.  The lock asks Authorization Services for system.services.directory.configure with the original's prompt text; File > Connect... shows the "Authenticate" sheet and opens an OpenDirectory proxy session.
  * Written for pearOS (docs/development/apps/directoryutility.md). */
 #import <Cocoa/Cocoa.h>
 #import <OpenDirectory/OpenDirectory.h>
@@ -15,14 +15,14 @@
 @property (strong) NSTableView *services, *domains, *records, *attrs; @property (strong) NSSegmentedControl *seg;
 @property (strong) NSPopUpButton *types, *nodes; @property (strong) NSSearchField *search; @property (strong) NSTextField *count, *authText;
 @property (strong) NSArray<NSString *> *domainList, *recordNames, *shownNames; @property (strong) NSDictionary *attrDict; @property (strong) ODNode *node; @property (copy) NSString *tab;
-@property (assign) AuthorizationRef auth;
+@property (assign) AuthorizationRef auth; @property (strong) NSPopUpButton *pathPopup; @property (strong) ODSession *session; @property (strong) NSWindow *connectSheet; @property (strong) NSTextField *addrField, *userField; @property (strong) NSSecureTextField *passField; @property (copy) NSString *connectedTo;
 @end
 
 @implementation DUApp
 static NSArray *kTabs(void) { return @[ @"Services", @"Search Policy", @"Directory Editor" ]; }
 - (void)applicationDidFinishLaunching: (NSNotification *)n {
 	QMInstall(@"Directory Utility", @[
-		@[ @"File", @"Connect…", @"Disconnect", @"-", @"Close Window|performClose:|w", @"Close All|closeAll:|~w", @"Save Changes" ],
+		@[ @"File", @"Connect…|connect:|", @"Disconnect|disconnect:|", @"-", @"Close Window|performClose:|w", @"Close All|closeAll:|~w", @"Save Changes" ],
 		@[ @"Edit", @"Undo|undo:|z", @"Redo|redo:|Z", @"-", @"Cut|cut:|x", @"Copy|copy:|c", @"Paste|paste:|v", @"Clear|delete:|", @"Select All|selectAll:|a", @"-", @"Change Root Password…", @"Root User…" ] ], @"Directory Utility Help", self);
 	self.win = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 809, 637) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable backing: NSBackingStoreBuffered defer: NO];
 	self.win.title = @"Directory Utility"; self.win.releasedWhenClosed = NO; self.win.toolbarStyle = NSWindowToolbarStylePreference;
@@ -34,7 +34,7 @@ static NSArray *kTabs(void) { return @[ @"Services", @"Search Policy", @"Directo
 	self.apply = [NSButton buttonWithTitle: @"Apply" target: nil action: nil]; self.apply.frame = NSMakeRect(714, 15, 60, 28); self.apply.enabled = NO; self.apply.autoresizingMask = NSViewMinXMargin | NSViewMaxYMargin; [root addSubview: self.apply];
 	self.pane = [[NSView alloc] initWithFrame: NSMakeRect(0, 60, 809, root.bounds.size.height - 60)]; self.pane.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [root addSubview: self.pane];
 	[self show: @"Services"];
-	NSRect sf = NSScreen.screens[0].frame; [self.win setFrame: NSMakeRect(162, NSMaxY(sf) - 82 - 637, 809, 637) display: YES]; [self.win makeKeyAndOrderFront: nil];
+	NSRect sf = NSScreen.screens[0].frame; [self.win setFrame: NSMakeRect(162, NSMaxY(sf) - 88 - 637, 809, 637) display: YES]; [self.win makeKeyAndOrderFront: nil];
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed: (NSApplication *)a { return YES; }
 - (NSArray *)toolbarAllowedItemIdentifiers: (NSToolbar *)t { return @[ NSToolbarFlexibleSpaceItemIdentifier, @"Services", @"Search Policy", @"Directory Editor" ]; }
@@ -58,14 +58,14 @@ static NSArray *kTabs(void) { return @[ @"Services", @"Search Policy", @"Directo
 	} else if ([tab isEqual: @"Search Policy"]) {
 		self.seg = [NSSegmentedControl segmentedControlWithLabels: @[ @"Authentication", @"Contacts" ] trackingMode: NSSegmentSwitchTrackingSelectOne target: self action: @selector(policyTab:)]; self.seg.selectedSegment = 0; self.seg.frame = NSMakeRect(b.size.width / 2 - 97, b.size.height - 34, 194, 24); self.seg.autoresizingMask = NSViewMinXMargin | NSViewMaxXMargin | NSViewMinYMargin; [self.pane addSubview: self.seg];
 		NSTextField *l = [NSTextField labelWithString: @"Search Path:"]; l.frame = NSMakeRect(b.size.width / 2 - 170, b.size.height - 70, 80, 17); l.autoresizingMask = NSViewMinYMargin | NSViewMinXMargin | NSViewMaxXMargin; [self.pane addSubview: l];
-		NSPopUpButton *pp = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(b.size.width / 2 - 86, b.size.height - 75, 170, 26) pullsDown: NO]; [pp addItemsWithTitles: @[ @"Automatic", @"Local directory", @"Custom path" ]]; pp.enabled = NO; pp.autoresizingMask = NSViewMinYMargin | NSViewMinXMargin | NSViewMaxXMargin; [self.pane addSubview: pp];
+		NSPopUpButton *pp = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(b.size.width / 2 - 86, b.size.height - 75, 170, 26) pullsDown: NO]; [pp addItemsWithTitles: @[ @"Automatic", @"Local directory", @"Custom path" ]]; pp.enabled = self.auth != NULL; self.pathPopup = pp; pp.autoresizingMask = NSViewMinYMargin | NSViewMinXMargin | NSViewMaxXMargin; [self.pane addSubview: pp];
 		self.domains = [NSTableView new]; [self.pane addSubview: [self table: self.domains frame: NSMakeRect(36, 40, b.size.width - 72, b.size.height - 130) cols: @[ @[ @"domain", @"Directory Domains", @(600) ] ]]]; [self loadDomains: @"/Search"];
 	} else {
 		NSTextField *l = [NSTextField labelWithString: @"Viewing"]; l.frame = NSMakeRect(8, b.size.height - 30, 50, 17); l.autoresizingMask = NSViewMinYMargin; [self.pane addSubview: l];
 		self.types = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(56, b.size.height - 34, 165, 25) pullsDown: NO]; self.types.autoresizingMask = NSViewMinYMargin; self.types.target = self; self.types.action = @selector(reload:); [self.pane addSubview: self.types];
 		NSTextField *in = [NSTextField labelWithString: @"in node"]; in.frame = NSMakeRect(226, b.size.height - 30, 50, 17); in.autoresizingMask = NSViewMinYMargin; [self.pane addSubview: in];
 		self.nodes = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(276, b.size.height - 34, 205, 25) pullsDown: NO]; self.nodes.autoresizingMask = NSViewMinYMargin; self.nodes.target = self; self.nodes.action = @selector(reload:); [self.pane addSubview: self.nodes];
-		self.authText = [NSTextField labelWithString: @"Not authenticated"]; self.authText.frame = NSMakeRect(512, b.size.height - 30, 200, 17); self.authText.autoresizingMask = NSViewMinYMargin; [self.pane addSubview: self.authText];
+		self.authText = [NSTextField labelWithString: self.connectedTo ? [@"Connected to " stringByAppendingString: self.connectedTo] : @"Not authenticated"]; self.authText.frame = NSMakeRect(512, b.size.height - 30, 200, 17); self.authText.autoresizingMask = NSViewMinYMargin; [self.pane addSubview: self.authText];
 		NSSplitView *sp = [[NSSplitView alloc] initWithFrame: NSMakeRect(0, 0, b.size.width, b.size.height - 40)]; sp.vertical = YES; sp.dividerStyle = NSSplitViewDividerStyleThin; sp.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [self.pane addSubview: sp];
 		NSView *left = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 310, sp.bounds.size.height)]; self.search = [[NSSearchField alloc] initWithFrame: NSMakeRect(8, left.bounds.size.height - 34, 294, 24)]; self.search.autoresizingMask = NSViewMinYMargin | NSViewWidthSizable; self.search.delegate = self; [left addSubview: self.search];
 		self.records = [NSTableView new]; self.records.headerView = nil; NSScrollView *rs = [self table: self.records frame: NSMakeRect(0, 28, 310, left.bounds.size.height - 40 - 28) cols: @[ @[ @"name", @"Name", @(300) ] ]]; rs.borderType = NSNoBorder; [left addSubview: rs];
@@ -76,20 +76,20 @@ static NSArray *kTabs(void) { return @[ @"Services", @"Search Policy", @"Directo
 	[self.services reloadData];
 }
 - (void)loadDomains: (NSString *)path {
-	ODNode *n = [ODNode nodeWithSession: ODSession.defaultSession name: path error: nil]; NSArray *sub = nil;
+	ODNode *n = [ODNode nodeWithSession: (self.session ?: ODSession.defaultSession) name: path error: nil]; NSArray *sub = nil;
 	if (n) { id v = [n subnodeNamesAndReturnError: nil]; sub = [v isKindOfClass: NSArray.class] ? v : nil; if (!sub) { id p = [n nodeDetailsForKeys: @[ kODAttributeTypeSearchPath ] error: nil][kODAttributeTypeSearchPath]; sub = [p isKindOfClass: NSArray.class] ? p : nil; } }
 	self.domainList = sub ?: @[]; [self.domains reloadData];
 }
 - (void)policyTab: (NSSegmentedControl *)s { [self loadDomains: s.selectedSegment == 0 ? @"/Search" : @"/Contacts"]; }
 - (void)loadEditor {
-	NSArray *nn = [[ODNode nodeWithSession: ODSession.defaultSession name: @"/Local/Default" error: nil] ? @[ @"/Local/Default" ] : @[] arrayByAddingObjectsFromArray: @[ @"/Search", @"/Contacts" ]];
+	NSArray *nn = [[ODNode nodeWithSession: (self.session ?: ODSession.defaultSession) name: @"/Local/Default" error: nil] ? @[ @"/Local/Default" ] : @[] arrayByAddingObjectsFromArray: @[ @"/Search", @"/Contacts" ]];
 	[self.nodes removeAllItems]; [self.nodes addItemsWithTitles: nn];
 	[self.types removeAllItems]; for (NSString *t in @[ @"Users", @"Groups", @"Computers", @"Computer Groups", @"Computer Lists", @"Config", @"Aliases", @"Mounts", @"Presets Users", @"Presets Groups", @"Presets Computers" ]) [self.types addItemWithTitle: t];
 	[self reload: nil];
 }
 - (NSString *)typeConst { NSDictionary *m = @{ @"Users": kODRecordTypeUsers, @"Groups": kODRecordTypeGroups, @"Computers": kODRecordTypeComputers, @"Computer Groups": kODRecordTypeComputerGroups, @"Computer Lists": kODRecordTypeComputerLists, @"Config": @"dsRecTypeStandard:Config", @"Aliases": kODRecordTypeAliases, @"Mounts": kODRecordTypeMounts, @"Presets Users": kODRecordTypePresetUsers, @"Presets Groups": kODRecordTypePresetGroups, @"Presets Computers": kODRecordTypePresetComputers }; return m[self.types.titleOfSelectedItem]; }
 - (void)reload: (id)s {
-	self.node = [ODNode nodeWithSession: ODSession.defaultSession name: self.nodes.titleOfSelectedItem ?: @"/Local/Default" error: nil]; NSMutableArray *names = [NSMutableArray array];
+	self.node = [ODNode nodeWithSession: (self.session ?: ODSession.defaultSession) name: self.nodes.titleOfSelectedItem ?: @"/Local/Default" error: nil]; NSMutableArray *names = [NSMutableArray array];
 	ODQuery *q = self.node ? [ODQuery queryWithNode: self.node forRecordTypes: [self typeConst] attribute: kODAttributeTypeRecordName matchType: kODMatchAny queryValues: nil returnAttributes: kODAttributeTypeStandardOnly maximumResults: 0 error: nil] : nil;
 	for (ODRecord *r in [q resultsAllowingPartial: NO error: nil] ?: @[]) [names addObject: r.recordName]; [names sortUsingSelector: @selector(localizedCaseInsensitiveCompare:)];
 	self.recordNames = names; [self filter]; self.attrDict = @{}; [self.attrs reloadData];
@@ -114,13 +114,32 @@ static NSArray *kTabs(void) { return @[ @"Services", @"Search Policy", @"Directo
 - (void)toggleLock: (id)s {
 	if (self.auth) { AuthorizationFree(self.auth, kAuthorizationFlagDestroyRights); self.auth = NULL; }
 	else {
-		AuthorizationItem it = { "system.preferences", 0, NULL, 0 }; AuthorizationRights rt = { 1, &it }; AuthorizationRef a = NULL;
+		/* the lock's right and prompt as measured on the original: right system.services.directory.configure ("For making Directory Services changes."), SecurityAgent text below */
+		AuthorizationItem it = { "system.services.directory.configure", 0, NULL, 0 }; AuthorizationRights rt = { 1, &it }; AuthorizationRef a = NULL; NSString *prompt = @"Directory Utility is trying to modify the Directory Services configuration."; AuthorizationItem pr = { kAuthorizationEnvironmentPrompt, strlen(prompt.UTF8String), (void *)prompt.UTF8String, 0 }; AuthorizationEnvironment env = { 1, &pr };
 		if (AuthorizationCreate(NULL, kAuthorizationEmptyEnvironment, kAuthorizationFlagDefaults, &a) != errAuthorizationSuccess) return;
-		if (AuthorizationCopyRights(a, &rt, kAuthorizationEmptyEnvironment, kAuthorizationFlagInteractionAllowed | kAuthorizationFlagExtendRights | kAuthorizationFlagPreAuthorize, NULL) != errAuthorizationSuccess) { AuthorizationFree(a, kAuthorizationFlagDefaults); return; }
+		if (AuthorizationCopyRights(a, &rt, &env, kAuthorizationFlagInteractionAllowed | kAuthorizationFlagExtendRights | kAuthorizationFlagPreAuthorize, NULL) != errAuthorizationSuccess) { AuthorizationFree(a, kAuthorizationFlagDefaults); return; }
 		self.auth = a;
 	}
-	self.lock.image = [NSImage pearSymbol: self.auth ? @"lock.open.fill" : @"lock.fill" accessibilityDescription: @"Lock"]; self.lockText.stringValue = self.auth ? @"Click the lock to prevent further changes." : @"Click the lock to make changes."; [self.services reloadData];
+	self.lock.image = [NSImage pearSymbol: self.auth ? @"lock.open.fill" : @"lock.fill" accessibilityDescription: @"Lock"]; self.lockText.stringValue = self.auth ? @"Click the lock to prevent further changes." : @"Click the lock to make changes."; self.pathPopup.enabled = self.auth != NULL; [self.services reloadData];
 }
+/* File > Connect...: the "Authenticate" sheet (Address, User Name, Password, Cancel, Connect, measured on the original); the connection is an OpenDirectory proxy session to that address */
+- (void)connect: (id)s {
+	NSWindow *w = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 445, 203) styleMask: NSWindowStyleMaskTitled backing: NSBackingStoreBuffered defer: NO]; w.title = @"Authenticate"; NSView *c = w.contentView; self.connectSheet = w;
+	NSImageView *iv = [NSImageView imageViewWithImage: [NSImage imageNamed: NSImageNameNetwork]]; iv.frame = NSMakeRect(24, 90, 52, 52); [c addSubview: iv];
+	int i = 0; for (NSString *t in @[ @"Address:", @"User Name:", @"Password:" ]) { NSTextField *l = [NSTextField labelWithString: t]; l.alignment = NSTextAlignmentRight; l.frame = NSMakeRect(80, 150 - 32 * i, 90, 17); [c addSubview: l]; i++; }
+	self.addrField = [[NSTextField alloc] initWithFrame: NSMakeRect(178, 146, 248, 24)]; self.userField = [[NSTextField alloc] initWithFrame: NSMakeRect(178, 114, 248, 24)]; self.userField.stringValue = NSUserName(); self.passField = [[NSSecureTextField alloc] initWithFrame: NSMakeRect(178, 82, 248, 24)]; [c addSubview: self.addrField]; [c addSubview: self.userField]; [c addSubview: self.passField];
+	NSButton *cn = [NSButton buttonWithTitle: @"Cancel" target: self action: @selector(connectCancel:)]; cn.frame = NSMakeRect(250, 24, 80, 28); [c addSubview: cn]; NSButton *ok = [NSButton buttonWithTitle: @"Connect" target: self action: @selector(connectGo:)]; ok.frame = NSMakeRect(340, 24, 86, 28); ok.keyEquivalent = @"\r"; [c addSubview: ok];
+	[w center]; [NSApp runModalForWindow: w];
+}
+- (void)connectCancel: (id)s { [NSApp stopModal]; [self.connectSheet orderOut: nil]; }
+- (void)connectGo: (id)s {
+	NSString *addr = self.addrField.stringValue; if (!addr.length) return; NSError *e = nil;
+	ODSession *se = [ODSession sessionWithOptions: @{ ODSessionProxyAddress: addr, ODSessionProxyUsername: self.userField.stringValue, ODSessionProxyPassword: self.passField.stringValue } error: &e];
+	[self connectCancel: nil]; if (!se) { [NSApp presentError: e ?: [NSError errorWithDomain: NSPOSIXErrorDomain code: ECONNREFUSED userInfo: nil]]; return; }
+	self.session = se; self.connectedTo = addr; if ([self.tab isEqual: @"Directory Editor"]) [self show: self.tab];
+}
+- (void)disconnect: (id)s { self.session = nil; self.connectedTo = nil; if ([self.tab isEqual: @"Directory Editor"]) [self show: self.tab]; }
+- (BOOL)validateMenuItem: (NSMenuItem *)m { if (m.action == @selector(disconnect:)) return self.session != nil; return YES; }
 - (void)showHelp: (id)s { [NSWorkspace.sharedWorkspace openURL: [NSURL URLWithString: @"https://support.apple.com/guide/directory-utility/welcome/mac"]]; }
 @end
 
