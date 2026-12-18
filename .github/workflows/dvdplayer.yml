@@ -1,0 +1,11 @@
+name: dvdplayer
+on:
+  push:
+    paths: ['dvdplayer/**', 'common/**', '.github/workflows/dvdplayer.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh dvdplayer/build.sh /tmp/d
+      - run: "/tmp/d/DVD Player.app/Contents/MacOS/DVD Player --selftest"
