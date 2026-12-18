@@ -1,0 +1,10 @@
+name: paneleditor
+on:
+  push:
+    paths: ['paneleditor/**', 'common/**', '.github/workflows/paneleditor.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh paneleditor/build.sh /tmp/o

@@ -33,7 +33,7 @@ static NSTextField *Lbl(NSString *s, CGFloat size, NSFontWeight w, NSColor *c, N
 @implementation ATApp { NSWindow *_win; }
 - (void)applicationDidFinishLaunching: (NSNotification *)n {
 	_win = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 960, 500) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable backing: NSBackingStoreBuffered defer: NO];
-	_win.title = @"Voice Control Tutorial"; _win.titleVisibility = NSWindowTitleVisible; _win.toolbarStyle = NSWindowToolbarStyleUnified; _win.releasedWhenClosed = NO;
+	_win.title = @"Voice Control Tutorial"; _win.titleVisibility = NSWindowTitleHidden; _win.toolbarStyle = NSWindowToolbarStyleUnified; _win.releasedWhenClosed = NO;
 	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"AccessibilityTutorialToolbar"]; tb.delegate = self; tb.displayMode = NSToolbarDisplayModeIconOnly; _win.toolbar = tb;
 	NSView *doc = [ATFlip new]; doc.frame = NSMakeRect(0, 0, 941, 640);
 	ATBanner *ban = [[ATBanner alloc] initWithFrame: NSMakeRect(64, 29, 814, 208)]; [doc addSubview: ban];
@@ -61,9 +61,10 @@ static NSTextField *Lbl(NSString *s, CGFloat size, NSFontWeight w, NSColor *c, N
 		}
 	} @catch (NSException *e) { NSLog(@"Accessibility Tutorial: menu bar not built: %@", e); }
 }
-- (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers: (NSToolbar *)t { return @[@"ATHome"]; }
-- (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers: (NSToolbar *)t { return @[@"ATHome"]; }
+- (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers: (NSToolbar *)t { return @[@"ATHome", @"ATTitle", NSToolbarFlexibleSpaceItemIdentifier]; }
+- (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers: (NSToolbar *)t { return [self toolbarDefaultItemIdentifiers: t]; }
 - (NSToolbarItem *)toolbar: (NSToolbar *)t itemForItemIdentifier: (NSToolbarItemIdentifier)i willBeInsertedIntoToolbar: (BOOL)f {
+	if ([i isEqual: @"ATTitle"]) { NSToolbarItem *ti = [[NSToolbarItem alloc] initWithItemIdentifier: i]; NSTextField *l = [NSTextField labelWithString: @"Voice Control Tutorial"]; l.font = [NSFont systemFontOfSize: 13 weight: NSFontWeightSemibold]; ti.view = l; ti.bordered = NO; return ti; }
 	NSToolbarItem *it = [[NSToolbarItem alloc] initWithItemIdentifier: i]; it.image = [NSImage pearSymbol: @"house" accessibilityDescription: @"Home"]; it.label = @"Home"; it.bordered = YES; it.enabled = NO; return it;
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed: (NSApplication *)a { return YES; }
