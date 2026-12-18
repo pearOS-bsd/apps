@@ -1,0 +1,4 @@
+/* wifiagent: English texts of the keys this app uses, as shown by macOS 26.7.2 (observed wording).  pearOS, BSD-2-Clause. */
+"kAirPortAlertPanelNotFoundDescription" = "The network could not be found.";
+"kAirPortAlertPanelTimeoutCancel" = "Cancel";
+"kAirPortAlertPanelTimeoutTitle" = "Unable to join the network “%@”.";
