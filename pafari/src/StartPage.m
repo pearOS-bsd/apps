@@ -112,7 +112,7 @@ static void SaveSections(NSArray *a) { NSData *d = [NSKeyedArchiver archivedData
 @end
 @implementation PCustomizeController
 - (void)loadView {
-	NSView *v = [[PFlipView alloc] initWithFrame: NSMakeRect(0, 0, 230, 292)]; self.view = v;
+	NSView *v = [[PFlipView alloc] initWithFrame: NSMakeRect(0, 0, 230, 218)]; self.view = v;
 	NSTextField *h = [NSTextField labelWithString: @"Drag to Reorder"]; h.font = [NSFont systemFontOfSize: 11 weight: NSFontWeightSemibold]; h.textColor = NSColor.secondaryLabelColor; h.frame = NSMakeRect(10, 12, 200, 14); [v addSubview: h];
 	NSDictionary *names = @{@"favoritesItemIdentifier": @[@"Favorites", @"star"], @"suggestionsItemIdentifier": @[@"Suggestions", @"globe"], @"privacyReportIdentifier": @[@"Privacy Report", @"shield.lefthalf.filled"], @"readingListItemIdentifier": @[@"Reading List", @"eyeglasses"], @"recentlyClosedTabsInTabGroupItemIdentifier": @[@"Recently Closed Tabs", @"square.on.square"]};
 	CGFloat y = 35;
