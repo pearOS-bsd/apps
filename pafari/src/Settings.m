@@ -23,15 +23,33 @@ static NSRect R(CGFloat x, CGFloat y, CGFloat w, CGFloat h) { return NSMakeRect(
 
 static void Write(NSString *key, id value) { if (value) [PPrefs() setObject: value forKey: key]; else [PPrefs() removeObjectForKey: key]; [PPrefs() synchronize]; }
 
+/* one of the two Tab layout choices (Separate / Compact): a small window drawing, ringed when chosen; the preference is ShowStandaloneTabBar */
+@interface PLayoutButton : NSControl
+@property BOOL separate;
+@end
 @interface PControlTarget : NSObject
 + (instancetype)shared;
-- (void)popup: (NSPopUpButton *)p; - (void)check: (NSButton *)b; - (void)text: (NSTextField *)t;
+- (void)popup: (NSPopUpButton *)p; - (void)check: (NSButton *)b; - (void)text: (NSTextField *)t; - (void)layout: (PLayoutButton *)b;
+@end
+@implementation PLayoutButton
+- (BOOL)isFlipped { return YES; }
+- (BOOL)on { BOOL sep = [PPrefs() objectForKey: @"ShowStandaloneTabBar"] ? [PPrefs() boolForKey: @"ShowStandaloneTabBar"] : YES; return sep == self.separate; }
+- (void)drawRect: (NSRect)r {
+	NSRect b = NSInsetRect(self.bounds, 2, 2); NSBezierPath *p = [NSBezierPath bezierPathWithRoundedRect: b xRadius: 6 yRadius: 6];
+	[[NSColor colorWithSRGBRed: .35 green: .6 blue: .75 alpha: 1] setFill]; [p fill];
+	NSRect win = NSMakeRect(b.origin.x + 8, b.origin.y + 8, b.size.width - 16, b.size.height - 8); [[NSColor whiteColor] setFill]; [[NSBezierPath bezierPathWithRoundedRect: win xRadius: 4 yRadius: 4] fill];
+	[[NSColor colorWithWhite: .85 alpha: 1] setFill]; NSRectFill(NSMakeRect(win.origin.x + 2, win.origin.y + 2, win.size.width - 4, 6));
+	if (self.separate) { [[NSColor colorWithWhite: .7 alpha: 1] setFill]; NSRectFill(NSMakeRect(win.origin.x + 2, win.origin.y + 10, win.size.width - 4, 5)); }
+	if ([self on]) { [NSColor.controlAccentColor setStroke]; NSBezierPath *ring = [NSBezierPath bezierPathWithRoundedRect: NSInsetRect(self.bounds, 1.5, 1.5) xRadius: 7 yRadius: 7]; ring.lineWidth = 3; [ring stroke]; }
+}
+- (void)mouseDown: (NSEvent *)e { [self sendAction: self.action to: self.target]; }
 @end
 @implementation PControlTarget
 + (instancetype)shared { static PControlTarget *t; static dispatch_once_t o; dispatch_once(&o, ^{ t = [PControlTarget new]; }); return t; }
 - (void)popup: (NSPopUpButton *)p { NSDictionary *s = objc_getAssociatedObject(p, "spec"); NSArray *items = s[@"items"]; NSInteger i = p.indexOfSelectedItem; if (i < 0 || i >= (NSInteger)items.count) return;
 	void (^custom)(NSInteger) = s[@"apply"]; if (custom) { custom(i); return; } id v = items[i][1]; Write(s[@"key"], [v isEqual: NSNull.null] ? nil : v); }
 - (void)check: (NSButton *)b { NSDictionary *s = objc_getAssociatedObject(b, "spec"); BOOL on = b.state == NSControlStateValueOn; if ([s[@"invert"] boolValue]) on = !on; Write(s[@"key"], @(on)); }
+- (void)layout: (PLayoutButton *)b { Write(@"ShowStandaloneTabBar", @(b.separate)); for (NSView *v in b.superview.subviews) [v setNeedsDisplay: YES]; }
 - (void)text: (NSTextField *)t { NSDictionary *s = objc_getAssociatedObject(t, "spec"); Write(s[@"key"], t.stringValue.length ? t.stringValue : nil); }
 @end
 
@@ -61,7 +79,7 @@ static PPane *Pane(NSString *title, CGFloat h, void (^build)(NSView *)) {
 	PPane *vc = [PPane new]; vc.paneTitle = title; vc.contentHeight = h; vc.title = title; [vc loadView]; PFlipPane *f = [[PFlipPane alloc] initWithFrame: vc.view.bounds]; f.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [vc.view addSubview: f]; build(f); vc.preferredContentSize = NSMakeSize(836, h); return vc;
 }
 
-static NSArray *Ages(void) { return @[@[@"After one day", @1], @[@"After one week", @7], @[@"After two weeks", @14], @[@"After one month", @31], @[@"After one year", @365], @[@"Manually", @36500]]; }
+static NSArray *Ages(void) { return @[@[@"After one day", @1], @[@"After one week", @7], @[@"After two weeks", @14], @[@"After one month", @31], @[@"After one year", @365], @[@"Manually", @365000]]; }
 
 static PPane *General(void) {
 	return Pane(@"General", 421, ^(NSView *p) {
@@ -71,9 +89,9 @@ static PPane *General(void) {
 		objc_setAssociatedObject(op, "spec", @{@"items": @[@[@"", @0], @[@"", @1], @[@"", @2], @[@"", @3]], @"apply": ^(NSInteger i) {
 			Write(PKeyAlwaysRestoreSession, @(i >= 2)); Write(PKeyOpenPrivateWhenNotRestoring, @(i == 1)); Write(PKeyExcludePrivateWhenRestoring, @(i == 3)); }}, OBJC_ASSOCIATION_RETAIN);
 		Label(p, @"New windows open with:", R(539, 337, 152, 18), YES);
-		Popup(p, R(697, 333, 302, 26), PKeyNewWindowBehavior, @[@[@"Start Page", @4], @[@"Homepage", @0], @[@"Empty Page", @1], @[@"Same Page", @2], @[@"Bookmarks", @3]], 0);
+		Popup(p, R(697, 333, 302, 26), PKeyNewWindowBehavior, @[@[@"Start Page", @4], @[@"Homepage", @0], @[@"Empty Page", @1], @[@"Same Page", @2], @[@"Tabs for Favorites", @5]], 0);
 		Label(p, @"New tabs open with:", R(565, 370, 126, 18), YES);
-		Popup(p, R(697, 366, 302, 26), PKeyNewTabBehavior, @[@[@"Start Page", @4], @[@"Homepage", @0], @[@"Empty Page", @1], @[@"Same Page", @2], @[@"Bookmarks", @3]], 0);
+		Popup(p, R(697, 366, 302, 26), PKeyNewTabBehavior, @[@[@"Start Page", @4], @[@"Homepage", @0], @[@"Empty Page", @1], @[@"Same Page", @2]], 0);
 		Label(p, @"Homepage:", R(619, 401, 72, 18), YES);
 		NSTextField *hp = [NSTextField textFieldWithString: [PPrefs() stringForKey: PKeyHomePage] ?: @""]; hp.frame = R(697, 399, 302, 26); hp.placeholderString = @"https://www.apple.com/startpage/"; hp.target = PControlTarget.shared; hp.action = @selector(text:); objc_setAssociatedObject(hp, "spec", @{@"key": PKeyHomePage}, OBJC_ASSOCIATION_RETAIN); [p addSubview: hp];
 		Push(p, R(697, 433, 146, 26), @"Set to Current Page", NO);
@@ -84,7 +102,7 @@ static PPane *General(void) {
 		Label(p, @"File download location:", R(550, 564, 141, 18), YES);
 		Popup(p, R(697, 560, 302, 26), nil, @[@[@"Downloads", [NSHomeDirectory() stringByAppendingPathComponent: @"Downloads"]], @[@"Other…", @"other"]], 0);
 		Label(p, @"Remove download list items:", R(517, 597, 174, 18), YES);
-		Popup(p, R(697, 593, 302, 26), PKeyDownloadsClearingPolicy, @[@[@"Manually", @0], @[@"When Safari quits", @1], @[@"Upon successful download", @2], @[@"After one day", @3]], 3);
+		Popup(p, R(697, 593, 302, 26), PKeyDownloadsClearingPolicy, @[@[@"After one day", @3], @[@"When Pafari quits", @1], @[@"Upon successful download", @2], @[@"Manually", @0]], 0);
 		Check(p, R(697, 631, 239, 18), @"Open “safe” files after downloading", PKeyAutoOpenSafeDownloads, YES, NO);
 		Small(p, @"“Safe” files include movies, pictures, sounds, text documents, and archives.", R(715, 653, 241, 30));
 		Help(p, 657);
@@ -93,13 +111,14 @@ static PPane *General(void) {
 static PPane *Tabs(void) {
 	return Pane(@"Tabs", 377, ^(NSView *p) {
 		Label(p, @"Open pages in tabs instead of windows:", R(460, 310, 243, 18), YES);
-		Popup(p, R(709, 306, 132, 26), @"TabCreationPolicy", @[@[@"Never", @0], @[@"Automatically", @1], @[@"Always", @2]], 1);
+		Popup(p, R(709, 306, 132, 26), @"TabCreationPolicy", @[@[@"Never", @0], @[@"Automatically", @1], @[@"Always", @2]], 1);   /* Never 0, Automatically 1 measured; Always: the experiment did not move the key, 2 is assumed */
 		Label(p, @"Automatically close tabs:", R(460, 346, 243, 18), YES);
-		Popup(p, R(709, 342, 149, 22), nil, @[@[@"Manually", @0], @[@"After one day", @1], @[@"After one week", @7], @[@"After one month", @31]], 0);
+		Popup(p, R(709, 342, 149, 22), @"CloseTabsAutomatically", @[@[@"Manually", @0], @[@"After one day", @1], @[@"After one week", @2], @[@"After one month", @3]], 0);
 		Label(p, @"Tab layout:", R(635, 414, 68, 18), YES);
 		Label(p, @"Separate", R(719, 435, 57, 18), NO); Label(p, @"Compact", R(811, 435, 57, 18), NO);
-		Check(p, R(709, 457, 153, 18), @"Show color in tab bar", @"ShowColorInTabBar", YES, NO);
-		Check(p, R(709, 479, 230, 18), @"Always show website titles in tabs", @"AlwaysShowWebsiteTitlesInTabs", NO, NO);
+		for (int i = 0; i < 2; i++) { PLayoutButton *lb = [[PLayoutButton alloc] initWithFrame: R(709 + 92 * i, 378, 78, 56)]; lb.separate = i == 0; lb.target = PControlTarget.shared; lb.action = @selector(layout:); lb.toolTip = i == 0 ? @"Show tabs in a separate tab bar under the toolbar." : @"Show tabs in the toolbar. The active tab is the Smart Search field."; [p addSubview: lb]; }
+		Check(p, R(709, 457, 153, 18), @"Show color in tab bar", @"NeverUseBackgroundColorInToolbar", NO, YES);
+		Check(p, R(709, 479, 230, 18), @"Always show website titles in tabs", @"EnableNarrowTabs", YES, YES);
 		Label(p, @"Navigation:", R(632, 509, 71, 18), YES);
 		Check(p, R(709, 509, 222, 18), @"⌘‐click opens a link in a new tab", @"CommandClickMakesTabs", YES, NO);
 		Check(p, R(709, 531, 319, 18), @"When a new tab or window opens, make it active", @"OpenNewTabsInFront", NO, NO);
