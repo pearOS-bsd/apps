@@ -54,6 +54,9 @@
 }
 - (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers: (NSToolbar *)t { return @[NSToolbarToggleSidebarItemIdentifier, NSToolbarSidebarTrackingSeparatorItemIdentifier, NSToolbarFlexibleSpaceItemIdentifier]; }
 - (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers: (NSToolbar *)t { return [self toolbarDefaultItemIdentifiers: t]; }
+- (NSToolbarItem *)toolbar: (NSToolbar *)t itemForItemIdentifier: (NSToolbarItemIdentifier)i willBeInsertedIntoToolbar: (BOOL)f {
+	return nil;	/* the standard items (NSToolbarToggleSidebarItemIdentifier, tracking separator, flexible space) come from AppKit; the delegate method itself has to exist, or no item is made (measured on the Mac VM: without it the toolbar was empty) */
+}
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed: (NSApplication *)a { return YES; }
 - (BOOL)validateMenuItem: (NSMenuItem *)i { return i.action != NULL; }
 @end
