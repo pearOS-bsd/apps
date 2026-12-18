@@ -1,0 +1,20 @@
+MENU|History
+ITEM|0|Show All History|Y|0|true
+SEP|0
+ITEM|0|Back|[|0|false
+ITEM|0|Forward|]|0|false
+ITEM|0|Home|H|1|true
+ITEM|0|Return to Search Results|S|2|false
+SEP|0
+ITEM|0|Recently Closed|missing value|0|true
+ITEM|1|Start Page|missing value|0|true
+ITEM|1|Start Page|missing value|0|true
+ITEM|0|Reopen Last Closed Window|T|1|true
+ITEM|0|Reopen All Windows from Last Session|missing value|0|true
+SEP|0
+ITEM|0|Thursday, 12 November 2026|missing value|0|true
+ITEM|1|Update macOS on Mac - Apple Support|missing value|0|true
+SEP|0
+ITEM|0|Clear History…|missing value|0|true
+ITEM|0|Clear History and Keep Website Data…|missing value|10|true
+

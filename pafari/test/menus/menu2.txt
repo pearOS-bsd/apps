@@ -1,0 +1,26 @@
+MENU|Safari
+ITEM|0|About Safari|missing value|8|true
+ITEM|0|Safari Extensions…|missing value|0|true
+SEP|0
+ITEM|0|Settings…|,|0|true
+ITEM|0|Privacy Report…|missing value|0|true
+SEP|0
+ITEM|0|Settings for This Website…|missing value|0|false
+ITEM|0|Connection Security Details…|missing value|0|false
+SEP|0
+ITEM|0|Clear History…|missing value|0|true
+ITEM|0|Clear History and Keep Website Data…|missing value|10|true
+SEP|0
+ITEM|0|Create Profile…|missing value|0|true
+SEP|0
+ITEM|0|Services|missing value|0|true
+ITEM|1|No Services Apply|missing value|0|false
+ITEM|1|Services Settings…|missing value|0|true
+SEP|0
+ITEM|0|Hide Safari|H|0|true
+ITEM|0|Hide Others|H|2|true
+ITEM|0|Show All|missing value|0|false
+SEP|0
+ITEM|0|Quit Safari|Q|0|true
+ITEM|0|Quit and Keep Windows|Q|2|true
+

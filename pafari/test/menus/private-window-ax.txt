@@ -1,0 +1,88 @@
+NWINDOWS 2
+WINDOW 1 "Start Page, Private Browsing" pos=0,30 size=1240,697 role=AXWindow sub=AXStandardWindow
+WINDOW 2 "Start Page" pos=20,30 size=1240,697 role=AXWindow sub=AXStandardWindow
+  AXSplitGroup sub=null title=null desc="split group" val="null" help=null pos=0,30 size=1240,697
+  AXTabGroup sub=null title=null desc="tab group" val="null" help=null pos=0,30 size=1240,697
+  AXScrollArea sub=null title=null desc="scroll area" val="null" help=null pos=0,82 size=1240,645
+  AXList sub=AXCollectionList title=null desc="collection" val="null" help=null pos=0,82 size=1223,738
+  AXList sub=AXSectionList title=null desc="Private Browsing" val="null" help=null pos=247,146 size=728,130
+  AXGroup sub=null title=null desc=null val="null" help=null pos=248,146 size=728,130
+  AXStaticText sub=null title=null desc="text" val="Private Browsing" help=null pos=509,161 size=207,32
+  AXStaticText sub=null title=null desc="text" val="Safari is designed with privacy in mind by preventing tracking by default. Private Browsing adds additional privacy protections for all tabs in this window. After you close this window, Safari won’t remember the pages you visited, your search history, or your AutoFill information." help=null pos=315,203 size=594,50
+  AXList sub=AXSectionList title=null desc="Favorites" val="null" help=null pos=247,313 size=728,292
+  AXGroup sub=null title=null desc="group" val="null" help=null pos=248,313 size=728,42
+  AXGroup sub=null title=null desc="group" val="null" help=null pos=248,313 size=728,42
+  AXButton sub=null title="Favorites" desc="button" val="null" help=null pos=247,312 size=101,28
+  AXButton sub=null title=null desc="Apple" val="null" help=null pos=248,355 size=72,119
+  AXImage sub=null title=null desc="" val="null" help=null pos=247,354 size=74,74
+  AXButton sub=null title=null desc="Apple" val="Apple" help=null pos=247,433 size=74,16
+  AXButton sub=null title=null desc="iCloud" val="null" help=null pos=341,355 size=72,119
+  AXImage sub=null title=null desc="" val="null" help=null pos=340,354 size=74,74
+  AXButton sub=null title=null desc="iCloud" val="iCloud" help=null pos=340,433 size=74,16
+  AXButton sub=null title=null desc="Google" val="null" help=null pos=435,355 size=72,119
+  AXImage sub=null title=null desc="" val="null" help=null pos=434,354 size=74,74
+  AXButton sub=null title=null desc="Google" val="Google" help=null pos=434,433 size=74,16
+  AXButton sub=null title=null desc="Yahoo" val="null" help=null pos=529,355 size=72,119
+  AXImage sub=null title=null desc="" val="null" help=null pos=528,354 size=74,74
+  AXButton sub=null title=null desc="Yahoo" val="Yahoo" help=null pos=528,433 size=74,16
+  AXButton sub=null title=null desc="Bing" val="null" help=null pos=622,355 size=72,119
+  AXImage sub=null title=null desc="" val="null" help=null pos=621,354 size=74,74
+  AXButton sub=null title=null desc="Bing" val="Bing" help=null pos=621,433 size=74,16
+  AXButton sub=null title=null desc="Wikipedia" val="null" help=null pos=716,355 size=72,119
+  AXImage sub=null title=null desc="" val="null" help=null pos=715,354 size=74,74
+  AXButton sub=null title=null desc="Wikipedia" val="Wikipedia" help=null pos=715,433 size=74,16
+  AXButton sub=null title=null desc="Facebook" val="null" help=null pos=810,355 size=72,119
+  AXImage sub=null title=null desc="" val="null" help=null pos=809,354 size=74,74
+  AXButton sub=null title=null desc="Facebook" val="Facebook" help=null pos=809,433 size=74,16
+  AXButton sub=null title=null desc="Twitter" val="null" help=null pos=904,355 size=72,119
+  AXImage sub=null title=null desc="" val="null" help=null pos=903,354 size=74,74
+  AXButton sub=null title=null desc="Twitter" val="Twitter" help=null pos=903,433 size=74,16
+  AXButton sub=null title=null desc="LinkedIn" val="null" help=null pos=248,486 size=72,119
+  AXImage sub=null title=null desc="" val="null" help=null pos=247,485 size=74,74
+  AXButton sub=null title=null desc="LinkedIn" val="LinkedIn" help=null pos=247,564 size=74,16
+  AXButton sub=null title=null desc="The Weather Channel" val="null" help=null pos=341,486 size=72,119
+  AXImage sub=null title=null desc="" val="null" help=null pos=340,485 size=74,74
+  AXButton sub=null title=null desc="The Weather Channel" val="The Weather Channel" help=null pos=340,564 size=74,30
+  AXButton sub=null title=null desc="Yelp" val="null" help=null pos=435,486 size=72,119
+  AXImage sub=null title=null desc="" val="null" help=null pos=434,485 size=74,74
+  AXButton sub=null title=null desc="Yelp" val="Yelp" help=null pos=434,564 size=74,16
+  AXButton sub=null title=null desc="TripAdvisor" val="null" help=null pos=529,486 size=72,119
+  AXImage sub=null title=null desc="" val="null" help=null pos=528,485 size=74,74
+  AXButton sub=null title=null desc="TripAdvisor" val="TripAdvisor" help=null pos=528,564 size=74,16
+  AXButton sub=null title=null desc="BBC" val="null" help=null pos=622,486 size=72,119
+  AXImage sub=null title=null desc="" val="null" help=null pos=621,485 size=74,74
+  AXButton sub=null title=null desc="BBC" val="BBC" help=null pos=621,564 size=74,16
+  AXList sub=AXSectionList title=null desc="Privacy Report" val="null" help=null pos=247,642 size=728,98
+  AXGroup sub=null title=null desc="group" val="null" help=null pos=248,642 size=728,42
+  AXGroup sub=null title=null desc="group" val="null" help=null pos=248,642 size=728,42
+  AXButton sub=null title="Privacy Report" desc="button" val="null" help=null pos=247,641 size=157,28
+  AXButton sub=null title=null desc="Safari has not blocked any connections yet in Private Browsing." val="null" help="Press this button to open the privacy report" pos=248,684 size=728,56
+  AXImage sub=null title=null desc="" val="null" help=null pos=267,703 size=34,18
+  AXStaticText sub=null title=null desc="text" val="Safari has not blocked any connections yet in Private Browsing." help=null pos=327,703 size=385,18
+  AXScrollBar sub=null title=null desc="scroll bar" val="0" help=null pos=1222,81 size=19,629
+  AXValueIndicator sub=null title=null desc="value indicator" val="0" help=null pos=1226,85 size=11,548
+  AXButton sub=AXIncrementArrow title=null desc="increment arrow button" val="null" help=null pos=1223,82 size=0,0
+  AXButton sub=AXDecrementArrow title=null desc="decrement arrow button" val="null" help=null pos=1223,82 size=0,0
+  AXButton sub=AXIncrementPage title=null desc="increment page button" val="null" help=null pos=1226,633 size=11,73
+  AXButton sub=AXDecrementPage title=null desc="decrement page button" val="null" help=null pos=1226,85 size=11,0
+  AXButton sub=null title="Edit" desc="customizations" val="null" help=null pos=1165,684 size=56,24
+  AXImage sub=null title=null desc="" val="null" help=null pos=-2,28 size=102,56
+  AXToolbar sub=null title=null desc="toolbar" val="null" help=null pos=0,30 size=1240,52
+  AXGroup sub=null title=null desc="group" val="null" help=null pos=92,30 size=103,52
+  AXButton sub=null title="" desc="show sidebar" val="null" help="Show sidebar" pos=95,37 size=42,38
+  AXStaticText sub=null title=null desc="Toggle sidebar" val="Private" help=null pos=135,47 size=47,18
+  AXGroup sub=null title=null desc="group" val="null" help=null pos=195,30 size=81,52
+  AXGroup sub=null title=null desc="group" val="null" help=null pos=198,37 size=75,38
+  AXButton sub=AXSegment title=null desc="Go back" val="null" help="Show the previous page" pos=199,38 size=36,36
+  AXButton sub=AXSegment title=null desc="Go forward" val="null" help="Show the next page" pos=236,38 size=36,36
+  AXGroup sub=null title=null desc="group" val="null" help=null pos=366,30 size=509,52
+  AXButton sub=null title="Show Search Menu" desc="Show Search Menu" val="null" help=null pos=373,41 size=24,30
+  AXTextField sub=null title=null desc="smart search field in a private window" val="" help=null pos=393,48 size=476,31
+  AXButton sub=null title=null desc="Show the privacy report for this site" val="null" help=null pos=875,30 size=44,52
+  AXButton sub=null title=null desc="Share" val="null" help=null pos=1115,30 size=41,52
+  AXButton sub=null title=null desc="New Tab" val="null" help=null pos=1156,30 size=37,52
+  AXButton sub=null title=null desc="Tab Overview" val="null" help=null pos=1193,30 size=43,52
+  AXButton sub=AXCloseButton title=null desc="close button" val="null" help=null pos=18,48 size=16,16
+  AXButton sub=AXFullScreenButton title=null desc="full screen button" val="null" help="this button also has an action to zoom the window" pos=64,48 size=16,16
+  AXGroup sub=null title=null desc="group" val="null" help=null pos=65,49 size=14,14
+  AXButton sub=AXMinimizeButton title=null desc="minimize button" val="null" help=null pos=41,48 size=16,16
