@@ -159,7 +159,7 @@ static NSURL *PURLFromInput(NSString *s) {
 
 #pragma mark Sidebar
 @interface PSideRow : NSObject
-@property (copy) NSString *title, *symbol; @property (weak) PTab *tab; @property BOOL header, group; @property NSInteger kind;  /* kind: 1 bookmarks, 2 reading list, 3 shared */
+@property (copy) NSString *title, *symbol, *url; @property (weak) PTab *tab; @property BOOL header, group; @property NSInteger kind;  /* kind: 1 bookmarks, 2 reading list, 3 shared */
 @property (strong) NSMutableArray<PSideRow *> *kids;
 @end
 @implementation PSideRow
@@ -244,7 +244,7 @@ static NSMutableArray<PBrowser *> *sAll;
 }
 
 #pragma mark Toolbar
-- (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers: (NSToolbar *)t { return @[@"pf.sidebar", NSToolbarSidebarTrackingSeparatorItemIdentifier, @"pf.nav", NSToolbarFlexibleSpaceItemIdentifier, @"pf.address", NSToolbarFlexibleSpaceItemIdentifier, @"pf.share", @"pf.newtab", @"pf.overview"]; }
+- (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers: (NSToolbar *)t { return @[@"pf.sidebar", NSToolbarSidebarTrackingSeparatorItemIdentifier, @"pf.nav", NSToolbarFlexibleSpaceItemIdentifier, @"pf.address", NSToolbarFlexibleSpaceItemIdentifier, @"pf.pad", @"pf.share", @"pf.newtab", @"pf.overview"]; }
 - (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers: (NSToolbar *)t { return [self toolbarDefaultItemIdentifiers: t]; }
 - (NSToolbarItem *)toolbar: (NSToolbar *)t itemForItemIdentifier: (NSToolbarItemIdentifier)ident willBeInsertedIntoToolbar: (BOOL)flag {
 	if ([ident isEqual: @"pf.sidebar"]) {
@@ -263,10 +263,12 @@ static NSMutableArray<PBrowser *> *sAll;
 		_addr.cell.scrollable = YES; _addr.controlSize = NSControlSizeLarge; _addr.font = [NSFont systemFontOfSize: 13]; _addr.accessibilityLabel = @"smart search field";
 		_addrHost = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 476, 31)]; _addr.frame = _addrHost.bounds; _addr.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [_addrHost addSubview: _addr];
 		_prog = [[NSProgressIndicator alloc] initWithFrame: NSMakeRect(16, 0, 444, 3)]; _prog.style = NSProgressIndicatorStyleBar; _prog.indeterminate = NO; _prog.minValue = 0; _prog.maxValue = 1; _prog.hidden = YES; _prog.autoresizingMask = NSViewWidthSizable; [_addrHost addSubview: _prog];
-		_addrHost.translatesAutoresizingMaskIntoConstraints = NO; [_addrHost.widthAnchor constraintGreaterThanOrEqualToConstant: 300].active = YES; [_addrHost.widthAnchor constraintLessThanOrEqualToConstant: 476].active = YES; [_addrHost.heightAnchor constraintEqualToConstant: 31].active = YES;
+		_addrHost.translatesAutoresizingMaskIntoConstraints = NO; [_addrHost.widthAnchor constraintGreaterThanOrEqualToConstant: 300].active = YES; [_addrHost.widthAnchor constraintLessThanOrEqualToConstant: 500].active = YES; [_addrHost.heightAnchor constraintEqualToConstant: 31].active = YES;
 		it.view = _addrHost; it.label = @"Smart Search field"; if ([it respondsToSelector: @selector(setHidesSharedBackground:)]) [it setValue: @YES forKey: @"hidesSharedBackground"];
 		return it;
 	}
+	if ([ident isEqual: @"pf.pad"]) { /* the capsule of the original is centered on the window, the groups on its two sides are not equally wide: this blank item evens them */
+		NSToolbarItem *p = [[NSToolbarItem alloc] initWithItemIdentifier: ident]; NSView *v = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 132, 10)]; v.translatesAutoresizingMaskIntoConstraints = NO; [v.widthAnchor constraintEqualToConstant: 132].active = YES; [v.heightAnchor constraintEqualToConstant: 10].active = YES; p.view = v; p.label = @""; p.visibilityPriority = NSToolbarItemVisibilityPriorityLow; return p; }
 	if ([ident isEqual: @"pf.share"]) { NSSharingServicePickerToolbarItem *s = [[NSSharingServicePickerToolbarItem alloc] initWithItemIdentifier: ident]; s.delegate = self; s.toolTip = @"Share this page"; s.label = @"Share"; return s; }
 	if ([ident isEqual: @"pf.newtab"]) { NSToolbarItem *n = [[NSToolbarItem alloc] initWithItemIdentifier: ident]; n.image = PSym(@"plus", @"New Tab"); n.target = self; n.action = @selector(newTabAction:); n.toolTip = @"Open a new tab"; n.label = @"New Tab"; return n; }
 	if ([ident isEqual: @"pf.overview"]) { NSToolbarItem *n = [[NSToolbarItem alloc] initWithItemIdentifier: ident]; n.image = PSym(@"square.on.square", @"Tab Overview"); n.target = self; n.action = @selector(toggleOverview:); n.toolTip = @"Show tab overview"; n.label = @"Tab Overview"; return n; }
@@ -347,6 +349,7 @@ static NSMutableArray<PBrowser *> *sAll;
 - (void)focusAddress { [_win makeFirstResponder: _addr]; _addr.stringValue = _current.URL.absoluteString ?: @""; [_addr selectText: nil]; }
 
 #pragma mark Actions
+- (void)showSidebarMode: (NSInteger)m { _sbMode = m; if (_sideItem.collapsed) [_split toggleSidebar: nil]; [self refreshChrome]; }
 - (void)goBack: (id)s { [_current.webView goBack]; }
 - (void)goForward: (id)s { [_current.webView goForward]; }
 - (void)newTabAction: (id)s { [self newTab: nil select: YES]; [self focusAddress]; }
@@ -400,6 +403,13 @@ static NSMutableArray<PBrowser *> *sAll;
 #pragma mark Sidebar source list
 - (void)rebuildRows {
 	_rows = [NSMutableArray array];
+	if (_sbMode == 1 || _sbMode == 2) {     /* Bookmarks / Reading List in the sidebar: the layout of these two lists was not measured (the click did not register in the capture); a back row and the items */
+		PSideRow *back = [PSideRow new]; back.title = @"Tabs"; back.symbol = @"chevron.left"; back.kind = 10; back.kids = nil; [_rows addObject: back];
+		PSideRow *h = [PSideRow new]; h.header = YES; h.title = _sbMode == 1 ? @"Bookmarks" : @"Reading List"; h.kids = [NSMutableArray array];
+		NSArray *items = _sbMode == 1 ? [PBookmarks.shared.favorites arrayByAddingObjectsFromArray: [PBookmarks.shared folderTitled: @"BookmarksMenu"][@"Children"]] : PBookmarks.shared.readingList;
+		for (NSDictionary *it in items) { if (![it[@"URLString"] length]) continue; PSideRow *r = [PSideRow new]; r.title = [PBookmarks titleOf: it]; r.symbol = @"book"; r.kind = 11; r.url = it[@"URLString"]; [h.kids addObject: r]; }
+		[_rows addObject: h]; return;
+	}
 	PSideRow *g = [PSideRow new]; g.group = YES; g.title = _tabs.count == 1 ? @"1 Tab" : [NSString stringWithFormat: @"%lu Tabs", (unsigned long)_tabs.count]; g.symbol = @"macwindow"; g.kids = [NSMutableArray array];
 	for (PTab *t in _tabs) { PSideRow *r = [PSideRow new]; r.tab = t; r.title = t.title.length ? t.title : (t.isStart ? kStartTitle : t.URL.host ?: @""); r.symbol = t.isStart ? @"star" : nil; [g.kids addObject: r]; }
 	[_rows addObject: g];
@@ -423,6 +433,10 @@ static NSMutableArray<PBrowser *> *sAll;
 	return v;
 }
 - (void)outlineViewSelectionDidChange: (NSNotification *)n {
-	PSideRow *r = [_outline itemAtRow: _outline.selectedRow]; if (r.tab) [self selectTab: r.tab];
+	PSideRow *r = [_outline itemAtRow: _outline.selectedRow]; if (!r) return;
+	if (r.tab) [self selectTab: r.tab];
+	else if (r.kind == 1 || r.kind == 2) { _sbMode = r.kind; [self refreshChrome]; }
+	else if (r.kind == 10) { _sbMode = 0; [self refreshChrome]; }
+	else if (r.kind == 11 && r.url) [self loadInCurrent: [NSURL URLWithString: r.url]];
 }
 @end

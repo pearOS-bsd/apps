@@ -96,5 +96,6 @@ NSString *PLibraryDir(void);
 - (void)goStartPage;
 - (void)toggleOverview: (id)s;
 - (void)focusAddress;
+- (void)showSidebarMode: (NSInteger)m;      /* 0 tabs, 1 bookmarks, 2 reading list */
 - (void)relayout;
 @end

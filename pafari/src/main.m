@@ -116,8 +116,8 @@ NSUserDefaults *PPrefs(void) {
 - (void)toggleOverview: (id)s { [[self front] toggleOverview: s]; }
 - (void)addBookmark: (id)s { PBrowser *b = [self front]; if (b.current.URL) [PBookmarks.shared addBookmark: b.current.title ?: b.current.URL.host url: b.current.URL.absoluteString toFolder: @"BookmarksBar"]; }
 - (void)addToReadingList: (id)s { PBrowser *b = [self front]; if (b.current.URL) [PBookmarks.shared addToReadingList: b.current.title ?: b.current.URL.host url: b.current.URL.absoluteString]; }
-- (void)showBookmarks: (id)s { }
-- (void)showReadingList: (id)s { }
+- (void)showBookmarks: (id)s { [[self ensureWindow] showSidebarMode: 1]; }
+- (void)showReadingList: (id)s { [[self ensureWindow] showSidebarMode: 2]; }
 - (void)zoomIn: (id)s { WKWebView *w = [self front].current.webView; w.pageZoom = MIN(w.pageZoom + 0.1, 3); }
 - (void)zoomOut: (id)s { WKWebView *w = [self front].current.webView; w.pageZoom = MAX(w.pageZoom - 0.1, 0.3); }
 - (void)zoomReset: (id)s { [self front].current.webView.pageZoom = 1; }
