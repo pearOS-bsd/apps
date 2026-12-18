@@ -31,9 +31,11 @@ def glyph(name, x, y):
         return seg(x, y, .33, .62, .43, .40, .09) or seg(x, y, .43, .40, .58, .34, .09) or seg(x, y, .58, .34, .70, .52, .09) or seg(x, y, .33, .62, .70, .52, .05)
     if name == "book":      # an open book
         return (rrect(x, y, .36, .5, .28, .42, .03) or rrect(x, y, .64, .5, .28, .42, .03)) and abs(x - .5) > .012
+    if name == "compass":   # a ring with a diamond needle (Pafari)
+        return ring(x, y, .5, .5, .31, .35) or math.hypot(x - .5, y - .5) < .035 or (abs((x - .5) + (y - .5)) < .075 and abs((x - .5) - (y - .5)) < .26 and math.hypot(x - .5, y - .5) < .27)
     raise SystemExit("unknown glyph " + name)
 
-HUE = {"keys": (110, 115, 125), "bolt": (200, 80, 150), "pad": (60, 70, 120), "radar": (60, 170, 90), "board": (235, 160, 40), "store": (50, 130, 230), "wheel": (120, 90, 200), "handset": (45, 190, 80), "book": (220, 120, 80)}
+HUE = {"keys": (110, 115, 125), "bolt": (200, 80, 150), "pad": (60, 70, 120), "radar": (60, 170, 90), "board": (235, 160, 40), "store": (50, 130, 230), "wheel": (120, 90, 200), "handset": (45, 190, 80), "book": (220, 120, 80), "compass": (40, 140, 235)}
 
 def draw(n, name):
     hue = HUE[name]; out = bytearray(n * n * 4); ss = 3 if n <= 128 else 2
