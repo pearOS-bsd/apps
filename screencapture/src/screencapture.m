@@ -1,6 +1,6 @@
 /* /usr/sbin/screencapture: the non-interactive part (whole screens, a rectangle, a window, to files or the clipboard), with the options, messages, file names, preference keys and file metadata of the
  * tool of macOS 26.  What Apple's tool does was recorded by test/oracle.sh on a macOS 26 machine; the two must print the same.  -i and -s drag out a rectangle (select.m); window selection (-w -W, the space key),
- * the toolbar (-U) and video are not written yet.
+ * video are not written yet; the toolbar (-U) starts screencaptureui (apps/screencaptureui).
  * Pictures are taken with the window-list calls of CoreGraphics (on pearOS they reach the window server as HWCaptureDesktop, request 30258, which it does not answer yet). */
 #ifdef OPEN_HEADERS
 #import "../compat/SCAppKit.h"
@@ -11,6 +11,9 @@
 #include <dlfcn.h>
 #import "select.h"
 #include <getopt.h>
+#include <spawn.h>
+#include <sys/wait.h>
+extern char **environ;
 #include <sys/xattr.h>
 #include <time.h>
 #include <unistd.h>
@@ -57,79 +60,11 @@ static const char *usage_text =
 "  -u        present UI after screencapture is complete. files passed to command line will be ignored\n"
 "  files   where to save the screen capture, 1 file per screen\n";
 
-static CFStringRef const kDomain = CFSTR("com.apple.screencapture");
-static id pref(NSString *key) { return CFBridgingRelease(CFPreferencesCopyAppValue((__bridge CFStringRef)key, kDomain)); }
-static int fail(NSString *m) { fprintf(stderr, "screencapture: %s\n", m.UTF8String); return 1; }
-
-typedef CGImageRef (*WindowListImage)(CGRect, uint32_t, uint32_t, uint32_t);
-static CGImageRef grab(CGRect r, uint32_t list, uint32_t window, uint32_t image) {
-	static WindowListImage f;       /* obsoleted in the SDK of macOS 15, still exported */
-	if (!f) f = (WindowListImage)dlsym(RTLD_DEFAULT, "CGWindowListCreateImage");
-	return f ? f(r, list, window, image) : NULL;
-}
-
-static void mark(NSString *path, NSString *type, CGRect r) {
-	NSDictionary *m = @{ @"kMDItemIsScreenCapture": @YES, @"kMDItemScreenCaptureType": type,
-		@"kMDItemScreenCaptureGlobalRect": @[ @((double)r.origin.x), @((double)r.origin.y), @((double)r.size.width), @((double)r.size.height) ] };
-	for (NSString *k in m) {
-		NSData *d = [NSPropertyListSerialization dataWithPropertyList: m[k] format: NSPropertyListBinaryFormat_v1_0 options: 0 error: NULL];
-		setxattr(path.fileSystemRepresentation, [@"com.apple.metadata:" stringByAppendingString: k].UTF8String, d.bytes, d.length, 0, 0);
-	}
-}
-
-/* -t name -> uniform type; the default is png */
-static NSString *uti(NSString *t) {
-	NSDictionary *m = @{ @"png": @"public.png", @"jpg": @"public.jpeg", @"jpeg": @"public.jpeg", @"tif": @"public.tiff", @"tiff": @"public.tiff", @"gif": @"com.compuserve.gif", @"bmp": @"com.microsoft.bmp", @"heic": @"public.heic", @"jp2": @"public.jpeg-2000", @"pdf": @"com.adobe.pdf" };
-	return m[t.lowercaseString] ?: @"public.png";
-}
-
-static BOOL save(CGImageRef img, NSString *path, NSString *type, double dpi) {
-	NSURL *url = [NSURL fileURLWithPath: path];
-	if ([type isEqualToString: @"com.adobe.pdf"]) {
-		CGRect box = CGRectMake(0, 0, CGImageGetWidth(img) * 72 / dpi, CGImageGetHeight(img) * 72 / dpi);
-		CGContextRef c = CGPDFContextCreateWithURL((__bridge CFURLRef)url, &box, NULL);
-		if (!c) return NO;
-		CGPDFContextBeginPage(c, NULL); CGContextDrawImage(c, box, img); CGPDFContextEndPage(c); CGPDFContextClose(c); CGContextRelease(c);
-		return YES;
-	}
-	CGImageDestinationRef d = CGImageDestinationCreateWithURL((__bridge CFURLRef)url, (__bridge CFStringRef)type, 1, NULL);
-	if (!d) return NO;
-	CGImageDestinationAddImage(d, img, (__bridge CFDictionaryRef)@{ (id)kCGImagePropertyDPIWidth: @(dpi), (id)kCGImagePropertyDPIHeight: @(dpi) });
-	BOOL ok = CGImageDestinationFinalize(d);
-	CFRelease(d);
-	return ok;
-}
-
-/* "Screenshot 2026-12-14 at 16.50.28.png" (the time as the locale writes it, "1.19.40 PM" on a 12 hour clock, with the locale's narrow space) in the preference's location (the Desktop);
- * name, type, include-date change it; an existing file gets " 1", " 2" ... */
-static NSString *defaultPath(NSString *ext, NSString *which) {
-	NSString *dir = [pref(@"location") description].stringByExpandingTildeInPath ?: [NSHomeDirectory() stringByAppendingPathComponent: @"Desktop"];
-	NSString *name = [pref(@"name") description] ?: @"Screenshot";
-	id date = pref(@"include-date");
-	if (!date || [date boolValue]) {
-		NSDateFormatter *f = [NSDateFormatter new];
-		f.locale = [NSLocale localeWithLocaleIdentifier: @"en_US_POSIX"];
-		f.dateFormat = @"yyyy-MM-dd";
-		NSString *day = [f stringFromDate: [NSDate date]];
-		f.locale = [NSLocale currentLocale];
-		f.dateFormat = [NSDateFormatter dateFormatFromTemplate: @"jmmss" options: 0 locale: f.locale];
-		NSString *clock = [[f stringFromDate: [NSDate date]] stringByReplacingOccurrencesOfString: @":" withString: @"."];
-		if (!day.length || !clock.length) {       /* a system whose date formatter gives nothing (pearOS: ICU data): the 24 hour form */
-			char d[16], t[16]; time_t now = 0; time(&now); struct tm tm; localtime_r(&now, &tm);
-			strftime(d, sizeof d, "%Y-%m-%d", &tm); strftime(t, sizeof t, "%H.%M.%S", &tm);
-			day = @(d); clock = @(t);
-		}
-		name = [NSString stringWithFormat: @"%@ %@ at %@", name, day, clock];
-	}
-	if (which) name = [name stringByAppendingFormat: @" (%@)", which];
-	NSString *p = [dir stringByAppendingPathComponent: [name stringByAppendingPathExtension: ext]];
-	for (int i = 1; [[NSFileManager defaultManager] fileExistsAtPath: p]; i++) p = [dir stringByAppendingPathComponent: [[NSString stringWithFormat: @"%@ %d", name, i] stringByAppendingPathExtension: ext]];
-	return p;
-}
+#import "../../common/ScreenShotFile.h"
 
 int main(int argc, char **argv) {
 	@autoreleasepool {
-		BOOL select = NO, clip = NO, quiet = NO, mainOnly = NO, noShadow = NO, noDPI = NO, defaults = NO, haveRect = NO, interactive = NO;
+		BOOL select = NO, clip = NO, quiet = NO, mainOnly = NO, noShadow = NO, noDPI = NO, defaults = NO, haveRect = NO, interactive = NO, toolbar = NO;
 		int delay = 0, display = 0, c;
 		uint32_t window = 0;
 		CGRect rect = CGRectZero;
@@ -145,7 +80,8 @@ int main(int argc, char **argv) {
 			case 'r': noDPI = YES; break;
 			case 'p': defaults = YES; break;
 			case 'i': case 's': select = YES; break;
-			case 'w': case 'W': case 'U': case 'v': interactive = YES; break;
+			case 'U': toolbar = YES; break;
+			case 'w': case 'W': case 'v': interactive = YES; break;
 			case 'l': window = (uint32_t)strtoul(optarg, NULL, 10); break;
 			case 't': type = @(optarg); break;
 			case 'T': { char *e; delay = (int)strtol(optarg, &e, 10); if (e == optarg || *e || delay < 0) return fail(@"-T requires a valid time"); break; }
@@ -153,6 +89,13 @@ int main(int argc, char **argv) {
 			case 'R': { double x, y, w, h; if (sscanf(optarg, "%lf,%lf,%lf,%lf", &x, &y, &w, &h) != 4) return fail(@"-R requires a valid rect (x,y,w,h)"); rect = CGRectMake(x, y, w, h); haveRect = YES; break; }
 			case '?': fprintf(stderr, "screencapture: illegal option -- %c\n", optopt); fputs(usage_text, stderr); return 1;
 			default: break;       /* -a -b -B -C -d -M -P -S -u -z ...: accepted, without effect here */
+		}
+		if (toolbar) {       /* -U: the toolbar of Command-Shift-5 is the program screencaptureui (apps/screencaptureui); it takes the pictures itself */
+			const char *ui = getenv("PEAR_SCREENCAPTUREUI") ?: "/System/Library/CoreServices/screencaptureui.app/Contents/MacOS/screencaptureui";
+			pid_t pid; char *av[] = { (char *)ui, NULL };
+			if (posix_spawn(&pid, ui, NULL, NULL, av, environ)) return fail(@"cannot start screencaptureui");
+			int st = 0; waitpid(pid, &st, 0);
+			return WIFEXITED(st) ? WEXITSTATUS(st) : 1;
 		}
 		if (interactive) return fail(@"window selection, the toolbar and video capture are not written yet");
 		if (!type) type = [pref(@"type") description] ?: @"png";
