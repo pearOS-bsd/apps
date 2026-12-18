@@ -39,9 +39,9 @@ static NSString *CreateSelfSigned(NSString *name) {
 - (NSTextField *)text: (NSString *)s font: (NSFont *)f frame: (NSRect)r { NSTextField *t = [NSTextField wrappingLabelWithString: s]; t.font = f; t.frame = r; [self.root addSubview: t]; return t; }
 - (NSButton *)button: (NSString *)t x: (CGFloat)x y: (CGFloat)y w: (CGFloat)w action: (SEL)a { NSButton *b = [NSButton buttonWithTitle: t target: self action: a]; b.frame = NSMakeRect(x, y, w, 24); [self.root addSubview: b]; return b; }
 - (void)show: (int)page {
-	self.page = page; [self.root.subviews makeObjectsPerformSelector: @selector(removeFromSuperview)]; CGFloat H = (page == 2 || page == 3) ? 435 : 418; NSRect fr = self.win.frame; NSRect nf = [self.win frameRectForContentRect: NSMakeRect(0, 0, 616, H)]; NSRect sf = NSScreen.screens[0].frame; nf.origin = self.win.isVisible ? NSMakePoint(fr.origin.x, NSMaxY(fr) - nf.size.height) : NSMakePoint(332, NSMaxY(sf) - 95 - nf.size.height); [self.win setFrame: nf display: YES]; self.root.frame = NSMakeRect(0, 0, 616, H);
+	self.page = page; [self.root.subviews makeObjectsPerformSelector: @selector(removeFromSuperview)]; CGFloat H = page >= 2 ? 430 : 418; /* the original's window is 462 high on every page after Options */ NSRect fr = self.win.frame; NSRect nf = [self.win frameRectForContentRect: NSMakeRect(0, 0, 616, H)]; NSRect sf = NSScreen.screens[0].frame; nf.origin = self.win.isVisible ? NSMakePoint(fr.origin.x, NSMaxY(fr) - nf.size.height) : NSMakePoint(332, NSMaxY(sf) - 95 - nf.size.height); [self.win setFrame: nf display: YES]; self.root.frame = NSMakeRect(0, 0, 616, H);
 	NSString *title = @[ @"Introduction", @"Options", @"Create Your Certificate", @"Create Your Certificate Authority", @"Certificate Information", @"Set The Default Certificate Authority", @"Viewing and Evaluating Certificates", @"Certificate Information", @"Certificate Information", @"Key Pair Information", @"Key Usage Extension", @"Extended Key Usage Extension", @"Basic Constraints Extension" ][page]; NSFont *b = [NSFont boldSystemFontOfSize: 13], *r = [NSFont systemFontOfSize: 12];
-	[self text: title font: b frame: NSMakeRect(176, 15, 418, 18)]; NSBox *box = [[NSBox alloc] initWithFrame: NSMakeRect(178, 44, 418, H - 44 - 50)]; box.boxType = NSBoxCustom; box.borderColor = NSColor.separatorColor; box.borderWidth = 1; box.fillColor = NSColor.textBackgroundColor; box.contentViewMargins = NSZeroSize; [self.root addSubview: box];
+	[self text: title font: b frame: NSMakeRect(176, 15, 418, 18)]; NSBox *box = [[NSBox alloc] initWithFrame: NSMakeRect(178, 44, 418, H - 44 - 50)]; box.boxType = NSBoxCustom; box.borderColor = [NSColor colorWithWhite: 0.667 alpha: 1] /* the original's box line is grey 170 */; box.borderWidth = 1; box.fillColor = NSColor.textBackgroundColor; box.contentViewMargins = NSZeroSize; [self.root addSubview: box];
 	CGFloat by = H - 42;
 	if (page == 0) {
 		[self text: @"This assistant will help you create a “digital certificate”, which keeps your information secure by verifying your identity when you transfer information over a network or the Internet.\n\nA certificate is considered a part of your digital identity as a user of a network or the Internet. Your identity is stored in your keychain.\n\nYou can use this assistant to create a certificate for yourself (a “self-signed” certificate) or create a Certificate Authority (CA) that enables you to issue certificates to others. You can also request a certificate from a CA or view and evaluate certificates you receive from others." font: r frame: NSMakeRect(194, 52, 388, 260)];
@@ -70,7 +70,18 @@ static NSString *CreateSelfSigned(NSString *name) {
 - (void)label: (NSString *)t x: (CGFloat)x y: (CGFloat)y w: (CGFloat)w { NSTextField *l = [NSTextField labelWithString: t]; l.alignment = NSTextAlignmentRight; l.frame = NSMakeRect(x, y, w, 17); [self.root addSubview: l]; }
 - (NSTextField *)field: (NSString *)v x: (CGFloat)x y: (CGFloat)y w: (CGFloat)w { NSTextField *f = [NSTextField textFieldWithString: v]; f.frame = NSMakeRect(x, y, w, 24); [self.root addSubview: f]; return f; }
 - (NSComboBox *)combo: (CGFloat)x y: (CGFloat)y w: (CGFloat)w { NSComboBox *c = [[NSComboBox alloc] initWithFrame: NSMakeRect(x, y, w, 25)]; [self.root addSubview: c]; return c; }
+/* the Request and Evaluate pages use small controls in the original (labels 16 high, radio buttons and check boxes 16 high, text fields 24 high): 11 point text */
+- (void)smallControls {
+	NSSet *keep = [NSSet setWithObjects: @"Go Back", @"Continue", @"Learn More…", @"Create", nil];
+	for (NSView *v in self.root.subviews) {
+		if ([v isKindOfClass: NSTextField.class]) { NSTextField *t = (NSTextField *)v; if (t.alignment == NSTextAlignmentRight || t.isEditable) t.font = [NSFont systemFontOfSize: 11]; }
+		else if ([v isKindOfClass: NSButton.class] && ![keep containsObject: ((NSButton *)v).title]) { NSButton *b = (NSButton *)v; b.controlSize = NSControlSizeSmall; b.font = [NSFont systemFontOfSize: 11]; }
+	}
+}
 - (void)extraPage: (int)page by: (CGFloat)by {
+	[self extraPage2: page by: by]; if (page == 4 || page == 6) [self smallControls];
+}
+- (void)extraPage2: (int)page by: (CGFloat)by {
 	NSFont *r = [NSFont systemFontOfSize: 12], *sm = [NSFont systemFontOfSize: 10];
 	if (page == 3) {
 		[self text: @"Please specify some information about your CA:" font: r frame: NSMakeRect(193, 53, 388, 18)];
@@ -83,14 +94,14 @@ static NSString *CreateSelfSigned(NSString *name) {
 		[self button: @"Learn More…" x: 193 y: 341 w: 103 action: @selector(learn:)]; [self button: @"Go Back" x: 392 y: by w: 95 action: @selector(back:)]; [self button: @"Create" x: 500 y: by w: 95 action: @selector(notWritten:)];
 	} else if (page == 4) {
 		[self text: @"Enter information for the certificate you are requesting. Click Continue to request a certificate from the CA." font: r frame: NSMakeRect(193, 53, 386, 38)];
-		[self label: @"User Email Address:" x: 195 y: 113 w: 108]; [self combo: 307 y: 106 w: 254]; [self label: @"Common Name:" x: 195 y: 140 w: 108]; [self field: NSFullUserName() x: 307 y: 136 w: 254];
-		[self label: @"CA Email Address:" x: 195 y: 170 w: 108]; [self field: @"" x: 307 y: 166 w: 254]; [self label: @"Request is:" x: 195 y: 194 w: 108];
+		[self label: @"User Email Address:" x: 195 y: 113 w: 108]; [self combo: 307 y: 106 w: 254].placeholderString = @"Required"; [self label: @"Common Name:" x: 195 y: 140 w: 108]; [self field: NSFullUserName() x: 307 y: 136 w: 254];
+		[self label: @"CA Email Address:" x: 195 y: 170 w: 108]; [self field: @"" x: 307 y: 166 w: 254].placeholderString = @"Required"; [self label: @"Request is:" x: 195 y: 194 w: 108];
 		NSButton *e = [NSButton radioButtonWithTitle: @"Emailed to the CA" target: self action: @selector(pickRadio:)]; e.frame = NSMakeRect(308, 194, 200, 16); e.state = 1; [self.root addSubview: e]; NSButton *d = [NSButton radioButtonWithTitle: @"Saved to disk" target: self action: @selector(pickRadio:)]; d.frame = NSMakeRect(308, 212, 200, 16); [self.root addSubview: d]; self.radios = [NSMutableArray arrayWithObjects: e, d, nil];
 		[self check: @"Let me specify key pair information" x: 309 y: 233 on: NO];
 		[self button: @"Go Back" x: 392 y: by w: 95 action: @selector(back:)]; [self button: @"Continue" x: 500 y: by w: 95 action: @selector(notWritten:)];
 	} else if (page == 5) {
 		[self text: @"Please select a Certificate Authority (CA) from the list. Your selection will become the default CA." font: r frame: NSMakeRect(193, 53, 385, 34)];
-		NSScrollView *sv = [[NSScrollView alloc] initWithFrame: NSMakeRect(194, 96, 386, 180)]; sv.borderType = NSBezelBorder; NSTableView *tv = [NSTableView new]; NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: @"ca"]; col.title = @"Certificate Authority"; col.width = 380; [tv addTableColumn: col]; sv.documentView = tv; [self.root addSubview: sv];
+		NSScrollView *sv = [[NSScrollView alloc] initWithFrame: NSMakeRect(194, 148, 381, 134)]; sv.borderType = NSBezelBorder; NSTableView *tv = [NSTableView new]; NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: @"ca"]; col.title = @"Certificate Authority"; col.width = 380; [tv addTableColumn: col]; tv.headerView = nil; sv.hasVerticalScroller = YES; sv.autohidesScrollers = NO; sv.documentView = tv; [self.root addSubview: sv];
 		[self button: @"Add a Certificate Authority..." x: 288 y: 291 w: 198 action: @selector(notWritten:)]; [self button: @"Learn More…" x: 193 y: 337 w: 103 action: @selector(learn:)];
 		[self button: @"Go Back" x: 392 y: by w: 95 action: @selector(back:)]; [self button: @"Continue" x: 500 y: by w: 95 action: @selector(notWritten:)];
 	} else {
@@ -138,7 +149,7 @@ static NSString *CreateSelfSigned(NSString *name) {
 - (void)notWritten: (id)s { NSAlert *a = [NSAlert new]; a.messageText = @"This step is not written yet."; a.informativeText = @"Only creating a certificate for yourself is written."; [a runModal]; }
 - (void)pickRadio: (NSButton *)s { for (NSButton *r in self.radios) r.state = r == s; }
 - (void)next: (id)s {
-	if (self.page == 1) { NSInteger sel = 0; for (NSButton *r in self.radios) if (r.state) sel = r.tag; if (sel == 2) { NSAlert *a = [NSAlert new]; a.alertStyle = NSAlertStyleWarning; a.messageText = @"There are no configured Certificate Authorities. You first need to create one using the ‘Create a Certificate Authority’ option."; [a runModal]; return; } [self show: sel == 0 ? 2 : sel == 1 ? 3 : (int)sel + 1]; return; }
+	if (self.page == 1) { NSInteger sel = 0; for (NSButton *r in self.radios) if (r.state) sel = r.tag; if (sel == 2) { NSAlert *a = [NSAlert new]; a.alertStyle = NSAlertStyleCritical; a.messageText = @"There are no configured Certificate Authorities. You first need to create one using the ‘Create a Certificate Authority’ option."; [a runModal]; return; } [self show: sel == 0 ? 2 : sel == 1 ? 3 : (int)sel + 1]; return; }
 	[self show: self.page + 1];
 }
 - (void)back: (id)s { [self show: self.page >= 8 ? self.page - 1 : self.page == 7 ? 2 : self.page >= 2 ? 1 : self.page - 1]; }
