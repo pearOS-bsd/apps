@@ -1,0 +1,5 @@
+MENU|Help
+ITEM|0|Safari Help|?|0|true
+SEP|0
+ITEM|0|Acknowledgments|missing value|0|true
+

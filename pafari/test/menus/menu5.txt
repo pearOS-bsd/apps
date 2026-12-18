@@ -1,0 +1,89 @@
+MENU|View
+ITEM|0|Always Show Toolbar in Full Screen|missing value|8|false
+ITEM|0|Customize Toolbar…|missing value|8|true
+SEP|0
+ITEM|0|Always Show Tab Bar|missing value|8|true
+ITEM|0|Show Favorites Bar|B|1|true
+ITEM|0|Show Status Bar|/|0|true
+SEP|0
+ITEM|0|Show Sidebar|L|1|true
+ITEM|0|Show Bookmarks Sidebar|1|4|true
+ITEM|0|Show Reading List Sidebar|2|4|true
+ITEM|0|Show Shared with You|missing value|4|true
+SEP|0
+ITEM|0|Show Reader|R|1|false
+ITEM|0|Show Tab Overview|\|1|true
+ITEM|0|Show Downloads|L|2|false
+SEP|0
+ITEM|0|Stop|.|0|false
+ITEM|0|Reload Page|R|0|false
+ITEM|0|Reload Page From Origin|R|2|false
+SEP|0
+ITEM|0|Translation|missing value|0|true
+ITEM|1|Translate to English|missing value|0|false
+ITEM|1|Preferred Languages…|missing value|0|true
+SEP|1
+ITEM|1|View Original|missing value|0|false
+ITEM|1|Report Translation Issue|missing value|0|false
+SEP|0
+ITEM|0|Actual Size|0|0|false
+ITEM|0|Zoom In|+|0|false
+ITEM|0|Make Text Bigger|+|2|false
+ITEM|0|Zoom Out|-|0|false
+ITEM|0|Make Text Smaller|-|2|false
+SEP|0
+ITEM|0|Text Encoding|missing value|0|true
+ITEM|1|Default|missing value|0|true
+ITEM|1|Western (ISO Latin 1)|missing value|0|true
+ITEM|1|Western (Mac OS Roman)|missing value|0|true
+SEP|1
+ITEM|1|Unicode (UTF-8)|missing value|0|true
+SEP|1
+ITEM|1|Japanese (Shift JIS)|missing value|0|true
+ITEM|1|Japanese (ISO 2022-JP)|missing value|0|true
+ITEM|1|Japanese (EUC)|missing value|0|true
+ITEM|1|Japanese (Shift JIS X0213)|missing value|0|true
+SEP|1
+ITEM|1|Traditional Chinese (Big 5)|missing value|0|true
+ITEM|1|Traditional Chinese (Big 5 HKSCS)|missing value|0|true
+ITEM|1|Traditional Chinese (Windows, DOS)|missing value|0|true
+SEP|1
+ITEM|1|Korean (ISO 2022-KR)|missing value|0|true
+ITEM|1|Korean (Mac OS)|missing value|0|true
+ITEM|1|Korean (Windows, DOS)|missing value|0|true
+SEP|1
+ITEM|1|Arabic (ISO 8859-6)|missing value|0|true
+ITEM|1|Arabic (Windows)|missing value|0|true
+SEP|1
+ITEM|1|Hebrew (ISO 8859-8)|missing value|0|true
+ITEM|1|Hebrew (Windows)|missing value|0|true
+SEP|1
+ITEM|1|Greek (ISO 8859-7)|missing value|0|true
+ITEM|1|Greek (Windows)|missing value|0|true
+SEP|1
+ITEM|1|Cyrillic (ISO 8859-5)|missing value|0|true
+ITEM|1|Cyrillic (Mac OS)|missing value|0|true
+ITEM|1|Cyrillic (KOI8-R)|missing value|0|true
+ITEM|1|Cyrillic (Windows)|missing value|0|true
+ITEM|1|Ukrainian (KOI8-U)|missing value|0|true
+SEP|1
+ITEM|1|Thai (Windows, DOS)|missing value|0|true
+SEP|1
+ITEM|1|Simplified Chinese (GB 2312)|missing value|0|true
+ITEM|1|Simplified Chinese (HZ GB 2312)|missing value|0|true
+ITEM|1|Chinese (GB 18030)|missing value|0|true
+SEP|1
+ITEM|1|Central European (ISO Latin 2)|missing value|0|true
+ITEM|1|Central European (Mac OS)|missing value|0|true
+ITEM|1|Central European (Windows Latin 2)|missing value|0|true
+SEP|1
+ITEM|1|Vietnamese (Windows)|missing value|0|true
+SEP|1
+ITEM|1|Turkish (ISO Latin 5)|missing value|0|true
+ITEM|1|Turkish (Windows Latin 5)|missing value|0|true
+SEP|1
+ITEM|1|Central European (ISO Latin 4)|missing value|0|true
+ITEM|1|Baltic (Windows)|missing value|0|true
+SEP|0
+ITEM|0|Enter Full Screen|F|24|true
+

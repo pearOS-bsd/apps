@@ -1,0 +1,35 @@
+MENU|Bookmarks
+ITEM|0|Show Start Page|missing value|8|true
+SEP|0
+ITEM|0|Show Bookmarks|missing value|8|true
+ITEM|0|Edit Bookmarks|B|2|true
+SEP|0
+ITEM|0|Add Bookmark…|D|0|false
+ITEM|0|Add Bookmarks for Open Tabs…|missing value|0|false
+ITEM|0|Add Bookmark Folder|missing value|8|true
+SEP|0
+ITEM|0|Add to Reading List|D|1|false
+ITEM|0|Add Open Tabs to Reading List|missing value|8|false
+ITEM|0|Select Previous Item in Reading List|missing value|8|false
+ITEM|0|Select Next Item in Reading List|missing value|8|false
+SEP|0
+ITEM|0|Favorites|missing value|0|true
+ITEM|1|Apple|1|2|true
+ITEM|1|iCloud|2|2|true
+ITEM|1|Google|3|2|true
+ITEM|1|Yahoo|4|2|true
+ITEM|1|Bing|5|2|true
+ITEM|1|Wikipedia|6|2|true
+ITEM|1|Facebook|7|2|true
+ITEM|1|Twitter|8|2|true
+ITEM|1|LinkedIn|9|2|true
+ITEM|1|The Weather Channel|missing value|0|true
+ITEM|1|Yelp|missing value|0|true
+ITEM|1|TripAdvisor|missing value|0|true
+ITEM|1|BBC|missing value|0|true
+SEP|1
+ITEM|1|Open in New Tabs|missing value|0|true
+ITEM|1|Replace Tabs|missing value|10|true
+ITEM|0|Tab Group Favorites|missing value|0|true
+ITEM|1|No Bookmarks in Folder|missing value|0|false
+

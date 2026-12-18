@@ -1,0 +1,28 @@
+MENU|File
+ITEM|0|New Window|N|0|true
+ITEM|0|New Private Window|N|1|true
+ITEM|0|New Tab|T|0|true
+ITEM|0|New Tab at End|T|2|true
+ITEM|0|New Empty Tab Group|N|4|true
+ITEM|0|Open File…|O|0|true
+ITEM|0|Open Location…|L|0|true
+SEP|0
+ITEM|0|Close Window|W|0|true
+ITEM|0|Close Window|W|0|true
+ITEM|0|Close All Windows|W|2|true
+ITEM|0|Close All Windows|W|2|true
+ITEM|0|Close Tab|missing value|0|false
+ITEM|0|Close Other Tabs|missing value|2|false
+ITEM|0|Delete Tab Group|W|4|false
+ITEM|0|Save As…|S|0|false
+ITEM|0|Save As…|S|0|false
+SEP|0
+ITEM|0|Share…|missing value|8|false
+ITEM|0|Export as PDF…|missing value|8|false
+ITEM|0|Add to Dock…|missing value|0|false
+SEP|0
+ITEM|0|Import Browsing Data from File or Folder…|missing value|8|true
+ITEM|0|Export Browsing Data to File…|missing value|8|true
+SEP|0
+ITEM|0|Print…|P|0|false
+

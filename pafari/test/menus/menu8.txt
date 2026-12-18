@@ -1,0 +1,60 @@
+MENU|Window
+ITEM|0|Minimize|M|0|true
+ITEM|0|Minimize All|M|2|true
+ITEM|0|Zoom|missing value|8|true
+ITEM|0|Zoom All|missing value|10|true
+ITEM|0|Fill|F|28|true
+ITEM|0|Center|C|28|true
+SEP|0
+ITEM|0|Move & Resize|missing value|0|true
+ITEM|1|Halves|missing value|0|false
+ITEM|1|Left|missing value|28|true
+ITEM|1|Right|missing value|28|true
+ITEM|1|Top|missing value|28|true
+ITEM|1|Bottom|missing value|28|true
+SEP|1
+ITEM|1|Quarters|missing value|0|false
+ITEM|1|Top Left|missing value|0|true
+ITEM|1|Top Right|missing value|0|true
+ITEM|1|Bottom Left|missing value|0|true
+ITEM|1|Bottom Right|missing value|0|true
+SEP|1
+ITEM|1|Arrange|missing value|0|false
+ITEM|1|Left & Right|missing value|29|true
+ITEM|1|Left & Quarters|missing value|31|true
+ITEM|1|Right & Left|missing value|29|true
+ITEM|1|Right & Quarters|missing value|31|true
+ITEM|1|Top & Bottom|missing value|29|true
+ITEM|1|Top & Quarters|missing value|31|true
+ITEM|1|Bottom & Top|missing value|29|true
+ITEM|1|Bottom & Quarters|missing value|31|true
+ITEM|1|Quarters|missing value|0|false
+SEP|1
+ITEM|1|Return to Previous Size|R|28|false
+ITEM|0|Full Screen Tile|missing value|0|true
+ITEM|1|Left of Screen|missing value|0|true
+ITEM|1|Right of Screen|missing value|0|true
+SEP|0
+ITEM|0|Remove Window from Set|missing value|0|false
+SEP|0
+ITEM|0|Arrange Tabs By|missing value|8|true
+ITEM|1|Title|missing value|8|true
+ITEM|1|Website|missing value|8|true
+ITEM|0|Show Previous Tab|	|13|false
+ITEM|0|Show Next Tab|	|12|false
+ITEM|0|Go To Previous Tab Group||1|false
+ITEM|0|Go To Next Tab Group||1|false
+ITEM|0|Pin Tab|missing value|8|false
+ITEM|0|Duplicate Tab|missing value|8|true
+ITEM|0|Move Tab to New Window|missing value|0|false
+ITEM|0|Merge All Windows|missing value|0|false
+SEP|0
+SEP|0
+ITEM|0|Mute This Tab|missing value|8|true
+ITEM|0|Mute Other Tabs|missing value|8|false
+SEP|0
+ITEM|0|Bring All to Front|missing value|0|true
+ITEM|0|Arrange in Front|missing value|10|true
+SEP|0
+ITEM|0|Start Page|missing value|0|true
+

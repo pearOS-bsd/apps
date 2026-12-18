@@ -1,0 +1,60 @@
+MENU|Edit
+ITEM|0|Undo|Z|0|false
+ITEM|0|Redo|Z|1|false
+SEP|0
+ITEM|0|Cut|X|0|false
+ITEM|0|Copy|C|0|false
+ITEM|0|Copy Search Terms|C|4|true
+ITEM|0|Paste|V|0|false
+ITEM|0|Paste and Match Style|V|3|false
+ITEM|0|Delete|missing value|0|false
+ITEM|0|Select All|A|0|false
+SEP|0
+ITEM|0|AutoFill Form|A|1|false
+SEP|0
+ITEM|0|Distraction Control|missing value|0|true
+ITEM|1|Hide Distracting Items...|missing value|8|false
+ITEM|1|Show Hidden Items|missing value|8|false
+ITEM|1|Report Issues...|missing value|8|false
+SEP|0
+ITEM|0|Find|missing value|0|true
+ITEM|1|Google Search…|F|2|true
+SEP|1
+ITEM|1|Find…|F|0|false
+ITEM|1|Find Next|G|0|false
+ITEM|1|Find Previous|G|1|false
+SEP|1
+ITEM|1|Hide Find Banner|F|1|false
+SEP|1
+ITEM|1|Use Selection for Find|E|0|false
+ITEM|1|Jump to Selection|J|0|false
+ITEM|0|Spelling and Grammar|missing value|8|true
+ITEM|1|Show Spelling and Grammar|:|0|true
+ITEM|1|Check Document Now|;|0|false
+SEP|1
+ITEM|1|Check Spelling While Typing|missing value|8|false
+ITEM|1|Check Grammar With Spelling|missing value|8|false
+ITEM|1|Correct Spelling Automatically|missing value|8|false
+ITEM|0|Substitutions|missing value|8|true
+ITEM|1|Show Substitutions|missing value|8|false
+SEP|1
+ITEM|1|Smart Copy/Paste|missing value|8|false
+ITEM|1|Smart Quotes|missing value|8|false
+ITEM|1|Smart Dashes|missing value|8|false
+ITEM|1|Smart Links|missing value|8|false
+ITEM|1|Text Replacement|missing value|8|false
+ITEM|0|Transformations|missing value|8|true
+ITEM|1|Make Upper Case|missing value|8|false
+ITEM|1|Make Lower Case|missing value|8|false
+ITEM|1|Capitalize|missing value|8|false
+ITEM|0|Speech|missing value|8|true
+ITEM|1|Start Speaking|missing value|8|false
+ITEM|1|Stop Speaking|missing value|8|false
+SEP|0
+ITEM|0|AutoFill|missing value|0|true
+ITEM|1|Contact…|missing value|0|false
+ITEM|1|Passwords…|missing value|0|false
+ITEM|1|Credit Card…|missing value|0|false
+ITEM|0|Start Dictation…|D|24|true
+ITEM|0|Emoji & Symbols|E|24|true
+
