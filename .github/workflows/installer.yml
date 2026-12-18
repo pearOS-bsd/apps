@@ -1,0 +1,12 @@
+name: installer
+# build-only: Installer on the Mac's AppKit
+on:
+  push:
+    paths: ['installer/**', 'common/**', '.github/workflows/installer.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh installer/build.sh /tmp/o
+      - run: "'/tmp/o/Installer.app/Contents/MacOS/Installer' --selftest"
