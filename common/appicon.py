@@ -33,9 +33,17 @@ def glyph(name, x, y):
         return (rrect(x, y, .36, .5, .28, .42, .03) or rrect(x, y, .64, .5, .28, .42, .03)) and abs(x - .5) > .012
     if name == "compass":   # a ring with a diamond needle (Pafari)
         return ring(x, y, .5, .5, .31, .35) or math.hypot(x - .5, y - .5) < .035 or (abs((x - .5) + (y - .5)) < .075 and abs((x - .5) - (y - .5)) < .26 and math.hypot(x - .5, y - .5) < .27)
+    if name == "display":   # a monitor on a stand
+        return (rrect(x, y, .5, .44, .62, .40, .03) and not rrect(x, y, .5, .44, .54, .32, .01)) or rrect(x, y, .5, .70, .06, .08, .005) or rrect(x, y, .5, .76, .26, .03, .01)
+    if name == "disc":      # an optical disc
+        return ring(x, y, .5, .5, .10, .32) and not ring(x, y, .5, .5, .10, .13)
+    if name == "deskview":  # a screen over a desk, a camera dot on top
+        return rrect(x, y, .5, .40, .50, .32, .03) and not rrect(x, y, .5, .40, .44, .26, .01) or rrect(x, y, .5, .68, .62, .05, .01) or math.hypot(x - .5, y - .20) < .04
+    if name == "voice":     # a speaker with waves
+        return rrect(x, y, .36, .5, .14, .16, .01) or (abs(x - .5) + abs(y - .5) < .2 and x > .42 and x < .5 + .1) or ring(x, y, .52, .5, .22, .25) and x > .56 or ring(x, y, .52, .5, .31, .34) and x > .56
     raise SystemExit("unknown glyph " + name)
 
-HUE = {"keys": (110, 115, 125), "bolt": (200, 80, 150), "pad": (60, 70, 120), "radar": (60, 170, 90), "board": (235, 160, 40), "store": (50, 130, 230), "wheel": (120, 90, 200), "handset": (45, 190, 80), "book": (220, 120, 80), "compass": (40, 140, 235)}
+HUE = {"keys": (110, 115, 125), "bolt": (200, 80, 150), "pad": (60, 70, 120), "radar": (60, 170, 90), "board": (235, 160, 40), "store": (50, 130, 230), "wheel": (120, 90, 200), "handset": (45, 190, 80), "book": (220, 120, 80), "compass": (40, 140, 235), "display": (90, 100, 120), "disc": (120, 120, 130), "deskview": (50, 110, 190), "voice": (70, 70, 80)}
 
 def draw(n, name):
     hue = HUE[name]; out = bytearray(n * n * 4); ss = 3 if n <= 128 else 2
