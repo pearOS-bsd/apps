@@ -1,0 +1,10 @@
+name: magnifier
+on:
+  push:
+    paths: ['magnifier/**', 'common/**', '.github/workflows/magnifier.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh magnifier/build.sh /tmp/o

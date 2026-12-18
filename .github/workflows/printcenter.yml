@@ -1,0 +1,10 @@
+name: printcenter
+on:
+  push:
+    paths: ['printcenter/**', 'common/**', '.github/workflows/printcenter.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh printcenter/build.sh /tmp/o
