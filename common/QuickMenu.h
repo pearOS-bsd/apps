@@ -28,6 +28,6 @@ static void QMInstall(NSString *app, NSArray<NSArray<NSString *> *> *menus, NSSt
 	}
 	NSMenuItem *wi = [bar addItemWithTitle: @"Window" action: NULL keyEquivalent: @""]; NSMenu *w = [[NSMenu alloc] initWithTitle: @"Window"]; wi.submenu = w; NSApp.windowsMenu = w;
 	QMAdd(w, @"Minimize", @"performMiniaturize:", @"m", nil); QMAdd(w, @"Zoom", @"performZoom:", @"", nil); QMAdd(w, @"-", nil, nil, nil); QMAdd(w, @"Bring All to Front", @"arrangeInFront:", @"", nil);
-	NSMenuItem *hi = [bar addItemWithTitle: @"Help" action: NULL keyEquivalent: @""]; NSMenu *h = [[NSMenu alloc] initWithTitle: @"Help"]; hi.submenu = h; NSApp.helpMenu = h;
-	NSMenuItem *hh = QMAdd(h, helpTitle, @"showHelp:", @"?", nil); (void)hh; NSApp.mainMenu = bar;
+	if (helpTitle) { NSMenuItem *hi = [bar addItemWithTitle: @"Help" action: NULL keyEquivalent: @""]; NSMenu *h = [[NSMenu alloc] initWithTitle: @"Help"]; hi.submenu = h; NSApp.helpMenu = h; QMAdd(h, helpTitle, @"showHelp:", @"?", nil); }
+	NSApp.mainMenu = bar;
 }

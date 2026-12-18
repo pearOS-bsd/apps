@@ -1,0 +1,12 @@
+name: certificateassistant
+# build-only: Certificate Assistant on the Mac's AppKit
+on:
+  push:
+    paths: ['certificateassistant/**', 'common/**', '.github/workflows/certificateassistant.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh certificateassistant/build.sh /tmp/o
+      - run: "'/tmp/o/Certificate Assistant.app/Contents/MacOS/Certificate Assistant' --selftest"
