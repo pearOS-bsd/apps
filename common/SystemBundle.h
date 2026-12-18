@@ -5,11 +5,15 @@
  * Written for pearOS, BSD-2-Clause. */
 #import <Cocoa/Cocoa.h>
 
-__attribute__((unused)) static NSString *PearSystemString(NSString *app, NSString *table, NSString *key, NSString *fallback) {
-	NSBundle *b = [NSBundle bundleWithPath: [NSString stringWithFormat: @"/System/Library/CoreServices/%@.app", app]];
+/* PearBundleString(path, ...): the same for the bundle at any path (a login item inside Weather.app, a framework's Support app ...). */
+__attribute__((unused)) static NSString *PearBundleString(NSString *bundlePath, NSString *table, NSString *key, NSString *fallback) {
+	NSBundle *b = [NSBundle bundleWithPath: bundlePath];
 	NSString *miss = @"\x01missing\x01";
 	NSString *s = b ? [b localizedStringForKey: key value: miss table: table] : nil;
 	return (s && ![s isEqualToString: miss]) ? s : (fallback ?: @"");
+}
+__attribute__((unused)) static NSString *PearSystemString(NSString *app, NSString *table, NSString *key, NSString *fallback) {
+	return PearBundleString([NSString stringWithFormat: @"/System/Library/CoreServices/%@.app", app], table, key, fallback);
 }
 __attribute__((unused)) static NSImage *PearSystemIcon(NSString *app) {
 	NSString *p = [NSString stringWithFormat: @"/System/Library/CoreServices/%@.app", app];

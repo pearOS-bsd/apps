@@ -1,0 +1,12 @@
+name: screencaptureui
+on:
+  push:
+    paths: ['screencaptureui/**', 'screencapture/**', 'common/ScreenShotFile.h', 'common/SystemBundle.h', '.github/workflows/screencaptureui.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh screencaptureui/build.sh /tmp/o
+      - run: sh screencapture/build.sh /tmp/o
+      - run: /tmp/o/screencaptureui.app/Contents/MacOS/screencaptureui --selftest
