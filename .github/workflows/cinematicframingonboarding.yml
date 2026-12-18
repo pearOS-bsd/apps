@@ -1,0 +1,10 @@
+name: cinematicframingonboarding
+on:
+  push:
+    paths: ['cinematicframingonboarding/**', 'common/**', '.github/workflows/cinematicframingonboarding.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh cinematicframingonboarding/build.sh /tmp/o
