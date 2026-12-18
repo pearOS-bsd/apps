@@ -138,7 +138,7 @@ static void PLoad(WKWebView *wv, NSURL *u) {
 - (BOOL)isFlipped { return YES; }
 - (instancetype)initWithFrame: (NSRect)f {
 	if (!(self = [super initWithFrame: f])) return nil;
-	self.wantsLayer = YES; self.layer.backgroundColor = [NSColor colorWithWhite: .5 alpha: .12].CGColor;
+	self.wantsLayer = YES; self.layer.backgroundColor = [NSColor colorWithSRGBRed: .93 green: .93 blue: .93 alpha: 1].CGColor;   /* opaque: the page behind must not show through */
 	_search = [[NSSearchField alloc] initWithFrame: NSMakeRect(NSWidth(f) - 190, 7, 180, 24)]; _search.placeholderString = @"Search Tabs"; _search.autoresizingMask = NSViewMinXMargin; _search.target = self; _search.action = @selector(filter:); [self addSubview: _search];
 	_sv = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 38, NSWidth(f), NSHeight(f) - 38)]; _sv.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; _sv.drawsBackground = NO; _sv.hasVerticalScroller = YES; _sv.scrollerStyle = NSScrollerStyleOverlay;
 	_doc = [[NSView alloc] initWithFrame: _sv.bounds]; _sv.documentView = _doc; [self addSubview: _sv];
