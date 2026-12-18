@@ -11,26 +11,40 @@
  * Run:  CharacterPalette   (it toggles: a second start closes the panel).
  * Written for pearOS, BSD-2-Clause. */
 #import <Cocoa/Cocoa.h>
+#import <CoreText/CoreText.h>
 
+/* The characters and their names come from the system at run time, nothing is listed here: a code point is an emoji when the system's text engine draws it with the emoji
+ * font (CTFontCreateForString answers the font named "...Emoji"); its name is the Unicode name (CFStringTransform "Any-Name"); the section is chosen from words of that
+ * name, which is a GUESS (the Mac's categories come from Apple's data, not read here).  The order is the Unicode order.  Search matches the name. */
+static NSMutableDictionary<NSString *, NSString *> *gNames;
 static NSArray<NSArray *> *Sections(void) {
-	NSArray *spec = @[
-		@[@"Smileys & People", @[@[@0x1F600, @0x1F64F], @[@0x1F910, @0x1F92F], @[@0x1F440, @0x1F487]]],
-		@[@"Animals & Nature", @[@[@0x1F400, @0x1F43F], @[@0x1F980, @0x1F9AE], @[@0x1F331, @0x1F344]]],
-		@[@"Food & Drink", @[@[@0x1F345, @0x1F37F], @[@0x1F950, @0x1F96B]]],
-		@[@"Activity", @[@[@0x1F3A0, @0x1F3CA], @[@0x26BD, @0x26BE]]],
-		@[@"Travel & Places", @[@[@0x1F680, @0x1F6A4], @[@0x1F30D, @0x1F320]]],
-		@[@"Objects", @[@[@0x1F4A1, @0x1F4FF]]],
-		@[@"Symbols", @[@[@0x2764, @0x2764], @[@0x1F495, @0x1F49F], @[@0x1F4AF, @0x1F4AF], @[@0x2705, @0x2705], @[@0x274C, @0x274C]]],
-	];
-	NSMutableArray *out = [NSMutableArray array];
-	for (NSArray *s in spec) {
-		NSMutableArray *chars = [NSMutableArray array];
-		for (NSArray *r in s[1]) for (UTF32Char c = [r[0] unsignedIntValue]; c <= [r[1] unsignedIntValue]; c++) {
-			UTF32Char le = NSSwapHostIntToLittle(c); [chars addObject: [[NSString alloc] initWithBytes: &le length: 4 encoding: NSUTF32LittleEndianStringEncoding]];
-		}
-		[out addObject: @[s[0], chars]];
+	static NSArray *cached; if (cached) return cached;
+	gNames = [NSMutableDictionary dictionary];
+	NSArray *cats = @[
+		@[@"Smileys & People", @[@"FACE", @"SMIL", @"HAND", @"FINGER", @"PERSON", @"MAN ", @"WOMAN", @"BABY", @"HEART EYES", @"EYE", @"MOUTH", @"TONGUE", @"SKULL", @"GHOST", @"SPEAK", @"CLAP", @"THUMBS", @"BODY", @"FOOT", @"EAR", @"NOSE"]],
+		@[@"Animals & Nature", @[@"ANIMAL", @"CAT", @"DOG", @"BIRD", @"FISH", @"FLOWER", @"TREE", @"LEAF", @"BEAR", @"MONKEY", @"HORSE", @"COW", @"PIG", @"RABBIT", @"INSECT", @"BUG", @"MOON", @"SUN", @"STAR", @"CLOUD", @"SNOW", @"RAIN", @"MOUNTAIN", @"WAVE"]],
+		@[@"Food & Drink", @[@"FOOD", @"FRUIT", @"APPLE", @"PIZZA", @"CAKE", @"COFFEE", @"TEA", @"BEER", @"WINE", @"BREAD", @"MEAT", @"VEGETABLE", @"BURGER", @"CANDY", @"ICE CREAM", @"BOTTLE", @"CUP"]],
+		@[@"Activity", @[@"BALL", @"GAME", @"TROPHY", @"MEDAL", @"SPORT", @"RUNNING", @"SWIMM", @"MUSIC", @"GUITAR", @"MICROPHONE", @"DICE", @"CARD", @"FOOTBALL"]],
+		@[@"Travel & Places", @[@"CAR", @"TRAIN", @"AIRPLANE", @"SHIP", @"BOAT", @"BUS", @"BICYCLE", @"BUILDING", @"HOUSE", @"CASTLE", @"TRAFFIC", @"ROCKET", @"GLOBE", @"WORLD", @"MAP"]],
+		@[@"Objects", @[@"PHONE", @"COMPUTER", @"CAMERA", @"BOOK", @"LIGHT BULB", @"KEY", @"LOCK", @"CLOCK", @"WATCH", @"TOOL", @"HAMMER", @"ENVELOPE", @"PEN", @"MONEY", @"GIFT", @"BELL"]],
+		@[@"Symbols", @[@"HEART", @"SIGN", @"SYMBOL", @"ARROW", @"MARK", @"CIRCLE", @"SQUARE", @"DIAMOND", @"BUTTON", @"CHECK", @"CROSS", @"PLUS", @"MINUS", @"NUMBER"]]];
+	NSMutableArray *buckets = [NSMutableArray array]; for (NSArray *c in cats) [buckets addObject: [NSMutableArray array]];
+	CTFontRef base = CTFontCreateWithName(CFSTR("Helvetica"), 14, NULL);
+	NSArray *ranges = @[@[@0x203C, @0x3299], @[@0x1F000, @0x1FAFF]];
+	for (NSArray *r in ranges) for (UTF32Char c = [r[0] unsignedIntValue]; c <= [r[1] unsignedIntValue]; c++) {
+		UTF32Char le = NSSwapHostIntToLittle(c); NSString *s = [[NSString alloc] initWithBytes: &le length: 4 encoding: NSUTF32LittleEndianStringEncoding]; if (!s) continue;
+		CTFontRef f = CTFontCreateForString(base, (__bridge CFStringRef)s, CFRangeMake(0, (CFIndex)s.length)); NSString *fn = f ? (__bridge_transfer NSString *)CTFontCopyPostScriptName(f) : nil; if (f) CFRelease(f);
+		if (![fn.lowercaseString containsString: @"emoji"]) continue;
+		NSMutableString *nm = [s mutableCopy]; CFStringTransform((__bridge CFMutableStringRef)nm, NULL, CFSTR("Any-Name"), false);
+		NSString *name = [[nm stringByReplacingOccurrencesOfString: @"\\N{" withString: @""] stringByReplacingOccurrencesOfString: @"}" withString: @""]; gNames[s] = name;
+		NSUInteger b = cats.count - 1;   /* default: Symbols */
+		for (NSUInteger i = 0; i < cats.count; i++) { for (NSString *k in cats[i][1]) if ([name containsString: k]) { b = i; goto found; } }
+		found: [buckets[b] addObject: s];
 	}
-	return out;
+	if (base) CFRelease(base);
+	NSMutableArray *out = [NSMutableArray array];
+	for (NSUInteger i = 0; i < cats.count; i++) if ([buckets[i] count]) [out addObject: @[cats[i][0], buckets[i]]];
+	cached = out; return out;
 }
 
 @interface CP : NSObject <NSApplicationDelegate, NSSearchFieldDelegate>
@@ -51,18 +65,22 @@ static NSArray<NSArray *> *Sections(void) {
 	}
 	[p orderFrontRegardless];
 }
+- (NSArray *)matching: (NSArray *)chars {   /* the search field: the character itself or a word of its Unicode name */
+	if (!self.filter.length) return chars; NSString *q = self.filter.uppercaseString;
+	return [chars filteredArrayUsingPredicate: [NSPredicate predicateWithBlock: ^BOOL(NSString *c, id b) { return [c containsString: self.filter] || [gNames[c] containsString: q]; }]];
+}
 - (void)rebuild {
 	NSArray *recent = [NSUserDefaults.standardUserDefaults arrayForKey: @"RecentEmoji"] ?: @[];
 	NSMutableArray *secs = [NSMutableArray arrayWithObject: @[@"FREQUENTLY USED", recent]]; [secs addObjectsFromArray: Sections()];
 	NSView *doc = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 303, 100)]; doc.autoresizingMask = NSViewNotSizable; CGFloat y = 0; self.sectionY = [NSMutableArray array];
 	for (NSArray *s in secs) {   /* first pass: the height of the document, sections top to bottom: a header 22 high, then rows of 6 cells 47 x 45 */
-		NSArray *chars = s[1]; if (self.filter.length) chars = [chars filteredArrayUsingPredicate: [NSPredicate predicateWithFormat: @"self CONTAINS %@", self.filter]];
+		NSArray *chars = s[1]; if (self.filter.length) chars = [self matching: chars];
 		if (!chars.count && !(self.filter.length == 0 && [s[0] isEqual: @"FREQUENTLY USED"])) continue;
 		[self.sectionY addObject: @(y)]; y += 22 + ceil(chars.count / 6.0) * 45;
 	}
 	doc.frame = NSMakeRect(0, 0, 303, MAX(y, 355)); CGFloat top = 0;
 	for (NSArray *s in secs) {
-		NSArray *chars = s[1]; if (self.filter.length) chars = [chars filteredArrayUsingPredicate: [NSPredicate predicateWithFormat: @"self CONTAINS %@", self.filter]];
+		NSArray *chars = s[1]; if (self.filter.length) chars = [self matching: chars];
 		if (!chars.count && !(self.filter.length == 0 && [s[0] isEqual: @"FREQUENTLY USED"])) continue;
 		NSTextField *h = [NSTextField labelWithString: s[0]]; h.font = [NSFont boldSystemFontOfSize: 10]; h.textColor = NSColor.secondaryLabelColor; h.frame = NSMakeRect(12, NSHeight(doc.frame) - top - 18, 280, 14); [doc addSubview: h]; top += 22;
 		for (NSUInteger i = 0; i < chars.count; i++) {
@@ -71,7 +89,7 @@ static NSArray<NSArray *> *Sections(void) {
 		}
 		top += ceil(chars.count / 6.0) * 45;
 	}
-	self.scroll.documentView = doc;
+	self.scroll.documentView = doc; [doc scrollPoint: NSMakePoint(0, NSHeight(doc.frame))];   /* top of the list (the view is not flipped) */
 }
 - (void)pick: (NSButton *)b {   /* type the emoji into the field that has the keyboard focus, and remember it */
 	NSString *s = b.title; UniChar buf[8]; NSUInteger n = MIN(s.length, 8); [s getCharacters: buf range: NSMakeRange(0, n)];

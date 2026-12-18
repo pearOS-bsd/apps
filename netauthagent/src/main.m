@@ -35,7 +35,15 @@ static int ShowError(NSString *key, NSString *info, NSString *server) {
 
 static int Ask(NSString *nibName, NSString *msgKey, NSString *msgFallback, NSString *arg, NSString *user) {
 	NSWindow *w = PearNibWindow(PearSystemNib(kApp, nibName), 0);
-	if (!w) { fprintf(stderr, "NetAuthAgent: no nib %s in %s (pearOS without Apple files): no dialog\n", nibName.UTF8String, kApp.UTF8String); return 3; }
+	if (!w) {   /* our own window with the geometry of the Mac's nib (measured on the Mac VM; the texts are ours or the loctable's when present) */
+		fprintf(stderr, "NetAuthAgent: layout=own\n");
+		if ([nibName isEqual: @"AuthDialog"]) w = PearFallbackWindow(@"", NSMakeSize(430, 254), NSWindowStyleMaskTitled, @[
+			@"db|331,15,86,32|Connect", @"b|247,15,86,32|Cancel", @"l|90,218,322,16|<<message>>", @"i|20,170,64,64|externaldrive.connected.to.line.below", @"s|174,88,236,21|", @"b|13,15,153,32|Change Password…",
+			@"f|174,119,236,21|", @"l|90,192,78,16|Connect As:", @"l|90,122,78,16|Name:", @"l|102,91,66,16|Password:", @"c|102,61,272,18|Remember this password in my keychain",
+			@"r|172,191,62,18|Guest", @"r|172,169,124,18|Registered User", @"p|167,24,16,16|hidden"]);
+		else w = PearFallbackWindow(@"", NSMakeSize(420, 140), NSWindowStyleMaskMiniaturizable, @[   /* the nib's window style is 0x4 */
+			@"s|163,61,237,22|", @"l|90,103,312,17|<<message>>", @"l|90,63,67,17|Password:", @"db|323,13,83,32|OK", @"b|240,13,83,32|Cancel", @"i|20,56,64,64|externaldrive.connected.to.line.below"]);
+	}
 	H *h = [H new]; NSView *root = w.contentView; __block NSTextField *name = nil, *msg = nil; NSSecureTextField *pw = PearFind(root, [NSSecureTextField class], nil);
 	PearWalk(root, ^(NSView *v) {
 		if ([v isKindOfClass: [NSButton class]]) { NSButton *b = (NSButton *)v; if ([@[@"Connect", @"Cancel", @"OK"] containsObject: b.title]) { b.target = h; b.action = @selector(pressed:); } }

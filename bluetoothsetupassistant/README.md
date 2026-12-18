@@ -1,0 +1,3 @@
+# BluetoothSetupAssistant
+
+**Two layouts, same geometry.**  Dev stage: the nib MainWindowController of the Mac's own bundle, loaded at run time (`common/SystemNib.h`: window 707 x 477, the picture on the left, the box 515 x 469 with the panel title and sub-panel, Passkey Options... (hidden), Go Back, Continue).  Product / `PEAR_NO_SYSTEM_NIB=1`: our own window with the main frames (707 x 477 on the Mac VM both).  **Not measured:** the panels' contents and the order of the steps (built by the Mac's code), the "Passcode Options" panel (450 x 352, known from the nib, not written), the XPC service `com.apple.btsa`.  pearOS has no Bluetooth stack, so the window says that no controller was found (a sentence of ours) and Continue stays disabled.  Not run on pearOS.

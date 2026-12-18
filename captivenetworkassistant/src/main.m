@@ -28,8 +28,13 @@ static NSString *T(NSString *k, NSString *fb) { return PearBundleString(kApp, @"
 		NSAlert *al = [NSAlert new]; al.messageText = T(@"MSG_INVALID_CAPTIVE_NETWORK", @"Unable to open the website of the captive network."); al.informativeText = T(@"INFO_INVALID_LINK", @"An HTTP or HTTPS URL is required.");
 		[al addButtonWithTitle: T(@"OK", @"OK")]; [NSApp activateIgnoringOtherApps: YES]; [al runModal]; exit(1);
 	}
-	NSWindow *w = PearNibWindow(PearSystemNib(kApp, @"CNAWindowController"), 0); NSView *bar = nil; CGFloat barH = 37;
-	if (w) {   /* the original's window: find the bar at the bottom of the content */
+	NSWindow *w = PearNibWindow(PearSystemNib(kApp, @"CNAWindowController"), 0); NSView *bar = nil; CGFloat barH = 37; BOOL own = NO;
+	if (!w) {   /* our own window with the geometry measured from the Mac's nib: the bar 37 high at the bottom of a 515 x 270 content */
+		w = PearFallbackWindow(@"", NSMakeSize(515, 270), NSWindowStyleMaskTitled | NSWindowStyleMaskClosable, @[
+			@"b|431,1,82,32|Cancel", @"seg|6,6,49,24|<;>", @"p|61,11,16,16|", @"b|95,14,11,11|", @"l|106,11,304,17|"]);
+		own = YES;
+	}
+	{
 		PearWalk(w.contentView, ^(NSView *v) { if (!bar && v != w.contentView && NSMinY(v.frame) == 0 && NSWidth(v.frame) == NSWidth(w.contentView.frame) && NSHeight(v.frame) < 60) { } });
 		for (NSView *s in w.contentView.subviews) if (NSMinY(s.frame) == 0 && NSHeight(s.frame) < 60) bar = s;
 		NSButton *cancel = PearFind(w.contentView, [NSButton class], @"Cancel"); cancel.target = self; cancel.action = @selector(quit:);
@@ -37,10 +42,8 @@ static NSString *T(NSString *k, NSString *fb) { return PearBundleString(kApp, @"
 		self.spin = PearFind(w.contentView, [NSProgressIndicator class], nil); self.addr = PearFind(w.contentView, [NSTextField class], nil);
 		self.addr.stringValue = u.host ?: @""; self.addr.editable = NO;
 		barH = bar ? NSHeight(bar.frame) : 37;
-	} else {   /* fallback: a plain window */
-		w = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 515, 302) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable backing: NSBackingStoreBuffered defer: NO];
-		NSButton *cancel = [NSButton buttonWithTitle: T(@"CANCEL", @"Cancel") target: self action: @selector(quit:)]; cancel.frame = NSMakeRect(431, 1, 82, 32); [w.contentView addSubview: cancel];
 	}
+	if (own) fprintf(stderr, "Captive Network Assistant: layout=own\n");
 	self.win = w; w.releasedWhenClosed = NO; [w center];
 	w.title = ssid ? [NSString stringWithFormat: T(@"JOIN_SSID", @"Join “%@”"), ssid] : T(@"JOIN_GENERIC", @"Join Network");
 	NSView *c = w.contentView;

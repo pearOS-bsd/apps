@@ -15,6 +15,7 @@
 @end
 
 __attribute__((unused)) static NSArray *PearSystemNib(NSString *bundlePath, NSString *name) {
+	if (getenv("PEAR_NO_SYSTEM_NIB")) return nil;   /* tests: force our own layout */
 	NSBundle *b = [NSBundle bundleWithPath: bundlePath]; if (!b) return nil;
 	NSNib *nib = [[NSNib alloc] initWithNibNamed: name bundle: b]; if (!nib) return nil;
 	NSArray *objs = nil; PearNibOwner *o = [PearNibOwner new];
@@ -36,4 +37,33 @@ __attribute__((unused)) static id PearFind(NSView *root, Class c, NSString *text
 		if (!text || [t isEqual: text] || [s isEqual: text]) hit = v;
 	});
 	return hit;
+}
+
+/* Our own window with the MEASURED geometry (the frames come from the Mac's nibs, read on the Mac VM; the texts are ours): used where the Mac's bundle is not there.
+ * Each line of `spec`:  kind|x,y,w,h|text   in the content view's coordinates (origin at the bottom left, as in the nib).
+ * kinds: b button, db default button, l label, lw wrapping label, big large label (bold 28), f field, s secure field, i image (SF symbol name in text), p progress
+ * (bar or spinner when w == h; hidden when text is "hidden"), c check box, r radio button, pop pop-up (text = items separated by ;), seg segmented control (text = labels separated by ;). */
+__attribute__((unused)) static NSWindow *PearFallbackWindow(NSString *title, NSSize content, NSUInteger style, NSArray<NSString *> *spec) {
+	NSWindow *w = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, content.width, content.height) styleMask: style backing: NSBackingStoreBuffered defer: NO];
+	w.title = title; w.releasedWhenClosed = NO; NSView *c = w.contentView;
+	for (NSString *line in spec) {
+		NSArray *p = [line componentsSeparatedByString: @"|"]; if (p.count < 2) continue;
+		NSArray *n = [p[1] componentsSeparatedByString: @","]; NSRect f = NSMakeRect([n[0] doubleValue], [n[1] doubleValue], [n[2] doubleValue], [n[3] doubleValue]);
+		NSString *k = p[0], *t = p.count > 2 ? p[2] : @""; NSView *v = nil;
+		if ([k isEqual: @"b"] || [k isEqual: @"db"]) { NSButton *b = [NSButton buttonWithTitle: t target: nil action: nil]; b.bezelStyle = NSBezelStyleRounded; if ([k isEqual: @"db"]) b.keyEquivalent = @"\r"; v = b; }
+		else if ([k isEqual: @"c"]) v = [NSButton checkboxWithTitle: t target: nil action: nil];
+		else if ([k isEqual: @"r"]) v = [NSButton radioButtonWithTitle: t target: nil action: nil];
+		else if ([k isEqual: @"l"]) v = [NSTextField labelWithString: t];
+		else if ([k isEqual: @"lw"]) v = [NSTextField wrappingLabelWithString: t];
+		else if ([k isEqual: @"big"]) { NSTextField *l = [NSTextField labelWithString: t]; l.font = [NSFont boldSystemFontOfSize: 28]; l.alignment = NSTextAlignmentCenter; v = l; }
+		else if ([k isEqual: @"f"]) v = [[NSTextField alloc] initWithFrame: f];
+		else if ([k isEqual: @"s"]) v = [[NSSecureTextField alloc] initWithFrame: f];
+		else if ([k isEqual: @"i"]) { NSImageView *i = [[NSImageView alloc] initWithFrame: f]; i.image = [NSImage imageWithSystemSymbolName: t accessibilityDescription: nil]; v = i; }
+		else if ([k isEqual: @"p"]) { NSProgressIndicator *pi = [[NSProgressIndicator alloc] initWithFrame: f]; pi.style = f.size.width == f.size.height ? NSProgressIndicatorStyleSpinning : NSProgressIndicatorStyleBar; pi.indeterminate = YES; pi.hidden = [t isEqual: @"hidden"]; v = pi; }
+		else if ([k isEqual: @"pop"]) { NSPopUpButton *pb = [[NSPopUpButton alloc] initWithFrame: f pullsDown: NO]; [pb addItemsWithTitles: [t componentsSeparatedByString: @";"]]; v = pb; }
+		else if ([k isEqual: @"seg"]) { NSArray *ls = [t componentsSeparatedByString: @";"]; NSSegmentedControl *s = [NSSegmentedControl segmentedControlWithLabels: ls trackingMode: NSSegmentSwitchTrackingMomentary target: nil action: nil]; v = s; }
+		if (!v) continue;
+		v.frame = f; [c addSubview: v];
+	}
+	return w;
 }

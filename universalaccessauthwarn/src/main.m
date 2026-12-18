@@ -48,9 +48,15 @@ int main(int argc, const char *argv[]) {
 			PearWalk(w.contentView, ^(NSView *v) { if ([v isKindOfClass: [NSButton class]] && ![v isKindOfClass: [NSPopUpButton class]]) { NSButton *b = (NSButton *)v; if ([b.title isEqual: @"Open System Settings"] || [b.title isEqual: @"Deny"]) { b.target = h; b.action = @selector(pressed:); } else if (b.title.length == 0 && NSWidth(b.frame) == 24) { b.target = h; b.action = @selector(help:); } } });
 			if (grow > 0) { NSRect f = w.frame; f.size.height += grow; f.origin.y -= grow; [w setFrame: f display: NO]; stack.frame = NSMakeRect(101, 57, 340, 72 + grow); }
 			[w.contentView setNeedsLayout: YES]; [w center]; [w setAccessibilitySubrole: NSAccessibilitySystemDialogSubrole]; [w makeKeyAndOrderFront: nil]; [NSApp runModalForWindow: w];
-		} else {
-			NSAlert *al = [NSAlert new]; al.messageText = title; al.informativeText = detail; [al addButtonWithTitle: @"Open System Settings"]; [al addButtonWithTitle: @"Deny"];
-			h.open = [al runModal] == NSAlertFirstButtonReturn;
+		} else {   /* our own window with the nib's geometry (content 461 x 149); the title is bold, the stack's 340 points wide */
+			w = PearFallbackWindow(@"", NSMakeSize(461, 149), NSWindowStyleMaskTitled, @[
+				@"i|20,65,64,64|lock.shield", @"lw|101,100,340,29|", @"lw|101,57,340,40|", @"db|215,20,159,24|Open System Settings", @"b|386,20,55,24|Deny", @"b|20,20,24,24|"]);
+			NSMutableArray<NSTextField *> *labels = [NSMutableArray array];
+			for (NSView *v in w.contentView.subviews) if ([v isKindOfClass: [NSTextField class]]) [labels addObject: (NSTextField *)v];
+			labels[0].stringValue = title; labels[0].font = [NSFont boldSystemFontOfSize: 13]; labels[1].stringValue = detail;
+			PearWalk(w.contentView, ^(NSView *v) { if ([v isKindOfClass: [NSButton class]]) { NSButton *b = (NSButton *)v; if ([b.title isEqual: @"Open System Settings"] || [b.title isEqual: @"Deny"]) { b.target = h; b.action = @selector(pressed:); } else if (b.title.length == 0) { b.bezelStyle = NSBezelStyleHelpButton; b.target = h; b.action = @selector(help:); } } });
+			[w center]; [w setAccessibilitySubrole: NSAccessibilitySystemDialogSubrole]; [w makeKeyAndOrderFront: nil]; [NSApp runModalForWindow: w];
+			fprintf(stderr, "universalAccessAuthWarn: layout=own\n");
 		}
 		if (h.open) [[NSWorkspace sharedWorkspace] openURL: [NSURL URLWithString: [@"x-apple.systempreferences:com.apple.preference.security?" stringByAppendingString: pane[type] ?: @"Privacy_Accessibility"]]];
 	}
