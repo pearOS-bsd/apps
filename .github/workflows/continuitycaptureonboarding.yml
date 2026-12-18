@@ -1,0 +1,10 @@
+name: continuitycaptureonboarding
+on:
+  push:
+    paths: ['continuitycaptureonboarding/**', 'common/**', '.github/workflows/continuitycaptureonboarding.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh continuitycaptureonboarding/build.sh /tmp/o
