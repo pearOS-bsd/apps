@@ -1,0 +1,12 @@
+name: automator
+# build-only: Automator on the Mac's AppKit
+on:
+  push:
+    paths: ['automator/**', 'common/**', '.github/workflows/automator.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh automator/build.sh /tmp/o
+      - run: "'/tmp/o/Automator.app/Contents/MacOS/Automator' --selftest"
