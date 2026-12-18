@@ -1,0 +1,12 @@
+name: directoryutility
+# build-only: Directory Utility on the Mac's AppKit
+on:
+  push:
+    paths: ['directoryutility/**', 'common/**', '.github/workflows/directoryutility.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh directoryutility/build.sh /tmp/o
+      - run: "'/tmp/o/Directory Utility.app/Contents/MacOS/Directory Utility' --selftest"
