@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- pearOS: the Mac's job com.apple.powerchime starts on a notifyd event (LaunchEvents com.apple.notifyd.matching); d/darwin/launchd has no events, so it runs from login and waits on the key itself.  @USER@ is replaced by rc.d/wsbsd_macstack -->
+	<key>Label</key><string>com.apple.powerchime</string>
+	<key>ProgramArguments</key><array><string>/usr/libexec/pearos/PowerChime.app/Contents/MacOS/PowerChime</string></array>
+	<key>UserName</key><string>@USER@</string>
+	<key>RunAtLoad</key><true/>
+	<key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+	<key>ProcessType</key><string>Interactive</string>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>HOME</key><string>/Users/@USER@</string>
+		<key>USER</key><string>@USER@</string>
+		<key>LOGNAME</key><string>@USER@</string>
+		<key>WS_SOCKET</key><string>/var/run/WindowServer.sock</string>
+	</dict>
+</dict>
+</plist>
