@@ -1,0 +1,5 @@
+/* applediagnostics: English texts of the keys this app uses, as shown by macOS 26.7.2 (observed wording).  pearOS, BSD-2-Clause. */
+"DMA_AGREE" = "Agree";
+"DMA_DISAGREE" = "Disagree";
+"DMA_TERMS_AND_CONDITIONS_CONTENT" = "By clicking “Agree,” you agree that Apple may collect and retain, for the purposes described in this consent and related consents, the following diagnostic data from this device—identifiers related to the device such as serial numbers, UDID, Bluetooth and Wi-Fi MAC addresses; identifiers related to parts and paired accessories; performance data from the device, parts, and paired accessories; device name; connected wireless and wired networks. Apple may use the diagnostic data to assess your eligibility for AppleCare One; troubleshoot issues; prevent fraud against you or Apple; and improve Apple products and services.";
+"DMA_TERMS_AND_CONDITIONS_TITLE" = "Terms & Conditions";
