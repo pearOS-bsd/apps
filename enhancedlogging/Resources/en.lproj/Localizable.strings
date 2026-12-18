@@ -1,0 +1,7 @@
+/* enhancedlogging: English texts of the keys this app uses, as shown by macOS 26.7.2 (observed wording).  pearOS, BSD-2-Clause. */
+"CONTINUE" = "Continue";
+"ENHANCED_LOGGING" = "Enhanced Logging";
+"OK" = "OK";
+"SPLASH_BODY" = "To better understand the issue you are experiencing, we need to collect additional diagnostic logs. When we are done, the diagnostic logs will be sent to Apple.";
+"UNSUPPORTED_DEVICE_INFORMATIVE" = "Please contact Apple Support for further assistance.";
+"UNSUPPORTED_DEVICE_MESSAGE" = "This Mac does not support Enhanced Logging.";
