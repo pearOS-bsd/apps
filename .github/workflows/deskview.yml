@@ -1,0 +1,11 @@
+name: deskview
+on:
+  push:
+    paths: ['deskview/**', 'common/**', '.github/workflows/deskview.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh deskview/build.sh /tmp/k
+      - run: "/tmp/k/Desk View.app/Contents/MacOS/Desk View --selftest"
