@@ -1,0 +1,4 @@
+/* kerberosmenuextra: English texts of the keys this app uses, as shown by macOS 26.7.2 (observed wording).  pearOS, BSD-2-Clause. */
+"NETWORK_NOT_AVAILABLE" = "Network not available";
+"NOT_SIGNED_IN" = "Not signed in";
+"SIGNED_IN_AS_FORMAT" = "Signed in as %@";
