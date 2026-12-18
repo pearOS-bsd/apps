@@ -7,19 +7,29 @@
  * NOT measured: the window title the Mac sets (the nib has none; JOIN_SSID / JOIN_GENERIC is a guess), when the lock is shown, certificate alerts, the
  * configd request that starts the program (started by `open` it raised no window).  Where the bundle is missing a plain window is drawn (layout NOT the original's).
  * The portal address is the first argument (http or https); --ssid NAME titles the window "Join “NAME”".
+ * UPDATE 2026-12-19: the window is built from OUR layout/CNAWindowController.json (common/PearLayout.h), the texts come from OUR Resources/en.lproj; the Mac's nib and loctable
+ * are read only with PEAR_APPLE_RESOURCES=1 (dev comparison).  See README.md.
  * Written for pearOS, BSD-2-Clause. */
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
 #import "SystemBundle.h"
 #import "SystemNib.h"
+#import "PearLayout.h"
 
 static NSString *const kApp = @"/System/Library/CoreServices/Captive Network Assistant.app";
 static NSString *T(NSString *k, NSString *fb) { return PearBundleString(kApp, @"Localizable", k, fb); }
 
 @interface CNA : NSObject <NSApplicationDelegate, WKNavigationDelegate>
-@property (strong) NSWindow *win; @property (strong) WKWebView *web; @property (strong) NSSegmentedControl *seg; @property (strong) NSProgressIndicator *spin; @property (strong) NSTextField *addr;
+@property (strong) NSWindow *win; @property (strong) WKWebView *web; @property (strong) NSSegmentedControl *seg; @property (strong) NSProgressIndicator *spin; @property (strong) NSTextField *addr; @property (strong) NSButton *lock; @property (nonatomic) BOOL ownLayout;
 @end
 @implementation CNA
+/* the address is centred in the bar, as wide as its text, with the lock 11 points to its left (the nib's constraints: address centerX = bar centerX, address leading = lock trailing + 2) */
+- (void)setAddress: (NSString *)s {
+	self.addr.stringValue = s ?: @""; if (!self.ownLayout) return;
+	NSRect f = self.addr.frame; CGFloat bw = NSWidth(self.addr.superview.bounds), w = ceil([self.addr.cell cellSizeForBounds: NSMakeRect(0, 0, 10000, f.size.height)].width);
+	f.size.width = w; f.size.height = 16; f.origin.x = round((bw - w) / 2); self.addr.frame = f;
+	NSRect l = self.lock.frame; l.origin.x = f.origin.x - l.size.width; self.lock.frame = l;
+}
 - (void)applicationDidFinishLaunching: (NSNotification *)n {
 	NSArray *a = NSProcessInfo.processInfo.arguments; NSString *url = nil, *ssid = nil;
 	for (NSUInteger i = 1; i < a.count; i++) { if ([a[i] isEqual: @"--ssid"] && i + 1 < a.count) ssid = a[++i]; else if (![a[i] hasPrefix: @"-"]) url = a[i]; }
@@ -28,11 +38,10 @@ static NSString *T(NSString *k, NSString *fb) { return PearBundleString(kApp, @"
 		NSAlert *al = [NSAlert new]; al.messageText = T(@"MSG_INVALID_CAPTIVE_NETWORK", @"Unable to open the website of the captive network."); al.informativeText = T(@"INFO_INVALID_LINK", @"An HTTP or HTTPS URL is required.");
 		[al addButtonWithTitle: T(@"OK", @"OK")]; [NSApp activateIgnoringOtherApps: YES]; [al runModal]; exit(1);
 	}
-	NSWindow *w = PearNibWindow(PearSystemNib(kApp, @"CNAWindowController"), 0); NSView *bar = nil; CGFloat barH = 37; BOOL own = NO;
-	if (!w) {   /* our own window with the geometry measured from the Mac's nib: the bar 37 high at the bottom of a 515 x 270 content */
-		w = PearFallbackWindow(@"", NSMakeSize(515, 270), NSWindowStyleMaskTitled | NSWindowStyleMaskClosable, @[
-			@"b|431,1,82,32|Cancel", @"seg|6,6,49,24|<;>", @"p|61,11,16,16|", @"b|95,14,11,11|", @"l|106,11,304,17|"]);
-		own = YES;
+	NSWindow *w = PearAppleResources() ? PearNibWindow(PearSystemNib(kApp, @"CNAWindowController"), 0) : nil; NSView *bar = nil; CGFloat barH = 40; BOOL own = NO;
+	if (!w) {   /* OUR window from layout/CNAWindowController.json: the bar 40 high at the bottom of a 515 x 270 content */
+		w = PearLayoutWindow(PearLayoutLoad(@"CNAWindowController"), @"main", nil); own = YES;
+		if (!w) { fprintf(stderr, "Captive Network Assistant: layout/CNAWindowController.json not found\n"); exit(3); }
 	}
 	{
 		PearWalk(w.contentView, ^(NSView *v) { if (!bar && v != w.contentView && NSMinY(v.frame) == 0 && NSWidth(v.frame) == NSWidth(w.contentView.frame) && NSHeight(v.frame) < 60) { } });
@@ -40,8 +49,8 @@ static NSString *T(NSString *k, NSString *fb) { return PearBundleString(kApp, @"
 		NSButton *cancel = PearFind(w.contentView, [NSButton class], @"Cancel"); cancel.target = self; cancel.action = @selector(quit:);
 		self.seg = PearFind(w.contentView, [NSSegmentedControl class], nil); self.seg.target = self; self.seg.action = @selector(nav:);
 		self.spin = PearFind(w.contentView, [NSProgressIndicator class], nil); self.addr = PearFind(w.contentView, [NSTextField class], nil);
-		self.addr.stringValue = u.host ?: @""; self.addr.editable = NO;
-		barH = bar ? NSHeight(bar.frame) : 37;
+		self.addr.editable = NO; self.ownLayout = own; self.lock = PearFind(w.contentView, [NSButton class], @""); [self setAddress: u.host];
+		barH = bar ? NSHeight(bar.frame) : 40;
 	}
 	if (own) fprintf(stderr, "Captive Network Assistant: layout=own\n");
 	self.win = w; w.releasedWhenClosed = NO; [w center];
@@ -52,10 +61,10 @@ static NSString *T(NSString *k, NSString *fb) { return PearBundleString(kApp, @"
 	[c addSubview: self.web positioned: NSWindowBelow relativeTo: nil];
 	[self.spin startAnimation: nil];
 	[self.web loadRequest: [NSURLRequest requestWithURL: u]];
-	[w makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES];
+	[w makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES]; PearDumpTree(w);
 }
 - (void)nav: (NSSegmentedControl *)s { if (s.selectedSegment == 0) [self.web goBack]; else [self.web goForward]; }
-- (void)webView: (WKWebView *)v didFinishNavigation: (WKNavigation *)n { [self.spin stopAnimation: nil]; [self.seg setEnabled: v.canGoBack forSegment: 0]; [self.seg setEnabled: v.canGoForward forSegment: 1]; self.addr.stringValue = v.URL.host ?: @""; }
+- (void)webView: (WKWebView *)v didFinishNavigation: (WKNavigation *)n { [self.spin stopAnimation: nil]; [self.seg setEnabled: v.canGoBack forSegment: 0]; [self.seg setEnabled: v.canGoForward forSegment: 1]; [self setAddress: v.URL.host]; }
 - (void)webView: (WKWebView *)v didStartProvisionalNavigation: (WKNavigation *)n { [self.spin startAnimation: nil]; }
 - (void)webView: (WKWebView *)v didFailProvisionalNavigation: (WKNavigation *)n withError: (NSError *)e {
 	[self.spin stopAnimation: nil];

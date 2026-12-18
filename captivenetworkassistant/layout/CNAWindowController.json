@@ -1,0 +1,209 @@
+{
+ "app": "captivenetworkassistant",
+ "objects": [],
+ "provenance": "Measured on macOS 26.7.2 by walking the live view tree of the nib of the system app on a Mac VM (layouttool walk): frames, classes, texts as shown, fonts, key equivalents.  Facts about a layout; not Apple's nib, no image of Apple (pictures are SF Symbol names chosen by us).",
+ "windows": [
+  {
+   "axSubrole": "AXStandardWindow",
+   "class": "NSWindow",
+   "contentSize": [
+    515,
+    270
+   ],
+   "contentView": {
+    "children": [
+     {
+      "autoresizingMask": 12,
+      "children": [
+       {
+        "alignment": 2,
+        "autoresizingMask": 12,
+        "axLabel": "Cancel",
+        "bezelStyle": 1,
+        "bordered": true,
+        "buttonType": "push",
+        "class": "NSButton",
+        "font": {
+         "italic": 0,
+         "name": ".AppleSystemUIFont",
+         "size": 13,
+         "system": true,
+         "weight": 0
+        },
+        "frame": [
+         441,
+         8,
+         66,
+         24
+        ],
+        "imagePosition": 0,
+        "keyEquivalent": "\u001b",
+        "state": 0,
+        "targetClass": "PearNibOwner",
+        "title": "Cancel"
+       },
+       {
+        "alignment": 0,
+        "autoresizingMask": 12,
+        "class": "NSSegmentedControl",
+        "font": {
+         "italic": 0,
+         "name": ".AppleSystemUIFont",
+         "size": 13,
+         "system": true,
+         "weight": 0
+        },
+        "frame": [
+         8,
+         8,
+         43,
+         24
+        ],
+        "segmentStyle": 8,
+        "segments": [
+         {
+          "enabled": true,
+          "image": {
+           "name": "NSGoBackTemplate",
+           "size": [
+            12,
+            16
+           ],
+           "symbol": "chevron.backward"
+          },
+          "label": "",
+          "width": 21
+         },
+         {
+          "enabled": true,
+          "image": {
+           "name": "NSGoForwardTemplate",
+           "size": [
+            12,
+            16
+           ],
+           "symbol": "chevron.forward"
+          },
+          "label": "",
+          "width": 21
+         }
+        ],
+        "targetClass": "PearNibOwner",
+        "trackingMode": 2
+       },
+       {
+        "autoresizingMask": 12,
+        "class": "NSProgressIndicator",
+        "displayedWhenStopped": false,
+        "frame": [
+         59,
+         12,
+         16,
+         16
+        ],
+        "indeterminate": true,
+        "max": 100,
+        "min": 0,
+        "style": 1
+       },
+       {
+        "alignment": 2,
+        "autoresizingMask": 12,
+        "axLabel": "lock",
+        "bezelStyle": 1,
+        "bordered": false,
+        "buttonType": "push",
+        "class": "NSButton",
+        "font": {
+         "italic": 0,
+         "name": ".AppleSystemUIFont",
+         "size": 13,
+         "system": true,
+         "weight": 0
+        },
+        "frame": [
+         243,
+         13,
+         11,
+         17
+        ],
+        "image": {
+         "name": "NSLockLockedTemplate",
+         "size": [
+          16,
+          18
+         ],
+         "symbol": "lock.fill"
+        },
+        "imagePosition": 1,
+        "keyEquivalent": "",
+        "state": 0,
+        "targetClass": "PearNibOwner",
+        "title": ""
+       },
+       {
+        "alignment": 2,
+        "autoresizingMask": 12,
+        "backgroundColor": {
+         "catalog": "System",
+         "name": "controlColor"
+        },
+        "bezelStyle": 0,
+        "bezeled": false,
+        "bordered": false,
+        "class": "NSTextField",
+        "drawsBackground": false,
+        "editable": false,
+        "font": {
+         "italic": 0,
+         "name": ".AppleSystemUIFont",
+         "size": 13,
+         "system": true,
+         "weight": 0
+        },
+        "frame": [
+         106,
+         11,
+         304,
+         17
+        ],
+        "lineBreak": 5,
+        "maxLines": 0,
+        "preferredMaxWidth": 0,
+        "selectable": false,
+        "text": "",
+        "textColor": {
+         "catalog": "System",
+         "name": "labelColor"
+        },
+        "usesSingleLineMode": true
+       }
+      ],
+      "class": "NSView",
+      "frame": [
+       0,
+       0,
+       515,
+       40
+      ]
+     }
+    ],
+    "frame": [
+     0,
+     0,
+     515,
+     270
+    ]
+   },
+   "id": "main",
+   "level": 0,
+   "minSize": [
+    0,
+    32
+   ],
+   "source": "CNAWindowController.nib",
+   "styleMask": 3,
+   "title": ""
+  }
+ ]
+}
