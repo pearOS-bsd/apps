@@ -1,0 +1,14 @@
+/* unmountassistantagent: English texts of the keys this app uses, as shown by macOS 26.7.2 (observed wording).  pearOS, BSD-2-Clause. */
+"CANCEL" = "Cancel";
+"CONFIRM_FORCE" = "Force Eject";
+"CONFIRM_FORCEEJECT_INFO" = "Ejecting the disk might cause problems with the disk or the information on it.";
+"FORCE_EJECT" = "Force Eject…";
+"QUIT_MULTIPLE_INFO" = "Quit those applications and try to eject the disk again.";
+"QUIT_ONE_INFO" = "Quit that application and try to eject the disk again.";
+"TRYING_TO_EJECT" = "Trying to eject";
+"TRYING_TO_EJECT_INFO" = "To eject the disk immediately, click the Force Eject button.";
+"VOLUME_FORCE_EJECT" = "Are you sure you want to eject “%@”?";
+"VOLUME_IN_USE" = "The disk “%@” wasn’t ejected because one or more programs may be using it.";
+"VOLUME_IN_USE_BY_1GUIPROC" = "The disk “%1$@” couldn’t be ejected because “%2$@” is using it.";
+"VOLUME_IN_USE_BY_2GUIPROCS" = "The disk “%1$@” couldn’t be ejected because “%2$@” and “%3$@” are using it.";
+"VOLUME_IN_USE_BY_3GUIPROCS" = "The disk “%1$@” couldn’t be ejected because “%2$@” and other applications are using it.";
