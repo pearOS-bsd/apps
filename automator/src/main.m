@@ -14,6 +14,7 @@
  * Written for pearOS (docs/development/apps/automator.md). */
 #import <Cocoa/Cocoa.h>
 #import <Automator/Automator.h>
+#import <objc/runtime.h>
 #import "../../common/SafeSymbol.h"
 #import "../../common/QuickMenu.h"
 
@@ -84,7 +85,7 @@ static NSImage *ActionIcon(LibAction *a) {
 	NSError *e = nil; AMWorkflow *w = [[AMWorkflow alloc] initWithContentsOfURL: [NSURL fileURLWithPath: path] error: &e];
 	if (!w) { [NSApp presentError: e ?: [NSError errorWithDomain: NSCocoaErrorDomain code: NSFileReadCorruptFileError userInfo: nil]]; return; }
 	self.wf = w; self.docURL = [NSURL fileURLWithPath: path]; self.edited = NO; [self.logRows removeAllObjects]; [self.log reloadData]; self.status.stringValue = @""; self.statusIcon.image = nil;
-	[self attachView]; [self debugLayout: @"opened"]; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [self debugLayout: @"opened+1s"]; }); self.win.title = path.lastPathComponent.stringByDeletingPathExtension; [self.win makeKeyAndOrderFront: nil]; [self layoutCards]; [self updateToolbar];
+	[self attachView]; [self relayoutSoon]; [self debugLayout: @"opened"]; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [self debugLayout: @"opened+1s"]; }); self.win.title = path.lastPathComponent.stringByDeletingPathExtension; [self.win makeKeyAndOrderFront: nil]; [self layoutCards]; [self updateToolbar];
 }
 /* Save: AMWorkflow writeToURL:error: writes the .workflow bundle; the panel is Apple's own (Save As, Tags, File Format popup, Where) */
 - (void)saveDocument: (id)s { NSLog(@"saveDocument"); if (self.docURL) [self writeTo: self.docURL]; else [self saveDocumentAs: s]; }
@@ -167,12 +168,29 @@ static NSImage *ActionIcon(LibAction *a) {
 	self.ctl = [AMWorkflowController new]; self.ctl.workflowView = self.wfView; self.ctl.delegate = self; if (self.wf) self.ctl.workflow = self.wf;
 }
 - (void)debugLayout: (NSString *)why { if (!getenv("AM_DEBUG")) return; NSLog(@"layout %@: wf actions %lu view %@ scroll content %@", why, (unsigned long)self.wf.actions.count, NSStringFromRect(self.wfView.frame), NSStringFromSize(self.wfScroll.contentSize)); for (NSView *v in self.wfView.subviews) { NSLog(@"  sub %@ %@ autoresize %lu", v.class, NSStringFromRect(v.frame), (unsigned long)v.autoresizingMask); for (NSView *w in v.subviews) NSLog(@"    sub %@ %@", w.class, NSStringFromRect(w.frame)); } }
-- (void)flowResized: (NSNotification *)n { NSSize cs = self.wfScroll.contentSize; NSRect f = self.wfView.frame; f.size.width = cs.width + 1; f.size.height = MAX(f.size.height, cs.height); self.wfView.frame = f; f.size.width = cs.width; self.wfView.frame = f; }
+/* The cards: AMWorkflowView keeps no action view controllers here (actionViewControllers is nil, measured with AM_DEBUG on the Mac VM) and creates no layout constraints,
+ * so every AMActionView stays at its nib size (209 wide) at the origin.  The cards are laid out here: full width of the area with a 7 point margin, the height the card
+ * needs at that width (its own constraints), one under the other. */
+- (void)relayoutCards {
+	/* the card sizes itself from its own constraints (it has translatesAutoresizingMaskIntoConstraints NO), so a frame does not hold: pin it with constraints to the workflow view */
+	static NSMutableArray *pins; if (!pins) pins = [NSMutableArray array]; [NSLayoutConstraint deactivateConstraints: pins]; [pins removeAllObjects];
+	NSSize cs = self.wfScroll.contentSize; NSView *prev = nil; CGFloat y = 7;
+	NSRect wf = self.wfView.frame; wf.size.width = cs.width; self.wfView.frame = wf;
+	for (NSView *c in [self.wfView.subviews copy]) { if (![NSStringFromClass(c.class) hasSuffix: @"ActionView"]) continue;
+		[pins addObjectsFromArray: @[ [c.leadingAnchor constraintEqualToAnchor: self.wfView.leadingAnchor constant: 7], [c.trailingAnchor constraintEqualToAnchor: self.wfView.trailingAnchor constant: -7],
+			prev ? [c.topAnchor constraintEqualToAnchor: prev.bottomAnchor constant: 7] : [c.topAnchor constraintEqualToAnchor: self.wfView.topAnchor constant: 7] ]];
+		prev = c; }
+	[NSLayoutConstraint activateConstraints: pins]; [self.wfView layoutSubtreeIfNeeded];
+	for (NSView *c in self.wfView.subviews) if ([NSStringFromClass(c.class) hasSuffix: @"ActionView"]) y = MAX(y, NSMaxY(c.frame) + 7);
+	wf = self.wfView.frame; wf.size.height = MAX(cs.height, y); self.wfView.frame = wf;
+}
+- (void)relayoutSoon { [self relayoutCards]; for (NSNumber *d in @[ @0.3, @1.0, @2.0 ]) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(d.doubleValue * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self relayoutCards]; }); }
+- (void)flowResized: (NSNotification *)n { [self relayoutCards]; }
 - (void)addCard: (id)s {
 	NSInteger r = self.list.clickedRow; if (r < 0 || r >= (NSInteger)self.shown.count) return; LibAction *la = self.shown[r];
 	NSError *e = nil; AMBundleAction *ba = [[AMBundleAction alloc] initWithContentsOfURL: la.url error: &e];
 	if (!ba) { NSLog(@"cannot load action %@: %@", la.url.path, e); return; }
-	[self.wf addAction: ba]; self.edited = YES; [self flowResized: nil]; [self layoutCards]; [self updateToolbar]; [self debugLayout: @"added"]; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [self debugLayout: @"added+1s"]; });
+	[self.wf addAction: ba]; self.edited = YES; [self relayoutSoon]; [self layoutCards]; [self updateToolbar]; [self debugLayout: @"added"]; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [self debugLayout: @"added+1s"]; });
 }
 /* the hint of the empty workflow area; the cards themselves are drawn by AMWorkflowView */
 - (void)layoutCards {
