@@ -1,0 +1,4 @@
+/* workoutalert: English texts of the keys this app uses, as shown by macOS 26.7.2 (observed wording).  pearOS, BSD-2-Clause. */
+"WINDOW_BUTTON_MESSAGE" = "OK";
+"WINDOW_DESCRIPTION" = "This workout cannot be opened on this device because the file format is unsupported.";
+"WINDOW_TITLE" = "Cannot Open Workout";
