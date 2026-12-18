@@ -7,9 +7,11 @@
  * NOT measured: the panels' contents and the order of the steps (they are built by the Mac's code: "<Panel Name>" is a placeholder in the nib), the texts of
  * the Localizable.loctable keys (kPair_*), the Mach service com.apple.btsa.  pearOS has no IOBluetooth / bluetoothd, so no device is ever found: the window
  * says so and Continue stays disabled; that sentence is ours, not Apple's.
+ * UPDATE 2026-12-19: the window is built from OUR layout/BluetoothSetupAssistant.json (common/PearLayout.h); the Mac's nib is read only with PEAR_APPLE_RESOURCES=1 (dev comparison).  See README.md.
  * Written for pearOS, BSD-2-Clause. */
 #import <Cocoa/Cocoa.h>
 #import "SystemNib.h"
+#import "PearLayout.h"
 
 static NSString *const kApp = @"/System/Library/CoreServices/BluetoothSetupAssistant.app";
 
@@ -18,18 +20,18 @@ static NSString *const kApp = @"/System/Library/CoreServices/BluetoothSetupAssis
 - (void)back: (id)s { [NSApp terminate: nil]; }
 - (void)applicationDidFinishLaunching: (NSNotification *)n {
 	NSWindow *w = nil; BOOL own = NO;
-	for (id o in PearSystemNib(kApp, @"MainWindowController")) if ([o isKindOfClass: [NSWindow class]] && NSWidth([o frame]) > 600) w = o;
-	if (!w) {
-		w = PearFallbackWindow(@"Bluetooth Setup Assistant", NSMakeSize(707, 445), NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable, @[
-			@"i|-36,63,284,343|keyboard", @"l|205,402,458,16|", @"b|202,8,177,32|Passkey Options…", @"b|506,8,93,32|Go Back", @"db|599,8,98,32|Continue"]);
-		own = YES;
+	if (PearAppleResources()) for (id o in PearSystemNib(kApp, @"MainWindowController")) if ([o isKindOfClass: [NSWindow class]] && NSWidth([o frame]) > 600) w = o;   /* dev comparison only */
+	if (!w) {   /* OUR window from layout/BluetoothSetupAssistant.json (707 x 445 content: the picture, the box with the panel title, Passkey Options, Go Back, Continue) */
+		w = PearLayoutWindow(PearLayoutLoad(@"BluetoothSetupAssistant"), @"main", nil); own = YES;
+		if (!w) { fprintf(stderr, "BluetoothSetupAssistant: layout/BluetoothSetupAssistant.json not found\n"); exit(3); }
 	}
 	NSButton *back = PearFind(w.contentView, [NSButton class], @"Go Back"), *cont = PearFind(w.contentView, [NSButton class], @"Continue"), *pk = PearFind(w.contentView, [NSButton class], @"Passkey Options…");
 	back.target = self; back.action = @selector(back:); cont.enabled = NO; pk.hidden = YES;
+	if (own) PearWalk(w.contentView, ^(NSView *v) { if ([v isKindOfClass: [NSTextField class]] && [[(NSTextField *)v stringValue] hasPrefix: @"<Panel Name>"]) [(NSTextField *)v setStringValue: @""]; });   /* the nib's placeholder: the Mac's code fills in the panel title */
 	NSTextField *msg = [NSTextField wrappingLabelWithString: @"No Bluetooth controller was found on this computer, so no device can be set up."];   /* ours */
 	msg.frame = NSMakeRect(220, 250, 440, 40); [w.contentView addSubview: msg];
 	if (own) fprintf(stderr, "BluetoothSetupAssistant: layout=own\n");
-	[w center]; [w makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES];
+	[w center]; [w makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES]; PearDumpTree(w);
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed: (NSApplication *)a { return YES; }
 @end

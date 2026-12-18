@@ -1,0 +1,1153 @@
+{
+ "app": "bluetoothsetupassistant",
+ "objects": [
+  {
+   "id": "panel",
+   "source": "MainWindowController.nib",
+   "view": {
+    "autoresizingMask": 8,
+    "children": [
+     {
+      "alignment": 0,
+      "autoresizingMask": 12,
+      "axLabel": "caution",
+      "class": "NSImageView",
+      "editable": false,
+      "frame": [
+       209,
+       56,
+       32,
+       32
+      ],
+      "image": {
+       "name": "NSCaution",
+       "size": [
+        32,
+        32
+       ],
+       "symbol": "exclamationmark.triangle.fill"
+      },
+      "imageAlignment": 0,
+      "imageScaling": 0
+     },
+     {
+      "alignment": 0,
+      "autoresizingMask": 12,
+      "backgroundColor": {
+       "catalog": "System",
+       "name": "controlColor"
+      },
+      "bezelStyle": 0,
+      "bezeled": false,
+      "bordered": false,
+      "class": "NSTextField",
+      "drawsBackground": false,
+      "editable": false,
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       0,
+       0,
+       450,
+       48
+      ],
+      "lineBreak": 0,
+      "maxLines": 0,
+      "preferredMaxWidth": 446,
+      "selectable": false,
+      "text": "<status text - do not loc><status text - do not loc><status text - do not loc><status text - do not loc><status text - do not loc><status text - do not loc><status text - do not loc>",
+      "textColor": {
+       "catalog": "System",
+       "name": "controlTextColor"
+      },
+      "usesSingleLineMode": false
+     },
+     {
+      "autoresizingMask": 12,
+      "class": "NSProgressIndicator",
+      "displayedWhenStopped": false,
+      "frame": [
+       209,
+       56,
+       32,
+       32
+      ],
+      "indeterminate": true,
+      "max": 100,
+      "min": 0,
+      "style": 1
+     },
+     {
+      "alignment": 0,
+      "autoresizingMask": 12,
+      "backgroundColor": {
+       "catalog": "System",
+       "name": "controlColor"
+      },
+      "bezelStyle": 0,
+      "bezeled": false,
+      "bordered": false,
+      "class": "NSTextField",
+      "drawsBackground": false,
+      "editable": false,
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       0,
+       174,
+       450,
+       163
+      ],
+      "lineBreak": 0,
+      "maxLines": 0,
+      "preferredMaxWidth": 446,
+      "selectable": false,
+      "text": "<do not loc>",
+      "textColor": {
+       "catalog": "System",
+       "name": "controlTextColor"
+      },
+      "usesSingleLineMode": false
+     },
+     {
+      "autoresizingMask": 12,
+      "class": "NSView",
+      "frame": [
+       45,
+       206,
+       360,
+       49
+      ]
+     },
+     {
+      "alignment": 0,
+      "autoresizingMask": 12,
+      "backgroundColor": {
+       "catalog": "System",
+       "name": "controlColor"
+      },
+      "bezelStyle": 0,
+      "bezeled": false,
+      "bordered": false,
+      "class": "NSTextField",
+      "drawsBackground": false,
+      "editable": false,
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       0,
+       117,
+       450,
+       49
+      ],
+      "lineBreak": 0,
+      "maxLines": 0,
+      "preferredMaxWidth": 446,
+      "selectable": false,
+      "text": "<do not loc>",
+      "textColor": {
+       "catalog": "System",
+       "name": "controlTextColor"
+      },
+      "usesSingleLineMode": false
+     }
+    ],
+    "class": "NSView",
+    "frame": [
+     0,
+     0,
+     450,
+     357
+    ]
+   }
+  }
+ ],
+ "provenance": "Measured on macOS 26.7.2 by walking the live view tree of the nib of the system app on a Mac VM (layouttool walk): frames, classes, texts as shown, fonts, key equivalents.  Facts about a layout; not Apple's nib, no image of Apple (pictures are SF Symbol names chosen by us).",
+ "windows": [
+  {
+   "axSubrole": "AXStandardWindow",
+   "class": "NSWindow",
+   "contentSize": [
+    707,
+    445
+   ],
+   "contentView": {
+    "children": [
+     {
+      "alignment": 0,
+      "autoresizingMask": 12,
+      "axLabel": "Bluetooth",
+      "class": "NSImageView",
+      "editable": false,
+      "frame": [
+       -36,
+       63,
+       284,
+       343
+      ],
+      "image": {
+       "size": [
+        128,
+        128
+       ],
+       "source": "AppIcon.icns",
+       "symbol": "keyboard"
+      },
+      "imageAlignment": 0,
+      "imageScaling": 3
+     },
+     {
+      "autoresizingMask": 12,
+      "borderColor": {
+       "catalog": "System",
+       "name": "secondaryLabelColor"
+      },
+      "borderType": 0,
+      "borderWidth": 1,
+      "boxType": 3,
+      "children": [
+       {
+        "autoresizingMask": 18,
+        "children": [
+         {
+          "autoresizingMask": 12,
+          "borderColor": {
+           "rgba": [
+            0,
+            0,
+            0,
+            0.42
+           ]
+          },
+          "borderType": 1,
+          "borderWidth": 1,
+          "boxType": 4,
+          "children": [
+           {
+            "autoresizingMask": 18,
+            "children": [
+             {
+              "alignment": 0,
+              "autoresizingMask": 12,
+              "backgroundColor": {
+               "catalog": "System",
+               "name": "controlColor"
+              },
+              "bezelStyle": 0,
+              "bezeled": false,
+              "bordered": false,
+              "class": "NSTextField",
+              "drawsBackground": false,
+              "editable": false,
+              "font": {
+               "italic": 0,
+               "name": ".AppleSystemUIFontBold",
+               "size": 13,
+               "system": true,
+               "weight": 0.4000000059604645
+              },
+              "frame": [
+               13,
+               339,
+               458,
+               16
+              ],
+              "lineBreak": 4,
+              "maxLines": 0,
+              "preferredMaxWidth": 0,
+              "selectable": false,
+              "text": "<Panel Name> - do not loc",
+              "textColor": {
+               "catalog": "System",
+               "name": "controlTextColor"
+              },
+              "usesSingleLineMode": false
+             },
+             {
+              "autoresizingMask": 12,
+              "borderColor": {
+               "catalog": "System",
+               "name": "secondaryLabelColor"
+              },
+              "borderType": 0,
+              "borderWidth": 1,
+              "boxType": 3,
+              "children": [
+               {
+                "autoresizingMask": 18,
+                "class": "NSView",
+                "frame": [
+                 0,
+                 0,
+                 452,
+                 320
+                ]
+               }
+              ],
+              "class": "NSBox",
+              "cornerRadius": 0,
+              "fillColor": {
+               "rgba": [
+                0,
+                0,
+                0,
+                0
+               ]
+              },
+              "frame": [
+               16,
+               16,
+               452,
+               320
+              ],
+              "title": "SUBVIEW",
+              "titlePosition": 0,
+              "transparent": false
+             }
+            ],
+            "class": "NSView",
+            "frame": [
+             1,
+             1,
+             484,
+             365
+            ]
+           }
+          ],
+          "class": "NSBox",
+          "cornerRadius": 0,
+          "fillColor": {
+           "rgba": [
+            1,
+            1,
+            1,
+            0.9499999881
+           ]
+          },
+          "frame": [
+           13,
+           50,
+           486,
+           367
+          ],
+          "title": "",
+          "titlePosition": 0,
+          "transparent": false
+         },
+         {
+          "alignment": 2,
+          "autoresizingMask": 12,
+          "axLabel": "Passkey Options…",
+          "bezelStyle": 1,
+          "bordered": true,
+          "buttonType": "push",
+          "class": "NSButton",
+          "font": {
+           "italic": 0,
+           "name": ".AppleSystemUIFont",
+           "size": 13,
+           "system": true,
+           "weight": 0
+          },
+          "frame": [
+           16,
+           15,
+           165,
+           24
+          ],
+          "hidden": true,
+          "imagePosition": 0,
+          "keyEquivalent": "",
+          "state": 0,
+          "targetClass": "PearNibOwner",
+          "title": "Passkey Options…"
+         },
+         {
+          "alignment": 2,
+          "autoresizingMask": 12,
+          "axLabel": "Go Back",
+          "bezelStyle": 1,
+          "bordered": true,
+          "buttonType": "push",
+          "class": "NSButton",
+          "font": {
+           "italic": 0,
+           "name": ".AppleSystemUIFont",
+           "size": 13,
+           "system": true,
+           "weight": 0
+          },
+          "frame": [
+           327,
+           15,
+           81,
+           24
+          ],
+          "imagePosition": 0,
+          "keyEquivalent": "",
+          "state": 1,
+          "targetClass": "PearNibOwner",
+          "title": "Go Back"
+         },
+         {
+          "alignment": 2,
+          "autoresizingMask": 12,
+          "axLabel": "Continue",
+          "bezelStyle": 1,
+          "bordered": true,
+          "buttonType": "push",
+          "class": "NSButton",
+          "font": {
+           "italic": 0,
+           "name": ".AppleSystemUIFont",
+           "size": 13,
+           "system": true,
+           "weight": 0
+          },
+          "frame": [
+           420,
+           15,
+           79,
+           24
+          ],
+          "imagePosition": 0,
+          "keyEquivalent": "",
+          "state": 1,
+          "targetClass": "PearNibOwner",
+          "title": "Continue"
+         }
+        ],
+        "class": "NSView",
+        "frame": [
+         0,
+         0,
+         515,
+         454
+        ]
+       },
+       {
+        "alignment": 2,
+        "backgroundColor": {
+         "catalog": "System",
+         "name": "textBackgroundColor"
+        },
+        "bezelStyle": 0,
+        "bezeled": false,
+        "bordered": false,
+        "class": "NSTextField",
+        "drawsBackground": false,
+        "editable": false,
+        "font": {
+         "italic": 0,
+         "name": ".AppleSystemUIFont",
+         "size": 11,
+         "system": true,
+         "weight": 0
+        },
+        "frame": [
+         7,
+         455,
+         8,
+         14
+        ],
+        "lineBreak": 0,
+        "maxLines": 0,
+        "preferredMaxWidth": 0,
+        "selectable": false,
+        "text": "",
+        "textColor": {
+         "catalog": "System",
+         "name": "labelColor"
+        },
+        "usesSingleLineMode": false
+       }
+      ],
+      "class": "NSBox",
+      "cornerRadius": 0,
+      "fillColor": {
+       "rgba": [
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      "frame": [
+       192,
+       0,
+       515,
+       469
+      ],
+      "title": "",
+      "titlePosition": 2,
+      "transparent": false
+     }
+    ],
+    "frame": [
+     0,
+     0,
+     707,
+     445
+    ]
+   },
+   "defaultButton": "Continue",
+   "id": "main",
+   "level": 0,
+   "minSize": [
+    650,
+    432
+   ],
+   "source": "MainWindowController.nib",
+   "styleMask": 7,
+   "title": "Bluetooth Setup Assistant"
+  },
+  {
+   "axSubrole": "AXDialog",
+   "class": "NSPanel",
+   "contentSize": [
+    450,
+    336
+   ],
+   "contentView": {
+    "children": [
+     {
+      "alignment": 0,
+      "autoresizingMask": 12,
+      "backgroundColor": {
+       "catalog": "System",
+       "name": "controlColor"
+      },
+      "bezelStyle": 0,
+      "bezeled": false,
+      "bordered": false,
+      "class": "NSTextField",
+      "drawsBackground": false,
+      "editable": false,
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 10,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       60,
+       51,
+       372,
+       26
+      ],
+      "lineBreak": 0,
+      "maxLines": 0,
+      "preferredMaxWidth": 368,
+      "selectable": false,
+      "text": "Most Bluetooth devices require that you use a passcode. Some Bluetooth devices, such as certain Bluetooth printers, do not require a passcode.",
+      "textColor": {
+       "catalog": "System",
+       "name": "controlTextColor"
+      },
+      "usesSingleLineMode": false
+     },
+     {
+      "alignment": 0,
+      "autoresizingMask": 12,
+      "backgroundColor": {
+       "catalog": "System",
+       "name": "controlColor"
+      },
+      "bezelStyle": 0,
+      "bezeled": false,
+      "bordered": false,
+      "class": "NSTextField",
+      "drawsBackground": false,
+      "editable": false,
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 11,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       18,
+       246,
+       414,
+       70
+      ],
+      "lineBreak": 0,
+      "maxLines": 0,
+      "preferredMaxWidth": 410,
+      "selectable": false,
+      "text": "For most Bluetooth devices, we can automatically connect to the device. Some devices may use other passcode options. See the documentation that came with your Bluetooth device if you are having trouble connecting. The selected option may be ignored if the device is \"Simple Secure Pairing\" capable.",
+      "textColor": {
+       "catalog": "System",
+       "name": "controlTextColor"
+      },
+      "usesSingleLineMode": false
+     },
+     {
+      "alignment": 0,
+      "autoresizingMask": 12,
+      "backgroundColor": {
+       "catalog": "System",
+       "name": "controlColor"
+      },
+      "bezelStyle": 0,
+      "bezeled": false,
+      "bordered": false,
+      "class": "NSTextField",
+      "drawsBackground": false,
+      "editable": false,
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 10,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       60,
+       123,
+       372,
+       13
+      ],
+      "lineBreak": 0,
+      "maxLines": 0,
+      "preferredMaxWidth": 368,
+      "selectable": false,
+      "text": "Use this option if your Bluetooth device requires a specific passcode.",
+      "textColor": {
+       "catalog": "System",
+       "name": "controlTextColor"
+      },
+      "usesSingleLineMode": false
+     },
+     {
+      "alignment": 0,
+      "autoresizingMask": 12,
+      "backgroundColor": {
+       "catalog": "System",
+       "name": "controlColor"
+      },
+      "bezelStyle": 0,
+      "bezeled": false,
+      "bordered": false,
+      "class": "NSTextField",
+      "drawsBackground": false,
+      "editable": false,
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 10,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       60,
+       186,
+       372,
+       13
+      ],
+      "lineBreak": 0,
+      "maxLines": 0,
+      "preferredMaxWidth": 368,
+      "selectable": false,
+      "text": "Some Bluetooth devices use a passcode that is created automatically. ",
+      "textColor": {
+       "catalog": "System",
+       "name": "controlTextColor"
+      },
+      "usesSingleLineMode": false
+     },
+     {
+      "alignment": 0,
+      "autoresizingMask": 12,
+      "cellSize": [
+       398,
+       57
+      ],
+      "cells": [
+       {
+        "class": "NSButtonCell",
+        "frame": [
+         0,
+         0,
+         398,
+         57
+        ],
+        "state": 1,
+        "tag": 1,
+        "title": "Automatically generate a passcode"
+       },
+       {
+        "class": "NSButtonCell",
+        "frame": [
+         0,
+         59,
+         398,
+         57
+        ],
+        "state": 0,
+        "tag": 0,
+        "title": "Use a specific passcode:"
+       },
+       {
+        "class": "NSButtonCell",
+        "frame": [
+         0,
+         118,
+         398,
+         57
+        ],
+        "state": 0,
+        "tag": 0,
+        "title": "Do not use a passcode with this device"
+       }
+      ],
+      "class": "NSMatrix",
+      "cols": 1,
+      "frame": [
+       32,
+       63,
+       398,
+       175
+      ],
+      "matrixMode": 0,
+      "rows": 3,
+      "targetClass": "PearNibOwner",
+      "text": ""
+     },
+     {
+      "alignment": 2,
+      "autoresizingMask": 12,
+      "axLabel": "OK",
+      "bezelStyle": 1,
+      "bordered": true,
+      "buttonType": "push",
+      "class": "NSButton",
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       364,
+       19,
+       66,
+       24
+      ],
+      "imagePosition": 0,
+      "keyEquivalent": "",
+      "state": 0,
+      "targetClass": "PearNibOwner",
+      "title": "OK"
+     },
+     {
+      "alignment": 2,
+      "autoresizingMask": 12,
+      "axLabel": "Cancel",
+      "bezelStyle": 1,
+      "bordered": true,
+      "buttonType": "push",
+      "class": "NSButton",
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       286,
+       19,
+       66,
+       24
+      ],
+      "imagePosition": 0,
+      "keyEquivalent": "\u001b",
+      "state": 0,
+      "targetClass": "PearNibOwner",
+      "title": "Cancel"
+     },
+     {
+      "alignment": 4,
+      "autoresizingMask": 12,
+      "backgroundColor": {
+       "catalog": "System",
+       "name": "textBackgroundColor"
+      },
+      "bezelStyle": 0,
+      "bezeled": true,
+      "bordered": false,
+      "class": "NSTextField",
+      "drawsBackground": true,
+      "editable": true,
+      "enabled": false,
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       304,
+       141,
+       96,
+       24
+      ],
+      "lineBreak": 2,
+      "maxLines": 0,
+      "preferredMaxWidth": 0,
+      "selectable": true,
+      "text": "0000",
+      "textColor": {
+       "catalog": "System",
+       "name": "controlTextColor"
+      },
+      "usesSingleLineMode": false
+     },
+     {
+      "alignment": 4,
+      "autoresizingMask": 12,
+      "backgroundColor": {
+       "catalog": "System",
+       "name": "controlColor"
+      },
+      "bezelStyle": 0,
+      "bezeled": false,
+      "bordered": false,
+      "class": "NSTextField",
+      "drawsBackground": false,
+      "editable": false,
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       50,
+       203,
+       216,
+       16
+      ],
+      "hidden": true,
+      "lineBreak": 2,
+      "maxLines": 0,
+      "preferredMaxWidth": 0,
+      "selectable": false,
+      "text": "Automatically generate a passcode",
+      "textColor": {
+       "catalog": "System",
+       "name": "labelColor"
+      },
+      "usesSingleLineMode": false
+     },
+     {
+      "alignment": 4,
+      "autoresizingMask": 12,
+      "backgroundColor": {
+       "catalog": "System",
+       "name": "controlColor"
+      },
+      "bezelStyle": 0,
+      "bezeled": false,
+      "bordered": false,
+      "class": "NSTextField",
+      "drawsBackground": false,
+      "editable": false,
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       50,
+       85,
+       241,
+       16
+      ],
+      "hidden": true,
+      "lineBreak": 2,
+      "maxLines": 0,
+      "preferredMaxWidth": 0,
+      "selectable": false,
+      "text": "Do not use a passcode with this device",
+      "textColor": {
+       "catalog": "System",
+       "name": "labelColor"
+      },
+      "usesSingleLineMode": false
+     },
+     {
+      "alignment": 4,
+      "autoresizingMask": 12,
+      "backgroundColor": {
+       "catalog": "System",
+       "name": "controlColor"
+      },
+      "bezelStyle": 0,
+      "bezeled": false,
+      "bordered": false,
+      "class": "NSTextField",
+      "drawsBackground": false,
+      "editable": false,
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       50,
+       144,
+       248,
+       16
+      ],
+      "hidden": true,
+      "lineBreak": 2,
+      "maxLines": 0,
+      "preferredMaxWidth": 0,
+      "selectable": false,
+      "text": "Use a specific passcode:",
+      "textColor": {
+       "catalog": "System",
+       "name": "labelColor"
+      },
+      "usesSingleLineMode": true
+     }
+    ],
+    "frame": [
+     0,
+     0,
+     450,
+     336
+    ]
+   },
+   "defaultButton": "OK",
+   "id": "passcodeOptions",
+   "level": 0,
+   "minSize": [
+    213,
+    139
+   ],
+   "source": "MainWindowController.nib",
+   "styleMask": 3,
+   "title": "Passcode Options"
+  },
+  {
+   "axSubrole": "AXDialog",
+   "class": "NSPanel",
+   "contentSize": [
+    431,
+    188
+   ],
+   "contentView": {
+    "children": [
+     {
+      "alignment": 0,
+      "autoresizingMask": 12,
+      "backgroundColor": {
+       "catalog": "System",
+       "name": "controlColor"
+      },
+      "bezelStyle": 0,
+      "bezeled": false,
+      "bordered": false,
+      "class": "NSTextField",
+      "drawsBackground": false,
+      "editable": false,
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       17,
+       152,
+       376,
+       16
+      ],
+      "lineBreak": 0,
+      "maxLines": 0,
+      "preferredMaxWidth": 372,
+      "selectable": false,
+      "text": "Provide a passcode to use when connecting to this device",
+      "textColor": {
+       "catalog": "System",
+       "name": "controlTextColor"
+      },
+      "usesSingleLineMode": false
+     },
+     {
+      "alignment": 0,
+      "autoresizingMask": 12,
+      "backgroundColor": {
+       "catalog": "System",
+       "name": "textBackgroundColor"
+      },
+      "bezelStyle": 0,
+      "bezeled": true,
+      "bordered": false,
+      "class": "NSTextField",
+      "drawsBackground": true,
+      "editable": true,
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       134,
+       64,
+       166,
+       24
+      ],
+      "lineBreak": 2,
+      "maxLines": 0,
+      "preferredMaxWidth": 0,
+      "selectable": true,
+      "text": "",
+      "textColor": {
+       "catalog": "System",
+       "name": "controlTextColor"
+      },
+      "usesSingleLineMode": false
+     },
+     {
+      "alignment": 2,
+      "autoresizingMask": 12,
+      "axLabel": "Connect",
+      "bezelStyle": 1,
+      "bordered": true,
+      "buttonType": "push",
+      "class": "NSButton",
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       325,
+       20,
+       86,
+       24
+      ],
+      "imagePosition": 0,
+      "keyEquivalent": "",
+      "state": 0,
+      "targetClass": "NSView",
+      "title": "Connect"
+     },
+     {
+      "alignment": 2,
+      "autoresizingMask": 12,
+      "axLabel": "Cancel",
+      "bezelStyle": 1,
+      "bordered": true,
+      "buttonType": "push",
+      "class": "NSButton",
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       223,
+       20,
+       90,
+       24
+      ],
+      "imagePosition": 0,
+      "keyEquivalent": "\u001b",
+      "state": 0,
+      "targetClass": "NSView",
+      "title": "Cancel"
+     },
+     {
+      "alignment": 3,
+      "autoresizingMask": 12,
+      "backgroundColor": {
+       "catalog": "System",
+       "name": "controlColor"
+      },
+      "bezelStyle": 0,
+      "bezeled": false,
+      "bordered": false,
+      "class": "NSTextField",
+      "drawsBackground": false,
+      "editable": false,
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 11,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       29,
+       102,
+       376,
+       42
+      ],
+      "lineBreak": 0,
+      "maxLines": 0,
+      "preferredMaxWidth": 372,
+      "selectable": false,
+      "text": "A passcode is needed to complete a connection between this computer and your device. Check the documentation that came with your device for the proper passcode to use with your device.",
+      "textColor": {
+       "catalog": "System",
+       "name": "controlTextColor"
+      },
+      "usesSingleLineMode": false
+     }
+    ],
+    "frame": [
+     0,
+     0,
+     431,
+     188
+    ]
+   },
+   "defaultButton": "Connect",
+   "id": "passcode",
+   "level": 0,
+   "minSize": [
+    213,
+    139
+   ],
+   "source": "MainWindowController.nib",
+   "styleMask": 3,
+   "title": "Passcode"
+  }
+ ]
+}
