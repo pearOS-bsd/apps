@@ -1,0 +1,10 @@
+name: preview-mac
+on:
+  push:
+    paths: ['preview-cocoa/mac/**', 'common/**', '.github/workflows/preview-mac.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh preview-cocoa/mac/build.sh /tmp/o

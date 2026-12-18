@@ -1,0 +1,10 @@
+name: phonemirroring
+on:
+  push:
+    paths: ['phonemirroring/**', 'common/**', '.github/workflows/phonemirroring.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh phonemirroring/build.sh /tmp/o

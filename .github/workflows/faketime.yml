@@ -1,0 +1,10 @@
+name: faketime
+on:
+  push:
+    paths: ['faketime/**', 'common/**', '.github/workflows/faketime.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh faketime/build.sh /tmp/o

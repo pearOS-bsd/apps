@@ -1,0 +1,10 @@
+name: screensharing
+on:
+  push:
+    paths: ['screensharing/**', 'common/**', '.github/workflows/screensharing.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh screensharing/build.sh /tmp/o

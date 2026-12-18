@@ -1,0 +1,10 @@
+name: accessibilitytutorial
+on:
+  push:
+    paths: ['accessibilitytutorial/**', 'common/**', '.github/workflows/accessibilitytutorial.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh accessibilitytutorial/build.sh /tmp/o
