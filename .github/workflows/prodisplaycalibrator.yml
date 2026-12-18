@@ -1,0 +1,11 @@
+name: prodisplaycalibrator
+on:
+  push:
+    paths: ['prodisplaycalibrator/**', 'common/**', '.github/workflows/prodisplaycalibrator.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh prodisplaycalibrator/build.sh /tmp/p
+      - run: "/tmp/p/Pro Display Calibrator.app/Contents/MacOS/Pro Display Calibrator --selftest"
