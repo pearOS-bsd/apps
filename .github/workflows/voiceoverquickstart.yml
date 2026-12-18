@@ -1,0 +1,11 @@
+name: voiceoverquickstart
+on:
+  push:
+    paths: ['voiceoverquickstart/**', 'common/**', '.github/workflows/voiceoverquickstart.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh voiceoverquickstart/build.sh /tmp/q
+      - run: "/tmp/q/VoiceOver Quickstart.app/Contents/MacOS/VoiceOver Quickstart --selftest"
