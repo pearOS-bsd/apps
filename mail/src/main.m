@@ -4,6 +4,7 @@
  * (no mail-account daemons here): messages arrive by Import Mailboxes (mbox), Open Message (.eml / .emlx) or by copying
  * .emlx files in; Send cannot deliver and offers to save a draft.  Written for pearOS (docs/development/apps/mail.md). */
 #import <Cocoa/Cocoa.h>
+#import "../../common/SafeSymbol.h"
 
 #pragma mark MIME
 
@@ -159,7 +160,7 @@ static NSString *FormatList(NSDate *d) {
 }
 - (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers: (NSToolbar *)t { return @[ NSToolbarFlexibleSpaceItemIdentifier, @"send" ]; }
 - (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers: (NSToolbar *)t { return [self toolbarDefaultItemIdentifiers: t]; }
-- (NSToolbarItem *)toolbar: (NSToolbar *)t itemForItemIdentifier: (NSString *)i willBeInsertedIntoToolbar: (BOOL)f { NSToolbarItem *it = [[NSToolbarItem alloc] initWithItemIdentifier: i]; it.image = [NSImage imageWithSystemSymbolName: @"paperplane" accessibilityDescription: @"Send"]; it.label = @"Send"; it.target = self; it.action = @selector(send:); return it; }
+- (NSToolbarItem *)toolbar: (NSToolbar *)t itemForItemIdentifier: (NSString *)i willBeInsertedIntoToolbar: (BOOL)f { NSToolbarItem *it = [[NSToolbarItem alloc] initWithItemIdentifier: i]; it.image = [NSImage pearSymbol: @"paperplane" accessibilityDescription: @"Send"]; it.label = @"Send"; it.target = self; it.action = @selector(send:); return it; }
 - (NSString *)rfc822 {
 	NSDateFormatter *df = [NSDateFormatter new]; df.locale = [NSLocale localeWithLocaleIdentifier: @"en_US_POSIX"]; df.dateFormat = @"EEE, d MMM yyyy HH:mm:ss Z"; NSMutableString *m = [NSMutableString string];
 	[m appendFormat: @"From: %@\r\nTo: %@\r\n", self.from.stringValue, self.to.stringValue]; if (self.cc.stringValue.length) [m appendFormat: @"Cc: %@\r\n", self.cc.stringValue];
@@ -277,7 +278,7 @@ static NSString *FormatList(NSDate *d) {
 - (NSView *)outlineView: (NSOutlineView *)o viewForTableColumn: (NSTableColumn *)c item: (MLRow *)i {
 	NSTableCellView *v = [[NSTableCellView alloc] initWithFrame: NSMakeRect(0, 0, 200, i.header ? 19 : 32)]; NSTextField *t = [NSTextField labelWithString: i.title]; t.identifier = @"mailbox_title"; [v addSubview: t]; v.textField = t;
 	if (i.header) { t.font = [NSFont systemFontOfSize: 11 weight: NSFontWeightSemibold]; t.textColor = NSColor.secondaryLabelColor; t.frame = NSMakeRect(2, 1, 180, 16); return v; }
-	NSImageView *im = [NSImageView imageViewWithImage: [NSImage imageWithSystemSymbolName: i.symbol accessibilityDescription: nil]]; im.frame = NSMakeRect(4, 6, 20, 20); [v addSubview: im]; t.font = [NSFont systemFontOfSize: 13]; t.frame = NSMakeRect(34, 7, 120, 18);
+	NSImageView *im = [NSImageView imageViewWithImage: [NSImage pearSymbol: i.symbol accessibilityDescription: nil]]; im.frame = NSMakeRect(4, 6, 20, 20); [v addSubview: im]; t.font = [NSFont systemFontOfSize: 13]; t.frame = NSMakeRect(34, 7, 120, 18);
 	if ([i.box isEqual: @"Inbox"]) { NSUInteger n = 0; for (MLMsg *m in [self.store messagesIn: @"Inbox"]) if (m.unread) n++; if (n) { NSTextField *b = [NSTextField labelWithString: [NSString stringWithFormat: @"%lu", (unsigned long)n]]; b.font = [NSFont systemFontOfSize: 11]; b.textColor = NSColor.secondaryLabelColor; b.alignment = NSTextAlignmentRight; b.frame = NSMakeRect(150, 8, 40, 16); [v addSubview: b]; } }
 	return v;
 }
@@ -328,7 +329,7 @@ static NSString *FormatList(NSDate *d) {
 - (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers: (NSToolbar *)t { return @[ @"sidebar", NSToolbarFlexibleSpaceItemIdentifier, @"filter", @"new", @"reply", @"archive", NSToolbarSpaceItemIdentifier, @"search" ]; }
 - (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers: (NSToolbar *)t { return [self toolbarDefaultItemIdentifiers: t]; }
 - (NSToolbarItem *)toolbar: (NSToolbar *)t itemForItemIdentifier: (NSString *)i willBeInsertedIntoToolbar: (BOOL)f {
-	NSImage *(^sym)(NSString *, NSString *) = ^NSImage *(NSString *n, NSString *d) { return [NSImage imageWithSystemSymbolName: n accessibilityDescription: d]; };
+	NSImage *(^sym)(NSString *, NSString *) = ^NSImage *(NSString *n, NSString *d) { return [NSImage pearSymbol: n accessibilityDescription: d]; };
 	if ([i isEqual: @"search"]) { NSSearchToolbarItem *s = [[NSSearchToolbarItem alloc] initWithItemIdentifier: i]; s.searchField.placeholderString = @"Search"; s.searchField.delegate = self; self.searchItem = s; return s; }
 	if ([i isEqual: @"reply"]) { NSToolbarItemGroup *g = [NSToolbarItemGroup groupWithItemIdentifier: i images: @[ sym(@"arrowshape.turn.up.left", @"Reply"), sym(@"arrowshape.turn.up.left.2", @"Reply All"), sym(@"arrowshape.turn.up.right", @"Forward") ] selectionMode: NSToolbarItemGroupSelectionModeMomentary labels: @[ @"Reply", @"Reply All", @"Forward" ] target: self action: @selector(groupAction:)]; g.label = @"Reply"; g.tag = 0; return g; }
 	if ([i isEqual: @"archive"]) { NSToolbarItemGroup *g = [NSToolbarItemGroup groupWithItemIdentifier: i images: @[ sym(@"archivebox", @"Archive"), sym(@"trash", @"Delete"), sym(@"xmark.bin", @"Junk") ] selectionMode: NSToolbarItemGroupSelectionModeMomentary labels: @[ @"Archive", @"Delete", @"Junk" ] target: self action: @selector(groupAction:)]; g.label = @"Archive"; g.tag = 1; return g; }
