@@ -1,0 +1,3 @@
+# CharacterPalette
+
+The Emoji & Symbols panel.  **Panel size, position, level and structure measured** on the Mac VM (320 x 481 at (480, 143), AXSystemDialog, close button, search, 355-point scroll area of sections of 47 x 45 cells, category bar); **guessed:** the exact control positions, the expanded window, skin tones, search, and the emoji list (built from Unicode ranges, not Apple's order or names; "frequently used" is this program's own preference).  Typing goes through key events with a Unicode string (needs the Accessibility permission); the Mac uses the input method protocol.  A second start closes the panel.  Checked on the Mac VM: the panel shows at the measured frame.  Not run on pearOS.
