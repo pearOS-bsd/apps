@@ -10,10 +10,13 @@
  * the answer as  authResponse=connect|cancel;user=..;password=..;remember=0|1 .
  * Modes:  NetAuthAgent --error KEY --server NAME   (KEY: CONNECTION_FAILED, NO_SERVER ... = EMSG_<KEY> with the first EINFO_ text given by --info KEY)
  *         NetAuthAgent --auth smb|afp|webdav|ftp --server NAME [--user NAME]      NetAuthAgent --volume NAME
+ * UPDATE 2026-12-19: the credential windows are built from OUR layout/NetAuthAgent.json (common/PearLayout.h), the texts come from OUR Resources/en.lproj; the Mac's nibs and
+ * loctable are read only with PEAR_APPLE_RESOURCES=1 (dev comparison).  See README.md.
  * Written for pearOS, BSD-2-Clause. */
 #import <Cocoa/Cocoa.h>
 #import "SystemBundle.h"
 #import "SystemNib.h"
+#import "PearLayout.h"
 
 static NSString *const kApp = @"/System/Library/CoreServices/NetAuthAgent.app";
 static NSString *T(NSString *k, NSString *fb) { return PearBundleString(kApp, @"Localizable", k, fb); }
@@ -34,15 +37,11 @@ static int ShowError(NSString *key, NSString *info, NSString *server) {
 }
 
 static int Ask(NSString *nibName, NSString *msgKey, NSString *msgFallback, NSString *arg, NSString *user) {
-	NSWindow *w = PearNibWindow(PearSystemNib(kApp, nibName), 0);
-	if (!w) {   /* our own window with the geometry of the Mac's nib (measured on the Mac VM; the texts are ours or the loctable's when present) */
+	NSWindow *w = PearAppleResources() ? PearNibWindow(PearSystemNib(kApp, nibName), 0) : nil;   /* Apple's nib only for the dev comparison */
+	if (!w) {   /* OUR window from layout/NetAuthAgent.json (frames measured on the Mac VM; the texts as shown) */
+		w = PearLayoutWindow(PearLayoutLoad(@"NetAuthAgent"), [nibName isEqual: @"AuthDialog"] ? @"auth" : @"volume", nil);
+		if (!w) { fprintf(stderr, "NetAuthAgent: layout/NetAuthAgent.json not found\n"); return 3; }
 		fprintf(stderr, "NetAuthAgent: layout=own\n");
-		if ([nibName isEqual: @"AuthDialog"]) w = PearFallbackWindow(@"", NSMakeSize(430, 254), NSWindowStyleMaskTitled, @[
-			@"db|331,15,86,32|Connect", @"b|247,15,86,32|Cancel", @"l|90,218,322,16|<<message>>", @"i|20,170,64,64|externaldrive.connected.to.line.below", @"s|174,88,236,21|", @"b|13,15,153,32|Change Password…",
-			@"f|174,119,236,21|", @"l|90,192,78,16|Connect As:", @"l|90,122,78,16|Name:", @"l|102,91,66,16|Password:", @"c|102,61,272,18|Remember this password in my keychain",
-			@"r|172,191,62,18|Guest", @"r|172,169,124,18|Registered User", @"p|167,24,16,16|hidden"]);
-		else w = PearFallbackWindow(@"", NSMakeSize(420, 140), NSWindowStyleMaskMiniaturizable, @[   /* the nib's window style is 0x4 */
-			@"s|163,61,237,22|", @"l|90,103,312,17|<<message>>", @"l|90,63,67,17|Password:", @"db|323,13,83,32|OK", @"b|240,13,83,32|Cancel", @"i|20,56,64,64|externaldrive.connected.to.line.below"]);
 	}
 	H *h = [H new]; NSView *root = w.contentView; __block NSTextField *name = nil, *msg = nil; NSSecureTextField *pw = PearFind(root, [NSSecureTextField class], nil);
 	PearWalk(root, ^(NSView *v) {
@@ -52,9 +51,13 @@ static int Ask(NSString *nibName, NSString *msgKey, NSString *msgFallback, NSStr
 		}
 	});
 	msg.stringValue = F1(T(msgKey, msgFallback), arg);
+	if (msg) {   /* the message wraps: it grows downward from its top edge (Apple's auto layout does the same) */
+		NSRect r = msg.frame; CGFloat h = ceil([msg.cell cellSizeForBounds: NSMakeRect(0, 0, r.size.width, 10000)].height);
+		if (h > r.size.height) { r.origin.y -= h - r.size.height; r.size.height = h; msg.frame = r; }
+	}
 	if (name && user) name.stringValue = user;
 	for (NSView *v in root.subviews) if ([v isKindOfClass: [NSProgressIndicator class]]) v.hidden = YES;
-	[w center]; [w makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES];
+	[w center]; [w makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES]; PearDumpTree(w);
 	NSModalResponse r = [NSApp runModalForWindow: w];
 	NSButton *rem = PearFind(root, [NSButton class], @"Remember this password in my keychain");
 	printf("authResponse=%s;user=%s;password=%s;remember=%d\n", r == NSAlertFirstButtonReturn ? "connect" : "cancel", name.stringValue.UTF8String ?: "", pw.stringValue.UTF8String ?: "", rem.state == NSControlStateValueOn);

@@ -1,0 +1,776 @@
+{
+ "app": "netauthagent",
+ "objects": [],
+ "provenance": "Measured on macOS 26.7.2 by walking the live view tree of the nib of the system app on a Mac VM (layouttool walk): frames, classes, texts as shown, fonts, key equivalents.  Facts about a layout; not Apple's nib, no image of Apple (pictures are SF Symbol names chosen by us).",
+ "windows": [
+  {
+   "axSubrole": "AXStandardWindow",
+   "class": "NSWindow",
+   "contentSize": [
+    430,
+    254
+   ],
+   "contentView": {
+    "children": [
+     {
+      "alignment": 2,
+      "autoresizingMask": 12,
+      "axLabel": "Connect",
+      "bezelStyle": 1,
+      "bordered": true,
+      "buttonType": "push",
+      "class": "NSButton",
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       334,
+       20,
+       76,
+       24
+      ],
+      "imagePosition": 0,
+      "keyEquivalent": "",
+      "state": 0,
+      "targetClass": "PearNibOwner",
+      "title": "Connect"
+     },
+     {
+      "alignment": 2,
+      "autoresizingMask": 12,
+      "axLabel": "Cancel",
+      "bezelStyle": 1,
+      "bordered": true,
+      "buttonType": "push",
+      "class": "NSButton",
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       246,
+       20,
+       76,
+       24
+      ],
+      "imagePosition": 0,
+      "keyEquivalent": "\u001b",
+      "state": 0,
+      "targetClass": "PearNibOwner",
+      "title": "Cancel"
+     },
+     {
+      "alignment": 4,
+      "autoresizingMask": 12,
+      "backgroundColor": {
+       "catalog": "System",
+       "name": "controlColor"
+      },
+      "bezelStyle": 0,
+      "bezeled": false,
+      "bordered": false,
+      "class": "NSTextField",
+      "drawsBackground": false,
+      "editable": false,
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       90,
+       218,
+       322,
+       16
+      ],
+      "lineBreak": 0,
+      "maxLines": 0,
+      "preferredMaxWidth": 318,
+      "selectable": false,
+      "text": "<<from Localizable.strings>>",
+      "textColor": {
+       "catalog": "System",
+       "name": "controlTextColor"
+      },
+      "usesSingleLineMode": false
+     },
+     {
+      "alignment": 0,
+      "autoresizingMask": 12,
+      "axLabel": "AFPClient",
+      "class": "NSImageView",
+      "editable": false,
+      "frame": [
+       20,
+       170,
+       64,
+       64
+      ],
+      "image": {
+       "size": [
+        128,
+        128
+       ],
+       "source": "AFPClient.icns",
+       "symbol": "externaldrive.connected.to.line.below"
+      },
+      "imageAlignment": 0,
+      "imageScaling": 1
+     },
+     {
+      "alignment": 4,
+      "autoresizingMask": 12,
+      "backgroundColor": {
+       "catalog": "System",
+       "name": "textBackgroundColor"
+      },
+      "bezelStyle": 0,
+      "bezeled": true,
+      "bordered": false,
+      "class": "NSSecureTextField",
+      "drawsBackground": true,
+      "editable": true,
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       174,
+       88,
+       236,
+       21
+      ],
+      "lineBreak": 2,
+      "maxLines": 0,
+      "preferredMaxWidth": 0,
+      "selectable": true,
+      "text": "",
+      "textColor": {
+       "catalog": "System",
+       "name": "controlTextColor"
+      },
+      "usesSingleLineMode": false
+     },
+     {
+      "autoresizingMask": 12,
+      "class": "NSProgressIndicator",
+      "displayedWhenStopped": true,
+      "frame": [
+       171,
+       24,
+       16,
+       16
+      ],
+      "indeterminate": true,
+      "max": 100,
+      "min": 16,
+      "style": 1
+     },
+     {
+      "alignment": 2,
+      "autoresizingMask": 12,
+      "axLabel": "Change Password…",
+      "bezelStyle": 1,
+      "bordered": true,
+      "buttonType": "push",
+      "class": "NSButton",
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       20,
+       20,
+       143,
+       24
+      ],
+      "imagePosition": 0,
+      "keyEquivalent": "",
+      "state": 0,
+      "targetClass": "PearNibOwner",
+      "title": "Change Password…"
+     },
+     {
+      "alignment": 0,
+      "autoresizingMask": 12,
+      "bezelStyle": 1,
+      "bordered": true,
+      "buttonType": "push",
+      "class": "NSPopUpButton",
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       171,
+       113,
+       243,
+       25
+      ],
+      "hidden": true,
+      "imagePosition": 0,
+      "items": [
+       "Item A",
+       "Item 2",
+       "Item 3"
+      ],
+      "keyEquivalent": "",
+      "pullsDown": false,
+      "selectedIndex": 0,
+      "state": 1,
+      "title": "Item A"
+     },
+     {
+      "alignment": 4,
+      "autoresizingMask": 12,
+      "backgroundColor": {
+       "catalog": "System",
+       "name": "textBackgroundColor"
+      },
+      "bezelStyle": 0,
+      "bezeled": true,
+      "bordered": false,
+      "class": "NSTextField",
+      "drawsBackground": true,
+      "editable": true,
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       174,
+       119,
+       236,
+       21
+      ],
+      "lineBreak": 2,
+      "maxLines": 0,
+      "preferredMaxWidth": 0,
+      "selectable": true,
+      "text": "",
+      "textColor": {
+       "catalog": "System",
+       "name": "controlTextColor"
+      },
+      "usesSingleLineMode": false
+     },
+     {
+      "alignment": 1,
+      "autoresizingMask": 12,
+      "backgroundColor": {
+       "catalog": "System",
+       "name": "controlColor"
+      },
+      "bezelStyle": 0,
+      "bezeled": false,
+      "bordered": false,
+      "class": "NSTextField",
+      "drawsBackground": false,
+      "editable": false,
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       90,
+       192,
+       78,
+       16
+      ],
+      "lineBreak": 2,
+      "maxLines": 0,
+      "preferredMaxWidth": 0,
+      "selectable": false,
+      "text": "Connect As:",
+      "textColor": {
+       "catalog": "System",
+       "name": "labelColor"
+      },
+      "usesSingleLineMode": true
+     },
+     {
+      "alignment": 1,
+      "autoresizingMask": 12,
+      "backgroundColor": {
+       "catalog": "System",
+       "name": "controlColor"
+      },
+      "bezelStyle": 0,
+      "bezeled": false,
+      "bordered": false,
+      "class": "NSTextField",
+      "drawsBackground": false,
+      "editable": false,
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       90,
+       122,
+       78,
+       16
+      ],
+      "lineBreak": 2,
+      "maxLines": 0,
+      "preferredMaxWidth": 0,
+      "selectable": false,
+      "text": "Name:",
+      "textColor": {
+       "catalog": "System",
+       "name": "labelColor"
+      },
+      "usesSingleLineMode": true
+     },
+     {
+      "alignment": 1,
+      "autoresizingMask": 12,
+      "backgroundColor": {
+       "catalog": "System",
+       "name": "controlColor"
+      },
+      "bezelStyle": 0,
+      "bezeled": false,
+      "bordered": false,
+      "class": "NSTextField",
+      "drawsBackground": false,
+      "editable": false,
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       102,
+       91,
+       66,
+       16
+      ],
+      "lineBreak": 2,
+      "maxLines": 0,
+      "preferredMaxWidth": 0,
+      "selectable": false,
+      "text": "Password:",
+      "textColor": {
+       "catalog": "System",
+       "name": "labelColor"
+      },
+      "usesSingleLineMode": true
+     },
+     {
+      "alignment": 1,
+      "autoresizingMask": 12,
+      "backgroundColor": {
+       "catalog": "System",
+       "name": "controlColor"
+      },
+      "bezelStyle": 0,
+      "bezeled": false,
+      "bordered": false,
+      "class": "NSTextField",
+      "drawsBackground": false,
+      "editable": false,
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       90,
+       120,
+       78,
+       16
+      ],
+      "hidden": true,
+      "lineBreak": 2,
+      "maxLines": 0,
+      "preferredMaxWidth": 0,
+      "selectable": false,
+      "text": "Account:",
+      "textColor": {
+       "catalog": "System",
+       "name": "labelColor"
+      },
+      "usesSingleLineMode": true
+     },
+     {
+      "alignment": 0,
+      "autoresizingMask": 12,
+      "axLabel": "Remember this password in my keychain",
+      "bezelStyle": 2,
+      "bordered": false,
+      "buttonType": "checkbox",
+      "class": "NSButton",
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       104,
+       61,
+       268,
+       16
+      ],
+      "imagePosition": 2,
+      "keyEquivalent": "",
+      "state": 0,
+      "targetClass": "PearNibOwner",
+      "title": "Remember this password in my keychain"
+     },
+     {
+      "alignment": 0,
+      "autoresizingMask": 12,
+      "axLabel": "Guest",
+      "bezelStyle": 2,
+      "bordered": false,
+      "buttonType": "radio",
+      "class": "NSButton",
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       172,
+       191,
+       62,
+       18
+      ],
+      "imagePosition": 2,
+      "keyEquivalent": "g",
+      "keyEquivalentModifiers": 1048576,
+      "state": 0,
+      "targetClass": "PearNibOwner",
+      "title": "Guest"
+     },
+     {
+      "alignment": 0,
+      "autoresizingMask": 12,
+      "axLabel": "Registered User",
+      "bezelStyle": 2,
+      "bordered": false,
+      "buttonType": "radio",
+      "class": "NSButton",
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       174,
+       169,
+       120,
+       16
+      ],
+      "imagePosition": 2,
+      "keyEquivalent": "r",
+      "keyEquivalentModifiers": 1048576,
+      "state": 0,
+      "tag": 1,
+      "targetClass": "PearNibOwner",
+      "title": "Registered User"
+     },
+     {
+      "alignment": 0,
+      "autoresizingMask": 12,
+      "axLabel": "Using an Apple Account",
+      "bezelStyle": 2,
+      "bordered": false,
+      "buttonType": "radio",
+      "class": "NSButton",
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       174,
+       147,
+       168,
+       16
+      ],
+      "imagePosition": 2,
+      "keyEquivalent": "",
+      "keyEquivalentModifiers": 1048576,
+      "state": 0,
+      "tag": 2,
+      "targetClass": "PearNibOwner",
+      "title": "Using an Apple Account"
+     }
+    ],
+    "frame": [
+     0,
+     0,
+     430,
+     254
+    ]
+   },
+   "defaultButton": "Connect",
+   "id": "auth",
+   "level": 0,
+   "minSize": [
+    213,
+    139
+   ],
+   "source": "AuthDialog.nib",
+   "styleMask": 1,
+   "title": ""
+  },
+  {
+   "axSubrole": "AXDialog",
+   "class": "NSWindow",
+   "contentSize": [
+    420,
+    144
+   ],
+   "contentView": {
+    "children": [
+     {
+      "alignment": 4,
+      "autoresizingMask": 12,
+      "backgroundColor": {
+       "catalog": "System",
+       "name": "textBackgroundColor"
+      },
+      "bezelStyle": 0,
+      "bezeled": true,
+      "bordered": false,
+      "class": "NSSecureTextField",
+      "drawsBackground": true,
+      "editable": true,
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       162,
+       64,
+       238,
+       24
+      ],
+      "lineBreak": 2,
+      "maxLines": 0,
+      "preferredMaxWidth": 0,
+      "selectable": true,
+      "text": "",
+      "textColor": {
+       "catalog": "System",
+       "name": "controlTextColor"
+      },
+      "usesSingleLineMode": false
+     },
+     {
+      "alignment": 4,
+      "autoresizingMask": 12,
+      "backgroundColor": {
+       "catalog": "System",
+       "name": "controlColor"
+      },
+      "bezelStyle": 0,
+      "bezeled": false,
+      "bordered": false,
+      "class": "NSTextField",
+      "drawsBackground": false,
+      "editable": false,
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       90,
+       108,
+       312,
+       16
+      ],
+      "lineBreak": 0,
+      "maxLines": 0,
+      "preferredMaxWidth": 308,
+      "selectable": false,
+      "text": "<< from Localizable.strings >>",
+      "textColor": {
+       "catalog": "System",
+       "name": "controlTextColor"
+      },
+      "usesSingleLineMode": false
+     },
+     {
+      "alignment": 4,
+      "autoresizingMask": 12,
+      "backgroundColor": {
+       "catalog": "System",
+       "name": "controlColor"
+      },
+      "bezelStyle": 0,
+      "bezeled": false,
+      "bordered": false,
+      "class": "NSTextField",
+      "drawsBackground": false,
+      "editable": false,
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       90,
+       68,
+       66,
+       16
+      ],
+      "lineBreak": 2,
+      "maxLines": 0,
+      "preferredMaxWidth": 0,
+      "selectable": false,
+      "text": "Password:",
+      "textColor": {
+       "catalog": "System",
+       "name": "controlTextColor"
+      },
+      "usesSingleLineMode": false
+     },
+     {
+      "alignment": 2,
+      "autoresizingMask": 12,
+      "axLabel": "OK",
+      "bezelStyle": 1,
+      "bordered": true,
+      "buttonType": "push",
+      "class": "NSButton",
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       334,
+       20,
+       66,
+       24
+      ],
+      "imagePosition": 0,
+      "keyEquivalent": "",
+      "state": 0,
+      "targetClass": "PearNibOwner",
+      "title": "OK"
+     },
+     {
+      "alignment": 2,
+      "autoresizingMask": 12,
+      "axLabel": "Cancel",
+      "bezelStyle": 1,
+      "bordered": true,
+      "buttonType": "push",
+      "class": "NSButton",
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       256,
+       20,
+       66,
+       24
+      ],
+      "imagePosition": 0,
+      "keyEquivalent": "\u001b",
+      "state": 0,
+      "targetClass": "PearNibOwner",
+      "title": "Cancel"
+     },
+     {
+      "alignment": 0,
+      "autoresizingMask": 12,
+      "axLabel": "AFPClient",
+      "class": "NSImageView",
+      "editable": false,
+      "frame": [
+       20,
+       60,
+       64,
+       64
+      ],
+      "image": {
+       "size": [
+        128,
+        128
+       ],
+       "source": "AFPClient.icns",
+       "symbol": "externaldrive.connected.to.line.below"
+      },
+      "imageAlignment": 0,
+      "imageScaling": 1
+     }
+    ],
+    "frame": [
+     0,
+     0,
+     420,
+     144
+    ]
+   },
+   "defaultButton": "OK",
+   "id": "volume",
+   "level": 0,
+   "minSize": [
+    213,
+    107
+   ],
+   "source": "VolumePassword.nib",
+   "styleMask": 4,
+   "title": ""
+  }
+ ]
+}
