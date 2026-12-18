@@ -14,9 +14,19 @@ static NSAppleEventDescriptor *SE(NSString *body, NSString *err) {
 }
 static NSString *Q(NSString *s) { return [[s stringByReplacingOccurrencesOfString: @"\\" withString: @"\\\\"] stringByReplacingOccurrencesOfString: @"\"" withString: @"\\\""]; }
 
+/* the list and the buttons of the script sheet */
+@interface FASheetList : NSObject <NSTableViewDataSource, NSTableViewDelegate> @property (strong) NSArray *names; @property (strong) NSWindow *sheet, *parent; @property (strong) NSTableView *table; @property (copy) void (^done)(NSInteger); @end
+@implementation FASheetList
+- (NSInteger)numberOfRowsInTableView: (NSTableView *)t { return self.names.count; }
+- (id)tableView: (NSTableView *)t objectValueForTableColumn: (NSTableColumn *)c row: (NSInteger)r { return self.names[r]; }
+- (void)end { [self.parent endSheet: self.sheet]; [self.sheet orderOut: nil]; }
+- (void)cancel: (id)s { [self end]; }
+- (void)attach: (id)s { NSInteger r = self.table.selectedRow; [self end]; if (self.done) self.done(r); }
+@end
+
 @interface FAApp : NSObject <NSApplicationDelegate, NSTableViewDataSource, NSTableViewDelegate>
 @property (strong) NSWindow *win; @property (strong) NSButton *enable, *show, *edit; @property (strong) NSTableView *fTable, *sTable; @property (strong) NSSegmentedControl *fSeg, *sSeg;
-@property (strong) NSMutableArray<NSDictionary *> *folders, *scripts;
+@property (strong) NSMutableArray<NSDictionary *> *folders, *scripts; @property (strong) FASheetList *sheetList;
 @end
 
 @implementation FAApp
@@ -36,7 +46,7 @@ static NSString *Q(NSString *s) { return [[s stringByReplacingOccurrencesOfStrin
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed: (NSApplication *)a { return YES; }
 - (NSTableView *)tableIn: (NSView *)c frame: (NSRect)f cols: (NSArray *)cols {
-	NSTableView *tv = [NSTableView new]; for (NSArray *k in cols) { NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: k[0]]; col.title = k[1]; col.width = [k[2] doubleValue]; if ([k[0] isEqual: @"on"]) { NSButtonCell *bc = [NSButtonCell new]; bc.buttonType = NSButtonTypeSwitch; bc.title = @""; col.dataCell = bc; col.resizingMask = NSTableColumnNoResizing; } [tv addTableColumn: col]; }
+	NSTableView *tv = [NSTableView new]; for (NSArray *k in cols) { NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: k[0]]; col.title = k[1]; col.width = [k[2] doubleValue]; if (![k[0] isEqual: @"on"]) col.editable = NO; if ([k[0] isEqual: @"on"]) { NSButtonCell *bc = [NSButtonCell new]; bc.buttonType = NSButtonTypeSwitch; bc.title = @""; col.dataCell = bc; col.resizingMask = NSTableColumnNoResizing; } [tv addTableColumn: col]; }
 	tv.dataSource = self; tv.delegate = self; tv.columnAutoresizingStyle = NSTableViewLastColumnOnlyAutoresizingStyle; tv.allowsMultipleSelection = NO;
 	NSScrollView *sv = [[NSScrollView alloc] initWithFrame: f]; sv.documentView = tv; sv.hasVerticalScroller = YES; sv.autohidesScrollers = YES; sv.borderType = NSBezelBorder; sv.autoresizingMask = NSViewHeightSizable | (f.origin.x > 100 ? NSViewMinXMargin | NSViewWidthSizable : NSViewWidthSizable); if (f.origin.x > 100) sv.autoresizingMask = NSViewHeightSizable | NSViewWidthSizable; [c addSubview: sv]; return tv;
 }
@@ -71,30 +81,37 @@ static NSString *Q(NSString *s) { return [[s stringByReplacingOccurrencesOfStrin
 - (void)toggleEnable: (NSButton *)b { SE([NSString stringWithFormat: @"set folder actions enabled to %@", b.state == NSControlStateValueOn ? @"true" : @"false"], @"enable"); }
 - (void)fSeg: (NSSegmentedControl *)s {
 	if (s.selectedSegment == 0) {
-		NSOpenPanel *p = [NSOpenPanel openPanel]; p.canChooseDirectories = YES; p.canChooseFiles = NO; p.prompt = @"Add";
-		if ([p runModal] != NSModalResponseOK) return; SE([NSString stringWithFormat: @"make new folder action with properties {path:\"%@\"}", Q(p.URL.path)], @"add folder"); [self reload];
-		NSInteger i = self.folders.count; if (i > 0) { [self.fTable selectRowIndexes: [NSIndexSet indexSetWithIndex: i - 1] byExtendingSelection: NO]; [self addScript]; }
+		NSOpenPanel *p = [NSOpenPanel openPanel]; p.canChooseDirectories = YES; p.canChooseFiles = NO; /* measured: a plain open panel sheet, buttons Cancel and Open; the script sheet follows Open at once */
+		[p beginSheetModalForWindow: self.win completionHandler: ^(NSModalResponse r) { if (r != NSModalResponseOK) return; SE([NSString stringWithFormat: @"make new folder action with properties {path:\"%@\"}", Q(p.URL.path)], @"add folder"); [self reload];
+		NSInteger i = self.folders.count; if (i > 0) { [self.fTable selectRowIndexes: [NSIndexSet indexSetWithIndex: i - 1] byExtendingSelection: NO]; dispatch_async(dispatch_get_main_queue(), ^{ [self addScript]; }); } }];
 	} else {
 		NSInteger r = self.fTable.selectedRow; if (r < 0) return;
-		NSAlert *a = [NSAlert new]; a.messageText = @"Do you really want to delete this Folder Action and its list of attached scripts?"; [a addButtonWithTitle: @"Delete"]; [a addButtonWithTitle: @"Cancel"];
-		if ([a runModal] == NSAlertFirstButtonReturn) { SE([NSString stringWithFormat: @"delete folder action %ld", (long)r + 1], @"delete"); [self reload]; }
+		NSAlert *a = [NSAlert new]; a.alertStyle = NSAlertStyleCritical; a.messageText = @"Delete Folder Action"; a.informativeText = @"Do you really want to delete this Folder Action and its list of attached scripts?"; [a addButtonWithTitle: @"OK"]; [a addButtonWithTitle: @"Cancel"]; /* measured on the original */
+		[a beginSheetModalForWindow: self.win completionHandler: ^(NSModalResponse resp) { if (resp == NSAlertFirstButtonReturn) { SE([NSString stringWithFormat: @"delete folder action %ld", (long)r + 1], @"delete"); [self reload]; } }];
 	}
 }
 - (void)sSeg: (NSSegmentedControl *)s {
 	if (s.selectedSegment == 0) { [self addScript]; return; }
 	NSInteger r = self.sTable.selectedRow, f = self.fTable.selectedRow; if (r < 0 || f < 0) return;
-	NSAlert *a = [NSAlert new]; a.messageText = @"Do you really want to detach this Script from the Folder Action?"; [a addButtonWithTitle: @"Detach"]; [a addButtonWithTitle: @"Cancel"];
-	if ([a runModal] == NSAlertFirstButtonReturn) { SE([NSString stringWithFormat: @"delete script %ld of folder action %ld", (long)r + 1, (long)f + 1], @"detach"); NSInteger keep = f; [self reload]; [self.fTable selectRowIndexes: [NSIndexSet indexSetWithIndex: keep] byExtendingSelection: NO]; }
+	NSAlert *a = [NSAlert new]; a.alertStyle = NSAlertStyleCritical; a.messageText = @"Detach Script from Folder Action"; a.informativeText = @"Do you really want to detach this Script from the Folder Action?"; [a addButtonWithTitle: @"OK"]; [a addButtonWithTitle: @"Cancel"]; /* measured on the original */
+	[a beginSheetModalForWindow: self.win completionHandler: ^(NSModalResponse resp) { if (resp != NSAlertFirstButtonReturn) return; SE([NSString stringWithFormat: @"delete script %ld of folder action %ld", (long)r + 1, (long)f + 1], @"detach"); NSInteger keep = f; [self reload]; [self.fTable selectRowIndexes: [NSIndexSet indexSetWithIndex: keep] byExtendingSelection: NO]; }];
 }
 - (void)addScript {
 	NSInteger f = self.fTable.selectedRow; if (f < 0) return; NSMutableArray *found = [NSMutableArray array];
 	for (NSString *dir in @[ @"/Library/Scripts/Folder Action Scripts", [NSHomeDirectory() stringByAppendingPathComponent: @"Library/Scripts/Folder Action Scripts"] ])
 		for (NSString *n in [NSFileManager.defaultManager contentsOfDirectoryAtPath: dir error: nil] ?: @[]) if (![n hasPrefix: @"."]) [found addObject: [dir stringByAppendingPathComponent: n]];
-	NSPopUpButton *pop = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(0, 0, 300, 26) pullsDown: NO]; for (NSString *p in found) [pop addItemWithTitle: p.lastPathComponent]; [pop.menu addItem: NSMenuItem.separatorItem]; [pop addItemWithTitle: @"Other…"];
-	NSAlert *a = [NSAlert new]; a.messageText = @"Choose a script to attach to this Folder Action."; a.accessoryView = pop; [a addButtonWithTitle: @"Attach"]; [a addButtonWithTitle: @"Cancel"]; if ([a runModal] != NSAlertFirstButtonReturn) return;
-	NSString *path = nil; NSInteger i = pop.indexOfSelectedItem;
-	if (i < (NSInteger)found.count) path = found[i]; else { NSOpenPanel *p = [NSOpenPanel openPanel]; p.directoryURL = [NSURL fileURLWithPath: @"/Library/Scripts/Folder Action Scripts"]; if ([p runModal] != NSModalResponseOK) return; path = p.URL.path; }
-	SE([NSString stringWithFormat: @"make new script at end of scripts of folder action %ld with properties {path:\"%@\"}", (long)f + 1, Q(path)], @"attach"); [self reload]; [self.fTable selectRowIndexes: [NSIndexSet indexSetWithIndex: f] byExtendingSelection: NO];
+	/* measured on the original: a sheet 331 wide, "Choose a Script to Attach:", a bordered list of the script file names (with extension, sorted without regard to case), buttons Cancel and Attach (default) */
+	[found sortUsingComparator: ^NSComparisonResult(NSString *x, NSString *y) { return [x.lastPathComponent localizedCaseInsensitiveCompare: y.lastPathComponent]; }];
+	NSWindow *sh = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 331, 365) styleMask: NSWindowStyleMaskTitled backing: NSBackingStoreBuffered defer: NO]; NSView *c = sh.contentView;
+	NSTextField *lb = [NSTextField labelWithString: @"Choose a Script to Attach:"]; lb.frame = NSMakeRect(19, 322, 290, 17); [c addSubview: lb];
+	NSTableView *tv = [NSTableView new]; NSTableColumn *col = [[NSTableColumn alloc] initWithIdentifier: @"s"]; col.width = 280; col.editable = NO; [tv addTableColumn: col]; tv.headerView = nil; tv.rowHeight = 19; tv.intercellSpacing = NSMakeSize(0, 0); tv.style = NSTableViewStylePlain; tv.focusRingType = NSFocusRingTypeDefault; tv.usesAlternatingRowBackgroundColors = NO;
+	FASheetList *dl = [FASheetList new]; dl.names = [found valueForKey: @"lastPathComponent"]; tv.dataSource = dl; tv.delegate = dl; [tv reloadData]; if (found.count) [tv selectRowIndexes: [NSIndexSet indexSetWithIndex: 0] byExtendingSelection: NO];
+	NSScrollView *sv = [[NSScrollView alloc] initWithFrame: NSMakeRect(16, 47, 299, 266)]; sv.documentView = tv; sv.hasVerticalScroller = YES; sv.autohidesScrollers = YES; sv.borderType = NSBezelBorder; [c addSubview: sv];
+	NSButton *cancel = [NSButton buttonWithTitle: @"Cancel" target: nil action: nil]; cancel.frame = NSMakeRect(168, 10, 68, 28); cancel.keyEquivalent = @"\033"; NSButton *ok = [NSButton buttonWithTitle: @"Attach" target: nil action: nil]; ok.frame = NSMakeRect(246, 10, 68, 28); ok.keyEquivalent = @"\r"; [c addSubview: cancel]; [c addSubview: ok];
+	self.sheetList = dl; dl.sheet = sh; dl.parent = self.win; cancel.target = dl; cancel.action = @selector(cancel:); ok.target = dl; ok.action = @selector(attach:); tv.doubleAction = @selector(attach:); tv.target = dl; dl.table = tv;
+	NSInteger f2 = f; dl.done = ^(NSInteger row) { if (row < 0 || row >= (NSInteger)found.count) return; NSString *path = found[row];
+	SE([NSString stringWithFormat: @"make new script at end of scripts of folder action %ld with properties {path:((POSIX file \"%@\") as text)}", (long)f2 + 1, Q(path)], @"attach"); [self reload]; [self.fTable selectRowIndexes: [NSIndexSet indexSetWithIndex: f2] byExtendingSelection: NO]; };
+	[self.win beginSheet: sh completionHandler: nil];
 }
 - (void)showFolder: (id)s { NSInteger r = self.fTable.selectedRow; if (r >= 0) [NSWorkspace.sharedWorkspace selectFile: self.folders[r][@"path"] inFileViewerRootedAtPath: @""]; }
 - (void)editScript: (id)s { NSInteger r = self.sTable.selectedRow; if (r >= 0) [NSWorkspace.sharedWorkspace openURL: [NSURL fileURLWithPath: self.scripts[r][@"path"]]]; }
