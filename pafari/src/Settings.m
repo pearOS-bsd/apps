@@ -122,8 +122,10 @@ static PPane *AutoFill(void) {
 static PPane *Passwords(void) {
 	return Pane(@"Passwords", 152, ^(NSView *p) {
 		NSTextField *h = Label(p, @"All Your Passwords in One Place", R(545, 315, 202, 16), NO); h.font = [NSFont systemFontOfSize: 13 weight: NSFontWeightSemibold];
-		Small(p, @"PASSWORDS_BODY", R(545, 333, 440, 28));
-		Push(p, R(882, 382, 126, 24), @"Open Passwords", NO);
+		NSBox *card = [[NSBox alloc] initWithFrame: R(498, 301, 520, 115)]; card.boxType = NSBoxCustom; card.fillColor = [NSColor colorWithWhite: .5 alpha: .1]; card.borderWidth = 0; card.cornerRadius = 12; card.contentViewMargins = NSZeroSize; [p addSubview: card positioned: NSWindowBelow relativeTo: nil];
+		Small(p, @"Passwords, passkeys, and verification codes are safely stored in the new Passwords app and are available to use in Pafari and other apps.", R(545, 333, 440, 28));
+		NSBox *line = [[NSBox alloc] initWithFrame: R(545, 370, 463, 1)]; line.boxType = NSBoxSeparator; [p addSubview: line];
+		Push(p, R(882, 382, 126, 24), @"Open Passwords", YES);
 	});
 }
 static PPane *Search(void) {
@@ -133,7 +135,7 @@ static PPane *Search(void) {
 		Check(p, R(683, 330, 352, 18), @"Also use in Private Browsing", @"PrivateSearchEngineUsesNormalSearchEngineToggle", YES, NO);
 		Label(p, @"Smart Search field:", R(481, 414, 196, 18), YES);
 		Check(p, R(683, 414, 352, 18), @"Include search engine suggestions", @"SuppressSearchSuggestions", YES, YES);
-		Small(p, @"SEARCH_NOTE", R(701, 438, 334, 30));
+		Small(p, @"Private Browsing uses on-device information to provide search suggestions. No data is shared with the service provider.", R(701, 438, 334, 30));
 		Check(p, R(683, 474, 352, 18), @"Include Pafari Suggestions", @"UniversalSearchEnabled", YES, NO);
 		Check(p, R(683, 494, 202, 26), @"Enable Quick Website Search", @"WebsiteSpecificSearchEnabled", YES, NO); Push(p, R(891, 494, 144, 26), @"Manage Websites…", NO);
 		Check(p, R(683, 522, 352, 18), @"Preload Top Hit in the background", @"PreloadTopHit", YES, NO);
@@ -154,20 +156,63 @@ static PPane *Privacy(void) {
 	return Pane(@"Privacy", 266, ^(NSView *p) {
 		Label(p, @"Website tracking:", R(516, 300, 108, 18), YES); Check(p, R(630, 300, 370, 18), @"Prevent cross-site tracking", @"BlockStoragePolicy", YES, NO);
 		Label(p, @"Hide IP address:", R(516, 336, 108, 18), YES); Check(p, R(630, 336, 204, 18), @"Hide IP address from trackers", @"HideIPAddressFromTrackers", YES, NO);
-		Small(p, @"PRIVACY_NOTE", R(648, 360, 352, 44));
+		Small(p, @"Your IP address can be used to determine personal information, like your location. To protect this information, Pafari can hide your IP address from known trackers.", R(648, 360, 352, 44));
+		NSButton *lm = [NSButton buttonWithTitle: @"Learn more…" target: nil action: NULL]; lm.bordered = NO; lm.contentTintColor = NSColor.linkColor; lm.font = [NSFont systemFontOfSize: 11]; lm.frame = R(819, 387, 70, 16); [p addSubview: lm];
 		Label(p, @"Website data:", R(516, 426, 108, 18), YES); Push(p, R(630, 422, 169, 26), @"Manage Website Data…", NO);
 		Label(p, @"Private Browsing:", R(516, 466, 108, 18), YES); Check(p, R(630, 466, 370, 18), @"Require password to view locked tabs", @"PrivateBrowsingRequiresAuthentication", NO, NO);
 		Push(p, R(359, 502, 140, 26), @"Advanced Settings", NO); Push(p, R(950, 502, 171, 26), @"About Pafari & Privacy…", NO); Help(p, 502);
 	});
 }
+/* a source list of the Websites and Extensions panes (rows of 39 pt, as measured) */
+@interface PSourceTable : NSObject <NSTableViewDataSource, NSTableViewDelegate>
+@property (strong) NSArray<NSArray *> *rows;     /* @[title, symbol] or @[title] for a section header */
+@end
+@implementation PSourceTable
+- (NSInteger)numberOfRowsInTableView: (NSTableView *)t { return (NSInteger)self.rows.count; }
+- (BOOL)tableView: (NSTableView *)t isGroupRow: (NSInteger)r { return self.rows[r].count == 1; }
+- (CGFloat)tableView: (NSTableView *)t heightOfRow: (NSInteger)r { return self.rows[r].count == 1 ? 22 : 39; }
+- (NSView *)tableView: (NSTableView *)t viewForTableColumn: (NSTableColumn *)c row: (NSInteger)r {
+	NSArray *row = self.rows[r]; NSTableCellView *v = [NSTableCellView new]; NSTextField *f = [NSTextField labelWithString: row[0]]; f.translatesAutoresizingMaskIntoConstraints = NO; [v addSubview: f]; v.textField = f;
+	if (row.count == 1) { f.font = [NSFont systemFontOfSize: 11 weight: NSFontWeightSemibold]; f.textColor = NSColor.secondaryLabelColor; [NSLayoutConstraint activateConstraints: @[[f.leadingAnchor constraintEqualToAnchor: v.leadingAnchor constant: 13], [f.centerYAnchor constraintEqualToAnchor: v.centerYAnchor]]]; return v; }
+	NSImageView *iv = [NSImageView imageViewWithImage: PSym(row[1], nil)]; iv.translatesAutoresizingMaskIntoConstraints = NO; [v addSubview: iv]; iv.contentTintColor = NSColor.whiteColor; iv.wantsLayer = YES; iv.layer.backgroundColor = [NSColor colorWithSRGBRed: .35 green: .55 blue: .9 alpha: 1].CGColor; iv.layer.cornerRadius = 7;
+	[NSLayoutConstraint activateConstraints: @[[iv.leadingAnchor constraintEqualToAnchor: v.leadingAnchor constant: 6], [iv.centerYAnchor constraintEqualToAnchor: v.centerYAnchor], [iv.widthAnchor constraintEqualToConstant: 28], [iv.heightAnchor constraintEqualToConstant: 28], [f.leadingAnchor constraintEqualToAnchor: iv.trailingAnchor constant: 10], [f.centerYAnchor constraintEqualToAnchor: v.centerYAnchor]]];
+	return v;
+}
+- (BOOL)tableView: (NSTableView *)t shouldSelectRow: (NSInteger)r { return self.rows[r].count > 1; }
+@end
+static NSScrollView *SourceList(NSView *p, NSRect r, NSArray *rows) {
+	NSScrollView *sv = [[NSScrollView alloc] initWithFrame: r]; sv.hasVerticalScroller = YES; sv.borderType = NSBezelBorder; NSTableView *t = [[NSTableView alloc] initWithFrame: sv.bounds]; t.headerView = nil; t.style = NSTableViewStyleSourceList;
+	NSTableColumn *c = [[NSTableColumn alloc] initWithIdentifier: @"c"]; c.resizingMask = NSTableColumnAutoresizingMask; [t addTableColumn: c];
+	PSourceTable *ds = [PSourceTable new]; ds.rows = rows; t.dataSource = ds; t.delegate = ds; objc_setAssociatedObject(t, "ds", ds, OBJC_ASSOCIATION_RETAIN); sv.documentView = t; [p addSubview: sv];
+	for (NSUInteger i = 0; i < rows.count; i++) if (((NSArray *)rows[i]).count > 1) { [t selectRowIndexes: [NSIndexSet indexSetWithIndex: i] byExtendingSelection: NO]; break; }
+	return sv;
+}
 static PPane *Websites(void) {
-	return Pane(@"Websites", 440, ^(NSView *p) { /* WEBSITES */ });
+	return Pane(@"Websites", 512, ^(NSView *p) {
+		SourceList(p, R(359, 300, 219, 453), @[@[@"General"], @[@"Reader", @"doc.text"], @[@"Content Blockers", @"checkmark.shield"], @[@"Auto-Play", @"play.fill"], @[@"Page Zoom", @"plus.magnifyingglass"], @[@"Camera", @"video.fill"], @[@"Microphone", @"mic.fill"], @[@"Screen Sharing", @"rectangle.on.rectangle"], @[@"Location", @"location.fill"], @[@"Downloads", @"arrow.down.circle.fill"], @[@"Notifications", @"bell.fill"], @[@"Pop-up Windows", @"rectangle.on.rectangle.angled"], @[@"Lockdown Mode", @"hand.raised.fill"]]);
+		Label(p, @"Automatically use Reader on the websites below:", R(623, 316, 514, 18), NO);
+		NSScrollView *box = [[NSScrollView alloc] initWithFrame: R(622, 341, 516, 345)]; box.borderType = NSBezelBorder; [p addSubview: box];
+		NSTextField *none = [NSTextField labelWithString: @"No Configured Websites"]; none.font = [NSFont systemFontOfSize: 13]; none.textColor = NSColor.tertiaryLabelColor; none.frame = R(622, 505, 516, 18); none.alignment = NSTextAlignmentCenter; [p addSubview: none];
+		Push(p, R(623, 696, 75, 26), @"Remove", NO);
+		Label(p, @"When visiting other websites:", R(881, 700, 181, 18), YES); Popup(p, R(1068, 696, 70, 26), nil, @[@[@"Off", @0], @[@"On", @1]], 0);
+		Help(p, 748);
+	});
 }
 static PPane *Profiles(void) {
-	return Pane(@"Profiles", 241, ^(NSView *p) { /* PROFILES */ });
+	return Pane(@"Profiles", 241, ^(NSView *p) {
+		Small(p, @"Profiles allow you to keep your personal browsing separate from your work or school browsing.\n\nYour history, cookies, and website data will be separated based on which profile you are using. You can also manage your extensions independently per profile.\n\nWhen you start using Profiles, a Personal profile will be automatically created for you based on your current settings. You can name your second profile, give it an icon, and also set custom Favorites.", R(507, 357, 502, 114)).font = [NSFont systemFontOfSize: 13];
+		NSButton *lm = [NSButton buttonWithTitle: @"Learn more…" target: nil action: NULL]; lm.bordered = NO; lm.contentTintColor = NSColor.linkColor; lm.frame = R(560, 453, 80, 18); [p addSubview: lm];
+		Push(p, R(686, 481, 144, 26), @"Start Using Profiles", NO);
+	});
 }
 static PPane *Extensions(void) {
-	return Pane(@"Extensions", 512, ^(NSView *p) { /* EXTENSIONS */ });
+	return Pane(@"Extensions", 512, ^(NSView *p) {
+		NSScrollView *sv = SourceList(p, R(360, 301, 205, 443), @[@[@"Add Extensions", @"puzzlepiece.extension"]]); (void)sv;
+		NSBox *box = [[NSBox alloc] initWithFrame: R(575, 301, 581, 443)]; box.boxType = NSBoxCustom; box.fillColor = NSColor.textBackgroundColor; box.borderColor = NSColor.separatorColor; box.borderWidth = 1; box.contentViewMargins = NSZeroSize; [p addSubview: box];
+		NSTextField *t = [NSTextField wrappingLabelWithString: @"Supercharge your Pafari browsing with extensions that can find discounts, block ads, and more."]; t.font = [NSFont systemFontOfSize: 15]; t.textColor = NSColor.secondaryLabelColor; t.frame = R(725, 548, 280, 60); [p addSubview: t];
+		Push(p, R(783, 648, 166, 29), @"Browse Extensions", NO).bezelColor = NSColor.controlAccentColor;
+		Help(p, 753);
+	});
 }
 static PPane *Advanced(void) {
 	return Pane(@"Advanced", 450, ^(NSView *p) {
