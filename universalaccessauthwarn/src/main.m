@@ -7,14 +7,16 @@
  * screencapture,remotedesktop}, message.details.{standard,remotedesktop}.  Mach service of the Mac job: com.apple.universalaccessAuthWarn; its XPC message was NOT seen.
  * Where the bundle is missing a plain NSAlert with the same texts and buttons is shown (layout NOT the original's).
  * Started as  universalAccessAuthWarn --type accessibility|events|listenevents|screencapture|remotedesktop --app NAME .  Open System Settings opens the Privacy pane.
+ * UPDATE 2026-12-19: the window is built from OUR layout/SecurityWarning.json (common/PearLayout.h), the texts come from OUR Resources/en.lproj; the Mac's nib and loctable
+ * are read only with PEAR_APPLE_RESOURCES=1 (dev comparison).  See README.md.
  * Written for pearOS, BSD-2-Clause. */
 #import <Cocoa/Cocoa.h>
+#import "SystemBundle.h"
 #import "SystemNib.h"
+#import "PearLayout.h"
 
 static NSString *const kApp = @"/System/Library/PrivateFrameworks/UniversalAccess.framework/Versions/A/Resources/universalAccessAuthWarn.app";
-static NSString *T(NSString *k, NSString *fb) {
-	NSBundle *b = [NSBundle bundleWithPath: kApp]; NSString *miss = @"\x01m"; NSString *s = b ? [b localizedStringForKey: k value: miss table: @"Localizable"] : nil; return (s && ![s isEqual: miss]) ? s : fb;
-}
+static NSString *T(NSString *k, NSString *fb) { return PearBundleString(kApp, @"Localizable", k, fb); }   /* OUR Resources/en.lproj/Localizable.strings first */
 @interface H : NSObject @property (nonatomic) BOOL open; @end
 @implementation H
 - (void)pressed: (NSButton *)b { self.open = [b.title isEqual: @"Open System Settings"]; [NSApp stopModal]; }
@@ -32,32 +34,34 @@ int main(int argc, const char *argv[]) {
 		NSString *title = [NSString stringWithFormat: T([@"message.title.formatter." stringByAppendingString: type], fb[type] ?: fb[@"accessibility"]), name];
 		NSString *detail = [type isEqual: @"remotedesktop"] ? T(@"message.details.remotedesktop", @"This will allow anyone using this app to view or control your computer. Only allow access if you trust the person who may be viewing or controlling your computer with this app. You can control access in Privacy & Security settings.") : T(@"message.details.standard", @"Grant access to this application in Privacy & Security settings, located in System Settings.");
 		H *h = [H new]; [NSApp activateIgnoringOtherApps: YES];
-		NSArray *objs = PearSystemNib(kApp, @"SecurityWarning"); NSWindow *w = PearNibWindow(objs, 0);
+		NSArray *objs = PearSystemNib(kApp, @"SecurityWarning"); NSWindow *w = PearNibWindow(objs, 0);   /* nil unless PEAR_APPLE_RESOURCES=1 */
+		if (!w) {   /* OUR window and item views from layout/SecurityWarning.json */
+			NSDictionary *L = PearLayoutLoad(@"SecurityWarning"); w = PearLayoutWindow(L, @"main", h);
+			if (w) { NSMutableArray *a = [NSMutableArray arrayWithObject: w]; for (NSString *oid in @[@"titleItem", @"detailItem"]) { NSView *v = PearLayoutObject(L, oid, h); if (v) [a addObject: v]; } objs = a; fprintf(stderr, "universalAccessAuthWarn: layout=own\n"); }
+		}
 		if (w) {
-			NSStackView *stack = PearFind(w.contentView, [NSStackView class], nil); CGFloat grow = 0;
-			NSMutableArray<NSTextField *> *fields = [NSMutableArray array];
+			/* The nib's stack (340 wide, horizontal in the nib; the app makes it a column) holds the bold title over the detail text, 8 points apart: the title and
+			 * the detail are put one under the other by hand at the stack's place (x 101, bottom 57), the picture's top is the column's top, the window is as high as
+			 * the column needs: top margin 20, the column or the 64-point picture, 8, the button row (34 high at y 15), 15 (149 high for a two-line title and detail). */
+			NSStackView *stack = PearFind(w.contentView, [NSStackView class], nil); NSView *titleItem = nil, *detailItem = nil; NSTextField *tf = nil, *df = nil;
 			for (id o in objs) if ([o isKindOfClass: [NSView class]] && ![o isKindOfClass: [NSWindow class]]) {
 				NSTextField *f = PearFind(o, [NSTextField class], nil);
-				if (f && [f.stringValue hasPrefix: @"LongBoldText"]) { f.stringValue = title; f.font = [NSFont boldSystemFontOfSize: 13]; [fields addObject: f]; [stack addArrangedSubview: o]; }
-				else if (f && [f.stringValue hasPrefix: @"Grant access"]) { f.stringValue = detail; [fields addObject: f]; [stack addArrangedSubview: o]; }
+				if (f && [f.stringValue hasPrefix: @"LongBoldText"]) { f.stringValue = title; f.font = [NSFont boldSystemFontOfSize: 13]; tf = f; titleItem = o; }
+				else if (f && [f.stringValue hasPrefix: @"Grant access"]) { f.stringValue = detail; df = f; detailItem = o; }
 			}
-			for (NSTextField *f in fields) {   /* wrap to the stack's width and grow the window for the extra lines */
-				f.lineBreakMode = NSLineBreakByWordWrapping; f.maximumNumberOfLines = 0; f.preferredMaxLayoutWidth = 338;
-				NSSize s = [f.cell cellSizeForBounds: NSMakeRect(0, 0, 338, 10000)]; CGFloat extra = s.height - NSHeight(f.frame); if (extra > 0) { f.frame = NSMakeRect(1, 0, 338, s.height); f.superview.frame = NSMakeRect(0, 0, 340, s.height); grow += extra; }
+			CGFloat hT = 0, hD = 0;
+			for (NSTextField *f in @[tf, df]) {   /* wrap to the column's width: the item is as high as its lines */
+				f.lineBreakMode = NSLineBreakByWordWrapping; f.maximumNumberOfLines = 0; f.preferredMaxLayoutWidth = 334;
+				CGFloat ht = ceil([f.cell cellSizeForBounds: NSMakeRect(0, 0, 338, 10000)].height); f.frame = NSMakeRect(1, 0, 338, ht); f.superview.frame = NSMakeRect(0, 0, 340, ht);
+				if (f == tf) hT = ht; else hD = ht;
 			}
+			CGFloat colH = hT + 8 + hD, top = 57 + MAX(colH, 64), H = top + 20; NSView *c = w.contentView; [stack removeFromSuperview];
+			[w setContentSize: NSMakeSize(NSWidth(c.frame), H)];
+			titleItem.frame = NSMakeRect(101, top - hT, 340, hT); [c addSubview: titleItem]; detailItem.frame = NSMakeRect(101, top - hT - 8 - hD, 340, hD); [c addSubview: detailItem];
+			for (NSView *v in c.subviews) if ([v isKindOfClass: [NSImageView class]]) { if (NSWidth(v.frame) > 40) v.frame = NSMakeRect(20, top - 64, 64, 64); else v.frame = NSMakeRect(55, top - 64 - 4, 30, 30); }
 			PearWalk(w.contentView, ^(NSView *v) { if ([v isKindOfClass: [NSButton class]] && ![v isKindOfClass: [NSPopUpButton class]]) { NSButton *b = (NSButton *)v; if ([b.title isEqual: @"Open System Settings"] || [b.title isEqual: @"Deny"]) { b.target = h; b.action = @selector(pressed:); } else if (b.title.length == 0 && NSWidth(b.frame) == 24) { b.target = h; b.action = @selector(help:); } } });
-			if (grow > 0) { NSRect f = w.frame; f.size.height += grow; f.origin.y -= grow; [w setFrame: f display: NO]; stack.frame = NSMakeRect(101, 57, 340, 72 + grow); }
-			[w.contentView setNeedsLayout: YES]; [w center]; [w setAccessibilitySubrole: NSAccessibilitySystemDialogSubrole]; [w makeKeyAndOrderFront: nil]; [NSApp runModalForWindow: w];
-		} else {   /* our own window with the nib's geometry (content 461 x 149); the title is bold, the stack's 340 points wide */
-			w = PearFallbackWindow(@"", NSMakeSize(461, 149), NSWindowStyleMaskTitled, @[
-				@"i|20,65,64,64|lock.shield", @"lw|101,100,340,29|", @"lw|101,57,340,40|", @"db|215,20,159,24|Open System Settings", @"b|386,20,55,24|Deny", @"b|20,20,24,24|"]);
-			NSMutableArray<NSTextField *> *labels = [NSMutableArray array];
-			for (NSView *v in w.contentView.subviews) if ([v isKindOfClass: [NSTextField class]]) [labels addObject: (NSTextField *)v];
-			labels[0].stringValue = title; labels[0].font = [NSFont boldSystemFontOfSize: 13]; labels[1].stringValue = detail;
-			PearWalk(w.contentView, ^(NSView *v) { if ([v isKindOfClass: [NSButton class]]) { NSButton *b = (NSButton *)v; if ([b.title isEqual: @"Open System Settings"] || [b.title isEqual: @"Deny"]) { b.target = h; b.action = @selector(pressed:); } else if (b.title.length == 0) { b.bezelStyle = NSBezelStyleHelpButton; b.target = h; b.action = @selector(help:); } } });
-			[w center]; [w setAccessibilitySubrole: NSAccessibilitySystemDialogSubrole]; [w makeKeyAndOrderFront: nil]; [NSApp runModalForWindow: w];
-			fprintf(stderr, "universalAccessAuthWarn: layout=own\n");
-		}
+			[w center]; [w setAccessibilitySubrole: NSAccessibilitySystemDialogSubrole]; [w makeKeyAndOrderFront: nil]; PearDumpTree(w); [NSApp runModalForWindow: w];
+		} else fprintf(stderr, "universalAccessAuthWarn: layout/SecurityWarning.json not found\n");
 		if (h.open) [[NSWorkspace sharedWorkspace] openURL: [NSURL URLWithString: [@"x-apple.systempreferences:com.apple.preference.security?" stringByAppendingString: pane[type] ?: @"Privacy_Accessibility"]]];
 	}
 	return 0;

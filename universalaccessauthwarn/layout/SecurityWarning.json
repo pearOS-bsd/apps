@@ -1,0 +1,423 @@
+{
+ "app": "universalaccessauthwarn",
+ "objects": [
+  {
+   "id": "titleItem",
+   "source": "SecurityWarning.nib",
+   "view": {
+    "autoresizingMask": 12,
+    "children": [
+     {
+      "alignment": 4,
+      "autoresizingMask": 12,
+      "backgroundColor": {
+       "catalog": "System",
+       "name": "controlColor"
+      },
+      "bezelStyle": 0,
+      "bezeled": false,
+      "bordered": false,
+      "class": "NSTextField",
+      "drawsBackground": false,
+      "editable": false,
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFontBold",
+       "size": 13,
+       "system": true,
+       "weight": 0.4000000059604645
+      },
+      "frame": [
+       1,
+       0,
+       338,
+       16
+      ],
+      "lineBreak": 0,
+      "maxLines": 0,
+      "preferredMaxWidth": 334,
+      "selectable": false,
+      "text": "LongBoldText <DNL>",
+      "textColor": {
+       "catalog": "System",
+       "name": "controlTextColor"
+      },
+      "usesSingleLineMode": false
+     }
+    ],
+    "class": "NSView",
+    "frame": [
+     0,
+     0,
+     340,
+     16
+    ]
+   }
+  },
+  {
+   "id": "detailItem",
+   "source": "SecurityWarning.nib",
+   "view": {
+    "autoresizingMask": 12,
+    "children": [
+     {
+      "alignment": 4,
+      "autoresizingMask": 12,
+      "backgroundColor": {
+       "catalog": "System",
+       "name": "controlColor"
+      },
+      "bezelStyle": 0,
+      "bezeled": false,
+      "bordered": false,
+      "class": "NSTextField",
+      "drawsBackground": false,
+      "editable": false,
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       1,
+       0,
+       338,
+       32
+      ],
+      "lineBreak": 0,
+      "maxLines": 0,
+      "preferredMaxWidth": 334,
+      "selectable": false,
+      "text": "Grant access to this application in Privacy & Security settings, located in System Settings.",
+      "textColor": {
+       "catalog": "System",
+       "name": "controlTextColor"
+      },
+      "usesSingleLineMode": false
+     }
+    ],
+    "class": "NSView",
+    "frame": [
+     0,
+     0,
+     340,
+     32
+    ]
+   }
+  },
+  {
+   "id": "doNotShowItem",
+   "source": "SecurityWarning.nib",
+   "view": {
+    "autoresizingMask": 12,
+    "children": [
+     {
+      "alignment": 4,
+      "autoresizingMask": 12,
+      "axLabel": "Do not show this warning again for this application.",
+      "bezelStyle": 2,
+      "bordered": false,
+      "buttonType": "checkbox",
+      "class": "NSButton",
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       -2,
+       4,
+       335,
+       22
+      ],
+      "imagePosition": 2,
+      "keyEquivalent": "",
+      "state": 0,
+      "targetClass": "PearNibOwner",
+      "title": "Do not show this warning again for this application."
+     }
+    ],
+    "class": "NSView",
+    "frame": [
+     0,
+     0,
+     467,
+     31
+    ]
+   }
+  },
+  {
+   "id": "detailsDisclosure",
+   "source": "SecurityWarning.nib",
+   "view": {
+    "autoresizingMask": 12,
+    "children": [
+     {
+      "alignment": 4,
+      "autoresizingMask": 12,
+      "backgroundColor": {
+       "catalog": "System",
+       "name": "controlColor"
+      },
+      "bezelStyle": 0,
+      "bezeled": false,
+      "bordered": false,
+      "class": "NSTextField",
+      "drawsBackground": false,
+      "editable": false,
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFaceHeadline",
+       "size": 12,
+       "system": true,
+       "weight": 0.4000000059604645
+      },
+      "frame": [
+       19,
+       -2,
+       451,
+       17
+      ],
+      "lineBreak": 0,
+      "maxLines": 0,
+      "preferredMaxWidth": 447,
+      "selectable": false,
+      "text": "Details",
+      "textColor": {
+       "catalog": "System",
+       "name": "controlTextColor"
+      },
+      "usesSingleLineMode": false
+     },
+     {
+      "alignment": 0,
+      "autoresizingMask": 12,
+      "bezelStyle": 5,
+      "bordered": true,
+      "buttonType": "push",
+      "class": "NSButton",
+      "font": {
+       "italic": 0,
+       "name": ".AppleSystemUIFont",
+       "size": 13,
+       "system": true,
+       "weight": 0
+      },
+      "frame": [
+       0,
+       0,
+       13,
+       13
+      ],
+      "imagePosition": 5,
+      "keyEquivalent": "",
+      "state": 0,
+      "targetClass": "PearNibOwner",
+      "title": ""
+     }
+    ],
+    "class": "NSView",
+    "frame": [
+     0,
+     0,
+     467,
+     25
+    ]
+   }
+  }
+ ],
+ "provenance": "Measured on macOS 26.7.2 by walking the live view tree of the nib of the system app on a Mac VM (layouttool walk): frames, classes, texts as shown, fonts, key equivalents.  Facts about a layout; not Apple's nib, no image of Apple (pictures are SF Symbol names chosen by us).",
+ "windows": [
+  {
+   "axSubrole": "AXStandardWindow",
+   "class": "NSWindow",
+   "contentSize": [
+    461,
+    149
+   ],
+   "contentView": {
+    "children": [
+     {
+      "alignment": 0,
+      "autoresizingMask": 12,
+      "axLabel": "security",
+      "class": "NSImageView",
+      "editable": false,
+      "frame": [
+       20,
+       65,
+       64,
+       64
+      ],
+      "image": {
+       "name": "NSSecurity",
+       "size": [
+        128,
+        128
+       ],
+       "symbol": "lock.shield"
+      },
+      "imageAlignment": 0,
+      "imageScaling": 3
+     },
+     {
+      "alignment": 0,
+      "autoresizingMask": 12,
+      "axLabel": "UniversalAccessPref",
+      "class": "NSImageView",
+      "editable": false,
+      "frame": [
+       55,
+       61,
+       30,
+       30
+      ],
+      "image": {
+       "size": [
+        128,
+        128
+       ],
+       "source": "UniversalAccessPref.icns",
+       "symbol": "accessibility"
+      },
+      "imageAlignment": 0,
+      "imageScaling": 3
+     },
+     {
+      "autoresizingMask": 12,
+      "class": "NSStackView",
+      "distribution": -1,
+      "edgeInsets": [
+       0,
+       0,
+       0,
+       0
+      ],
+      "frame": [
+       101,
+       57,
+       340,
+       72
+      ],
+      "orientation": 0,
+      "spacing": 8,
+      "stackAlignment": 10
+     },
+     {
+      "autoresizingMask": 12,
+      "children": [
+       {
+        "alignment": 2,
+        "autoresizingMask": 12,
+        "axLabel": "Open System Settings",
+        "bezelStyle": 1,
+        "bordered": true,
+        "buttonType": "push",
+        "class": "NSButton",
+        "font": {
+         "italic": 0,
+         "name": ".AppleSystemUIFont",
+         "size": 13,
+         "system": true,
+         "weight": 0
+        },
+        "frame": [
+         200,
+         5,
+         159,
+         24
+        ],
+        "imagePosition": 0,
+        "keyEquivalent": "",
+        "state": 0,
+        "targetClass": "PearNibOwner",
+        "title": "Open System Settings"
+       },
+       {
+        "alignment": 2,
+        "autoresizingMask": 12,
+        "axLabel": "Deny",
+        "bezelStyle": 1,
+        "bordered": true,
+        "buttonType": "push",
+        "class": "NSButton",
+        "font": {
+         "italic": 0,
+         "name": ".AppleSystemUIFont",
+         "size": 13,
+         "system": true,
+         "weight": 0
+        },
+        "frame": [
+         371,
+         5,
+         55,
+         24
+        ],
+        "imagePosition": 0,
+        "keyEquivalent": "",
+        "state": 0,
+        "targetClass": "PearNibOwner",
+        "title": "Deny"
+       },
+       {
+        "alignment": 2,
+        "autoresizingMask": 12,
+        "axLabel": "Help",
+        "bezelStyle": 9,
+        "bordered": true,
+        "buttonType": "push",
+        "class": "NSButton",
+        "font": {
+         "italic": 0,
+         "name": ".AppleSystemUIFont",
+         "size": 13,
+         "system": true,
+         "weight": 0
+        },
+        "frame": [
+         5,
+         5,
+         24,
+         24
+        ],
+        "imagePosition": 0,
+        "keyEquivalent": "",
+        "state": 0,
+        "targetClass": "PearNibOwner",
+        "title": ""
+       }
+      ],
+      "class": "NSView",
+      "frame": [
+       15,
+       15,
+       431,
+       34
+      ]
+     }
+    ],
+    "frame": [
+     0,
+     0,
+     461,
+     149
+    ]
+   },
+   "defaultButton": "Deny",
+   "id": "main",
+   "level": 0,
+   "minSize": [
+    0,
+    32
+   ],
+   "source": "SecurityWarning.nib",
+   "styleMask": 1,
+   "title": ""
+  }
+ ]
+}
