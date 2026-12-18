@@ -1,0 +1,10 @@
+name: pafari
+on:
+  push:
+    paths: ['pafari/**', 'common/**', '.github/workflows/pafari.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh pafari/build.sh /tmp/o
