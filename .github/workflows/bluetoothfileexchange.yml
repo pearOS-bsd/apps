@@ -1,0 +1,12 @@
+name: bluetoothfileexchange
+# build-only: Bluetooth File Exchange on the Mac's AppKit
+on:
+  push:
+    paths: ['bluetoothfileexchange/**', 'common/**', '.github/workflows/bluetoothfileexchange.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh bluetoothfileexchange/build.sh /tmp/o
+      - run: "'/tmp/o/Bluetooth File Exchange.app/Contents/MacOS/Bluetooth File Exchange' --selftest"
