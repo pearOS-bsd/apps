@@ -27,6 +27,11 @@ static NSURL *PURLFromInput(NSString *s) {
 	return [NSURL URLWithString: [NSString stringWithFormat: PSearchTemplate(), q]];
 }
 
+/* a file: address needs a read-access grant (WKWebView refuses it in loadRequest:); everything else is an ordinary request */
+static void PLoad(WKWebView *wv, NSURL *u) {
+	if (u.isFileURL) [wv loadFileURL: u allowingReadAccessToURL: [u URLByDeletingLastPathComponent]]; else [wv loadRequest: [NSURLRequest requestWithURL: u]];
+}
+
 #pragma mark Tab
 @implementation PTab
 - (BOOL)isStart { return self.webView == nil; }
@@ -239,12 +244,12 @@ static NSMutableArray<PBrowser *> *sAll;
 	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"BrowserStandaloneTabBarToolbarIdentifier-v3.1"]; tb.delegate = self; tb.displayMode = NSToolbarDisplayModeIconOnly; tb.allowsUserCustomization = NO;
 	_win.toolbar = tb; _win.toolbarStyle = NSWindowToolbarStyleUnified;
 	NSRect keep = _win.frame; _win.contentViewController = _split; [_win setFrame: keep display: NO];
-	_sideItem.collapsed = ![PPrefs() objectForKey: PKeyShowSidebarInNewWindows] ? NO : ![PPrefs() boolForKey: PKeyShowSidebarInNewWindows]; if (!_priv) _sideItem.collapsed = YES;   /* a new window starts without the sidebar (View > Show Sidebar) */
+	_sideItem.collapsed = ![PPrefs() objectForKey: PKeyShowSidebarInNewWindows] ? NO : ![PPrefs() boolForKey: PKeyShowSidebarInNewWindows]; _sideItem.collapsed = YES;   /* a new window starts without the sidebar (View > Show Sidebar), the private one too (measured) */
 	[self rebuildRows];
 }
 
 #pragma mark Toolbar
-- (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers: (NSToolbar *)t { return @[@"pf.sidebar", NSToolbarSidebarTrackingSeparatorItemIdentifier, @"pf.nav", NSToolbarFlexibleSpaceItemIdentifier, @"pf.address", NSToolbarFlexibleSpaceItemIdentifier, @"pf.pad", @"pf.share", @"pf.newtab", @"pf.overview"]; }
+- (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers: (NSToolbar *)t { return @[@"pf.sidebar", NSToolbarSidebarTrackingSeparatorItemIdentifier, @"pf.nav", NSToolbarFlexibleSpaceItemIdentifier, @"pf.address", NSToolbarFlexibleSpaceItemIdentifier, NSToolbarSpaceItemIdentifier, NSToolbarSpaceItemIdentifier, NSToolbarSpaceItemIdentifier, NSToolbarSpaceItemIdentifier, @"pf.share", @"pf.newtab", @"pf.overview"]; }
 - (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers: (NSToolbar *)t { return [self toolbarDefaultItemIdentifiers: t]; }
 - (NSToolbarItem *)toolbar: (NSToolbar *)t itemForItemIdentifier: (NSToolbarItemIdentifier)ident willBeInsertedIntoToolbar: (BOOL)flag {
 	if ([ident isEqual: @"pf.sidebar"]) {
@@ -268,7 +273,7 @@ static NSMutableArray<PBrowser *> *sAll;
 		return it;
 	}
 	if ([ident isEqual: @"pf.pad"]) { /* the capsule of the original is centered on the window, the groups on its two sides are not equally wide: this blank item evens them */
-		NSToolbarItem *p = [[NSToolbarItem alloc] initWithItemIdentifier: ident]; NSView *v = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 132, 10)]; v.translatesAutoresizingMaskIntoConstraints = NO; [v.widthAnchor constraintEqualToConstant: 132].active = YES; [v.heightAnchor constraintEqualToConstant: 10].active = YES; p.view = v; p.label = @""; p.visibilityPriority = NSToolbarItemVisibilityPriorityLow; return p; }
+		NSToolbarItem *p = [[NSToolbarItem alloc] initWithItemIdentifier: ident]; NSView *v = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 132, 10)]; v.translatesAutoresizingMaskIntoConstraints = NO; [v.widthAnchor constraintEqualToConstant: 132].active = YES; [v.heightAnchor constraintEqualToConstant: 10].active = YES; p.view = v; p.label = @""; p.visibilityPriority = NSToolbarItemVisibilityPriorityLow; if ([p respondsToSelector: @selector(setHidesSharedBackground:)]) [p setValue: @YES forKey: @"hidesSharedBackground"]; return p; }
 	if ([ident isEqual: @"pf.share"]) { NSSharingServicePickerToolbarItem *s = [[NSSharingServicePickerToolbarItem alloc] initWithItemIdentifier: ident]; s.delegate = self; s.toolTip = @"Share this page"; s.label = @"Share"; return s; }
 	if ([ident isEqual: @"pf.newtab"]) { NSToolbarItem *n = [[NSToolbarItem alloc] initWithItemIdentifier: ident]; n.image = PSym(@"plus", @"New Tab"); n.target = self; n.action = @selector(newTabAction:); n.toolTip = @"Open a new tab"; n.label = @"New Tab"; return n; }
 	if ([ident isEqual: @"pf.overview"]) { NSToolbarItem *n = [[NSToolbarItem alloc] initWithItemIdentifier: ident]; n.image = PSym(@"square.on.square", @"Tab Overview"); n.target = self; n.action = @selector(toggleOverview:); n.toolTip = @"Show tab overview"; n.label = @"Tab Overview"; return n; }
@@ -281,7 +286,7 @@ static NSMutableArray<PBrowser *> *sAll;
 	PTab *t = [PTab new]; t.browser = self; t.title = @"";
 	if (url) [self attachWebView: t]; else { t.title = kStartTitle; PStartPage *sp = [[PStartPage alloc] initWithFrame: _page.bounds priv: _priv]; __weak PBrowser *ws = self; sp.openURL = ^(NSURL *u, BOOL nt) { if (nt) [ws newTab: u select: NO]; else [ws loadInCurrent: u]; }; objc_setAssociatedObject(t, "page", sp, OBJC_ASSOCIATION_RETAIN); }
 	NSUInteger at = _current ? [_tabs indexOfObject: _current] + 1 : _tabs.count; if (at > _tabs.count) at = _tabs.count; [_tabs insertObject: t atIndex: at];
-	if (url) [t.webView loadRequest: [NSURLRequest requestWithURL: url]];
+	if (url) PLoad(t.webView, url);
 	if (select || !_current) [self selectTab: t]; else [self refreshChrome];
 	return t;
 }
@@ -312,8 +317,8 @@ static NSMutableArray<PBrowser *> *sAll;
 }
 - (void)loadInCurrent: (NSURL *)url {
 	if (!url || !_current) return;
-	if (_current.isStart) { PStartPage *sp = objc_getAssociatedObject(_current, "page"); [self attachWebView: _current]; objc_setAssociatedObject(_current, "page", nil, OBJC_ASSOCIATION_RETAIN); (void)sp; [_current.webView loadRequest: [NSURLRequest requestWithURL: url]]; [self selectTab: _current]; }
-	else [_current.webView loadRequest: [NSURLRequest requestWithURL: url]];
+	if (_current.isStart) { PStartPage *sp = objc_getAssociatedObject(_current, "page"); [self attachWebView: _current]; objc_setAssociatedObject(_current, "page", nil, OBJC_ASSOCIATION_RETAIN); (void)sp; PLoad(_current.webView, url); [self selectTab: _current]; }
+	else PLoad(_current.webView, url);
 }
 - (void)goStartPage {
 	PTab *t = _current; if (!t || t.isStart) return;
@@ -338,7 +343,7 @@ static NSMutableArray<PBrowser *> *sAll;
 	NSImage *lock = (t.URL && [t.URL.scheme isEqual: @"https"]) ? PSym(@"lock.fill", @"Secure") : nil; NSSearchFieldCell *c = _addr.cell; c.searchButtonCell.image = lock ?: PSym(@"magnifyingglass", @"Search");
 	_prog.hidden = !(t.loading && t.webView); if (t.webView) _prog.doubleValue = t.webView.estimatedProgress;
 	((NSToolbarItem *)_navItem.subitems[0]).enabled = t.webView.canGoBack; ((NSToolbarItem *)_navItem.subitems[1]).enabled = t.webView.canGoForward;
-	[_tabBar setNeedsDisplay: YES]; [_main setNeedsLayout: YES]; [self relayout]; [self rebuildRows]; [_outline reloadData]; [_outline expandItem: nil expandChildren: YES];
+	[_tabBar setNeedsDisplay: YES]; [_main setNeedsLayout: YES]; [self relayout]; [self rebuildRows]; [_outline reloadData]; [_outline expandItem: nil expandChildren: YES]; [_outline sizeLastColumnToFit];
 }
 - (void)addressEntered: (NSSearchField *)f {
 	NSURL *u = PURLFromInput(f.stringValue); if (!u) return;
