@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- pearOS: the Mac's job com.apple.UserNotificationCenterAgent (name com.apple.UNCUserNotificationAgent) and, because pearOS has no uncd, also the
+	     name of the Mac's daemon job com.apple.UserNotificationCenter (com.apple.UNCUserNotification) that CFUserNotification looks up.  @USER@ is replaced by rc.d/wsbsd_macstack -->
+	<key>Label</key><string>com.apple.UserNotificationCenterAgent</string>
+	<key>ProgramArguments</key><array><string>/usr/libexec/pearos/UserNotificationCenter.app/Contents/MacOS/UserNotificationCenter</string><string>--uncd</string></array>
+	<key>UserName</key><string>@USER@</string>
+	<key>ProcessType</key><string>Interactive</string>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>HOME</key><string>/Users/@USER@</string>
+		<key>USER</key><string>@USER@</string>
+		<key>LOGNAME</key><string>@USER@</string>
+		<key>WS_SOCKET</key><string>/var/run/WindowServer.sock</string>
+	</dict>
+	<key>MachServices</key>
+	<dict>
+		<key>com.apple.UNCUserNotificationAgent</key><true/>
+		<key>com.apple.UNCUserNotification</key><true/>
+	</dict>
+	<key>StandardErrorPath</key><string>/var/log/UserNotificationCenter.log</string>
+</dict>
+</plist>
