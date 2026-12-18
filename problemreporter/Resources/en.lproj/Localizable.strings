@@ -1,0 +1,8 @@
+/* problemreporter: English texts of the keys this app uses, as shown by macOS 26.7.2 (observed wording).  pearOS, BSD-2-Clause. */
+"%@ quit unexpectedly." = "%@ quit unexpectedly.";
+"Click Reopen to open the application again. This report will be sent automatically to Apple." = "Click Reopen to open the application again. This report will be sent automatically to Apple.";
+"Hide Details" = "Hide Details";
+"OK" = "OK";
+"Problem Report for %@" = "Problem Report for %@";
+"Reopen" = "Reopen";
+"Show Details" = "Show Details";
