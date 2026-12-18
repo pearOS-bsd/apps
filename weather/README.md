@@ -11,4 +11,6 @@ Needs services we do not have: forecasts and weather maps come from Apple's Weat
 
 Differences seen: the main area has a light band under the title bar (the system's scroll edge effect), the card gradients are flat, no weather backgrounds, no Settings window, no location services.
 
+**WeatherMenu** (`menu/`, built into `Weather.app/Contents/Library/LoginItems/WeatherMenu.app`): the temperature in the menu bar.  Measured on the Mac VM: with data a condition symbol and "4°C" and a 300 x 275 window (locations, five hours, Other Locations, Open Weather); with WeatherKit unreachable (HTTPS blocked) the item reads "--°" and the 300 x 107 window shows two rows of grey placeholders and "Open Weather".  Ours is that offline state, equal on screen, always (no WeatherKit credentials, so no data and none made up); "Open Weather" opens Weather.app; the text comes from the original's bundle.  Not written: the state with data.
+
 CI: `.github/workflows/weather.yml` is build-only and waits for a hosted macOS runner.

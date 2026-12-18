@@ -1,0 +1,14 @@
+name: menuextras
+on:
+  push:
+    paths: ['kerberosmenuextra/**', 'weather/**', 'passwords/**', 'common/MenuExtraPanel.h', 'common/SystemBundle.h', '.github/workflows/menuextras.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh kerberosmenuextra/build.sh /tmp/o
+      - run: sh weather/build.sh /tmp/o
+      - run: sh passwords/build.sh /tmp/o
+      - run: /tmp/o/KerberosMenuExtra.app/Contents/MacOS/KerberosMenuExtra --selftest
+      - run: "/tmp/o/Weather.app/Contents/Library/LoginItems/WeatherMenu.app/Contents/MacOS/WeatherMenu --selftest"
