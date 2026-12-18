@@ -1,0 +1,10 @@
+/* universalaccessauthwarn: English texts of the keys this app uses, as shown by macOS 26.7.2 (observed wording).  pearOS, BSD-2-Clause. */
+"message.details.remotedesktop" = "This will allow anyone using this app to view or control your computer. Only allow access if you trust the person who may be viewing or controlling your computer with this app. You can control access in Privacy & Security settings.";
+"message.details.standard" = "Grant access to this application in Privacy & Security settings, located in System Settings.";
+"message.title.formatter.accessibility" = "“%@” would like to control this computer using accessibility features.";
+"message.title.formatter.events" = "“%@” would like to control this computer using accessibility features.";
+"message.title.formatter.listenevents" = "“%@” would like to receive keystrokes from any application.";
+"message.title.formatter.remotedesktop" = "“%@” would like to allow for this computer to be controlled remotely";
+"message.title.formatter.screencapture" = "“%@” would like to record this computer’s screen and audio.";
+"message.title.formatter.unexpected" = "Interal Error: “%@” is asking for an unsuppored access type!";
+"unknown.application" = "Application";
