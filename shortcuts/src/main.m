@@ -5,6 +5,7 @@
  * Not done: the library (the original's Core Data store, Shortcuts.sqlite, is not decoded), the editor, running actions (the
  * actions are the apps' App Intents), the Gallery (Apple's service: the page shows the loading state the original shows). */
 #import <Cocoa/Cocoa.h>
+#import "../../common/SafeSymbol.h"
 #import "../../common/MenuSpec.h"
 #import "MenuSpecData.h"
 
@@ -52,8 +53,8 @@ static NSArray *Pages(void) { return @[@"Gallery", @"Automation", @"All Shortcut
 	NSScrollView *ls = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 217, 630 - 44)]; ls.drawsBackground = NO; ls.hasVerticalScroller = YES; ls.autohidesScrollers = YES; ls.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
 	_list = [[NSTableView alloc] initWithFrame: ls.bounds]; _list.style = NSTableViewStyleSourceList; _list.headerView = nil; _list.backgroundColor = NSColor.clearColor; _list.floatsGroupRows = NO; NSTableColumn *lc = [[NSTableColumn alloc] initWithIdentifier: @"s"]; lc.resizingMask = NSTableColumnAutoresizingMask; [_list addTableColumn: lc]; _list.dataSource = self; _list.delegate = self; ls.documentView = _list; [sv addSubview: ls];
 	/* toolbar items in the title bar */
-	NSButton *folder = [NSButton buttonWithImage: [NSImage imageWithSystemSymbolName: @"folder.badge.plus" accessibilityDescription: @"new folder"] target: nil action: NULL]; folder.bordered = NO; folder.frame = NSMakeRect(137, 12, 44, 28); folder.enabled = NO; folder.autoresizingMask = NSViewMinYMargin;
-	NSButton *tg = [NSButton buttonWithImage: [NSImage imageWithSystemSymbolName: @"sidebar.left" accessibilityDescription: @"Sidebar"] target: self action: @selector(toggleSidebar:)]; tg.bordered = NO; tg.frame = NSMakeRect(181, 600 - 0, 44, 28);
+	NSButton *folder = [NSButton buttonWithImage: [NSImage pearSymbol: @"folder.badge.plus" accessibilityDescription: @"new folder"] target: nil action: NULL]; folder.bordered = NO; folder.frame = NSMakeRect(137, 12, 44, 28); folder.enabled = NO; folder.autoresizingMask = NSViewMinYMargin;
+	NSButton *tg = [NSButton buttonWithImage: [NSImage pearSymbol: @"sidebar.left" accessibilityDescription: @"Sidebar"] target: self action: @selector(toggleSidebar:)]; tg.bordered = NO; tg.frame = NSMakeRect(181, 600 - 0, 44, 28);
 	tg.frame = NSMakeRect(173, 630 - 40, 44, 28); folder.frame = NSMakeRect(129, 630 - 40, 44, 28); tg.autoresizingMask = NSViewMinYMargin | NSViewMinXMargin; folder.autoresizingMask = NSViewMinYMargin | NSViewMinXMargin; [sv addSubview: tg]; [sv addSubview: folder];
 	NSViewController *sideVC = [NSViewController new]; sideVC.view = sv; NSViewController *mainVC = [NSViewController new]; mainVC.view = _page;
 	NSSplitViewController *svc = [NSSplitViewController new]; NSSplitViewItem *si = [NSSplitViewItem sidebarWithViewController: sideVC]; si.minimumThickness = 200; si.maximumThickness = 300; [svc addSplitViewItem: si]; [svc addSplitViewItem: [NSSplitViewItem splitViewItemWithViewController: mainVC]];
@@ -62,10 +63,10 @@ static NSArray *Pages(void) { return @[@"Gallery", @"Automation", @"All Shortcut
 	_title = [self label: @"" font: [NSFont systemFontOfSize: 15 weight: NSFontWeightSemibold] color: NSColor.labelColor frame: NSMakeRect(20, 18, 300, 20) center: NO]; [_page addSubview: _title];
 	_search = [[NSSearchField alloc] initWithFrame: NSMakeRect(710 - 225 + 225 - 225 + 0, 12, 198, 28)]; _search.placeholderString = @"Search"; _search.autoresizingMask = NSViewMinXMargin; [_page addSubview: _search];
 	_search.frame = NSMakeRect(775 - 198 - 7, 11, 198, 28);
-	_add = [NSButton buttonWithImage: [NSImage imageWithSystemSymbolName: @"plus" accessibilityDescription: @"add"] target: self action: @selector(newShortcut:)]; _add.bezelStyle = NSBezelStyleCircular; _add.frame = NSMakeRect(775 - 198 - 7 - 8 - 82 - 44 + 0, 8, 36, 36); _add.autoresizingMask = NSViewMinXMargin; [_page addSubview: _add];
-	_mode = [NSSegmentedControl segmentedControlWithImages: @[[NSImage imageWithSystemSymbolName: @"square.grid.2x2" accessibilityDescription: @"icon view"], [NSImage imageWithSystemSymbolName: @"list.bullet" accessibilityDescription: @"list view"]] trackingMode: NSSegmentSwitchTrackingSelectOne target: self action: @selector(modeChanged:)]; _mode.selectedSegment = 0; _mode.frame = NSMakeRect(775 - 198 - 7 - 8 - 76, 11, 76, 28); _mode.autoresizingMask = NSViewMinXMargin; [_page addSubview: _mode];
-	_back = [NSButton buttonWithImage: [NSImage imageWithSystemSymbolName: @"chevron.left" accessibilityDescription: @"back"] target: nil action: NULL]; _back.bezelStyle = NSBezelStyleCircular; _back.frame = NSMakeRect(8, 8, 36, 36); _back.enabled = NO; [_page addSubview: _back];
-	_fwd = [NSButton buttonWithImage: [NSImage imageWithSystemSymbolName: @"chevron.right" accessibilityDescription: @"forward"] target: nil action: NULL]; _fwd.bezelStyle = NSBezelStyleCircular; _fwd.frame = NSMakeRect(44, 8, 36, 36); _fwd.enabled = NO; [_page addSubview: _fwd];
+	_add = [NSButton buttonWithImage: [NSImage pearSymbol: @"plus" accessibilityDescription: @"add"] target: self action: @selector(newShortcut:)]; _add.bezelStyle = NSBezelStyleCircular; _add.frame = NSMakeRect(775 - 198 - 7 - 8 - 82 - 44 + 0, 8, 36, 36); _add.autoresizingMask = NSViewMinXMargin; [_page addSubview: _add];
+	_mode = [NSSegmentedControl segmentedControlWithImages: @[[NSImage pearSymbol: @"square.grid.2x2" accessibilityDescription: @"icon view"], [NSImage pearSymbol: @"list.bullet" accessibilityDescription: @"list view"]] trackingMode: NSSegmentSwitchTrackingSelectOne target: self action: @selector(modeChanged:)]; _mode.selectedSegment = 0; _mode.frame = NSMakeRect(775 - 198 - 7 - 8 - 76, 11, 76, 28); _mode.autoresizingMask = NSViewMinXMargin; [_page addSubview: _mode];
+	_back = [NSButton buttonWithImage: [NSImage pearSymbol: @"chevron.left" accessibilityDescription: @"back"] target: nil action: NULL]; _back.bezelStyle = NSBezelStyleCircular; _back.frame = NSMakeRect(8, 8, 36, 36); _back.enabled = NO; [_page addSubview: _back];
+	_fwd = [NSButton buttonWithImage: [NSImage pearSymbol: @"chevron.right" accessibilityDescription: @"forward"] target: nil action: NULL]; _fwd.bezelStyle = NSBezelStyleCircular; _fwd.frame = NSMakeRect(44, 8, 36, 36); _fwd.enabled = NO; [_page addSubview: _fwd];
 	NSBox *line = [[NSBox alloc] initWithFrame: NSMakeRect(0, 51, 775, 1)]; line.boxType = NSBoxSeparator; line.autoresizingMask = NSViewWidthSizable; [_page addSubview: line];
 	_spin = [[NSProgressIndicator alloc] initWithFrame: NSMakeRect(0, 0, 16, 16)]; _spin.style = NSProgressIndicatorStyleSpinning; _spin.controlSize = NSControlSizeSmall; _spin.displayedWhenStopped = NO;
 }
@@ -82,7 +83,7 @@ static NSArray *Pages(void) { return @[@"Gallery", @"Automation", @"All Shortcut
 		if (r.header) { f.font = [NSFont systemFontOfSize: 11 weight: NSFontWeightSemibold]; f.textColor = NSColor.secondaryLabelColor; [NSLayoutConstraint activateConstraints: @[[f.leadingAnchor constraintEqualToAnchor: v.leadingAnchor constant: 2], [f.trailingAnchor constraintEqualToAnchor: v.trailingAnchor], [f.centerYAnchor constraintEqualToAnchor: v.centerYAnchor]]]; }
 		else { NSImageView *iv = [NSImageView new]; iv.translatesAutoresizingMaskIntoConstraints = NO; [v addSubview: iv]; v.imageView = iv; [NSLayoutConstraint activateConstraints: @[[iv.leadingAnchor constraintEqualToAnchor: v.leadingAnchor constant: 2], [iv.centerYAnchor constraintEqualToAnchor: v.centerYAnchor], [iv.widthAnchor constraintEqualToConstant: 20], [f.leadingAnchor constraintEqualToAnchor: iv.trailingAnchor constant: 7], [f.trailingAnchor constraintEqualToAnchor: v.trailingAnchor], [f.centerYAnchor constraintEqualToAnchor: v.centerYAnchor]]]; }
 	}
-	v.textField.stringValue = r.title; if (!r.header) v.imageView.image = [NSImage imageWithSystemSymbolName: r.symbol accessibilityDescription: nil];
+	v.textField.stringValue = r.title; if (!r.header) v.imageView.image = [NSImage pearSymbol: r.symbol accessibilityDescription: nil];
 	return v;
 }
 - (void)tableViewSelectionDidChange: (NSNotification *)n {
@@ -106,7 +107,7 @@ static NSArray *Pages(void) { return @[@"Gallery", @"Automation", @"All Shortcut
 		_spin.frame = NSMakeRect(cx - 8, cy - 52, 16, 16); [c addSubview: _spin]; [_spin startAnimation: nil];
 		NSTextField *t = [self label: @"LOADING" font: [NSFont systemFontOfSize: 10] color: NSColor.secondaryLabelColor frame: NSMakeRect(cx - 50, cy - 32, 100, 14) center: YES]; [c addSubview: t]; return;
 	}
-	NSImageView *iv = [NSImageView imageViewWithImage: [NSImage imageWithSystemSymbolName: sym accessibilityDescription: nil]]; iv.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize: 36 weight: NSFontWeightRegular]; iv.contentTintColor = [NSColor colorWithWhite: 0.78 alpha: 1]; iv.frame = NSMakeRect(cx - 30, cy - 88, 60, 50); [c addSubview: iv];
+	NSImageView *iv = [NSImageView imageViewWithImage: [NSImage pearSymbol: sym accessibilityDescription: nil]]; iv.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize: 36 weight: NSFontWeightRegular]; iv.contentTintColor = [NSColor colorWithWhite: 0.78 alpha: 1]; iv.frame = NSMakeRect(cx - 30, cy - 88, 60, 50); [c addSubview: iv];
 	NSTextField *h = [self label: head font: [NSFont systemFontOfSize: 24 weight: NSFontWeightBold] color: [NSColor colorWithWhite: 0.5 alpha: 1] frame: NSMakeRect(cx - 150, cy - 40, 300, 32) center: YES]; [c addSubview: h];
 	NSTextField *b = [self label: body font: [NSFont systemFontOfSize: 13] color: [NSColor colorWithWhite: 0.55 alpha: 1] frame: NSMakeRect(cx - 130, cy + 4, 260, 34) center: YES]; [c addSubview: b];
 	if (p == 2) { NSButton *g = [NSButton buttonWithTitle: @"Browse Gallery" target: self action: @selector(browseGallery:)]; g.bezelStyle = NSBezelStyleRounded; g.controlSize = NSControlSizeSmall; g.frame = NSMakeRect(cx - 57, cy + 48, 115, 24); [c addSubview: g]; }

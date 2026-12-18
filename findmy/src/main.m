@@ -5,6 +5,7 @@
  * we have neither, so the map area is a plain field (no continents, no labels) and the controls are dimmed.
  * The wording of the signed-out page is ours.  Written for pearOS (docs/development/DEFAULT-APPS.md), BSD-2-Clause. */
 #import <Cocoa/Cocoa.h>
+#import "../../common/SafeSymbol.h"
 #import "../../common/MenuSpec.h"
 #import "MenuSpecData.h"
 
@@ -38,7 +39,7 @@
 	svc.view.wantsLayer = YES; svc.view.layer.backgroundColor = [NSColor colorWithRed: 0.90 green: 0.93 blue: 0.95 alpha: 1].CGColor;
 	/* map controls (dimmed: no map service) */
 	NSView *ctl = [[FIFlip alloc] initWithFrame: NSMakeRect(724 - 8 - 112, 12, 112, 34)]; ctl.autoresizingMask = NSViewMinXMargin; [bg addSubview: ctl];
-	NSArray *syms = @[@"map", @"location", @"view.3d"]; for (NSInteger i = 0; i < 3; i++) { NSButton *b = [NSButton buttonWithImage: [NSImage imageWithSystemSymbolName: syms[i] accessibilityDescription: nil] target: nil action: NULL]; b.bordered = NO; b.enabled = NO; b.frame = NSMakeRect(i * 37, 4, 36, 26); [ctl addSubview: b]; }
+	NSArray *syms = @[@"map", @"location", @"view.3d"]; for (NSInteger i = 0; i < 3; i++) { NSButton *b = [NSButton buttonWithImage: [NSImage pearSymbol: syms[i] accessibilityDescription: nil] target: nil action: NULL]; b.bordered = NO; b.enabled = NO; b.frame = NSMakeRect(i * 37, 4, 36, 26); [ctl addSubview: b]; }
 	NSButton *zi = [NSButton buttonWithTitle: @"+" target: nil action: NULL]; zi.enabled = NO; zi.frame = NSMakeRect(724 - 60, 699 - 110, 44, 44); zi.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin; [bg addSubview: zi];
 	NSButton *zo = [NSButton buttonWithTitle: @"−" target: nil action: NULL]; zo.enabled = NO; zo.frame = NSMakeRect(724 - 60, 699 - 66, 44, 44); zo.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin; [bg addSubview: zo];
 	[_win makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES];

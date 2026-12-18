@@ -5,6 +5,7 @@
  * invented (no games, friends or scores).  The wording of the sheets is ours; the layout is the original's.
  * Written for pearOS (docs/development/DEFAULT-APPS.md), BSD-2-Clause. */
 #import <Cocoa/Cocoa.h>
+#import "../../common/SafeSymbol.h"
 #import "../../common/MenuSpec.h"
 #import "MenuSpecData.h"
 
@@ -42,7 +43,7 @@
 - (void)settings: (id)s { NSBeep(); }
 - (NSTextField *)label: (NSString *)t font: (NSFont *)f color: (NSColor *)c frame: (NSRect)r { NSTextField *x = [NSTextField wrappingLabelWithString: t]; x.font = f; x.textColor = c; x.frame = r; return x; }
 - (NSImageView *)badge: (NSString *)sym frame: (NSRect)r size: (CGFloat)pt {
-	NSImageView *iv = [NSImageView imageViewWithImage: [NSImage imageWithSystemSymbolName: sym accessibilityDescription: nil]]; iv.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize: pt weight: NSFontWeightRegular]; iv.contentTintColor = [self red]; iv.frame = r; return iv;
+	NSImageView *iv = [NSImageView imageViewWithImage: [NSImage pearSymbol: sym accessibilityDescription: nil]]; iv.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize: pt weight: NSFontWeightRegular]; iv.contentTintColor = [self red]; iv.frame = r; return iv;
 }
 - (void)showSheet: (BOOL)welcome {
 	[_sheet removeFromSuperview];
