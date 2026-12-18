@@ -1,0 +1,10 @@
+name: kanapalette
+on:
+  push:
+    paths: ['kanapalette/**', 'common/**', '.github/workflows/kanapalette.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh kanapalette/build.sh /tmp/o
