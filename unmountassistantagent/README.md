@@ -1,0 +1,3 @@
+# UnmountAssistantAgent
+
+The "disk wasn't ejected because one or more programs may be using it" window (507 x 177), measured on the Mac VM (see the header of `src/main.m`; AX tree equal within 2 points).  `UnmountAssistantAgent --volume /Volumes/NAME` retries the unmount through DiskArbitration every 2 s, lists the GUI applications that have files open there (`proc_listpidspath`) and Force Eject... confirms, then unmounts with `kDADiskUnmountOptionForce` and ejects the disk: checked on the Mac VM, the busy volume went away and the agent quit.  The XPC wire from Finder (`com.apple.unmountassistant.useragent`) was not captured.  Texts from the system app's Localizable.loctable.  Not run on pearOS (our `d/darwin/diskarbitrationd` would serve the calls).

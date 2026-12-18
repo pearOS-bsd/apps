@@ -1,0 +1,3 @@
+# BluetoothUIServer
+
+`BluetoothUIServer --mode justworks|passkey|compare|keyboard|insecure --device NAME [--code N]` shows the pairing window and prints `pairResponse=accept|reject;...` (with the passkey).  The layouts and English nib texts of the Mac's four windows were NOT seen (they exist only in non-English loctables; the VM has no controller): these are NSAlert panels with wording written here, the insecure-pairing texts from the bundle's Localizable.loctable.  Nothing is paired: pearOS has no IOBluetooth / bluetoothd (planned, no code).  `BluetoothSetupAssistant` is not written.  Checked on the Mac VM: all five windows show.  Not run on pearOS.

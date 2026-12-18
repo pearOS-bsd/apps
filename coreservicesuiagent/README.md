@@ -1,0 +1,3 @@
+# CoreServicesUIAgent
+
+The Gatekeeper alert "<App> Not Opened" (260 x 268, AXSystemDialog), measured on the Mac VM; our AX tree is equal (Help 30 x 30, Move to Trash, Done).  `CoreServicesUIAgent --app /path/App.app`; Move to Trash really recycles the bundle (checked), Done quits.  An attempt to capture the XPC message of `com.apple.coreservices.quarantine-resolver` by replacing the agent job with a logging listener failed: `open` returned -50 and the listener logged nothing, so the wire is unknown.  No quarantine / assessment decision exists in our LaunchServices or `open` (grep of LaunchServices, open, apps, d/darwin finds none), so nothing calls this yet.  Not run on pearOS.

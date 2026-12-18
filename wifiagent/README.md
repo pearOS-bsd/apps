@@ -1,0 +1,3 @@
+# WiFiAgent
+
+`WiFiAgent --ssid NAME` asks for the password and joins through CoreWLAN; `--notice NOTFOUND|FAILED` shows the agent's alert texts ("Unable to join the network ...").  The Mac's password sheet was never seen (no Wi-Fi hardware on the VM), so the sheet is NOT a measurement; with no Wi-Fi interface Join is disabled and the text says so.  The entitled XPC requests (JOIN, USER DID JOIN, keychain password query / set / delete) and the banners are not done.  Checked on the Mac VM: the notice alert; the sheet was raised but its AX tree was not read.  Not run on pearOS (our CoreWLAN is a shim over wpa_cli in ControlCenter, not in `SDK`).
