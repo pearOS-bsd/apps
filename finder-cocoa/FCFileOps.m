@@ -90,11 +90,14 @@ NSString *FCKindOfPath(NSString *path)
 	CFStringRef (*desc)(CFStringRef) = dlsym(RTLD_DEFAULT, "UTTypeCopyDescription"); NSString *d = uti.length && desc ? CFBridgingRelease(desc((__bridge CFStringRef)uti)) : nil;
 	/* a system whose Launch Services database has no kind string for the type gives nothing, or the type's bare description ("text", "comma-separated values"): the Mac VM's kinds of the same files (Finder's `kind of`, 2026-12-07: txt md json sh py swift c = "Plain Text Document", csv = "CSV Document") */
 	Boolean (*conforms)(CFStringRef, CFStringRef) = dlsym(RTLD_DEFAULT, "UTTypeConformsTo");
-	if ((!loc.length || (d.length && [loc isEqualToString: d])) && uti.length && conforms) {
+	/* ISO 45: with claims in the Launch Services database the localized description of a .txt became the claim's CFBundleTypeName of TextEdit, "NSStringPboardType" (a pasteboard type name, never a kind: the Mac's
+	 * kind comes from the type's own description); such a name counts as no kind string at all */
+	BOOL legacyName = [loc hasPrefix: @"NS"] && [loc hasSuffix: @"PboardType"];
+	if ((!loc.length || legacyName || (d.length && [loc isEqualToString: d])) && uti.length && conforms) {
 		if (conforms((__bridge CFStringRef)uti, CFSTR("public.comma-separated-values-text"))) return @"CSV Document";
 		if (conforms((__bridge CFStringRef)uti, CFSTR("public.plain-text"))) return @"Plain Text Document";
 	}
-	if (loc.length) return loc;
+	if (loc.length && !legacyName) return loc;
 	if (d.length) return d; return path.pathExtension.length ? [NSString stringWithFormat: @"%@ document", path.pathExtension.uppercaseString] : @"Document";
 }
 /* test aid "kinds": the sources of a kind string for each path (space separated, no spaces in names) -> /tmp/kinds.txt */
