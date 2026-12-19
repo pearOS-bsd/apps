@@ -14,5 +14,6 @@ U="$T/IOKit/upstream/IOKitUser"
 [ -d "$T/IOKit/upstream/DiskArbitration/DiskArbitration" ] && cp_h "$T/IOKit/upstream/DiskArbitration/DiskArbitration" "$H/DiskArbitration"
 S="$T/Security/upstream/apple-Security/header_symlinks"
 [ -d "$S/Security" ] && { cp_h "$S/Security" "$H/Security"; cp_h "$S/macOS/Security" "$H/Security"; }
+[ -f "$W/xnu/libsyscall/mach/mach/mach_init.h" ] && { mkdir -p "$H/mach"; cp "$W/xnu/libsyscall/mach/mach/mach_init.h" "$H/mach/"; }   # IOKitLib.h includes it; the ISO build's SDK tree has no libsyscall header
 [ -f "$W/xnu/osfmk/device/device_types.h" ] && { mkdir -p "$H/device"; cp "$W/xnu/osfmk/device/device_types.h" "$H/device/"; }
 exit 0
