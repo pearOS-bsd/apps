@@ -57,6 +57,12 @@ static NSString *Conv(NSString *in) {
 int main(int argc, const char *argv[]) {
 	@autoreleasepool {
 		if (argc > 2 && !strcmp(argv[1], "--convert")) { printf("%s\n", Conv(@(argv[2])).UTF8String); return 0; }
+		if (argc > 2 && !strcmp(argv[1], "--make-icon")) {   /* the menu icon: a template image with the glyph ア drawn by us (16 x 16 points, @2x) */
+			NSImage *i = [NSImage imageWithSize: NSMakeSize(16, 16) flipped: NO drawingHandler: ^BOOL(NSRect r) {
+				NSDictionary *a = @{ NSFontAttributeName: [NSFont systemFontOfSize: 13], NSForegroundColorAttributeName: NSColor.blackColor }; NSSize s = [@"ア" sizeWithAttributes: a];
+				[@"ア" drawAtPoint: NSMakePoint(NSMidX(r) - s.width / 2, NSMidY(r) - s.height / 2) withAttributes: a]; return YES; }];
+			[[i TIFFRepresentation] writeToFile: @(argv[2]) atomically: YES]; return 0;
+		}
 		NSString *name = [NSBundle.mainBundle objectForInfoDictionaryKey: @"InputMethodConnectionName"];
 		IMKServer *srv = [[IMKServer alloc] initWithName: name bundleIdentifier: NSBundle.mainBundle.bundleIdentifier];
 		if (!srv) { fprintf(stderr, "AinuIM: no IMKServer\n"); return 1; }
