@@ -11,7 +11,9 @@ lex -R -t "$W/Sources/MBCEngineCommands.l" > "$W/Sources/MBCEngineCommands.c"
 ARC=$(grep 'COMPILER_FLAGS = "-fobjc-arc"' "$U/MBChess.xcodeproj/project.pbxproj" | sed 's/.*fileRef = [0-9A-F]* \/\* \([^ ]*\) \*\/.*/\1/' | sort -u)
 CF="-arch $ARCH -mmacosx-version-min=$MIN -I$W/Sources -I$W -w -Wno-c++11-narrowing -g0 -O1"
 # Swift (SharePlay) first: it makes MBChess-Swift.h that the Objective-C++ files import
-swiftc -c -parse-as-library -module-name Chess -target $ARCH-apple-macos$MIN -import-objc-header "$W/MBChess-Bridging-Header.h" -Xcc -I"$W/Sources" -emit-objc-header -emit-objc-header-path "$W/Sources/Chess-Swift.h" "$W"/*.swift -o "$W/obj/swift.o" -wmo
+#   NOSWIFT=1: no swiftc (FreeBSD/pearOS has none and no GroupActivities): bsd/ has the same Objective-C API as plain Objective-C, never connected
+if [ -n "$NOSWIFT" ]; then cp "$H/bsd/Chess-Swift.h" "$H/bsd/MBCSharePlayStub.m" "$W/Sources/"; SWFW=""; SWRP=""
+else swiftc -c -parse-as-library -module-name Chess -target $ARCH-apple-macos$MIN -import-objc-header "$W/MBChess-Bridging-Header.h" -Xcc -I"$W/Sources" -emit-objc-header -emit-objc-header-path "$W/Sources/Chess-Swift.h" "$W"/*.swift -o "$W/obj/swift.o" -wmo; SWFW="-framework GroupActivities -framework Combine"; SWRP="-Wl,-rpath,/usr/lib/swift"; fi
 for f in "$W"/Sources/*.mm "$W"/Sources/*.m "$W"/Sources/*.c "$W"/Sources/MBCDebug.cp; do
   b=$(basename "$f"); o="$W/obj/$b.o"; [ -n "$KEEP" ] && [ -e "$o" ] && [ ! "$f" -nt "$o" ] && continue; fl="-fno-objc-arc"; echo "$ARC" | grep -qx "$b" && fl="-fobjc-arc"
   while [ "$(jobs -r | wc -l)" -ge 4 ]; do sleep 0.3; done
@@ -19,7 +21,7 @@ for f in "$W"/Sources/*.mm "$W"/Sources/*.m "$W"/Sources/*.c "$W"/Sources/MBCDeb
 done
 wait
 for f in "$W"/Sources/*.mm "$W"/Sources/*.m "$W"/Sources/*.c "$W"/Sources/MBCDebug.cp; do [ -e "$W/obj/$(basename "$f").o" ] || { echo "error: no object for $f"; exit 1; }; done
-clang++ -arch $ARCH -mmacosx-version-min=$MIN "$W"/obj/*.o -o "$C/MacOS/Chess" -Wl,-rpath,/usr/lib/swift -framework Cocoa -framework Metal -framework MetalKit -framework MetalPerformanceShaders -framework ScreenCaptureKit -framework GameKit -framework GroupActivities -framework UserNotifications -framework OpenGL -framework Carbon -framework CoreMedia -framework Combine -framework SystemConfiguration -framework QuartzCore -framework ModelIO -framework SceneKit -framework AVFoundation -framework CoreGraphics
+clang++ -arch $ARCH -mmacosx-version-min=$MIN "$W"/obj/*.o -o "$C/MacOS/Chess" $SWRP $SWFW -framework Cocoa -framework Metal -framework MetalKit -framework MetalPerformanceShaders -framework ScreenCaptureKit -framework GameKit -framework UserNotifications -framework UniformTypeIdentifiers -framework OpenGL -framework Carbon -framework CoreMedia -framework SystemConfiguration -framework QuartzCore -framework ModelIO -framework SceneKit -framework AVFoundation -framework CoreGraphics
 # the engine: Apple's original Sjeng (GPL, upstream/Chess-570.1/sjeng, unmodified), a separate process the front end
 # launches as Resources/sjeng.ChessEngine (MBCEngine.mm).  Same unity build Apple uses (sjeng/blob2.c includes every .c file).
 # Our own engine (engine/) is no longer built.

@@ -43,8 +43,8 @@
 @end
 
 @interface MBCSharePlayManager : NSObject
-@property (nonatomic, weak) id<MBCSharePlayManagerBoardWindowDelegate> boardWindowDelegate;
-@property (nonatomic, weak) id<MBCSharePlayConnectionDelegate> connectionDelegate;
+@property (nonatomic, assign) id<MBCSharePlayManagerBoardWindowDelegate> boardWindowDelegate;	// weak in the Swift original; assign so that manual reference counting can synthesize it
+@property (nonatomic, assign) id<MBCSharePlayConnectionDelegate> connectionDelegate;
 @property (nonatomic) BOOL connected;
 @property (nonatomic) NSInteger totalMoves;
 + (MBCSharePlayManager *)sharedInstance;

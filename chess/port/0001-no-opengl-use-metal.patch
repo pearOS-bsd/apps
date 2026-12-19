@@ -1,0 +1,35 @@
+--- a/Sources/MBCBoardView.mm	2026-12-19 16:37:59.664885826 +0200
++++ b/Sources/MBCBoardView.mm	2026-12-19 16:38:02.032885156 +0200
+@@ -166,8 +166,14 @@
+ 	// hardware lets use get away with it.
+ 	//
+ 	NSOpenGLPixelFormat * pixelFormat = nil;
+-	for (fMaxFSAA = [self maxAntiAliasing]+2; !pixelFormat; )
++	for (fMaxFSAA = [self maxAntiAliasing]+2; !pixelFormat && fMaxFSAA >= 2; )
+ 		pixelFormat = [self pixelFormatWithFSAA:(fMaxFSAA -= 2)];
++	if (!pixelFormat) {
++		// Modified for pearOS: with no OpenGL renderer (CGL answers kCGLBadCodeModule) no pixel format is ever made and
++		// the loop above never ended (the nib load never returned, the heap grew 68 MB/s).  The view stays an empty
++		// view: MBCBoardWin renders with Metal (isRenderingWithMetal) and removes it.
++		return [super initWithFrame:rect pixelFormat:nil];
++	}
+ 	fCurFSAA = fMaxFSAA;
+     [super initWithFrame:rect pixelFormat:pixelFormat];
+     [self setWantsBestResolutionOpenGLSurface:YES];
+--- a/Sources/MBCBoardWin.mm	2026-12-19 16:37:59.665077006 +0200
++++ b/Sources/MBCBoardWin.mm	2026-12-19 16:38:04.082884574 +0200
+@@ -1185,6 +1185,14 @@
+         BOOL isAppleSiliconDevice = [MBCMetalRenderer.defaultMTLDevice supportsFamily:MTLGPUFamilyApple2];
+         BOOL isNativeProcess = ([self isRunningTranslatedWithRosetta] == 0);
+         sRenderingWithMetal = [MBCUserDefaults isMetalRenderingEnabled] && isAppleSiliconDevice && isNativeProcess;
++        if (!sRenderingWithMetal && MBCMetalRenderer.defaultMTLDevice) {
++            // Modified for pearOS: no OpenGL (CGL has no renderer) but a working Metal device: draw the board with Metal.
++            NSOpenGLPixelFormatAttribute probe[] = { NSOpenGLPFADoubleBuffer, (NSOpenGLPixelFormatAttribute)0 };
++            NSOpenGLPixelFormat *probeFormat = [[NSOpenGLPixelFormat alloc] initWithAttributes:probe];
++            if (!probeFormat)
++                sRenderingWithMetal = YES;
++            [probeFormat release];
++        }
+     });
+     return sRenderingWithMetal;
+ }
