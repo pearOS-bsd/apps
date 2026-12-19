@@ -224,6 +224,8 @@ static const int kStyleOf[] = { 0, 1, 2, 3, 4, 5, 6 };
 	[NSApp activateIgnoringOtherApps:YES]; [self updateFormat]; [self newDocument:nil];
 }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)a { return NO; }
+/* the New Graph chooser is opened by applicationDidFinishLaunching; without this AppKit also tries an untitled NSDocument (the Info.plist has a document type, no document class) and runs the alert "No document could be created." (seen on the build made on FreeBSD, pearOS ISO 39) */
+- (BOOL)applicationShouldOpenUntitledFile:(NSApplication *)a { return NO; }
 - (BOOL)validateMenuItem:(NSMenuItem *)mi
 {
 	SEL a = [mi action]; if (a == @selector(newDocument:) || a == @selector(showHelp:)) return YES;
