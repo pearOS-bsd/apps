@@ -12,13 +12,14 @@ for app in APPS:
     os.makedirs(c + "/MacOS", exist_ok=True)
     os.makedirs(c + "/Resources", exist_ok=True)
     # the executable keeps the Mac's name: it is what Launch Services, the Dock's tiles and process lists know
-    info = dict(CFBundleIdentifier=app["id"], CFBundleName=name, CFBundleDisplayName=name, CFBundleExecutable=app["mac"], CFBundleIconFile="AppIcon", CFBundlePackageType="APPL", CFBundleInfoDictionaryVersion="6.0",
+    info = dict(CFBundleIdentifier=app["id"], CFBundleName=name, CFBundleDisplayName=name, CFBundleExecutable=app["mac"], CFBundleIconFile=app.get("icon", "AppIcon"), CFBundlePackageType="APPL", CFBundleInfoDictionaryVersion="6.0",
                 CFBundleShortVersionString=app["short"], CFBundleVersion=app["version"], CFBundleSupportedPlatforms=["MacOSX"], LSMinimumSystemVersion="14.0", CFBundleDevelopmentRegion="en", **app["extra"])
+    if "icon" in app: info["CFBundleIconName"] = app["icon"]
     with open(c + "/Info.plist", "wb") as f:
         plistlib.dump(info, f)
     with open(c + "/PkgInfo", "w") as f:
         f.write("APPL????")
-    icns(app["glyph"], c + "/Resources/AppIcon.icns")
+    icns(app["glyph"], c + "/Resources/" + app.get("icon", "AppIcon") + ".icns")
     subprocess.run(compile_cmd + [os.path.join(here, "..", "src", app["src"]), c + "/MacOS/" + app["mac"], app.get("target", "")], check=True)
 # where the bundles of the Mac stand, and ours: the image removes the skeleton of a Mac name that ours replaces
 with open(os.path.join(out, "bundles.txt"), "w") as f:
