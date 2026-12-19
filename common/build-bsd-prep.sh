@@ -4,7 +4,7 @@
 # dyld/tools/sdk (SDK_WORK, ravynOS' headers, MIT) with the three Apple-compatibility patches the Finder needs, and an empty-symbol .tbd for every framework a program links
 # (the symbols bind at run time to the frameworks dyld finds).  No file of Apple's is used.
 set -e
-OUT="${1:?shared directory}"; W="${SDK_WORK:-/root/oss}"
+OUT="${1:?shared directory}"; T="${2:-}"; W="${SDK_WORK:-/root/oss}"
 [ -f "$OUT/.ready" ] && exit 0
 rm -rf "$OUT/ravyn"; mkdir -p "$OUT/fw" "$OUT/lib"
 cp -R "$W/sdk/ravyn" "$OUT/ravyn"
@@ -25,4 +25,5 @@ python3 "$(dirname "$0")/build-bsd-foundation.py" "$OUT/ravyn/Foundation"
 mkdir -p "$OUT/extra"; [ -f "$W/Libinfo/gen.subproj/ifaddrs.h" ] && cp "$W/Libinfo/gen.subproj/ifaddrs.h" "$OUT/extra/ifaddrs.h"
 # libproc.h (xnu, APSL 2.0): proc_listpids, proc_pidinfo ...
 [ -f "$W/xnu/libsyscall/wrappers/libproc/libproc.h" ] && cp "$W/xnu/libsyscall/wrappers/libproc/libproc.h" "$OUT/extra/libproc.h"
+[ -n "$T" ] && sh "$(dirname "$0")/build-bsd-upstream.sh" "$OUT/hdr" "$T" "$W"
 touch "$OUT/.ready"

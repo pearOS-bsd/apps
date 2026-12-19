@@ -28,11 +28,11 @@ ARC=1; SRC=; CFLAGS=; FRAMEWORKS=; LIBS=; PLIST_SUBST=; PLIST_GEN=0; ICON=; ICON
 . "$H/bsd.manifest"
 RES=$(ls -d /usr/local/llvm*/lib/clang/*/include 2>/dev/null | tail -1); LD=$(ls /usr/local/llvm*/bin/ld64.lld 2>/dev/null | tail -1)
 [ -n "$RES" ] && [ -n "$LD" ] || { echo "ERROR: clang and ld64.lld (llvm) are needed"; exit 2; }
-sh "$COMMON/build-bsd-prep.sh" "$SHARED"
+sh "$COMMON/build-bsd-prep.sh" "$SHARED" "$P"
 STUBS="$SHARED/fw"; LIBD="$SHARED/lib"
 T="--target=x86_64-apple-macosx14.0 -DXNU_PLATFORM_MacOSX -nostdinc -isystem $RES -isystem $I"
 # the header roots, in this order: the Mach-O declarations of AppKit and the other frameworks that the open tree lacks (SDK/include-macho, ours), the open Foundation and CoreGraphics, the stubs of dyld/tools/sdk, the SDK of ours, QuartzCore
-HDR="-isystem $P/SDK/include-macho -isystem $P/SDK/upstream/sqlite -isystem $SHARED/extra -isystem $SHARED/ravyn -isystem $W/sdk/stubs -isystem $P/SDK/include -I$P/QuartzCore/include -I$CC/compat -include $CC/compat/CCCompat.h"
+HDR="-isystem $P/SDK/include-macho -isystem $P/SDK/upstream/sqlite -isystem $SHARED/hdr -isystem $P/SDK/upstream/webkit -isystem $P/SDK/upstream/cups -isystem $SHARED/extra -isystem $SHARED/ravyn -isystem $W/sdk/stubs -isystem $P/SDK/include -I$P/QuartzCore/include -I$CC/compat -include $P/SDK/include-macho/pearos/CFCompat.h -include $CC/compat/CCCompat.h"
 tbd() {    # NAME INSTALLNAME DIR: an empty-symbol text stub
 	mkdir -p "$3"; printf -- "--- !tapi-tbd\ntbd-version:     4\ntargets:         [ x86_64-macos ]\ninstall-name:    '%s'\ncurrent-version: 1\nexports:\n  - targets:         [ x86_64-macos ]\n    symbols:         []\n...\n" "$2" > "$3/$1.tbd"
 }
