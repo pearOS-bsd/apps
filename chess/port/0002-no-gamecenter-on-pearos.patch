@@ -1,0 +1,14 @@
+--- a/Sources/MBCController.mm	2026-12-19 17:06:18.091034838 +0200
++++ b/Sources/MBCController.mm	2026-12-19 17:06:20.160002334 +0200
+@@ -346,6 +346,11 @@
+     }
+     [[NSDocumentController sharedDocumentController] setAutosavingDelay:3.0];
+     
++    // Modified for pearOS: there is no Game Center service (gamed, Apple Account) on pearOS and GameKit's own sheet
++    // (GameCenterUI, "Chess is better with Game Center") traps (SIGILL) 10 to 20 s after the start.  A program without
++    // Game Center works as Chess does when the player is not signed in.
++    if ([[NSFileManager defaultManager] fileExistsAtPath:@"/usr/libexec/pearos"])
++        return;
+     [GKLocalPlayer localPlayer].authenticateHandler = ^(NSViewController *viewController, NSError *error) {
+         if (viewController) {
+             // if we get a view controller, that means we aren't authenticated and we should show that view controller.

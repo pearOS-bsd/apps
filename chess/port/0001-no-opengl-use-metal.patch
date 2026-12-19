@@ -1,6 +1,6 @@
 --- a/Sources/MBCBoardView.mm	2026-12-19 16:37:59.664885826 +0200
-+++ b/Sources/MBCBoardView.mm	2026-12-19 16:38:02.032885156 +0200
-@@ -166,8 +166,14 @@
++++ b/Sources/MBCBoardView.mm	2026-12-19 17:24:14.063496478 +0200
+@@ -166,8 +166,15 @@
  	// hardware lets use get away with it.
  	//
  	NSOpenGLPixelFormat * pixelFormat = nil;
@@ -11,11 +11,45 @@
 +		// Modified for pearOS: with no OpenGL renderer (CGL answers kCGLBadCodeModule) no pixel format is ever made and
 +		// the loop above never ended (the nib load never returned, the heap grew 68 MB/s).  The view stays an empty
 +		// view: MBCBoardWin renders with Metal (isRenderingWithMetal) and removes it.
++		fMaxFSAA = -1;
 +		return [super initWithFrame:rect pixelFormat:nil];
 +	}
  	fCurFSAA = fMaxFSAA;
      [super initWithFrame:rect pixelFormat:pixelFormat];
      [self setWantsBestResolutionOpenGLSurface:YES];
+@@ -252,7 +259,7 @@
+ 
+ - (void) pickPixelFormat:(BOOL)afterFailure
+ {
+-	if (fIsPickingFormat)
++	if (fIsPickingFormat || fMaxFSAA < 0)	// Modified for pearOS: fMaxFSAA < 0 = no OpenGL (see initWithFrame:)
+ 		return; // Avoid recursive picking
+ 	//
+ 	// If we didn't fail with the current format, try whether we can become more aggressive again
+--- a/Sources/MBCBoardViewDraw.mm	2026-12-19 17:24:06.210419594 +0200
++++ b/Sources/MBCBoardViewDraw.mm	2026-12-19 17:24:15.274515112 +0200
+@@ -1021,6 +1021,8 @@
+ 
+ - (void) update
+ {
++	if (fMaxFSAA < 0)	// Modified for pearOS: no OpenGL
++		return;
+ 	[super update];
+ 	if (![[self openGLContext] view]) {
+ 		//
+--- a/Sources/MBCBoardViewTextures.mm	2026-12-19 17:24:06.210474301 +0200
++++ b/Sources/MBCBoardViewTextures.mm	2026-12-19 17:24:15.994526189 +0200
+@@ -287,7 +287,9 @@
+ }
+ 	
+ - (void) loadStyles
+-{    
++{
++	if (fMaxFSAA < 0)	// Modified for pearOS: no OpenGL
++		return;
+ 	[self loadTextureAttr];
+     [self loadColorDrawStyles:@"White" forColor:0];
+     [self loadColorDrawStyles:@"Black" forColor:1];
 --- a/Sources/MBCBoardWin.mm	2026-12-19 16:37:59.665077006 +0200
 +++ b/Sources/MBCBoardWin.mm	2026-12-19 16:38:04.082884574 +0200
 @@ -1185,6 +1185,14 @@

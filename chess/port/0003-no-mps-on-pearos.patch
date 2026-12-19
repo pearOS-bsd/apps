@@ -1,0 +1,36 @@
+--- a/Sources/MBCMetalRenderer.mm	2026-12-19 17:31:16.611489394 +0200
++++ b/Sources/MBCMetalRenderer.mm	2026-12-19 17:31:20.423847449 +0200
+@@ -343,7 +343,10 @@
+         _camera = [[MBCMetalCamera alloc] initWithSize:simdSize];
+         _inFlightSemaphore = dispatch_semaphore_create(kMaxFramesInFlight);
+         
+-        _blurFilter = [[MPSImageGaussianBlur alloc] initWithDevice:_device sigma:kReflectionBlurSigma];
++        // Modified for pearOS: MetalPerformanceShaders needs the metallib of MPSImage.framework, which pearOS does not have (the
++        // filter's init aborts: "metallib not found").  Without the filter the reflection map is used unblurred (a blit copy below).
++        if (![[NSFileManager defaultManager] fileExistsAtPath:@"/usr/libexec/pearos"])
++            _blurFilter = [[MPSImageGaussianBlur alloc] initWithDevice:_device sigma:kReflectionBlurSigma];
+         
+         _rasterSampleCount = MBCGetSupportedGPUSampleCount(device);
+         _mtkView.sampleCount = _rasterSampleCount;
+@@ -861,10 +864,17 @@
+     [renderEncoder endEncoding];
+     
+     // Blur the resulting reflection map texture and store in texture for forward pass.
+-    [_blurFilter encodeToCommandBuffer:commandBuffer
+-                         sourceTexture:_reflectionTexturePreBlur
+-                    destinationTexture:_reflectionTexture];
+-    
++    if (_blurFilter) {
++        [_blurFilter encodeToCommandBuffer:commandBuffer
++                             sourceTexture:_reflectionTexturePreBlur
++                        destinationTexture:_reflectionTexture];
++    } else {
++        // Modified for pearOS: no MPS (see the init): the unblurred reflection
++        id<MTLBlitCommandEncoder> blit = [commandBuffer blitCommandEncoder];
++        [blit copyFromTexture:_reflectionTexturePreBlur toTexture:_reflectionTexture];
++        [blit endEncoding];
++    }
++
+ }
+ 
+ - (void)drawOpaqueSceneMeshes:(id<MTLRenderCommandEncoder>)renderEncoder renderPassType:(MBCRenderPassType)type {
