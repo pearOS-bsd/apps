@@ -1,0 +1,19 @@
+# How apps/common/build-bsd-generic.sh builds this application on FreeBSD (no Mac): the same sources, flags and bundle as build.sh, against the open header tree.
+# Format: see the header of apps/common/build-bsd-generic.sh.  Written 2026-12-19 for the input method AinuIM (an IMK application, no extension): it stands at the Mac's own path with
+# Apple's identifiers (com.apple.inputmethod.Ainu, mode com.apple.AinuIM.Ainu): TIS finds an input method only there (docs INPUT-METHODS.md).  build.sh also draws the menu icon
+# (Ainu.tiff, the binary run with --make-icon): that needs a run of the program, so the FreeBSD build has no icon file yet.
+NAME="AinuIM"
+EXE="AinuIM"
+SRC="src/main.m"
+CFLAGS=""
+FRAMEWORKS="Cocoa InputMethodKit"
+LIBS=""
+PLIST_SUBST=""
+ICON=""
+ICON_FILE="Ainu.tiff"
+COPY_RESOURCES=0
+COPY_LAYOUT=0
+MACPATH="/System/Library/Input Methods"
+MACNAME="AinuIM"
+BUNDLE_ID="com.apple.inputmethod.Ainu"
+ROLE="agent"
