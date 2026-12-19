@@ -1,0 +1,3 @@
+# CoreLocationAgent
+
+The location permission prompt.  **Measured** on the Mac VM with Location Services switched on in locationd's preferences and a test app calling `requestWhenInUseAuthorization`: window 260 x 218 at (510, 153), level 25, location icon with a hand badge, help button top right, header "“X” would like to use your current location.", the app's usage text, buttons Don't Allow (left) and Allow, neither default.  Ours opens 260 x 218 (at (510, 151)).  **Guessed:** the icon artwork (an SF Symbol), the help address.  Not done: the XPC service `com.apple.CoreLocation.agent`; pearOS has no locationd, so nothing asks it.  `CoreLocationAgent --app NAME --reason TEXT` prints `locationAuth=allow|deny`.  Not run on pearOS.

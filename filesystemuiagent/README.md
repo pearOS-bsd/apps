@@ -1,0 +1,3 @@
+# FileSystemUIAgent
+
+The "disk you attached was not readable by this computer" alert.  **Raised on the Mac VM** by attaching a 64 MB ext4 image as USB mass storage through QMP (`blockdev-add` + `device_add usb-storage`); about 10 s later: caution icon, the header, buttons Eject (default), Initialize..., Ignore, about 260 x 260.  Ours: 260 x 260 at (510, 140).  Eject uses DiskArbitration; Initialize... opens Disk Utility (not with the disk selected); Ignore quits.  The AX tree of the Mac's alert was not read (frame from the screen dump).  `FileSystemUIAgent --disk /dev/diskN`; nothing in `d/darwin/diskarbitrationd` starts it yet.  Not run on pearOS.
