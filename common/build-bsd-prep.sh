@@ -20,4 +20,5 @@ for f in glob.glob(sys.argv[1] + "/*.h"):
     t = "\n".join(l if re.search(r"typedef (float|double) CGFloat;", l) else re.sub(r"\bfloat\b", "CGFloat", l) for l in s.split("\n"))
     if t != s: open(f, "w").write(t)
 PY
+python3 "$(dirname "$0")/build-bsd-foundation.py" "$OUT/ravyn/Foundation"
 touch "$OUT/.ready"
