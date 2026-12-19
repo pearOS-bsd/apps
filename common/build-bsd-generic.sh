@@ -33,8 +33,31 @@ STUBS="$SHARED/fw"; LIBD="$SHARED/lib"
 T="--target=x86_64-apple-macosx14.0 -DXNU_PLATFORM_MacOSX -nostdinc -isystem $RES -isystem $I"
 # the header roots, in this order: the Mach-O declarations of AppKit and the other frameworks that the open tree lacks (SDK/include-macho, ours), the open Foundation and CoreGraphics, the stubs of dyld/tools/sdk, the SDK of ours, QuartzCore
 HDR="-isystem $P/SDK/include-macho -isystem $P/SDK/upstream/sqlite -isystem $SHARED/hdr -isystem $P/SDK/upstream/webkit -isystem $P/SDK/upstream/cups -isystem $P/SDK/upstream/libnotify -isystem $SHARED/extra -isystem $SHARED/ravyn -isystem $W/sdk/stubs -isystem $P/SDK/include -I$P/QuartzCore/include -isystem $CC/compat -include $P/SDK/include-macho/pearos/CFCompat.h -include $CC/compat/CCCompat.h"
+fwver() {    # INSTALLNAME: "COMPAT CURRENT", the versions the Mac's own framework has (what a program built on a Mac records in LC_LOAD_DYLIB).  AppKit and Foundation decide behaviours from the
+	# version of the library a program was linked against: with 1.0.0 stubs AppKit ran its "old program" paths (Grapher got an untitled NSDocument attempt: "No document could be created.", the Mac build did not)
+	case "$1" in
+	*/AppKit.framework/*) echo "45.0.0 2685.60.104" ;;
+	*/Foundation.framework/*) echo "300.0.0 5026.5.4" ;;
+	*/CoreFoundation.framework/*) echo "150.0.0 5026.5.4" ;;
+	*/Cocoa.framework/*) echo "1.0.0 24.0.0" ;;
+	*/QuartzCore.framework/*) echo "1.2.0 1195.14.4" ;;
+	*/CoreGraphics.framework/*) echo "64.0.0 1965.5.1" ;;
+	*/UniformTypeIdentifiers.framework/*) echo "1.0.0 709.0.0" ;;
+	*/CoreMedia.framework/*) echo "1.0.0 3320.8.5" ;;
+	*/Security.framework/*) echo "1.0.0 61901.120.67" ;;
+	*/OSAKit.framework/*) echo "1.0.0 114.0.0" ;;
+	*/CoreServices.framework/*) echo "1.0.0 1226.0.0" ;;
+	*/CoreMIDI.framework/*) echo "1.0.0 69.0.0" ;;
+	*/CoreImage.framework/*) echo "1.0.1 7.0.0" ;;
+	*/ColorSync.framework/*) echo "1.0.0 3813.5.1" ;;
+	*/ApplicationServices.framework/*) echo "1.0.0 66.0.0" ;;
+	*/libsqlite3.dylib) echo "9.0.0 382.0.0" ;;
+	*) echo "1.0.0 1.0.0" ;;
+	esac
+}
 tbd() {    # NAME INSTALLNAME DIR: an empty-symbol text stub
-	mkdir -p "$3"; printf -- "--- !tapi-tbd\ntbd-version:     4\ntargets:         [ x86_64-macos ]\ninstall-name:    '%s'\ncurrent-version: 1\nexports:\n  - targets:         [ x86_64-macos ]\n    symbols:         []\n...\n" "$2" > "$3/$1.tbd"
+	set -- "$1" "$2" "$3" $(fwver "$2")
+	mkdir -p "$3"; printf -- "--- !tapi-tbd\ntbd-version:     4\ntargets:         [ x86_64-macos ]\ninstall-name:    '%s'\ncurrent-version: %s\ncompatibility-version: %s\nexports:\n  - targets:         [ x86_64-macos ]\n    symbols:         []\n...\n" "$2" "$5" "$4" > "$3/$1.tbd"
 }
 fwstub() {    # NAME: the framework stub, once
 	[ -f "$STUBS/$1.framework/$1.tbd" ] && return 0
