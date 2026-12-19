@@ -27,7 +27,7 @@ static NSString *T(NSString *k, NSString *fb) { return PearBundleString(@"/Syste
 		if ([notice isEqual: @"NOTFOUND"]) al.informativeText = T(@"kAirPortAlertPanelNotFoundDescription", @"The network could not be found.");
 		[al addButtonWithTitle: T(@"kAirPortAlertPanelTimeoutCancel", @"Cancel")]; [al runModal]; exit(0);
 	}
-	CWInterface *wifi = [CWWiFiClient sharedWiFiClient].interface;
+	CWInterface *wifi = [[CWWiFiClient sharedWiFiClient] interface];
 	NSAlert *al = [NSAlert new];
 	al.messageText = [NSString stringWithFormat: @"The Wi-Fi network “%@” requires a password.", self.ssid];
 	al.informativeText = wifi ? @"Enter the password to join this network." : @"This computer has no Wi-Fi interface, so the network cannot be joined.";

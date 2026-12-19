@@ -1,0 +1,16 @@
+# How apps/common/build-bsd-generic.sh builds the container program of the input method containers (inputmethods/build-bsd.sh copies it into the nine bundles of containers.txt).
+NAME="KoreanIM"
+EXE="KoreanIM"
+SRC="src/main.m"
+CFLAGS=""
+FRAMEWORKS="Cocoa"
+LIBS=""
+PLIST_SUBST=""
+PLIST_GEN=1
+BUNDLE_ID="com.apple.KIM-Container"
+PLIST_VERSION="1.0"
+ICON=""
+MACPATH="/System/Library/Input Methods"
+MACNAME="KoreanIM"
+ROLE="app"
+MULTI=1
