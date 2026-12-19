@@ -117,6 +117,29 @@ static NSAttributedStringDocumentType DocType(NSString *uti) {
 	[w center]; [w makeKeyAndOrderFront: nil]; objc_setAssociatedObject(self, "settings", w, OBJC_ASSOCIATION_RETAIN);
 }
 - (void)setRich: (NSButton *)b { [NSUserDefaults.standardUserDefaults setBool: b.tag == 1 forKey: @"RichText"]; }
+/* The services of Info.plist (NSServices, as the original's: "New TextEdit Window Containing Selection" = openSelection, "Open Selected File in TextEdit" = openFile).  NSApp.servicesProvider is this object; the
+ * handlers have the signature of Apple's service API: -name:userData:error:. */
+- (NSAttributedString *)selectionOf: (NSPasteboard *)pb {
+	NSData *d = [pb dataForType: @"com.apple.flat-rtfd"] ?: [pb dataForType: NSPasteboardTypeRTFD];
+	if (d) { NSAttributedString *a = [[NSAttributedString alloc] initWithData: d options: @{ NSDocumentTypeDocumentAttribute: NSRTFDTextDocumentType } documentAttributes: nil error: nil]; if (a) return a; }
+	if ((d = [pb dataForType: NSPasteboardTypeRTF])) { NSAttributedString *a = [[NSAttributedString alloc] initWithData: d options: @{ NSDocumentTypeDocumentAttribute: NSRTFTextDocumentType } documentAttributes: nil error: nil]; if (a) return a; }
+	NSString *s = [pb stringForType: NSPasteboardTypeString];
+	return s.length ? [[NSAttributedString alloc] initWithString: s attributes: @{ NSFontAttributeName: [NSFont fontWithName: @"Helvetica" size: 12] }] : nil;
+}
+- (void)openSelection: (NSPasteboard *)pb userData: (NSString *)ud error: (NSString **)err {
+	NSAttributedString *a = [self selectionOf: pb];
+	if (!a) { if (err) *err = @"TextEdit could not read the selection."; return; }
+	NSError *e = nil; TEDocument *doc = [NSDocumentController.sharedDocumentController openUntitledDocumentAndDisplay: YES error: &e];
+	if (!doc) { if (err) *err = e.localizedDescription ?: @"TextEdit could not make a document."; return; }
+	[doc.storage setAttributedString: a]; [NSApp activateIgnoringOtherApps: YES];
+}
+- (void)openFile: (NSPasteboard *)pb userData: (NSString *)ud error: (NSString **)err {
+	NSString *p = [[pb stringForType: NSPasteboardTypeString] stringByTrimmingCharactersInSet: NSCharacterSet.whitespaceAndNewlineCharacterSet];
+	if ([p hasPrefix: @"file://"]) p = [NSURL URLWithString: p].path;
+	p = p.stringByExpandingTildeInPath;
+	if (!p.length || ![NSFileManager.defaultManager fileExistsAtPath: p]) { if (err) *err = @"The selection is not the path of a file."; return; }
+	[NSDocumentController.sharedDocumentController openDocumentWithContentsOfURL: [NSURL fileURLWithPath: p] display: YES completionHandler: ^(NSDocument *document, BOOL was, NSError *error) { if (!document) NSLog(@"TextEdit: Open Selected File: %@", error.localizedDescription); [NSApp activateIgnoringOtherApps: YES]; }];
+}
 - (BOOL)applicationShouldOpenUntitledFile: (NSApplication *)a { return YES; }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed: (NSApplication *)a { return NO; }
 - (BOOL)validateMenuItem: (NSMenuItem *)i { return YES; }
@@ -128,7 +151,7 @@ static const struct { int depth; NSString *title, *key; unsigned mask; int enabl
 int main(void) {
 	@autoreleasepool {
 		[NSUserDefaults.standardUserDefaults registerDefaults: @{ @"NSFullScreenMenuItemEverywhere": @YES }];
-		NSApplication *app = [NSApplication sharedApplication]; TEApp *d = [TEApp new]; app.delegate = d;
+		NSApplication *app = [NSApplication sharedApplication]; TEApp *d = [TEApp new]; app.delegate = d; app.servicesProvider = d;
 		NSMenu *bar = [NSMenu new]; app.mainMenu = bar; NSMutableArray<NSMenu *> *stack = [NSMutableArray array]; NSMenu *cur = nil; NSMenuItem *last = nil;
 		for (size_t n = 0; n < sizeof kMenu / sizeof kMenu[0]; n++) {
 			int dep = kMenu[n].depth; NSString *t = kMenu[n].title;

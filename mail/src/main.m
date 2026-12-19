@@ -296,6 +296,17 @@ static NSString *FormatList(NSDate *d) {
 
 #pragma mark actions
 - (void)newMessage: (id)s { [MLCompose open: self to: nil cc: nil subject: nil body: nil inReplyTo: nil]; }
+/* the services of Info.plist (NSServices, as Mail.app's): "New Email With Selection" = mailSelection (the compose window with the selected text as the body), "New Email To Address" = mailTo */
+- (void)mailSelection: (NSPasteboard *)pb userData: (NSString *)ud error: (NSString **)err {
+	NSString *t = [pb stringForType: NSPasteboardTypeString];
+	if (!t.length) { if (err) *err = @"Mail could not read the selection."; return; }
+	[MLCompose open: self to: nil cc: nil subject: nil body: t inReplyTo: nil]; [NSApp activateIgnoringOtherApps: YES];
+}
+- (void)mailTo: (NSPasteboard *)pb userData: (NSString *)ud error: (NSString **)err {
+	NSString *t = [[pb stringForType: NSPasteboardTypeString] stringByTrimmingCharactersInSet: NSCharacterSet.whitespaceAndNewlineCharacterSet];
+	if (!t.length) { if (err) *err = @"Mail could not read the address."; return; }
+	[MLCompose open: self to: t cc: nil subject: nil body: nil inReplyTo: nil]; [NSApp activateIgnoringOtherApps: YES];
+}
 - (NSString *)quoted: (MLMsg *)m { NSDateFormatter *df = [NSDateFormatter new]; df.dateStyle = NSDateFormatterLongStyle; df.timeStyle = NSDateFormatterShortStyle; NSMutableString *q = [NSMutableString stringWithFormat: @"\n\nOn %@, %@ wrote:\n", [df stringFromDate: m.date], DisplayName(m.from)]; for (NSString *l in [m.plain componentsSeparatedByString: @"\n"]) [q appendFormat: @"> %@\n", [l stringByTrimmingCharactersInSet: NSCharacterSet.newlineCharacterSet]]; return q; }
 - (NSString *)prefix: (NSString *)p of: (NSString *)s { return [s.lowercaseString hasPrefix: p.lowercaseString] ? s : [p stringByAppendingString: s]; }
 - (void)reply: (id)s { MLMsg *m = self.current; if (!m) return; [MLCompose open: self to: m.from cc: nil subject: [self prefix: @"Re: " of: m.subject] body: [self quoted: m] inReplyTo: m.messageID]; [self.store setFlags: m.flags | FAnswered of: m]; }
@@ -365,4 +376,4 @@ static NSString *FormatList(NSDate *d) {
 }
 @end
 
-int main(int argc, char **argv) { @autoreleasepool { NSApplication *app = NSApplication.sharedApplication; app.activationPolicy = NSApplicationActivationPolicyRegular; MLController *c = [MLController new]; app.delegate = c; [app run]; } return 0; }
+int main(int argc, char **argv) { @autoreleasepool { NSApplication *app = NSApplication.sharedApplication; app.activationPolicy = NSApplicationActivationPolicyRegular; MLController *c = [MLController new]; app.delegate = c; app.servicesProvider = c; [app run]; } return 0; }

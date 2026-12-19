@@ -1,5 +1,7 @@
 /* Terminal: a terminal emulator application for the wsbsd stack: the menus, tabs, profiles, find bar and commands of Terminal.app (structure taken from the real application), built against the public Cocoa API. */
 #import <AppKit/AppKit.h>
+#include <stdlib.h>
+#include <unistd.h>
 #import "TermView.h"
 #import "TermWindow.h"
 #import "TermProfile.h"
@@ -106,6 +108,51 @@
 	return [[TermWindowController all] count] > 0 || a == @selector(newWindow:) || a == @selector(newTab:);
 }
 
+/* ---- the services of Info.plist (NSServices, as Terminal.app's: New Terminal at Folder, New Terminal Tab at Folder, Open man Page in Terminal, Search man Page Index in Terminal); NSApp's servicesProvider is this object ---- */
+- (NSArray *)pathsFrom:(NSPasteboard *)pb
+{
+	NSMutableArray *out = [NSMutableArray array]; id fl = [pb propertyListForType:NSFilenamesPboardType];
+	if ([fl isKindOfClass:[NSArray class]]) [out addObjectsFromArray:fl];
+	if (![out count]) for (NSString *l in [[pb stringForType:NSPasteboardTypeString] componentsSeparatedByString:@"\n"]) {
+		NSString *p = [l stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]; if ([p hasPrefix:@"file://"]) p = [[NSURL URLWithString:p] path];
+		p = [p stringByExpandingTildeInPath]; if ([p length]) [out addObject:p];
+	}
+	return out;
+}
+- (void)newTerminalAtFolder:(NSPasteboard *)pb userData:(NSString *)ud error:(NSString **)err
+{
+	BOOL tab = [ud isEqualToString:@"New Tab"]; NSUInteger n = 0; TermWindowController *target = tab ? [self wc] : nil;
+	for (NSString *p in [self pathsFrom:pb]) {
+		BOOL dir = NO; if (![[NSFileManager defaultManager] fileExistsAtPath:p isDirectory:&dir]) continue;
+		if (!dir) p = [p stringByDeletingLastPathComponent];                                /* a file: the folder that holds it */
+		setenv("TERMINAL_CWD", [p fileSystemRepresentation], 1);                            /* pty_spawn: the new shell starts there */
+		if (target) [target newTabWithProfile:nil command:nil];
+		else { TermWindowController *c = [[TermWindowController alloc] initWithProfile:nil command:nil]; if (tab) target = c; }
+		unsetenv("TERMINAL_CWD"); n++;
+	}
+	if (!n && err) *err = @"Terminal could not find a folder in the selection.";
+}
+- (void)runInNewWindow:(NSString *)line
+{
+	NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"terminal-service-%d-%u.sh", (int)getpid(), (unsigned)arc4random()]];
+	NSString *script = [NSString stringWithFormat:@"#!/bin/sh\n%@\nexec \"${SHELL:-/bin/sh}\" -l\n", line];
+	if (![script writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:NULL]) return;
+	[[NSFileManager defaultManager] setAttributes:[NSDictionary dictionaryWithObject:[NSNumber numberWithInt:0700] forKey:NSFilePosixPermissions] ofItemAtPath:path error:NULL];
+	[[TermWindowController alloc] initWithProfile:nil command:path];                       /* the window runs the script: the man page, then the shell */
+}
+static NSString *ShellQuote(NSString *s) { return [NSString stringWithFormat:@"'%@'", [s stringByReplacingOccurrencesOfString:@"'" withString:@"'\\''"]]; }
+- (void)openManPage:(NSPasteboard *)pb userData:(NSString *)ud error:(NSString **)err
+{
+	NSString *t = [[pb stringForType:NSPasteboardTypeString] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+	if (![t length]) { if (err) *err = @"There is no text to look up."; return; }
+	[self runInNewWindow:[NSString stringWithFormat:@"man %@", ShellQuote(t)]];
+}
+- (void)searchManPages:(NSPasteboard *)pb userData:(NSString *)ud error:(NSString **)err
+{
+	NSString *t = [[pb stringForType:NSPasteboardTypeString] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+	if (![t length]) { if (err) *err = @"There is no text to search for."; return; }
+	[self runInNewWindow:[NSString stringWithFormat:@"man -k %@", ShellQuote(t)]];
+}
 - (void)finish:(NSTimer *)t
 {
 	const char *dump = getenv("TERMINAL_DUMP");                                          /* automated runs: write the screen text, then quit */
@@ -143,7 +190,7 @@ int main(int argc, char **argv)
 	(void)argc; (void)argv;
 	NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
 	NSApplication *app = [NSApplication sharedApplication];
-	TermApp *d = [[TermApp alloc] init]; [app setDelegate:(id)d];
+	TermApp *d = [[TermApp alloc] init]; [app setDelegate:(id)d]; [app setServicesProvider:d];
 	const NSUInteger CMD = NSCommandKeyMask, SH = NSShiftKeyMask, OPT = NSAlternateKeyMask, CTL = NSControlKeyMask;
 	NSMenu *bar = [[[NSMenu alloc] initWithTitle:@"MainMenu"] autorelease];
 	/* the menus, titles, order, key equivalents and enabled states of Terminal.app on macOS 26.7.2, read from the running original on the Mac VM (docs/development/apps/terminal.md) */

@@ -13,5 +13,14 @@
 	<key>LSApplicationCategoryType</key><string>public.app-category.reference</string>
 	<key>LSMinimumSystemVersion</key><string>14.0</string>
 	<key>NSPrincipalClass</key><string>NSApplication</string>
+	<key>NSServices</key>
+	<array>
+		<dict>
+			<key>NSMenuItem</key><dict><key>default</key><string>Look Up in Dictionary</string></dict>
+			<key>NSMessage</key><string>doLookupService</string>
+			<key>NSPortName</key><string>Dictionary</string>
+			<key>NSSendTypes</key><array><string>NSStringPboardType</string></array>
+		</dict>
+	</array>
 </dict>
 </plist>

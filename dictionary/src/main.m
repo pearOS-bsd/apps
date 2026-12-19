@@ -42,6 +42,12 @@ extern CFStringRef DCSCopyTextDefinition(DCSDictionaryRef, CFStringRef, CFRange)
 	NSTextView *t = [[NSTextView alloc] initWithFrame: sc.bounds]; t.editable = NO; t.selectable = YES; t.autoresizingMask = NSViewWidthSizable; t.textContainerInset = NSMakeSize(30, 10); t.minSize = NSMakeSize(0, 0); t.maxSize = NSMakeSize(1e7, 1e7); t.verticallyResizable = YES; t.textContainer.widthTracksTextView = YES; sc.documentView = t; self.page = t; [root addSubview: sc]; w.contentView = root;
 	NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier: @"DCToolbar"]; tb.delegate = self; tb.displayMode = NSToolbarDisplayModeIconOnly; w.toolbar = tb; [self show: @"" record: NO]; [w makeKeyAndOrderFront: nil]; [w makeFirstResponder: self.field];
 }
+/* the service "Look Up in Dictionary" (NSServices in Info.plist, NSMessage doLookupService, as the original's): the selected word is looked up in the window */
+- (void)doLookupService: (NSPasteboard *)pb userData: (NSString *)ud error: (NSString **)err {
+	NSString *w = [[pb stringForType: NSPasteboardTypeString] stringByTrimmingCharactersInSet: NSCharacterSet.whitespaceAndNewlineCharacterSet];
+	if (!w.length) { if (err) *err = @"There is no text to look up."; return; }
+	self.field.stringValue = w; [self show: w record: YES]; [self.window makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES];
+}
 - (void)sourceChanged: (id)s { [self show: self.history.count && self.pos >= 0 ? self.history[self.pos] : @"" record: NO]; }
 - (void)controlTextDidEndEditing: (NSNotification *)n { if ([n.userInfo[@"NSTextMovement"] integerValue] == NSReturnTextMovement) [self show: self.field.stringValue record: YES]; }
 - (void)goBack: (id)s { if (self.pos > 0) { self.pos--; [self show: self.history[self.pos] record: NO]; self.field.stringValue = self.history[self.pos]; } }
@@ -66,7 +72,7 @@ static NSMenuItem *Add(NSMenu *m, NSString *t, SEL a, NSString *k, NSEventModifi
 static NSMenu *Top(NSMenu *bar, NSString *t) { NSMenu *m = [[NSMenu alloc] initWithTitle: t]; [bar addItemWithTitle: t action: nil keyEquivalent: @""].submenu = m; return m; }
 int main(void) {
 	@autoreleasepool {
-		NSApplication *app = [NSApplication sharedApplication]; DCController *c = [DCController new]; app.delegate = c; app.activationPolicy = NSApplicationActivationPolicyRegular;
+		NSApplication *app = [NSApplication sharedApplication]; DCController *c = [DCController new]; app.delegate = c; app.servicesProvider = c; app.activationPolicy = NSApplicationActivationPolicyRegular;
 		NSMenu *bar = [NSMenu new]; app.mainMenu = bar; NSMenu *a = Top(bar, @"Dictionary");
 		Add(a, @"About Dictionary", @selector(orderFrontStandardAboutPanel:), @"", 0); [a addItem: NSMenuItem.separatorItem]; Add(a, @"Settings…", nil, @",", 0); [a addItem: NSMenuItem.separatorItem];
 		NSMenu *sv = [[NSMenu alloc] initWithTitle: @"Services"]; [a addItemWithTitle: @"Services" action: nil keyEquivalent: @""].submenu = sv; app.servicesMenu = sv; [a addItem: NSMenuItem.separatorItem];
