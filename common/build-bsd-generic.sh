@@ -32,7 +32,7 @@ sh "$COMMON/build-bsd-prep.sh" "$SHARED"
 STUBS="$SHARED/fw"; LIBD="$SHARED/lib"
 T="--target=x86_64-apple-macosx14.0 -DXNU_PLATFORM_MacOSX -nostdinc -isystem $RES -isystem $I"
 # the header roots, in this order: the Mach-O declarations of AppKit and the other frameworks that the open tree lacks (SDK/include-macho, ours), the open Foundation and CoreGraphics, the stubs of dyld/tools/sdk, the SDK of ours, QuartzCore
-HDR="-isystem $P/SDK/include-macho -isystem $SHARED/ravyn -isystem $W/sdk/stubs -isystem $P/SDK/include -I$P/QuartzCore/include -I$CC/compat -include $CC/compat/CCCompat.h"
+HDR="-isystem $P/SDK/include-macho -isystem $P/SDK/upstream/sqlite -isystem $SHARED/extra -isystem $SHARED/ravyn -isystem $W/sdk/stubs -isystem $P/SDK/include -I$P/QuartzCore/include -I$CC/compat -include $CC/compat/CCCompat.h"
 tbd() {    # NAME INSTALLNAME DIR: an empty-symbol text stub
 	mkdir -p "$3"; printf -- "--- !tapi-tbd\ntbd-version:     4\ntargets:         [ x86_64-macos ]\ninstall-name:    '%s'\ncurrent-version: 1\nexports:\n  - targets:         [ x86_64-macos ]\n    symbols:         []\n...\n" "$2" > "$3/$1.tbd"
 }
@@ -57,8 +57,8 @@ compile_link() {    # EXE_OUT "SOURCES" "FRAMEWORKS" "LIBS" "CFLAGS" : compile e
 		esac
 		OBJS="$OBJS $o"
 	done
-	FWL=""; for n in Foundation CoreFoundation CoreGraphics ApplicationServices AppKit $CF; do fwstub "$n"; case " $FWL " in *" -framework $n "*) ;; *) FWL="$FWL -framework $n" ;; esac; done
-	LL=""; for n in $CL; do case "$n" in util|m|c) continue ;; esac; libstub "$n"; LL="$LL -l$n"; done
+	FWL=""; for fn in Foundation CoreFoundation CoreGraphics ApplicationServices AppKit $CF; do fwstub "$fn"; case " $FWL " in *" -framework $fn "*) ;; *) FWL="$FWL -framework $fn" ;; esac; done
+	LL=""; for ln in $CL; do case "$ln" in util|m|c) continue ;; esac; libstub "$ln"; LL="$LL -l$ln"; done
 	mkdir -p "$(dirname "$CO")"
 	$LD -arch x86_64 -platform_version macos 14.0 "${APP_SDK:-26.0}" -undefined dynamic_lookup -F"$STUBS" -L"$LIBD" -L"$P/darwinator/tests/macho-toolchain" -L"$P/darwinator/tests/macho-toolchain/objc" -lSystem -lobjc $FWL $LL -o "$CO" $OBJS
 	rm -rf "$OBJ"

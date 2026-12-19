@@ -30,3 +30,15 @@ patch("NSDictionary.h", [
 patch("NSSet.h", [("- anyObject;", "- (ObjectType)anyObject;")])
 patch("NSEnumerator.h", [("- nextObject;", "- (ObjectType)nextObject;")])
 patch("NSLocale.h", [("+ currentLocale;", "+ (NSLocale *)currentLocale;")])
+
+# the open headers declare the class factories without a return type (`+ date;`, `+ arrayWithObject:object;`): they answer id, so `NSDate.date.timeIntervalSince1970` is refused;
+# Apple's answer instancetype
+import glob
+for f in glob.glob(os.path.join(root, "*.h")):
+    t = open(f, errors="replace").read()
+    u = re.sub(r"^\+ ((?!alloc\b)[A-Za-z_]\w*)(\s*[:;])", r"+ (instancetype)\1\2", t, flags=re.M)
+    if u != t: open(f, "w").write(u)
+for f in glob.glob(os.path.join(root, "*.h")):
+    t = open(f, errors="replace").read()
+    u = re.sub(r"^- ((?:dateBy|stringBy|arrayBy|dictionaryBy|setBy|earlierDate|laterDate)[A-Za-z_]*)(\s*[:;])", r"- (instancetype)\1\2", t, flags=re.M)
+    if u != t: open(f, "w").write(u)

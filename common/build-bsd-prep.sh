@@ -21,4 +21,8 @@ for f in glob.glob(sys.argv[1] + "/*.h"):
     if t != s: open(f, "w").write(t)
 PY
 python3 "$(dirname "$0")/build-bsd-foundation.py" "$OUT/ravyn/Foundation"
+# headers that the open tree has elsewhere than on the search path: ifaddrs.h (Libinfo, APSL 2.0, fetched by dyld/tools/sdk/fetch-sources.sh)
+mkdir -p "$OUT/extra"; [ -f "$W/Libinfo/gen.subproj/ifaddrs.h" ] && cp "$W/Libinfo/gen.subproj/ifaddrs.h" "$OUT/extra/ifaddrs.h"
+# libproc.h (xnu, APSL 2.0): proc_listpids, proc_pidinfo ...
+[ -f "$W/xnu/libsyscall/wrappers/libproc/libproc.h" ] && cp "$W/xnu/libsyscall/wrappers/libproc/libproc.h" "$OUT/extra/libproc.h"
 touch "$OUT/.ready"

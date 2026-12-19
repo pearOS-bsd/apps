@@ -1,0 +1,20 @@
+name: bsd-manifests
+# every application that builds on a Mac (build.sh) must also have its FreeBSD build description (bsd.manifest, read by common/build-bsd-generic.sh, which iso/apps-loop.sh runs for the image) and the
+# two must say the same.  The FreeBSD build itself cannot run here (it needs the open SDK of dyld/tools/sdk, built on FreeBSD); this keeps the manifests from drifting.
+on:
+  push:
+    paths: ['*/build.sh', '*/bsd.manifest', 'common/**', '.github/workflows/bsd-manifests.yml']
+  pull_request:
+    paths: ['*/build.sh', '*/bsd.manifest', 'common/**', '.github/workflows/bsd-manifests.yml']
+jobs:
+  manifests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: bsd.manifest and build.sh agree
+        run: python3 common/check-manifests.py .
+      - name: shell syntax of the generic build
+        run: |
+          sh -n common/build-bsd-generic.sh
+          sh -n common/build-bsd-prep.sh
+          python3 -m py_compile common/build-bsd-foundation.py
