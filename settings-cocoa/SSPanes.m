@@ -220,7 +220,7 @@ static NSArray<NSDictionary *> *AudioDevices(BOOL input)
 	if (AudioObjectGetPropertyDataSize(kAudioObjectSystemObject, &a, 0, NULL, &n) != 0 || !n) return @[];
 	AudioObjectID *ids = malloc(n); AudioObjectGetPropertyData(kAudioObjectSystemObject, &a, 0, NULL, &n, ids); NSMutableArray *out = [NSMutableArray array];
 	for (UInt32 i = 0; i < n / sizeof *ids; i++) {
-		AudioObjectPropertyAddress st = { kAudioDevicePropertyStreams, input ? kAudioDevicePropertyScopeInput : kAudioDevicePropertyScopeOutput, kAudioObjectPropertyElementMain }; UInt32 sn = 0;
+		AudioObjectPropertyAddress st = { 'stm#' /* kAudioDevicePropertyStreams (not in the open CoreAudio header) */, input ? kAudioObjectPropertyScopeInput : kAudioObjectPropertyScopeOutput, kAudioObjectPropertyElementMain }; UInt32 sn = 0;
 		if (AudioObjectGetPropertyDataSize(ids[i], &st, 0, NULL, &sn) != 0 || !sn) continue;
 		AudioObjectPropertyAddress nm = { kAudioObjectPropertyName, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain }; CFStringRef name = NULL; UInt32 ns = sizeof name;
 		AudioObjectGetPropertyData(ids[i], &nm, 0, NULL, &ns, &name); [out addObject: @{ @"id": @(ids[i]), @"name": name ? CFBridgingRelease(name) : @"" }];
@@ -229,12 +229,12 @@ static NSArray<NSDictionary *> *AudioDevices(BOOL input)
 }
 static float OutVolume(AudioObjectID d, BOOL *ok)
 {
-	AudioObjectPropertyAddress a = { kAudioHardwareServiceDeviceProperty_VirtualMainVolume, kAudioDevicePropertyScopeOutput, kAudioObjectPropertyElementMain }; Float32 v = 0; UInt32 s = sizeof v;
+	AudioObjectPropertyAddress a = { kAudioHardwareServiceDeviceProperty_VirtualMainVolume, kAudioObjectPropertyScopeOutput, kAudioObjectPropertyElementMain }; Float32 v = 0; UInt32 s = sizeof v;
 	*ok = d && AudioObjectGetPropertyData(d, &a, 0, NULL, &s, &v) == 0; return v;
 }
 static BOOL OutMuted(AudioObjectID d)
 {
-	AudioObjectPropertyAddress a = { kAudioDevicePropertyMute, kAudioDevicePropertyScopeOutput, kAudioObjectPropertyElementMain }; UInt32 m = 0, s = sizeof m; return d && AudioObjectGetPropertyData(d, &a, 0, NULL, &s, &m) == 0 && m;
+	AudioObjectPropertyAddress a = { kAudioDevicePropertyMute, kAudioObjectPropertyScopeOutput, kAudioObjectPropertyElementMain }; UInt32 m = 0, s = sizeof m; return d && AudioObjectGetPropertyData(d, &a, 0, NULL, &s, &m) == 0 && m;
 }
 static NSSlider *VolumeSlider(CGFloat w, double v, void (^change)(double))
 {
@@ -267,10 +267,10 @@ static NSView *SoundPane(id<SSNavigator> nav)
 	NSView *list = [[SSFlip alloc] initWithFrame: NSMakeRect(0, 44, 460, 40)]; [dev addSubview: list];
 	AudioObjectID out = DefaultOutput(); BOOL ok = NO; float vol = OutVolume(out, &ok);
 	NSSlider *ov = VolumeSlider(200, ok ? vol : 1.0, ^(double v) {
-		AudioObjectPropertyAddress a = { kAudioHardwareServiceDeviceProperty_VirtualMainVolume, kAudioDevicePropertyScopeOutput, kAudioObjectPropertyElementMain }; Float32 f = (Float32)v; AudioObjectSetPropertyData(DefaultOutput(), &a, 0, NULL, sizeof f, &f); });
+		AudioObjectPropertyAddress a = { kAudioHardwareServiceDeviceProperty_VirtualMainVolume, kAudioObjectPropertyScopeOutput, kAudioObjectPropertyElementMain }; Float32 f = (Float32)v; AudioObjectSetPropertyData(DefaultOutput(), &a, 0, NULL, sizeof f, &f); });
 	ov.enabled = ok;
 	NSButton *mute = [NSButton checkboxWithTitle: @"Mute" target: nil action: NULL]; mute.state = OutMuted(out) ? NSControlStateValueOn : NSControlStateValueOff; mute.enabled = out != 0;
-	Bind(mute, ^(NSButton *x) { AudioObjectPropertyAddress a = { kAudioDevicePropertyMute, kAudioDevicePropertyScopeOutput, kAudioObjectPropertyElementMain }; UInt32 m = x.state == NSControlStateValueOn; AudioObjectSetPropertyData(DefaultOutput(), &a, 0, NULL, sizeof m, &m); });
+	Bind(mute, ^(NSButton *x) { AudioObjectPropertyAddress a = { kAudioDevicePropertyMute, kAudioObjectPropertyScopeOutput, kAudioObjectPropertyElementMain }; UInt32 m = x.state == NSControlStateValueOn; AudioObjectSetPropertyData(DefaultOutput(), &a, 0, NULL, sizeof m, &m); });
 	[mute sizeToFit];
 	__block NSArray *devs = AudioDevices(NO);
 	void (^fillList)(void) = ^{
@@ -348,7 +348,7 @@ static NSView *DisplaysPane(id<SSNavigator> nav)
 	CGDirectDisplayID d = CGMainDisplayID(); CFArrayRef modes = CGDisplayCopyAllDisplayModes(d, NULL); CGDisplayModeRef cur = CGDisplayCopyDisplayMode(d);
 	NSMutableArray *list = [NSMutableArray array]; NSMutableArray *titles = [NSMutableArray array]; NSInteger sel = 0;
 	for (CFIndex i = 0; modes && i < CFArrayGetCount(modes); i++) {
-		CGDisplayModeRef m = (CGDisplayModeRef)CFArrayGetValueAtIndex(modes, i); if (!(CGDisplayModeGetIOFlags(m) & kDisplayModeSafeFlag)) continue;
+		CGDisplayModeRef m = (CGDisplayModeRef)CFArrayGetValueAtIndex(modes, i); if (!(CGDisplayModeGetIOFlags(m) & 0x1 /* kDisplayModeSafeFlag (IOKit/graphics/IOGraphicsTypes.h; not in the open headers) */)) continue;
 		NSString *t = [NSString stringWithFormat: @"%zu × %zu", CGDisplayModeGetWidth(m), CGDisplayModeGetHeight(m)]; if ([titles containsObject: t]) continue;
 		if (cur && CGDisplayModeGetWidth(m) == CGDisplayModeGetWidth(cur) && CGDisplayModeGetHeight(m) == CGDisplayModeGetHeight(cur)) sel = (NSInteger)titles.count;
 		[titles addObject: t]; [list addObject: (__bridge id)m];

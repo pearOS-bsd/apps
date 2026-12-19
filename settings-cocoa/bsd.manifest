@@ -1,0 +1,7 @@
+# System Settings has its own build-bsd.sh (it also compiles LaunchServices/settings/SPRegistry.m and the Dock's DockIcons.m); this file only tells iso/apps-loop.sh where the bundle goes.
+NAME="System Settings"
+EXE="System Settings"
+MACPATH="/System/Applications"
+MACNAME="System Settings"
+BUNDLE_ID="com.apple.systempreferences"
+ROLE="app"
