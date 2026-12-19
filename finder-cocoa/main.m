@@ -50,6 +50,22 @@ static FCController *gShared;
 - (void)beginPreviewPanelControl:(id)panel { FCQuickLookBegin(panel); }
 - (void)endPreviewPanelControl:(id)panel { FCQuickLookEnd(panel); }
 extern void FCRedrawWindow(NSWindow *w);
+/* Finder.app/Contents/Applications/Open-*.app (com.apple.finder.Open-Computer, -AirDrop, -Network, -Recents, -iCloudDrive, -AllMyFiles; apps/launchers) send the Finder one Apple event: class 'fndr', id 'ovir' (open
+ * virtual), the direct object the place's name.  The handler goes in before the launch finishes so the event that started the Finder is not lost. */
+- (void)applicationWillFinishLaunching:(NSNotification *)n
+{
+	[[NSAppleEventManager sharedAppleEventManager] setEventHandler: self andSelector: @selector(handleOpenVirtual:withReply:) forEventClass: 'fndr' andEventID: 'ovir'];
+}
+- (void)handleOpenVirtual:(NSAppleEventDescriptor *)ev withReply:(NSAppleEventDescriptor *)reply
+{
+	NSString *name = [[ev paramDescriptorForKeyword: '----'] stringValue]; NSString *p = nil;
+	if ([name isEqualToString: @"Recents"] || [name isEqualToString: @"All My Files"]) p = FCPathRecents;
+	else if ([name isEqualToString: @"AirDrop"]) p = FCPathAirDrop;
+	else if ([name isEqualToString: @"Network"]) p = FCPathNetwork;
+	else if ([name isEqualToString: @"Computer"]) p = @"/Volumes";
+	else if ([name isEqualToString: @"iCloud Drive"]) p = [NSHomeDirectory() stringByAppendingPathComponent: @"Library/Mobile Documents/com~apple~CloudDocs"];
+	FCDebug(@"ovir: %@ -> %@", name, p); if (p) [self openFolder: p];
+}
 - (void)applicationDidFinishLaunching:(NSNotification *)n
 {
 	/* the Services menu asks the responder chain only for the send types an application registered (AppKit: _sRegisteredSendTypesToReturnTypeSets; a text view registers the string types by itself): the Finder registers the file types, as the
