@@ -6,7 +6,7 @@ import os, re, shlex, sys
 OTHER = {
     "launchers": "own build-bsd.sh", "screencapture": "own build-bsd.sh", "systemuiserver-cocoa": "own build-bsd.sh",
     "chess": "Swift, ibtool and the Metal compiler: no FreeBSD build yet", "inputmethods": "nine bundles from one container program (containers.txt)",
-    "layouttool": "a development tool, not an application", "loginwindow": "GNUstep build", "textedit": "GNUstep build", "topbar": "GNUstep build",
+    "layouttool": "a development tool, not an application", "loginwindow": "GNUstep build", "topbar": "GNUstep build",
 }
 root = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 bad = 0
