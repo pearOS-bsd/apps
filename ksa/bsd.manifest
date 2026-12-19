@@ -1,0 +1,21 @@
+# How apps/common/build-bsd-generic.sh builds this application on FreeBSD (no Mac): the same source and flags as `make mac` of the Makefile, against the open header tree.
+# Format: see the header of that script.  The same source also builds for GNUstep (make gnustep); the image uses this Mach-O build on the Mac's AppKit.
+NAME="KeyboardSetupAssistant"
+EXE="KeyboardSetupAssistant"
+SRC="src/main.m"
+CFLAGS="-fobjc-exceptions -Wno-deprecated-declarations"
+FRAMEWORKS="Cocoa"
+LIBS=""
+PLIST_SUBST=""
+PLIST_GEN=1
+PLIST_VERSION="1.0"
+PLIST_CATEGORY="public.app-category.utilities"
+ARC=0
+ICON=""
+ICON_FILE="AppIcon.icns"
+COPY_RESOURCES=0
+COPY_LAYOUT=0
+MACPATH="/System/Library/CoreServices"
+MACNAME="KeyboardSetupAssistant"
+BUNDLE_ID="com.apple.KeyboardSetupAssistant"
+ROLE="app"
