@@ -1,5 +1,5 @@
 #!/bin/sh
-# sh build.sh OUTDIR   (macOS) -> OUTDIR/Chess.app : Apple's published Chess 570.1 front end (upstream/, Apple Sample Code License) + patches from port/ + our engine.
+# sh build.sh OUTDIR   (macOS) -> OUTDIR/Chess.app : Apple's published Chess 570.1 front end (upstream/, Apple Sample Code License) + patches from port/ + Apple's original Sjeng engine (GPL, separate process).
 # Needs: clang, swiftc, lex; xcrun metal/ibtool when present (see the fallbacks below).  Apple's compiled nibs/metallib are used ONLY as a development fallback when ibtool/metal are missing.
 set -e
 H="$(cd "$(dirname "$0")" && pwd)"; U="$H/upstream/Chess-570.1"; OUT="$1"; W="$OUT/work"; APP="$OUT/Chess.app"; C="$APP/Contents"; R="$C/Resources"
@@ -20,10 +20,13 @@ done
 wait
 for f in "$W"/Sources/*.mm "$W"/Sources/*.m "$W"/Sources/*.c "$W"/Sources/MBCDebug.cp; do [ -e "$W/obj/$(basename "$f").o" ] || { echo "error: no object for $f"; exit 1; }; done
 clang++ -arch $ARCH -mmacosx-version-min=$MIN "$W"/obj/*.o -o "$C/MacOS/Chess" -Wl,-rpath,/usr/lib/swift -framework Cocoa -framework Metal -framework MetalKit -framework MetalPerformanceShaders -framework ScreenCaptureKit -framework GameKit -framework GroupActivities -framework UserNotifications -framework OpenGL -framework Carbon -framework CoreMedia -framework Combine -framework SystemConfiguration -framework QuartzCore -framework ModelIO -framework SceneKit -framework AVFoundation -framework CoreGraphics
-# the engine: ours, from scratch (Apple's Sjeng is GPL and is not used)
-cc -O2 -o "$R/pearengine.ChessEngine" "$H/engine/engine.c" "$H/engine/pearengine.c"
-# resources (not the icons, not the tuner, not the licence text of the GPL engine)
-for f in "$U"/Resources/*; do case "$(basename "$f")" in Icons|ChessTuner-Info.plist|MBChess-Info.plist|Chess.txt) ;; *) cp -R "$f" "$R/" ;; esac; done
+# the engine: Apple's original Sjeng (GPL, upstream/Chess-570.1/sjeng, unmodified), a separate process the front end
+# launches as Resources/sjeng.ChessEngine (MBCEngine.mm).  Same unity build Apple uses (sjeng/blob2.c includes every .c file).
+# Our own engine (engine/) is no longer built.
+cc -O2 -w -o "$R/sjeng.ChessEngine" "$U/sjeng/blob2.c" -lm
+cp "$U/sjeng/sjeng.rc" "$U/sjeng/COPYING" "$R/"
+# resources (not the icons, not the tuner); Chess.txt is the engine's licence note, kept
+for f in "$U"/Resources/*; do case "$(basename "$f")" in Icons|ChessTuner-Info.plist|MBChess-Info.plist) ;; *) cp -R "$f" "$R/" ;; esac; done
 cp -R "$U/Styles" "$R/Styles"; cp "$U"/Textures/* "$R/"
 # Xcode flattens the MTL/Meshes groups into Resources: the code looks the files up by name
 for d in "$U"/Resources/MTL/*; do cp "$d"/* "$R/" 2>/dev/null; done; cp "$U"/Resources/Meshes/* "$R/"

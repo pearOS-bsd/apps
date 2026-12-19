@@ -7,5 +7,10 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cc -O2 -o /tmp/perft chess/src/engine.c chess/test/perft.c && /tmp/perft
+      - run: cc -O2 -o /tmp/perft chess/engine/engine.c chess/test/perft.c && /tmp/perft
+      - name: Sjeng (Apple's engine, GPL) builds and answers a move
+        run: |
+          cc -O2 -w -o /tmp/sjeng.ChessEngine chess/upstream/Chess-570.1/sjeng/blob2.c -lm
+          printf 'xboard\nprotover 2\nnew\nrandom\nsd 2\ne2e4\nquit\n' | (cd chess/upstream/Chess-570.1/sjeng && /tmp/sjeng.ChessEngine) | tee /tmp/sjeng.out
+          grep -q '^move ' /tmp/sjeng.out
       - run: sh chess/build.sh /tmp/c
