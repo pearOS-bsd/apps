@@ -1,7 +1,7 @@
 name: activitymonitor
 on:
   push:
-    paths: ['activitymonitor/**', '.github/workflows/activitymonitor.yml']
+    paths: ['activitymonitor/**', 'common/**', '.github/workflows/activitymonitor.yml']
 jobs:
   mac:
     runs-on: macos-latest

@@ -1,7 +1,7 @@
 name: scripteditor
 on:
   push:
-    paths: ['scripteditor/**', '.github/workflows/scripteditor.yml']
+    paths: ['scripteditor/**', 'common/**', '.github/workflows/scripteditor.yml']
 jobs:
   mac:
     runs-on: macos-latest
