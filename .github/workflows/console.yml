@@ -1,0 +1,11 @@
+name: console
+# build only: Console is built on a Mac against the system's AppKit
+on:
+  push:
+    paths: ['console/**', 'common/**', '.github/workflows/console.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh console/build.sh /tmp/s
