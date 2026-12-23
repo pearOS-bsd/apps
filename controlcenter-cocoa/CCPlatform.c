@@ -58,11 +58,16 @@ int ccp_battery_charging(void) { int v; return sys_int("hw.acpi.battery.state", 
 double ccp_kbd_get(void) { int v; return sys_int("dev.clevo_dchu.0.kb_brightness", &v) ? v / 255.0 : -1; }
 int ccp_kbd_set(double x) { return set_int("dev.clevo_dchu.0.kb_brightness", (int)lround((x < 0 ? 0 : x > 1 ? 1 : x) * 255)); }
 
-/* Wi-Fi: the first wlan interface of "ifconfig -l"; power = the UP flag */
+/* Wi-Fi: the first interface of "ifconfig -l" that is a wlan clone (it has a "parent interface": the card; darwinator names it en1 ... as a Mac does, so not by a "wlan" prefix); power = the UP flag */
 int ccp_wifi_interface(char *name, int size)
 {
 	if (!tool("/sbin/ifconfig")) return 0; char o[512]; if (runp("/sbin/ifconfig", "-l 2>/dev/null", o, sizeof o) != 0) return 0;
-	for (char *t = strtok(o, " \n"); t; t = strtok(NULL, " \n")) if (!strncmp(t, "wlan", 4)) { snprintf(name, size, "%s", t); return 1; }
+	for (char *t = strtok(o, " \n"); t; t = strtok(NULL, " \n")) {
+		char args[64], d[2048];
+		if (!strncmp(t, "lo", 2)) continue;
+		snprintf(args, sizeof args, "%s 2>/dev/null", t);
+		if (runp("/sbin/ifconfig", args, d, sizeof d) == 0 && strstr(d, "parent interface:")) { snprintf(name, size, "%s", t); return 1; }
+	}
 	return 0;
 }
 int ccp_wifi_power(void)
