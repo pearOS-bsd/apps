@@ -78,13 +78,17 @@ void DockLoadIcnsIcon(NSString *path, CGFloat points, CGFloat scale, DockIconCom
 }
 
 static time_t firstFailure;	/* when the failures that no answer has interrupted began (0 = none) */
-void DockIconsAnswered(void) { @synchronized (@"DockIcons") { firstFailure = 0; } }
-void DockIconsFailed(void)
+static NSMutableSet *failingTiles;	/* the tiles whose request failed since the last answer */
+void DockIconsAnswered(void) { @synchronized (@"DockIcons") { firstFailure = 0; [failingTiles removeAllObjects]; } }
+void DockIconsFailed(NSString *tile)
 {
 	@synchronized (@"DockIcons") {
 		time_t now = time(NULL);
+		if (!failingTiles) failingTiles = [NSMutableSet set];
+		[failingTiles addObject: tile ?: @""];
 		if (!firstFailure) firstFailure = now;
 		if (now - firstFailure < 20) return;	/* failures for 20 s with no answer in between */
+		if (failingTiles.count < 2) return;	/* ONE tile that gets no icon (a bundle without a program, a stale negative answer) is not a dead agent: the Dock restarted itself for that on ISO 43 (FaceTime) and came back with blank tiles */
 		int n = 0; FILE *f = fopen("/tmp/dock-icon-restarts", "r"); if (f) { if (fscanf(f, "%d", &n) != 1) n = 0; fclose(f); }
 		if (n >= 3) return;
 		if ((f = fopen("/tmp/dock-icon-restarts", "w"))) { fprintf(f, "%d\n", n + 1); fclose(f); }
