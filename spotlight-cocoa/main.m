@@ -1,5 +1,9 @@
 #include <pthread.h>
 #include <signal.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <errno.h>
+#include <string.h>
 /* Spotlight of pearOS: the search window of macOS 26 (Spotlight.app, /System/Library/CoreServices), drawn with the Mac's own AppKit (loaded at run time, as ControlCenter does).
  * Measured on the Mac VM (macOS 26.7.2, 1280 x 800, research/spotlight/README.md): a capsule of glass 640 wide and 56 high, centred, its top at 14 % of the screen height
  * (y 112), the magnifier at the left, the text from x 60 ("Spotlight Search" in grey when empty); with results the glass grows to 467 high, a thin line under the search row,
@@ -205,6 +209,17 @@ static void textChanged(id self, SEL _cmd, id note)
 {
 	(void)self; (void)_cmd; (void)note;
 	if (getenv("SPOTLIGHT_TRACE")) fprintf(stderr, "Spotlight: text \"%s\"\n", [MSG(id, id, SEL)(gField, SEL_("stringValue")) UTF8String]);
+	/* "crashlog": the rescue console at once, no Return and no Launch Services (a machine where Spotlight lists but cannot open anything still gets it): the name is written to the trigger FIFO of the
+	 * rescue service (iso/overlay/etc-rc.d-wsbsd_rescue), which moves the screen to its text menu.  Nothing is opened through NSWorkspace. */
+	{ NSString *typed = [MSG(id, id, SEL)(gField, SEL_("stringValue")) lowercaseString];
+	  if ([[typed stringByTrimmingCharactersInSet: [NSCharacterSet whitespaceCharacterSet]] isEqualToString: @"crashlog"]) {
+		int fd = open("/var/run/pearos-rescue.trigger", O_WRONLY | O_NONBLOCK);
+		if (fd >= 0) { (void)!write(fd, "rescue\n", 7); close(fd); }
+		else fprintf(stderr, "Spotlight: crashlog: cannot open the rescue trigger: %s\n", strerror(errno));
+		MSG(void, id, SEL, id)(gField, SEL_("setStringValue:"), @"");
+		show(NO);
+		return;
+	} }
 	search(MSG(id, id, SEL)(gField, SEL_("stringValue")));
 	layoutForResults();
 	MSG(void, id, SEL, BOOL)(gText, SEL_("setNeedsDisplay:"), YES);
