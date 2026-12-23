@@ -82,25 +82,35 @@ static void search(NSString *q)
 }
 
 /* the files: an MDQuery over the home folder, as the Mac's Spotlight asks mds (names that have a word beginning with the text).  It runs on a queue of its own, one at a
- * time; only the answer to the text that is still in the field is shown, after the applications */
+ * time; only the answer to the text that is still in the field is shown, after the applications.  The last answer is kept: AppKit reports the same text again on some
+ * keys (Escape), and the rows on screen must not go */
+static void showFiles(NSArray<NSString *> *paths)
+{
+	NSString *home = NSHomeDirectory();
+	for (NSInteger i = (NSInteger)gResults.count - 1; i >= 0; i--) if ([gResults[i][@"kind"] isEqualToString: @"file"]) [gResults removeObjectAtIndex: i];
+	for (NSString *p in paths) {
+		if (gResults.count >= 32) break;
+		if ([p.pathExtension isEqualToString: @"app"]) continue;
+		NSString *dir = p.stringByDeletingLastPathComponent;
+		[gResults addObject: @{ @"name": p.lastPathComponent, @"path": p, @"kind": @"file", @"sub": [dir isEqualToString: home] ? @"Home" : dir.lastPathComponent }];
+	}
+}
 static void searchFiles(NSString *q)
 {
-	static dispatch_queue_t queue; static NSString *latest;
+	static dispatch_queue_t queue; static NSString *latest, *answered; static NSArray *files;
 	if (!queue) queue = dispatch_queue_create("spotlight.files", NULL);
 	latest = [q copy];
 	NSString *asked = latest, *home = NSHomeDirectory();
-	if (!q) return;
+	if (!asked) return;
+	if ([asked isEqualToString: answered]) showFiles(files);
 	dispatch_async(queue, ^{
 		if (asked != latest) return;	/* more was typed meanwhile */
 		NSArray *paths = MDSearchPaths([NSString stringWithFormat: @"kMDItemDisplayName == \"%@*\"cdw", MDSearchEscape(asked)], @[ home ], 32);
+		if (!paths.count && [asked isEqualToString: answered]) return;
 		CFRunLoopPerformBlock(CFRunLoopGetMain(), kCFRunLoopCommonModes, ^{
 			if (asked != latest) return;
-			for (NSString *p in paths) {
-				if (gResults.count >= 32) break;
-				if ([p.pathExtension isEqualToString: @"app"]) continue;
-				NSString *dir = p.stringByDeletingLastPathComponent;
-				[gResults addObject: @{ @"name": p.lastPathComponent, @"path": p, @"kind": @"file", @"sub": [dir isEqualToString: home] ? @"Home" : dir.lastPathComponent }];
-			}
+			answered = asked; files = paths;
+			showFiles(paths);
 			layoutForResults();
 		});
 		CFRunLoopWakeUp(CFRunLoopGetMain());
@@ -221,7 +231,6 @@ static void layoutForResults(void)
 }
 
 /* the field's delegate: text changes and the keys that move or open */
-static NSUInteger gShown;	/* how many times the window was shown */
 static void textChanged(id self, SEL _cmd, id note)
 {
 	(void)self; (void)_cmd; (void)note;
@@ -237,8 +246,7 @@ static void textChanged(id self, SEL _cmd, id note)
 		show(NO);
 		return;
 	} }
-	{ static NSString *searched; static NSUInteger opened; NSString *now = MSG(id, id, SEL)(gField, SEL_("stringValue"));	/* the same text again (the field editor reports it on some keys): the results on screen stay */
-	  if (opened == gShown && [now isEqualToString: searched]) return; opened = gShown; searched = [now copy]; search(now); }
+	search(MSG(id, id, SEL)(gField, SEL_("stringValue")));
 	layoutForResults();
 	MSG(void, id, SEL, BOOL)(gText, SEL_("setNeedsDisplay:"), YES);
 }
@@ -255,11 +263,7 @@ static BOOL doCommand(id self, SEL _cmd, id control, id textView, SEL cmd)
 	if (cmd == SEL_("moveDown:")) { if (gSel + 1 < (NSInteger)MIN(gResults.count, (NSUInteger)NROWS)) gSel++; MSG(void, id, SEL, BOOL)(gList, SEL_("setNeedsDisplay:"), YES); return YES; }
 	if (cmd == SEL_("moveUp:")) { if (gSel > 0) gSel--; MSG(void, id, SEL, BOOL)(gList, SEL_("setNeedsDisplay:"), YES); return YES; }
 	if (cmd == SEL_("insertNewline:")) { openChosen(); return YES; }
-	if (cmd == SEL_("cancelOperation:") || cmd == SEL_("complete:")) {	/* Escape (the field editor may send it as complete:, which would open its completion list): the text goes first, then the window, as on the Mac */
-		if ([MSG(id, id, SEL)(gField, SEL_("stringValue")) length]) { MSG(void, id, SEL, id)(gField, SEL_("setStringValue:"), @""); textChanged(nil, NULL, nil); }
-		else show(NO);
-		return YES;
-	}
+	if (cmd == SEL_("cancelOperation:")) { show(NO); return YES; }
 	return NO;
 }
 /* the panel resigned key: it goes away when Spotlight is no longer the active application (a click in another one, as on the Mac).  On pearOS the panel also resigns key
@@ -302,7 +306,7 @@ static void applyInk(void)
 }
 static void show(BOOL on)
 {
-	if (on) { gShown++; readAppearance(); applyInk(); }
+	if (on) { readAppearance(); applyInk(); }
 	if (getenv("SPOTLIGHT_TRACE")) fprintf(stderr, "Spotlight: show %d\n", (int)on);
 	if (on) {
 		MSG(void, id, SEL, id)(gField, SEL_("setStringValue:"), @"");
@@ -327,6 +331,8 @@ static CGEventRef onKey(CGEventTapProxy p, CGEventType t, CGEventRef e, void *re
 	if (getenv("SPOTLIGHT_TRACE")) { id kw = MSG(id, id, SEL)(gApp, SEL_("keyWindow")); id fr = MSG(id, id, SEL)(gWin, SEL_("firstResponder")); fprintf(stderr, "Spotlight:   active %d, key window %s (ours %d), first responder %s\n", (int)MSG(BOOL, id, SEL)(gApp, SEL_("isActive")), kw ? object_getClassName(kw) : "nil", kw == gWin, fr ? object_getClassName(fr) : "nil"); }
 	if (t == kCGEventKeyDown && CGEventGetIntegerValueField(e, kCGKeyboardEventKeycode) == 49 && (CGEventGetFlags(e) & SP_FLAG_COMMAND) && !(CGEventGetFlags(e) & (SP_FLAG_CONTROL | SP_FLAG_OPTION)))
 		show(!shown());	/* the tap's source is on the main run loop: at once (the main queue was drained only at the next event on pearOS: Spotlight opened late or not at all) */
+	/* Escape closes the window.  It is taken here: on pearOS the field editor does not send it to the delegate as cancelOperation: */
+	if (t == kCGEventKeyDown && CGEventGetIntegerValueField(e, kCGKeyboardEventKeycode) == 53 && shown()) show(NO);
 	return e;
 }
 
