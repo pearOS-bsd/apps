@@ -218,7 +218,7 @@ NSString *CCFocusName(NSString *mode)
 }
 /* Wi-Fi: CoreWLAN (CWWiFiClient.sharedWiFiClient.interface.powerOn / setPower:error:); nil interface on a machine without a Wi-Fi card */
 static id wifiInterface(void) { lib("/System/Library/Frameworks/CoreWLAN.framework/CoreWLAN"); Class C = NSClassFromString(@"CWWiFiClient"); id cl = C ? ((id (*)(Class, SEL))objc_msgSend)(C, sel_registerName("sharedWiFiClient")) : nil; return cl ? ((id (*)(id, SEL))objc_msgSend)(cl, sel_registerName("interface")) : nil; }
-/* the menu-bar Wi-Fi item's state: connected to a network (CoreWLAN: an SSID; FreeBSD: the wlan interface is up) */
+/* the menu-bar Wi-Fi item's state: connected to a network (CoreWLAN: an SSID; FreeBSD: the Wi-Fi card's interface is up) */
 BOOL CCWiFiConnected(void)
 {
 	id i = wifiInterface(); if (i) return ((id (*)(id, SEL))objc_msgSend)(i, sel_registerName("ssid")) != nil;

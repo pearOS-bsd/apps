@@ -58,12 +58,12 @@ int ccp_battery_charging(void) { int v; return sys_int("hw.acpi.battery.state", 
 double ccp_kbd_get(void) { int v; return sys_int("dev.clevo_dchu.0.kb_brightness", &v) ? v / 255.0 : -1; }
 int ccp_kbd_set(double x) { return set_int("dev.clevo_dchu.0.kb_brightness", (int)lround((x < 0 ? 0 : x > 1 ? 1 : x) * 255)); }
 
-/* Wi-Fi: the first wlan interface of "ifconfig -l"; power = the UP flag */
+/* Wi-Fi: the first interface of the "wlan" group (every wlan clone is in it, whatever its name: darwinator names them en1 ... as a Mac does, and a VLAN, which has a
+ * parent interface too, is not in it); power = the UP flag */
 int ccp_wifi_interface(char *name, int size)
 {
-	if (!tool("/sbin/ifconfig")) return 0; char o[512]; if (runp("/sbin/ifconfig", "-l 2>/dev/null", o, sizeof o) != 0) return 0;
-	for (char *t = strtok(o, " \n"); t; t = strtok(NULL, " \n")) if (!strncmp(t, "wlan", 4)) { snprintf(name, size, "%s", t); return 1; }
-	return 0;
+	if (!tool("/sbin/ifconfig")) return 0; char o[512]; if (runp("/sbin/ifconfig", "-l -g wlan 2>/dev/null", o, sizeof o) != 0) return 0;
+	char *t = strtok(o, " \n"); if (!t) return 0; snprintf(name, size, "%s", t); return 1;
 }
 int ccp_wifi_power(void)
 {
@@ -106,7 +106,7 @@ int ccp_sound_set(int index)
 {
 	char names[16][64]; int cur, n = ccp_sound_list(names, 16, &cur); if (index < 0 || index >= n) return 0; return set_int("hw.snd.default_unit", sound_units[index]);
 }
-/* Wi-Fi scan: the first column of "ifconfig wlanN list scan" is the SSID (it can contain spaces: the BSSID column starts at a fixed offset, so cut at the first MAC-looking field) */
+/* Wi-Fi scan: the first column of "ifconfig <wlan clone> list scan" is the SSID (it can contain spaces: the BSSID column starts at a fixed offset, so cut at the first MAC-looking field) */
 int ccp_wifi_scan(char names[][64], int max)
 {
 	char ifn[32], a[64], o[8192]; if (!ccp_wifi_interface(ifn, sizeof ifn)) return 0; snprintf(a, sizeof a, "%s list scan 2>/dev/null", ifn); if (runp("/sbin/ifconfig", a, o, sizeof o) != 0) return 0;

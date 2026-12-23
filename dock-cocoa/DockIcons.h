@@ -15,4 +15,4 @@ void DockLoadIcnsIcon(NSString *icnsPath, CGFloat points, CGFloat scale, DockIco
  * been answered for 20 s and requests keep failing, the Dock ends with a failure status (launchd's KeepAlive starts it again: the new process connects, and launchd starts a new agent on that request).
  * At most 3 such restarts per boot (the counter is /tmp/dock-icon-restarts), so an agent that cannot start does not make the Dock loop. */
 void DockIconsAnswered(void);
-void DockIconsFailed(void);
+void DockIconsFailed(NSString *tile);

@@ -1,0 +1,19 @@
+name: controlcenter-platform
+on:
+  push:
+    paths: ['controlcenter-cocoa/CCPlatform.[ch]', 'controlcenter-cocoa/test/platform_test.c', 'controlcenter-cocoa/test/fake.sh', '.github/workflows/controlcenter-platform.yml']
+jobs:
+  platform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: FreeBSD bindings of the Control Center against fake devices (Wi-Fi card found by its group, not its name)
+        uses: vmactions/freebsd-vm@v1
+        with:
+          release: "14.3"
+          usesh: true
+          run: |
+            cd controlcenter-cocoa
+            cc -Wall -o /tmp/platform_test test/platform_test.c CCPlatform.c -lm
+            sh test/fake.sh /tmp/fake
+            CCP_FAKE=/tmp/fake /tmp/platform_test fake
