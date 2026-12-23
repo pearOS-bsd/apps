@@ -16,14 +16,14 @@ int  ccp_battery_percent(void);                  /* -1: no battery */
 int  ccp_battery_charging(void);
 double ccp_kbd_get(void);                        /* -1: no keyboard backlight */
 int  ccp_kbd_set(double v);
-int  ccp_wifi_interface(char *name, int size);   /* first wlan interface, 1 found */
+int  ccp_wifi_interface(char *name, int size);   /* first interface of the "wlan" group (en1 ...), 1 found */
 int  ccp_wifi_power(void);                       /* 1 on (UP), 0 off, -1 no Wi-Fi */
 int  ccp_wifi_set(int on);
 int  ccp_bluetooth_power(void);                  /* 1 / 0, -1 no controller */
 int  ccp_bluetooth_set(int on);
 int  ccp_sound_list(char names[][64], int max, int *current);   /* /dev/sndstat: "pcmN: <description> ..."; count, *current = index of the default unit (-1 unknown) */
 int  ccp_sound_set(int index);                   /* sysctl hw.snd.default_unit = N of that entry; 1 done */
-int  ccp_wifi_scan(char names[][64], int max);   /* "ifconfig wlanN list scan": SSIDs, strongest first as printed; 0 when none or not allowed */
+int  ccp_wifi_scan(char names[][64], int max);   /* "ifconfig <wlan clone> list scan": SSIDs, strongest first as printed; 0 when none or not allowed */
 #ifdef __cplusplus
 }
 #endif
