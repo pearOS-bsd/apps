@@ -18,6 +18,17 @@ static FCController *gShared;
 - (void)registerServicesMenuSendTypes:(NSArray *)sendTypes returnTypes:(NSArray *)returnTypes;       /* public AppKit API, missing from the open header tree */
 @end
 
+#ifdef FC_OPEN_HEADERS
+/* the header tree of the FreeBSD build has no Apple events classes; Foundation has them at run time */
+@interface NSAppleEventDescriptor : NSObject
+- (NSAppleEventDescriptor *)paramDescriptorForKeyword:(unsigned int)keyword;
+- (NSString *)stringValue;
+@end
+@interface NSAppleEventManager : NSObject
++ (NSAppleEventManager *)sharedAppleEventManager;
+- (void)setEventHandler:(id)handler andSelector:(SEL)selector forEventClass:(unsigned int)eventClass andEventID:(unsigned int)eventID;
+@end
+#endif
 @implementation FCController
 { NSMutableArray<NSWindow *> *browsers; }
 + (FCController *)shared { return gShared; }
