@@ -217,11 +217,13 @@ static void layoutForResults(void)
 }
 
 /* the field's delegate: text changes and the keys that move or open */
+static NSUInteger gShown;	/* how many times the window was shown */
 static void textChanged(id self, SEL _cmd, id note)
 {
 	(void)self; (void)_cmd; (void)note;
 	if (getenv("SPOTLIGHT_TRACE")) fprintf(stderr, "Spotlight: text \"%s\"\n", [MSG(id, id, SEL)(gField, SEL_("stringValue")) UTF8String]);
-	search(MSG(id, id, SEL)(gField, SEL_("stringValue")));
+	{ static NSString *searched; static NSUInteger opened; NSString *now = MSG(id, id, SEL)(gField, SEL_("stringValue"));	/* the same text again (the field editor reports it on some keys): the results on screen stay */
+	  if (opened == gShown && [now isEqualToString: searched]) return; opened = gShown; searched = [now copy]; search(now); }
 	layoutForResults();
 	MSG(void, id, SEL, BOOL)(gText, SEL_("setNeedsDisplay:"), YES);
 }
@@ -238,7 +240,11 @@ static BOOL doCommand(id self, SEL _cmd, id control, id textView, SEL cmd)
 	if (cmd == SEL_("moveDown:")) { if (gSel + 1 < (NSInteger)MIN(gResults.count, (NSUInteger)NROWS)) gSel++; MSG(void, id, SEL, BOOL)(gList, SEL_("setNeedsDisplay:"), YES); return YES; }
 	if (cmd == SEL_("moveUp:")) { if (gSel > 0) gSel--; MSG(void, id, SEL, BOOL)(gList, SEL_("setNeedsDisplay:"), YES); return YES; }
 	if (cmd == SEL_("insertNewline:")) { openChosen(); return YES; }
-	if (cmd == SEL_("cancelOperation:")) { show(NO); return YES; }
+	if (cmd == SEL_("cancelOperation:") || cmd == SEL_("complete:")) {	/* Escape (the field editor may send it as complete:, which would open its completion list): the text goes first, then the window, as on the Mac */
+		if ([MSG(id, id, SEL)(gField, SEL_("stringValue")) length]) { MSG(void, id, SEL, id)(gField, SEL_("setStringValue:"), @""); textChanged(nil, NULL, nil); }
+		else show(NO);
+		return YES;
+	}
 	return NO;
 }
 /* the panel resigned key: it goes away when Spotlight is no longer the active application (a click in another one, as on the Mac).  On pearOS the panel also resigns key
@@ -281,7 +287,7 @@ static void applyInk(void)
 }
 static void show(BOOL on)
 {
-	if (on) { readAppearance(); applyInk(); }
+	if (on) { gShown++; readAppearance(); applyInk(); }
 	if (getenv("SPOTLIGHT_TRACE")) fprintf(stderr, "Spotlight: show %d\n", (int)on);
 	if (on) {
 		MSG(void, id, SEL, id)(gField, SEL_("setStringValue:"), @"");
