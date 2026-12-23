@@ -12,6 +12,7 @@
 #import <objc/message.h>
 #import <ApplicationServices/ApplicationServices.h>
 #include <dlfcn.h>
+#import "../common/MDSearch.h"
 
 /* what the header tree of the FreeBSD build lacks (Apple's values) */
 #ifndef NSDiacriticInsensitiveSearch
@@ -59,10 +60,12 @@ static void loadApps(void)
 	gApps = a;
 }
 
+static void searchFiles(NSString *q);
+static void layoutForResults(void);
 static void search(NSString *q)
 {
 	gResults = [NSMutableArray array]; gSel = 0;
-	if (!q.length) return;
+	if (!q.length) { searchFiles(nil); return; }
 	NSMutableArray *pre = [NSMutableArray array], *mid = [NSMutableArray array];
 	for (NSDictionary *a in gApps) {
 		NSRange r = [a[@"name"] rangeOfString: q options: NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch];
@@ -71,20 +74,33 @@ static void search(NSString *q)
 	NSSortDescriptor *byName = [NSSortDescriptor sortDescriptorWithKey: @"name" ascending: YES selector: @selector(localizedCaseInsensitiveCompare:)];
 	[gResults addObjectsFromArray: [pre sortedArrayUsingDescriptors: @[ byName ]]];
 	[gResults addObjectsFromArray: [mid sortedArrayUsingDescriptors: @[ byName ]]];
-	if (gResults.count < 32) {		/* files of the home folder (two levels), after the applications */
-		NSString *home = NSHomeDirectory();
-		NSDirectoryEnumerator *e = [[NSFileManager defaultManager] enumeratorAtPath: home];
-		NSUInteger looked = 0;
-		for (NSString *rel in e) {
-			if (++looked > 4000 || gResults.count >= 32) break;
-			if ([rel hasPrefix: @"."] || [rel rangeOfString: @"/."].location != NSNotFound || [rel hasPrefix: @"Library"]) { if ([[e fileAttributes][NSFileType] isEqual: NSFileTypeDirectory]) [e skipDescendants]; continue; }
-			if ([rel componentsSeparatedByString: @"/"].count > 2) { [e skipDescendants]; continue; }
-			NSString *n = rel.lastPathComponent;
-			if ([n rangeOfString: q options: NSCaseInsensitiveSearch].location == NSNotFound || [n.pathExtension isEqualToString: @"app"]) continue;
-			NSString *dir = rel.stringByDeletingLastPathComponent;
-			[gResults addObject: @{ @"name": n, @"path": [home stringByAppendingPathComponent: rel], @"kind": @"file", @"sub": dir.length ? dir.lastPathComponent : @"Home" }];
-		}
-	}
+	searchFiles(q);
+}
+
+/* the files: an MDQuery over the home folder, as the Mac's Spotlight asks mds (names that have a word beginning with the text).  It runs on a queue of its own, one at a
+ * time; only the answer to the text that is still in the field is shown, after the applications */
+static void searchFiles(NSString *q)
+{
+	static dispatch_queue_t queue; static NSString *latest;
+	if (!queue) queue = dispatch_queue_create("spotlight.files", NULL);
+	latest = [q copy];
+	NSString *asked = latest, *home = NSHomeDirectory();
+	if (!q) return;
+	dispatch_async(queue, ^{
+		if (asked != latest) return;	/* more was typed meanwhile */
+		NSArray *paths = MDSearchPaths([NSString stringWithFormat: @"kMDItemDisplayName == \"%@*\"cdw", MDSearchEscape(asked)], @[ home ], 32);
+		CFRunLoopPerformBlock(CFRunLoopGetMain(), kCFRunLoopCommonModes, ^{
+			if (asked != latest) return;
+			for (NSString *p in paths) {
+				if (gResults.count >= 32) break;
+				if ([p.pathExtension isEqualToString: @"app"]) continue;
+				NSString *dir = p.stringByDeletingLastPathComponent;
+				[gResults addObject: @{ @"name": p.lastPathComponent, @"path": p, @"kind": @"file", @"sub": [dir isEqualToString: home] ? @"Home" : dir.lastPathComponent }];
+			}
+			layoutForResults();
+		});
+		CFRunLoopWakeUp(CFRunLoopGetMain());
+	});
 }
 
 static id font(CGFloat size, BOOL bold) { return MSG(id, Class, SEL, CGFloat)(CLS("NSFont"), bold ? SEL_("boldSystemFontOfSize:") : SEL_("systemFontOfSize:"), size); }

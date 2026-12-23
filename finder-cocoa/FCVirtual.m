@@ -1,4 +1,5 @@
 #import "FCVirtual.h"
+#import "../common/MDSearch.h"
 #import "FCEntry.h"
 #include <sys/stat.h>
 
@@ -79,9 +80,12 @@ NSArray<FCEntry *> *FCVirtualEntries(NSString *path)
 	if (FCIsSearchPath(path)) {
 		NSString *scope, *query; FCSearchParts(path, &scope, &query); NSArray *tp = [query componentsSeparatedByString: @"\x1e"]; NSString *q = tp[0], *kind = nil; BOOL content = NO; for (NSString *x in tp) { if ([x hasPrefix: @"kind="]) kind = [x substringFromIndex: 5]; if ([x isEqualToString: @"content=1"]) content = YES; }
 		if (!q.length && !kind.length) return @[]; NSArray *roots = [scope isEqualToString: @"*"] ? @[ home, @"/Applications" ] : @[ scope ];
+		if (q.length && !content) {	/* names: Spotlight, the query of the Mac's "Name Contains" */
+			for (NSString *p in MDSearchPathsWithin([NSString stringWithFormat: @"kMDItemDisplayName == \"*%@*\"cd", MDSearchEscape(q)], roots, 500, 5.0)) if (!kind.length || FCKindMatches(p, kind)) [found addObject: p];
+			return EntriesOf(found);
+		}
 		for (NSString *r in roots) Walk(r, 8, found, 500, ^BOOL(NSString *p, struct stat *sb) {
 			if (kind.length && !FCKindMatches(p, kind)) return NO; if (!q.length) return YES;
-			if (!content) return [p.lastPathComponent rangeOfString: q options: NSCaseInsensitiveSearch].location != NSNotFound;
 			if (S_ISDIR(sb->st_mode) || sb->st_size > 1000000) return NO; NSData *dd = [NSData dataWithContentsOfFile: p options: NSDataReadingMappedIfSafe error: NULL]; NSString *txt = dd ? [[NSString alloc] initWithData: dd encoding: NSUTF8StringEncoding] : nil; return txt && [txt rangeOfString: q options: NSCaseInsensitiveSearch].location != NSNotFound; });
 		return EntriesOf(found);
 	}
