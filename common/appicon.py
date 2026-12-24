@@ -66,5 +66,5 @@ def draw(n, name):
                 out[(py * n + px) * 4:(py * n + px) * 4 + 4] = bytes(c + [a * 255 // (ss * ss)])
     return png(n, out)
 
-body = b"".join(t + struct.pack(">I", len(d) + 8) + d for t, d in ((t, draw(n, sys.argv[1])) for t, n in ((b"icp4", 16), (b"icp5", 32), (b"ic07", 128), (b"ic08", 256))))
+body = b"".join(t + struct.pack(">I", len(d) + 8) + d for t, d in ((t, draw(n, sys.argv[1])) for t, n in ((b"ic11", 32), (b"ic12", 64), (b"ic07", 128), (b"ic08", 256))))
 open(sys.argv[2], "wb").write(b"icns" + struct.pack(">I", len(body) + 8) + body)
