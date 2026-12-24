@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- pearOS: the Mac's LaunchAgent com.apple.security.agent (the password windows of authd and securityd), as the console user.  @USER@ is replaced by rc.d/wsbsd_macstack -->
+	<key>Label</key><string>com.apple.security.agent</string>
+	<key>ProgramArguments</key><array><string>/usr/libexec/pearos/SecurityAgent.app/Contents/MacOS/SecurityAgent</string></array>
+	<key>UserName</key><string>@USER@</string>
+	<key>ProcessType</key><string>Interactive</string>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>HOME</key><string>/Users/@USER@</string>
+		<key>USER</key><string>@USER@</string>
+		<key>LOGNAME</key><string>@USER@</string>
+		<key>WS_SOCKET</key><string>/var/run/WindowServer.sock</string>
+	</dict>
+	<key>MachServices</key>
+	<dict><key>com.apple.security.agent</key><true/></dict>
+	<key>StandardErrorPath</key><string>/tmp/SecurityAgent.log</string>
+</dict>
+</plist>

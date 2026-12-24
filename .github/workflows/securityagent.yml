@@ -1,0 +1,11 @@
+name: securityagent
+on:
+  push:
+    paths: ['securityagent/**', 'common/**', '.github/workflows/securityagent.yml']
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh securityagent/build.sh /tmp/s
+      - run: python3 -c "import plistlib; d=plistlib.load(open('securityagent/launchd/com.apple.security.agent.plist','rb')); assert d['MachServices']['com.apple.security.agent']"
