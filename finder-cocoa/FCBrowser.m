@@ -100,7 +100,7 @@ static NSString *FCFreeString(unsigned long long b) { if (b < 1000) return [NSSt
 @end
 
 @implementation FCBrowser
-{ NSString *searchOrigin, *searchToken, *searchKind, *searchQuery; BOOL searchThisMac; NSView *scopeBar; NSPanel *suggestPanel, *savePanel; NSTextField *saveName; NSPopUpButton *saveWhere; NSButton *saveSidebar; NSMutableDictionary *vset; NSWindow *window; NSString *folder; NSMutableArray<NSString *> *back, *forward; NSToolbarItemGroup *navGroup, *viewGroup; NSSegmentedControl *navSeg; NSButton *shareButton, *tagsButton; NSToolbarItem *shareItem, *tagsItem; NSView<FCFolderContent> *content; FCStatusLabel *status; NSSlider *sizeSlider; NSSearchField *searchField; NSView *pathBar; BOOL statusShown, pathShown; FCBrowserContainer *container; FCSidebarController *sidebarVC; NSSplitViewItem *sidebarItem; FCPreviewPane *pane; NSView *manualRoot, *manualSide; NSInteger viewMode; dispatch_source_t watch; }
+{ NSString *searchOrigin, *searchToken, *searchKind, *searchQuery; BOOL searchThisMac; NSView *scopeBar; NSPanel *suggestPanel, *savePanel; NSTextField *saveName; NSPopUpButton *saveWhere; NSButton *saveSidebar; NSMutableDictionary *vset; NSWindow *window; NSString *folder; NSMutableArray<NSString *> *back, *forward; NSToolbarItemGroup *navGroup, *viewGroup; NSSegmentedControl *navSeg; NSButton *shareButton, *tagsButton; NSToolbarItem *shareItem, *tagsItem; NSView<FCFolderContent> *content; FCStatusLabel *status; NSSlider *sizeSlider; NSSearchField *searchField; NSView *pathBar; BOOL statusShown, pathShown; FCBrowserContainer *container; FCSidebarController *sidebarVC; NSSplitViewItem *sidebarItem; FCPreviewPane *pane; NSView *manualRoot, *manualSide; NSInteger viewMode; dispatch_source_t watch; FCWatch *events; }
 @synthesize window = window, folder = folder;
 
 /* a test aid like /tmp/finder-open: /tmp/finder-do holds one command per line for the front window: "select NAME", "info NAME" (Get Info), "settings", "statusbar", "pathbar", "sidebar", "mode N", "size N" (icon size), "frame X Y W H" (top left origin), "dark" */
@@ -397,6 +397,8 @@ static NSArray *ViewCodes(void) { return @[ @"icnv", @"Nlsv", @"clmv", @"glyv" ]
 - (void)selectionChanged { [self updateStatus]; { BOOL on = [content selectedPaths].count > 0; shareItem.enabled = on; tagsItem.enabled = on; shareButton.enabled = on; tagsButton.enabled = on; }       /* Share and Edit Tags are dimmed with nothing selected (the real Finder) */  [[FCController shared] contextChanged]; if (viewMode >= 2) { [self relayout]; [pane setPaths: [content selectedPaths]]; } }
 - (void)watchFolder
 {
+	[events stop]; { __weak FCBrowser *w = self; events = [[FCWatch alloc] initWithFolder: folder changed: ^{ FCBrowser *s = w; if (s) { [s->content reload]; [s updateStatus]; } }]; }
+	/* the vnode source stays beside FSEvents: native FreeBSD programs make no FSEvents on pearOS */
 	if (watch) { dispatch_source_cancel(watch); watch = nil; } int fd = open(folder.fileSystemRepresentation, O_EVTONLY); if (fd < 0) return;
 	watch = dispatch_source_create(DISPATCH_SOURCE_TYPE_VNODE, fd, DISPATCH_VNODE_WRITE | DISPATCH_VNODE_DELETE | DISPATCH_VNODE_RENAME, dispatch_get_main_queue());
 	__weak FCBrowser *w = self; dispatch_source_set_event_handler(watch, ^{ FCBrowser *s = w; if (s) { [s->content reload]; [s updateStatus]; } }); dispatch_source_set_cancel_handler(watch, ^{ close(fd); }); dispatch_resume(watch);
@@ -412,7 +414,7 @@ static void DumpLayer(id layer, int depth)
 - (void)dumpLayers { id v = window.contentView; NSLog(@"layers: contentView %@ frame %@ flipped %d", [v class], NSStringFromRect([v frame]), (int)[v isFlipped]); DumpLayer([v valueForKey: @"layer"], 0); NSView *sv = window.contentView; while (sv.superview) sv = sv.superview; NSLog(@"layers: theme frame %@", [sv class]); DumpLayer([sv valueForKey: @"layer"], 0); }
 - (void)windowDidResize:(NSNotification *)n { [self relayout]; }
 - (void)windowDidEndLiveResize:(NSNotification *)n { [self saveFolderState]; }
-- (void)windowWillClose:(NSNotification *)n { [self saveFolderState]; if (watch) dispatch_source_cancel(watch); watch = nil; [gBrowsers removeObject: self];
+- (void)windowWillClose:(NSNotification *)n { [self saveFolderState]; [events stop]; events = nil; if (watch) dispatch_source_cancel(watch); watch = nil; [gBrowsers removeObject: self];
 	/* a debug aid (docs/development/FINDER-PIXEL-DIFF.md, ghost): are the browser and its window freed after the close?  A window that is not freed keeps its window server window (the client sends TerminateWindow only when its CGSWindow is finalized) */
 	if (access("/tmp/finder-debug", F_OK) == 0) { __weak id wb = self, ww = window; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 8 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ NSLog(@"close check: browser %s, window %s", wb ? "ALIVE" : "freed", ww ? "ALIVE" : "freed"); }); }
 }

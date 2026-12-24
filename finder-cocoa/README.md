@@ -19,6 +19,7 @@ The Finder for Cocoa: one Objective-C source on the real AppKit, a Mach-O on pea
 | `FCGoTo.m` | Go to Folder and Connect to Server panels (own windows: NSAlert.runModal gives no answer on pearOS; the favorite and recent servers are the real `.sfl4` shared file lists), Recent Folders (`FXRecentFolders`) |
 | `FCTags.m` | the Tags panel (File > Tags…, toolbar Edit Tags) |
 | `FCEntry.m` | a file's model and its icon: IconServices as the Dock asks for it (`../dock-cocoa/DockIcons.m`), a picture's thumbnail from ImageIO |
+| `FCWatch.m` | live update of a window's folder and of the desktop through an FSEvents stream (directory level, served by Apple's fseventsd or by ours); a vnode source stays beside it, because native FreeBSD programs make no FSEvents on pearOS |
 | `FCFileOps.m` | names that do not collide, new folder, duplicate, alias (bookmark file), trash, rename, copy and move, kind and size strings, drop operations |
 | `FCDSStore.m` | the `.DS_Store` reader and writer (kept from the GNUstep Finder: a real Finder opened what it wrote) |
 | `compat/FCChrome.h` | the AppKit declarations of the window chrome (split view controller, outline view, toolbar item groups, search item) for the FreeBSD build |

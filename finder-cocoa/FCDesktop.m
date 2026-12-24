@@ -38,7 +38,7 @@ static long long FCMTime(NSString *dir) { struct stat sb; return stat(dir.fileSy
 @interface FCItemAX : NSAccessibilityElement { @public __weak FCDesktopView *view; __weak FCItem *item; } @end
 
 @interface FCDesktopView () <NSTextFieldDelegate, NSDraggingDestination>
-{ NSMutableArray<FCItem *> *items; NSPoint dragStart, lastDrag; NSRect rubber; BOOL rubbering, moving, moved, emptyClick; NSArray *axItems; dispatch_source_t watch; NSTextField *editor; FCItem *editing; BOOL startingEdit; NSString *arrange; BOOL snap; NSString *groupKey; NSMutableArray<FCItem *> *stacks; NSMutableSet<NSString *> *openStacks; CGFloat isz, spacing, tsz; BOOL showInfo, labelRight, showPreview; }
+{ NSMutableArray<FCItem *> *items; NSPoint dragStart, lastDrag; NSRect rubber; BOOL rubbering, moving, moved, emptyClick; NSArray *axItems; dispatch_source_t watch; FCWatch *events; NSTextField *editor; FCItem *editing; BOOL startingEdit; NSString *arrange; BOOL snap; NSString *groupKey; NSMutableArray<FCItem *> *stacks; NSMutableSet<NSString *> *openStacks; CGFloat isz, spacing, tsz; BOOL showInfo, labelRight, showPreview; }
 @end
 /* the sizes follow View Options of the desktop (icon size, grid spacing): the pitch of the grid is the real one at the defaults (124 x 112 for 64 px icons, spacing 54) */
 #define kIcon (self->isz)
@@ -170,11 +170,13 @@ static NSString *StackTitle(NSString *key) { return !key ? @"None" : @{ @"kind":
 }
 - (void)viewDidMoveToWindow
 {
-	[self registerForDraggedTypes: @[ NSPasteboardTypeFileURL ]]; [self reload]; if (watch || !self.window) return;
+	[self registerForDraggedTypes: @[ NSPasteboardTypeFileURL ]]; [self reload]; if (watch || events || !self.window) return;
+	__weak FCDesktopView *w = self; events = [[FCWatch alloc] initWithFolder: [self desktopPath] changed: ^{ [w reload]; }];
+	/* the vnode source stays beside FSEvents: programs that are native FreeBSD ones (the shell tools of the base system) make no FSEvents on pearOS */
 	int fd = open([[self desktopPath] fileSystemRepresentation], O_EVTONLY); if (fd < 0) return;
 	watch = dispatch_source_create(DISPATCH_SOURCE_TYPE_VNODE, fd, DISPATCH_VNODE_WRITE | DISPATCH_VNODE_DELETE | DISPATCH_VNODE_RENAME, dispatch_get_main_queue());
-	__weak FCDesktopView *w = self; dispatch_source_set_event_handler(watch, ^{ [w reload]; }); dispatch_source_set_cancel_handler(watch, ^{ close(fd); }); dispatch_resume(watch);
-	/* the vnode source is the primary way (the real Finder is told by FSEvents); the directory's modification time is checked once a second as well, for a kernel or file system that does not report a directory's writes */
+	dispatch_source_set_event_handler(watch, ^{ [w reload]; }); dispatch_source_set_cancel_handler(watch, ^{ close(fd); }); dispatch_resume(watch);
+	/* and the directory's modification time is checked once a second, for a kernel or file system that does not report a directory's writes */
 	__block long long seen = FCMTime([self desktopPath]); [NSTimer scheduledTimerWithTimeInterval: 1 repeats: YES block: ^(NSTimer *t) { FCDesktopView *s = w; if (!s) { [t invalidate]; return; } long long m = FCMTime([s desktopPath]); if (m != seen) { seen = m; [s reload]; } }];
 }
 

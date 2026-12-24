@@ -47,6 +47,12 @@ void FCHeapWatchStopSoon(int seconds);
 - (void)openFolderCommandDouble:(NSString *)path;
 @end
 
+/* FCWatch.m: an FSEvents stream on one folder, as the real Finder is told about changes; the block runs on the main queue when the folder's contents changed */
+@interface FCWatch : NSObject
+- (instancetype)initWithFolder:(NSString *)folder changed:(dispatch_block_t)changed;
+- (void)stop;
+@end
+
 /* file operations */
 NSString *FCUniqueName(NSString *dir, NSString *name, NSString *suffix);
 NSString *FCNewFolderIn(NSString *dir);
