@@ -7,7 +7,7 @@ CFLAGS=""
 FRAMEWORKS="Cocoa QuartzCore"
 LIBS=""
 PLIST_SUBST="APPID=com.apple.FaceTime VERSION=36 BUILD=36"
-ICON=""
+ICON="glyph:video"
 ICON_FILE="AppIcon.icns"
 COPY_RESOURCES=0
 COPY_LAYOUT=0

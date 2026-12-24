@@ -14,4 +14,5 @@ clang $T -x objective-c -fobjc-runtime=macosx-14.0 -fobjc-arc -Wno-everything -W
 FW=""; for n in Foundation CoreFoundation CoreGraphics ApplicationServices; do V=A; [ $n = Foundation ] && V=C; mkdir -p "$OUT/fw/$n.framework"; printf -- "--- !tapi-tbd\ntbd-version:     4\ntargets:         [ x86_64-macos ]\ninstall-name:    '/System/Library/Frameworks/$n.framework/Versions/$V/$n'\ncurrent-version: 1\nexports:\n  - targets:         [ x86_64-macos ]\n    symbols:         []\n...\n" > "$OUT/fw/$n.framework/$n.tbd"; FW="$FW -framework $n"; done
 $LD -arch x86_64 -platform_version macos 14.0 14.0 -undefined dynamic_lookup -F"$OUT/fw" -L"$P/darwinator/tests/macho-toolchain" -L"$P/darwinator/tests/macho-toolchain/objc" -lSystem -lobjc $FW -o "$OUT/Preview" "$OUT/o/main.o"
 mkdir -p "$OUT/Preview.app/Contents/MacOS"; cp "$OUT/Preview" "$OUT/Preview.app/Contents/MacOS/Preview"; cp "$H/Info.plist" "$OUT/Preview.app/Contents/Info.plist"
+mkdir -p "$OUT/Preview.app/Contents/Resources"; python3 "$H/../common/appicon.py" loupe "$OUT/Preview.app/Contents/Resources/AppIcon.icns"
 file "$OUT/Preview" | cut -c1-120

@@ -41,9 +41,13 @@ def glyph(name, x, y):
         return rrect(x, y, .5, .40, .50, .32, .03) and not rrect(x, y, .5, .40, .44, .26, .01) or rrect(x, y, .5, .68, .62, .05, .01) or math.hypot(x - .5, y - .20) < .04
     if name == "voice":     # a speaker with waves
         return rrect(x, y, .36, .5, .14, .16, .01) or (abs(x - .5) + abs(y - .5) < .2 and x > .42 and x < .5 + .1) or ring(x, y, .52, .5, .22, .25) and x > .56 or ring(x, y, .52, .5, .31, .34) and x > .56
+    if name == "video":     # a camera: body and lens cone
+        return rrect(x, y, .42, .5, .40, .30, .06) or .66 < x < .80 and abs(y - .5) < .04 + .8 * (x - .66)
+    if name == "loupe":     # a picture frame with a magnifying glass over it
+        return (rrect(x, y, .42, .42, .48, .40, .03) and not rrect(x, y, .42, .42, .42, .34, .01) and math.hypot(x - .62, y - .60) > .20) or ring(x, y, .62, .60, .12, .17) or seg(x, y, .71, .69, .80, .78, .07)
     raise SystemExit("unknown glyph " + name)
 
-HUE = {"keys": (110, 115, 125), "bolt": (200, 80, 150), "pad": (60, 70, 120), "radar": (60, 170, 90), "board": (235, 160, 40), "store": (50, 130, 230), "wheel": (120, 90, 200), "handset": (45, 190, 80), "book": (220, 120, 80), "compass": (40, 140, 235), "display": (90, 100, 120), "disc": (120, 120, 130), "deskview": (50, 110, 190), "voice": (70, 70, 80)}
+HUE = {"keys": (110, 115, 125), "bolt": (200, 80, 150), "pad": (60, 70, 120), "radar": (60, 170, 90), "board": (235, 160, 40), "store": (50, 130, 230), "wheel": (120, 90, 200), "handset": (45, 190, 80), "book": (220, 120, 80), "compass": (40, 140, 235), "display": (90, 100, 120), "disc": (120, 120, 130), "deskview": (50, 110, 190), "voice": (70, 70, 80), "video": (45, 190, 80), "loupe": (50, 120, 200)}
 
 def draw(n, name):
     hue = HUE[name]; out = bytearray(n * n * 4); ss = 3 if n <= 128 else 2
