@@ -5,6 +5,7 @@
 #import "FCBrowser.h"
 #import "FCViewOptions.h"
 #import "FCVirtual.h"
+#include "FCCrash.h"
 #import <objc/message.h>
 #include <dlfcn.h>
 #include <sys/ucontext.h>
@@ -416,18 +417,10 @@ int FCAGTableInfo(char *buf, size_t n)
 void FCAGState(void) { char b[200]; FCAGTableInfo(b, sizeof b); NSLog(@"%s", b); }
 
 #ifdef __x86_64__
-/* a test aid: a fatal signal writes the call stack (frame pointers from the interrupted context, symbols by dladdr) to /tmp/finder-crash.txt (the kernel log only has the faulting address) */
-static void FCCrashHandler(int sig, siginfo_t *si, void *ctx)
+/* the program's part of the crash report (FCCrash.m): AttributeGraph's state and the strings on the stack.  It reads offsets of one macOS build, so it may fault; the report keeps the first fault */
+static void FCCrashExtra(int fd, void *ctx)
 {
-	int fd = open("/tmp/finder-crash.txt", O_WRONLY | O_CREAT | O_TRUNC, 0644); if (fd < 0) _exit(1);
-	char b[512]; ucontext_t *uc = ctx; void **fp = (void **)uc->uc_mcontext->__ss.__rbp; void *pc = (void *)uc->uc_mcontext->__ss.__rip;
-	int l = snprintf(b, sizeof b, "signal %d pc %p fp %p fault address %p\n", sig, pc, (void *)fp, si ? si->si_addr : NULL); write(fd, b, l);
-	l = snprintf(b, sizeof b, "rax %llx rbx %llx rcx %llx rdx %llx rsi %llx rdi %llx r8 %llx r9 %llx r10 %llx r11 %llx r12 %llx r13 %llx r14 %llx r15 %llx rsp %llx\n", uc->uc_mcontext->__ss.__rax, uc->uc_mcontext->__ss.__rbx, uc->uc_mcontext->__ss.__rcx, uc->uc_mcontext->__ss.__rdx, uc->uc_mcontext->__ss.__rsi, uc->uc_mcontext->__ss.__rdi, uc->uc_mcontext->__ss.__r8, uc->uc_mcontext->__ss.__r9, uc->uc_mcontext->__ss.__r10, uc->uc_mcontext->__ss.__r11, uc->uc_mcontext->__ss.__r12, uc->uc_mcontext->__ss.__r13, uc->uc_mcontext->__ss.__r14, uc->uc_mcontext->__ss.__r15, uc->uc_mcontext->__ss.__rsp); write(fd, b, l);
-	for (int i = 0; i < 40; i++) {
-		Dl_info di; memset(&di, 0, sizeof di); dladdr(pc, &di);
-		l = snprintf(b, sizeof b, "%2d %p %s +%lx  %s +%lx\n", i, pc, di.dli_fname ?: "?", (unsigned long)((char *)pc - (char *)di.dli_fbase), di.dli_sname ?: "?", di.dli_saddr ? (unsigned long)((char *)pc - (char *)di.dli_saddr) : 0UL); write(fd, b, l);
-		if (!fp || (unsigned long)fp < 0x1000 || ((unsigned long)fp & 7)) break; pc = fp[1]; fp = (void **)fp[0];
-	}
+	char b[512]; int l; ucontext_t *uc = ctx;
 	{	/* AttributeGraph state (macOS 26.7.2 build: offsets from its disassembly): the chain of update stacks of this thread, their flags (bit 1 = cancelled, bit 2 = deadline mode) and the graph's deadline against the clock */
 		void *f = dlsym(RTLD_DEFAULT, "AGGraphCreate");
 		if (f) {
@@ -455,15 +448,12 @@ static void FCCrashHandler(int sig, siginfo_t *si, void *ctx)
 			}
 		}
 	}
-	close(fd); signal(sig, SIG_DFL); raise(sig);
 }
 #endif
 int main(int argc, char **argv)
 {
 #ifdef __x86_64__
-	static char altstack[65536]; stack_t ss = { .ss_sp = altstack, .ss_size = sizeof altstack, .ss_flags = 0 }; sigaltstack(&ss, NULL);
-	struct sigaction sa; memset(&sa, 0, sizeof sa); sa.sa_sigaction = FCCrashHandler; sa.sa_flags = SA_ONSTACK | SA_SIGINFO; sigemptyset(&sa.sa_mask);
-	sigaction(SIGILL, &sa, NULL); sigaction(SIGABRT, &sa, NULL); sigaction(SIGSEGV, &sa, NULL); sigaction(SIGBUS, &sa, NULL); sigaction(SIGTRAP, &sa, NULL);
+	FCInstallCrashHandler("/tmp/finder-crash.txt", FCCrashExtra);
 #endif
 	@autoreleasepool { NSApplication *a = [NSApplication sharedApplication]; a.activationPolicy = NSApplicationActivationPolicyRegular; FCController *d = [FCController new]; a.delegate = d; [a run]; }
 	return 0;

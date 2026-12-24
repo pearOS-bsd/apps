@@ -10,6 +10,8 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - name: crash report keeps the first fault
+        run: sh finder-cocoa/test/crash/run.sh
       - name: build
         run: |
           cd finder-cocoa
