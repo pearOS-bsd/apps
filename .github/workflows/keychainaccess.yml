@@ -9,4 +9,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sh keychainaccess/build.sh /tmp/k
-      - run: "/tmp/k/Keychain Access.app/Contents/MacOS/Keychain Access" --selftest
+      - run: |
+          "/tmp/k/Keychain Access.app/Contents/MacOS/Keychain Access" --selftest

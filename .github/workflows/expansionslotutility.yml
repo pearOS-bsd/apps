@@ -8,4 +8,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sh expansionslotutility/build.sh /tmp/e
-      - run: "/tmp/e/Expansion Slot Utility.app/Contents/MacOS/Expansion Slot Utility --selftest"
+      - run: |
+          "/tmp/e/Expansion Slot Utility.app/Contents/MacOS/Expansion Slot Utility" --selftest

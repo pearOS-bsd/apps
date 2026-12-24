@@ -9,4 +9,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sh diskutility/build.sh /tmp/d
-      - run: "/tmp/d/Disk Utility.app/Contents/MacOS/Disk Utility" --selftest
+      - run: |
+          "/tmp/d/Disk Utility.app/Contents/MacOS/Disk Utility" --selftest

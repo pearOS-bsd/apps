@@ -8,4 +8,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sh voiceoverquickstart/build.sh /tmp/q
-      - run: "/tmp/q/VoiceOver Quickstart.app/Contents/MacOS/VoiceOver Quickstart --selftest"
+      - run: |
+          "/tmp/q/VoiceOver Quickstart.app/Contents/MacOS/VoiceOver Quickstart" --selftest

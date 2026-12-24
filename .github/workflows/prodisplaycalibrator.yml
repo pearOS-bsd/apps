@@ -8,4 +8,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sh prodisplaycalibrator/build.sh /tmp/p
-      - run: "/tmp/p/Pro Display Calibrator.app/Contents/MacOS/Pro Display Calibrator --selftest"
+      - run: |
+          "/tmp/p/Pro Display Calibrator.app/Contents/MacOS/Pro Display Calibrator" --selftest
