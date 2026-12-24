@@ -2,7 +2,7 @@
 # Format: see the header of apps/common/build-bsd-generic.sh.  Generated from build.sh on 2026-12-19, then reviewed.
 NAME="CoreServicesUIAgent"
 EXE="CoreServicesUIAgent"
-SRC="src/main.m"
+SRC="src/main.m src/handler.m"
 CFLAGS=""
 FRAMEWORKS="Cocoa"
 LIBS=""

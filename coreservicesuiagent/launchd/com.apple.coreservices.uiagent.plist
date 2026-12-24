@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- pearOS: the job of the Mac's com.apple.coreservices.uiagent for the console user (@USER@ is replaced by rc.d/wsbsd_macstack); started on demand by
+	     the first message of Launch Services. -->
+	<key>Label</key><string>com.apple.coreservices.uiagent</string>
+	<key>ProgramArguments</key><array><string>/usr/libexec/pearos/CoreServicesUIAgent.app/Contents/MacOS/CoreServicesUIAgent</string></array>
+	<key>UserName</key><string>@USER@</string>
+	<key>ProcessType</key><string>App</string>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>HOME</key><string>/Users/@USER@</string>
+		<key>USER</key><string>@USER@</string>
+		<key>LOGNAME</key><string>@USER@</string>
+		<key>WS_SOCKET</key><string>/var/run/WindowServer.sock</string>
+	</dict>
+	<key>StandardErrorPath</key><string>/tmp/CoreServicesUIAgent.log</string>
+	<key>MachServices</key>
+	<dict>
+		<key>com.apple.coreservices.quarantine-resolver</key><true/>
+	</dict>
+</dict>
+</plist>
