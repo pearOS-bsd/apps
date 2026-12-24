@@ -19,5 +19,5 @@ def draw(n):
                     acc[0] += c[0]; acc[1] += c[1]; acc[2] += c[2]; acc[3] += 1
             if acc[3]: k = acc[3]; out[(py * n + px) * 4:(py * n + px) * 4 + 4] = bytes([acc[0] // k, acc[1] // k, acc[2] // k, k * 255 // (ss * ss)])
     return png(n, out)
-body = b"".join(t + struct.pack(">I", len(d) + 8) + d for t, d in ((t, draw(n)) for t, n in ((b"icp4", 16), (b"icp5", 32), (b"ic07", 128), (b"ic08", 256))))
+body = b"".join(t + struct.pack(">I", len(d) + 8) + d for t, d in ((t, draw(n)) for t, n in ((b"ic11", 32), (b"ic12", 64), (b"ic07", 128), (b"ic08", 256))))
 open(sys.argv[1], "wb").write(b"icns" + struct.pack(">I", len(body) + 8) + body)
