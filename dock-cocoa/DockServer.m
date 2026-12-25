@@ -69,8 +69,9 @@ void DockServerStart(const char *name)
 		logMessage(service, &m.h, m.h.msgh_size);
 		if (m.h.msgh_id == 96544 && (m.h.msgh_bits & MACH_MSGH_BITS_COMPLEX) && m.h.msgh_size >= 60) {    /* CoreDockSendNotification (HIServices __DSSendNotification 26.7.2): one OOL descriptor at 28 with the serialized name, then NDR, size, flags */
 			mach_msg_ool_descriptor_t od; memcpy(&od, (char *)&m + 28, sizeof od);
-			static const char toggle[] = "com.apple.launchpad.toggle";	/* what Apps.app sends */
-			if (od.address && memmem(od.address, od.size, toggle, sizeof toggle - 1)) {
+			/* the data is CoreDock's "alea" serialization (DockAlea.h): "alea", u32 0, u32 length, u32 0, the name in UTF-16LE */
+			NSData *toggle = [@"com.apple.launchpad.toggle" dataUsingEncoding: NSUTF16LittleEndianStringEncoding];	/* what Apps.app sends */
+			if (od.address && memmem(od.address, od.size, toggle.bytes, toggle.length)) {
 				DockDebugLog(@"dock: launchpad toggle: the applications view of Spotlight");
 				[[NSDistributedNotificationCenter defaultCenter] postNotificationName: @"com.apple.launchpad.toggle" object: nil userInfo: nil deliverImmediately: YES];
 			}
