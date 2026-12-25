@@ -21,7 +21,7 @@
 set -e
 H="${1:?application directory}"; OUT="${2:?output directory}"
 H="$(cd "$H" && pwd)"; mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd)"
-COMMON="$(cd "$(dirname "$0")" && pwd)"; P="$(dirname "$(dirname "$H")")"; W="${SDK_WORK:-/root/oss}"; I="$W/sdk/usr/include"; CC="$COMMON/../controlcenter-cocoa"
+COMMON="$(cd "$(dirname "$0")" && pwd)"; P="${BSD_ROOT:-$(dirname "$(dirname "$H")")}"; W="${SDK_WORK:-/root/oss}"; I="$W/sdk/usr/include"; CC="$COMMON/../controlcenter-cocoa"
 SHARED="${BSD_SHARED:-$OUT/.bsd-shared}"
 [ -f "$H/bsd.manifest" ] || { echo "ERROR: $H has no bsd.manifest"; exit 2; }
 ARC=1; SRC=; CFLAGS=; FRAMEWORKS=; LIBS=; PLIST_SUBST=; PLIST_GEN=0; ICON=; ICON_FILE=AppIcon.icns; COPY_RESOURCES=0; COPY_LAYOUT=0; BUNDLE_ID=; PLIST_VERSION=1.0; PLIST_CATEGORY=

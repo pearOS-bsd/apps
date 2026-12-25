@@ -1,6 +1,7 @@
 #import "DockServer.h"
 #import "DockAlea.h"
 #import <mach/mach.h>
+extern kern_return_t vm_deallocate(vm_map_t task, vm_address_t address, vm_size_t size);	/* <mach/vm_map.h>, not in the FreeBSD header tree */
 #import <servers/bootstrap.h>
 #import <dispatch/dispatch.h>
 /* MIG replies: header (id request + 100, MOVE_SEND_ONCE to the reply port), NDR record, return code, then `value` (0 = none). Evidence for the ids: the messages AppKit sends to com.apple.dock.server
@@ -66,6 +67,15 @@ void DockServerStart(const char *name)
 		kern_return_t r = mach_msg(&m.h, MACH_RCV_MSG | MACH_RCV_LARGE, 0, sizeof m, port, MACH_MSG_TIMEOUT_NONE, MACH_PORT_NULL);
 		if (r != KERN_SUCCESS) return;
 		logMessage(service, &m.h, m.h.msgh_size);
+		if (m.h.msgh_id == 96544 && (m.h.msgh_bits & MACH_MSGH_BITS_COMPLEX) && m.h.msgh_size >= 60) {    /* CoreDockSendNotification (HIServices __DSSendNotification 26.7.2): one OOL descriptor at 28 with the serialized name, then NDR, size, flags */
+			mach_msg_ool_descriptor_t od; memcpy(&od, (char *)&m + 28, sizeof od);
+			static const char toggle[] = "com.apple.launchpad.toggle";	/* what Apps.app sends */
+			if (od.address && memmem(od.address, od.size, toggle, sizeof toggle - 1)) {
+				DockDebugLog(@"dock: launchpad toggle: the applications view of Spotlight");
+				[[NSDistributedNotificationCenter defaultCenter] postNotificationName: @"com.apple.launchpad.toggle" object: nil userInfo: nil deliverImmediately: YES];
+			}
+			if (od.address) vm_deallocate(mach_task_self(), (vm_address_t)od.address, od.size);
+		}
 		if (m.h.msgh_id == 96519 && (m.h.msgh_bits & MACH_MSGH_BITS_COMPLEX) && m.h.msgh_size >= 56) {          /* a client registers: port descriptor (12 bytes at 28), NDR, psn */
 			mach_msg_port_descriptor_t *pd = (mach_msg_port_descriptor_t *)((char *)&m + 28); uint32_t psn[2]; memcpy(psn, (char *)&m + 48, 8);
 			if (!clients) clients = [NSMutableDictionary dictionary];

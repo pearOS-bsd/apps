@@ -36,6 +36,10 @@ static id gWin, gGlass, gField, gList, gApp, gText, gPanel;
 static CGFloat gScreenW = 1280, gScreenH = 800;
 static NSMutableArray<NSDictionary *> *gResults;	/* { name, path, kind (app/file), sub } */
 static NSInteger gSel;
+/* the applications view (Apps.app: CoreDockSendNotification com.apple.launchpad.toggle, relayed by the Dock): a grid of every application, gTop = first row shown */
+enum { COLS = 5, CELLH = 118 };
+static BOOL gBrowse; static NSInteger gTop;
+#define GRIDROWS ((PANEL - CAP - 8) / CELLH)
 static NSArray<NSDictionary *> *gApps;			/* every application: name, path */
 
 static CGRect frameFor(BOOL results)
@@ -126,10 +130,60 @@ static id gIV, gRim, gShadow; static CGFloat gPanelH = 56;	/* the magnifier's im
 static id white(CGFloat w, CGFloat a) { return MSG(id, Class, SEL, CGFloat, CGFloat)(CLS("NSColor"), SEL_("colorWithWhite:alpha:"), w, a); }
 
 /* the rows: drawn by a view of a class made here (drawRect: of NSView), flipped: y goes down */
+static void gridDraw(void)
+{
+	id ws = MSG(id, Class, SEL)(CLS("NSWorkspace"), SEL_("sharedWorkspace"));
+	CGFloat cw = (W - 2 * PAD) / COLS;
+	for (NSInteger i = gTop * COLS; i < (NSInteger)gResults.count && i < (gTop + GRIDROWS) * COLS; i++) {
+		CGFloat x = PAD + (i % COLS) * cw, y = 8 + (i / COLS - gTop) * CELLH;
+		if (i == gSel) {
+			id path = MSG(id, Class, SEL, CGRect, CGFloat, CGFloat)(CLS("NSBezierPath"), SEL_("bezierPathWithRoundedRect:xRadius:yRadius:"), CGRectMake(x + 4, y + 2, cw - 8, CELLH - 4), 12, 12);
+			MSG(void, id, SEL)(gDark ? white(1, 0.14) : white(0, 0.08), SEL_("setFill"));
+			MSG(void, id, SEL)(path, SEL_("fill"));
+		}
+		NSDictionary *r = gResults[i];
+		id icon = MSG(id, id, SEL, id)(ws, SEL_("iconForFile:"), r[@"path"]);
+		MSG(void, id, SEL, CGRect, CGRect, unsigned long, CGFloat, BOOL, id)(icon, SEL_("drawInRect:fromRect:operation:fraction:respectFlipped:hints:"), CGRectMake(x + (cw - 64) / 2, y + 12, 64, 64), CGRectZero, 2, 1.0, YES, nil);
+		NSString *name = r[@"name"]; NSDictionary *ta = @{ @"NSFont": font(12, NO), @"NSColor": ink(0.92) };
+		CGSize sz = MSG(CGSize, id, SEL, id)(name, SEL_("sizeWithAttributes:"), ta);
+		while (sz.width > cw - 10 && name.length > 2) { name = [[name substringToIndex: name.length - 2] stringByAppendingString: @"\u2026"]; sz = MSG(CGSize, id, SEL, id)(name, SEL_("sizeWithAttributes:"), ta); }
+		MSG(void, id, SEL, CGPoint, id)(name, SEL_("drawAtPoint:withAttributes:"), CGPointMake(x + (cw - sz.width) / 2, y + 86), ta);
+	}
+}
+/* the selection moves by d; the rows scroll with it */
+static void gridSelect(NSInteger d)
+{
+	NSInteger n = (NSInteger)gResults.count; if (!n) return;
+	gSel = MAX(0, MIN(n - 1, gSel + d));
+	if (gSel / COLS < gTop) gTop = gSel / COLS;
+	if (gSel / COLS >= gTop + GRIDROWS) gTop = gSel / COLS - GRIDROWS + 1;
+	MSG(void, id, SEL, BOOL)(gList, SEL_("setNeedsDisplay:"), YES);
+}
+static void openChosen(void);
+static void listDown(id self, SEL _cmd, id ev)
+{
+	(void)_cmd;
+	CGPoint p = MSG(CGPoint, id, SEL, CGPoint, id)(self, SEL_("convertPoint:fromView:"), MSG(CGPoint, id, SEL)(ev, SEL_("locationInWindow")), nil);
+	NSInteger i;
+	if (gBrowse) i = p.y < 8 || p.x < PAD || p.x >= W - PAD ? -1 : (gTop + (NSInteger)((p.y - 8) / CELLH)) * COLS + (NSInteger)((p.x - PAD) / ((W - 2 * PAD) / COLS));
+	else i = p.y < 12 ? -1 : (NSInteger)((p.y - 12) / PITCH);
+	if (i < 0 || i >= (NSInteger)gResults.count) return;
+	gSel = i; openChosen();
+}
+static void listScroll(id self, SEL _cmd, id ev)
+{
+	(void)self; (void)_cmd;
+	CGFloat dy = MSG(CGFloat, id, SEL)(ev, SEL_("scrollingDeltaY"));
+	if (!gBrowse || dy == 0) return;
+	NSInteger max = MAX(0, ((NSInteger)gResults.count + COLS - 1) / COLS - GRIDROWS);
+	gTop = MAX(0, MIN(max, gTop + (dy < 0 ? 1 : -1)));
+	MSG(void, id, SEL, BOOL)(gList, SEL_("setNeedsDisplay:"), YES);
+}
 static void listDraw(id self, SEL _cmd, CGRect dirty)
 {
 	(void)self; (void)_cmd; (void)dirty;
-	NSUInteger n = MIN(gResults.count, (NSUInteger)NROWS);
+	NSUInteger n = gBrowse ? 0 : MIN(gResults.count, (NSUInteger)NROWS);
+	if (gBrowse) gridDraw();
 	id ws = MSG(id, Class, SEL)(CLS("NSWorkspace"), SEL_("sharedWorkspace"));
 	for (NSUInteger i = 0; i < n; i++) {
 		CGFloat y = 12 + i * PITCH;
@@ -246,6 +300,7 @@ static void textChanged(id self, SEL _cmd, id note)
 		show(NO);
 		return;
 	} }
+	gBrowse = NO; gTop = 0;
 	search(MSG(id, id, SEL)(gField, SEL_("stringValue")));
 	layoutForResults();
 	MSG(void, id, SEL, BOOL)(gText, SEL_("setNeedsDisplay:"), YES);
@@ -260,6 +315,12 @@ static void openChosen(void)
 static BOOL doCommand(id self, SEL _cmd, id control, id textView, SEL cmd)
 {
 	(void)self; (void)_cmd; (void)control; (void)textView;
+	if (gBrowse) {
+		if (cmd == SEL_("moveDown:")) { gridSelect(COLS); return YES; }
+		if (cmd == SEL_("moveUp:")) { gridSelect(-COLS); return YES; }
+		if (cmd == SEL_("moveRight:")) { gridSelect(1); return YES; }
+		if (cmd == SEL_("moveLeft:")) { gridSelect(-1); return YES; }
+	}
 	if (cmd == SEL_("moveDown:")) { if (gSel + 1 < (NSInteger)MIN(gResults.count, (NSUInteger)NROWS)) gSel++; MSG(void, id, SEL, BOOL)(gList, SEL_("setNeedsDisplay:"), YES); return YES; }
 	if (cmd == SEL_("moveUp:")) { if (gSel > 0) gSel--; MSG(void, id, SEL, BOOL)(gList, SEL_("setNeedsDisplay:"), YES); return YES; }
 	if (cmd == SEL_("insertNewline:")) { openChosen(); return YES; }
@@ -309,6 +370,7 @@ static void show(BOOL on)
 	if (on) { readAppearance(); applyInk(); }
 	if (getenv("SPOTLIGHT_TRACE")) fprintf(stderr, "Spotlight: show %d\n", (int)on);
 	if (on) {
+		gBrowse = NO; gTop = 0;
 		MSG(void, id, SEL, id)(gField, SEL_("setStringValue:"), @"");
 		search(@""); layoutForResults();
 		if (!getenv("SPOTLIGHT_NO_ACTIVATE")) MSG(void, id, SEL, BOOL)(gApp, SEL_("activateIgnoringOtherApps:"), YES);
@@ -321,6 +383,16 @@ static void show(BOOL on)
 		MSG(void, id, SEL, id)(gWin, SEL_("orderOut:"), nil);
 }
 static BOOL shown(void) { return MSG(BOOL, id, SEL)(gWin, SEL_("isVisible")); }
+static void launchpadToggled(id self, SEL _cmd, id note)
+{
+	(void)self; (void)_cmd; (void)note;
+	if (shown() && gBrowse) { show(NO); return; }
+	show(YES);
+	loadApps();
+	gBrowse = YES; gTop = 0; gSel = 0;
+	gResults = [[gApps sortedArrayUsingDescriptors: @[ [NSSortDescriptor sortDescriptorWithKey: @"name" ascending: YES selector: @selector(localizedCaseInsensitiveCompare:)] ]] mutableCopy];
+	layoutForResults();
+}
 static void itemClicked(id self, SEL _cmd, id sender) { (void)self; (void)_cmd; (void)sender; show(!shown()); }
 
 /* Command-Space: a listen-only tap of the session (the Mac's Spotlight gets its symbolic hot key from the window server; pearOS' window server gives taps the same keys) */
@@ -364,6 +436,7 @@ int main(void)
 		objc_registerClassPair(KW);
 		Class LV = objc_allocateClassPair(CLS("NSView"), "SPList", 0);
 		class_addMethod(LV, SEL_("drawRect:"), (IMP)listDraw, "v@:{CGRect={CGPoint=dd}{CGSize=dd}}"); class_addMethod(LV, SEL_("isFlipped"), (IMP)yes, "c@:");
+		class_addMethod(LV, SEL_("mouseDown:"), (IMP)listDown, "v@:@"); class_addMethod(LV, SEL_("scrollWheel:"), (IMP)listScroll, "v@:@");
 		objc_registerClassPair(LV);
 		/* the root view is flipped: the search row is measured from the top, so it stays there when the panel grows for the results (on pearOS the layers of a non-flipped
 		 * root came out upside down once the panel was taller than the search row: the row at the bottom, the results above it) */
@@ -384,6 +457,7 @@ int main(void)
 		class_addMethod(DL, SEL_("control:textView:doCommandBySelector:"), (IMP)doCommand, "c@:@@:");
 		class_addMethod(DL, SEL_("resigned:"), (IMP)resigned, "v@:@");
 		class_addMethod(DL, SEL_("itemClicked:"), (IMP)itemClicked, "v@:@");
+		class_addMethod(DL, SEL_("launchpadToggled:"), (IMP)launchpadToggled, "v@:@");
 		objc_registerClassPair(DL);
 		id del = [DL new];
 
@@ -428,6 +502,7 @@ int main(void)
 		MSG(void, id, SEL, id)(outer, SEL_("addSubview:"), gRim);
 		[[NSNotificationCenter defaultCenter] addObserver: del selector: SEL_("resigned:") name: @"NSWindowDidResignKeyNotification" object: gWin];
 
+		[[NSDistributedNotificationCenter defaultCenter] addObserver: del selector: SEL_("launchpadToggled:") name: @"com.apple.launchpad.toggle" object: nil suspensionBehavior: 4 /* deliver immediately */];
 		/* the magnifier of the menu bar is Spotlight's own status item on macOS 26 (Spotlight.app: an NSStatusItem, hosted by ControlCenter like every application's): a click shows or hides the window */
 		if (getenv("SPOTLIGHT_ITEM")) {	/* off by default: hosting another process's item still blocks this program at its start (and ControlCenter on the lab VM), 2026-11-29 */
 			id item = MSG(id, id, SEL, CGFloat)(MSG(id, Class, SEL)(CLS("NSStatusBar"), SEL_("systemStatusBar")), SEL_("statusItemWithLength:"), -2 /* NSSquareStatusItemLength */);

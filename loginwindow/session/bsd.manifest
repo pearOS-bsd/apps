@@ -1,0 +1,10 @@
+# The session half of loginwindow (the Apple menu's events, Command-Option-Escape) on FreeBSD.  Built by iso/build.sh with BSD_ROOT=<tree with SDK/, QuartzCore/>, because this
+# directory is one level deeper than the other applications.  The executable name starts with "loginwindow": d/darwin/appleeventsd gives such a check-in the system process's PSN.
+NAME=loginwindow-session
+EXE=loginwindow-session
+SRC="main.m HotKey.c SessionEvents.m ForceQuitPanel.m"
+FRAMEWORKS="Carbon IOKit CoreServices"
+CFLAGS="-DPEAR_OPEN_HEADERS"
+PLIST_GEN=1
+BUNDLE_ID=com.apple.loginwindow
+ROLE=agent
