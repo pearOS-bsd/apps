@@ -55,7 +55,7 @@ AP=${APPEARANCE:-dark}      # APPEARANCE=light|dark: the system appearance of th
 open_win /Users/alex 0; W 4; aid "theme $AP"; W 3; [ "$AP" = dark ] && aid dark; W 5; V key cmd+alt+w; W 2
 g 'touch /tmp/finder-debug; chmod 666 /tmp/finder-debug'
 fixture
-# the guest's report copier (rc.d/macdesktop, every 5 s for 10 minutes after a start of that script, also one started by other work) puts "GPU report.txt" ... on the Desktop: clear them until none comes back
+# the guest's report copier (boot/macdesktop, every 5 s for 10 minutes after a start of that script, also one started by other work) puts "GPU report.txt" ... on the Desktop: clear them until none comes back
 for _i in $(seq 1 100); do g 'cd /Users/alex/Desktop && rm -f *report.txt "WindowServer log.txt" "GL diagnosis.txt" "GL probe"*.txt'; sleep 7; g 'ls /Users/alex/Desktop | grep -qE "report|WindowServer log|GL "' || break; done
 # the window folder of the Mac scene is called ftest (the title of the window shows it)
 g 'D=/Users/alex/Documents; rm -rf $D/ftest; cp -R $D/e2e $D/ftest; chown -R alex:wheel $D/ftest'

@@ -8,12 +8,12 @@ K="-i $HOME/fbsd-vm/id_ed25519 -o StrictHostKeyChecking=no -o UserKnownHostsFile
 D=${E2E_VMDIR:-$HOME/.pear/dyldvm}
 scp -q $K -P 2224 "$WS" root@localhost:/root/Dock.new || exit 1
 ssh $K -p 2224 root@localhost 'sh -s' <<'EOT'
-service macdesktop onestop >/dev/null 2>&1; service wsbsd_macstack onestop >/dev/null 2>&1
+/usr/libexec/pearos/boot/macdesktop onestop >/dev/null 2>&1; /usr/libexec/pearos/boot/wsbsd_macstack onestop >/dev/null 2>&1
 for p in /sbin/launchd /usr/libexec/ /System/ /tmp/big/ /usr/sbin/notifyd WindowServer /tmp/wm-stub; do pkill -9 -f "$p" 2>/dev/null; done
 sleep 3
 W=/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock
 rm -f $W; cp /root/Dock.new $W; chmod 755 $W; md5 -q $W
-(service wsbsd_macstack onestart; service macdesktop onestart) >/root/deploy-dock.log 2>&1 &
+(/usr/libexec/pearos/boot/wsbsd_macstack onestart; /usr/libexec/pearos/boot/macdesktop onestart) >/root/deploy-dock.log 2>&1 &
 EOT
 sleep 75
 for k in p e a r ret; do python3 -I "$E2E_DIR/mon.py" "$D/monitor.sock" "sendkey $k"; done

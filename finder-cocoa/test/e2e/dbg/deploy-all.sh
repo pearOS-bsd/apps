@@ -39,8 +39,8 @@ sed 's,/usr/libexec/pearos/pbs,/tmp/big/pbs,' "$PBSJOB" | G 'cat > /root/mg4/com
 sed 's,/usr/libexec/pearos/WindowManager.app/,/tmp/big/WindowManager.app/,' "$TILING" | G 'cat > /root/mg4/com.apple.WindowManager.tiling.plist'
 G "NO_WM=$NO_WM sh -s" <<'EOT'
 M=/root/mg4
-service macdesktop onestop >/dev/null 2>&1; service wsbsd_macstack onestop >/dev/null 2>&1
-pkill -9 -f 'rc.d/macdesktop' 2>/dev/null; pkill -9 -f 'rc.d/wsbsd_macstack' 2>/dev/null
+/usr/libexec/pearos/boot/macdesktop onestop >/dev/null 2>&1; /usr/libexec/pearos/boot/wsbsd_macstack onestop >/dev/null 2>&1
+pkill -9 -f 'boot/macdesktop' 2>/dev/null; pkill -9 -f 'boot/wsbsd_macstack' 2>/dev/null
 for r in 1 2 3; do for p in /sbin/launchd /usr/libexec/ /System/ /tmp/big/ /usr/sbin/notifyd WindowServer /tmp/wm-stub /root/wmtest/ /root/mg; do pkill -9 -f "$p" 2>/dev/null; done; sleep 2; done
 # leftovers of other deployments: every nullfs mount whose source is a file under /root (Dock, WindowManager, Finder ... of hand-deployed tests) goes; the image's own files are back under them
 mount | awk '$1 ~ /^\/root\// { print $3 }' | sort -r | while read -r m; do umount -f "$m" 2>/dev/null && echo "unmounted $m"; done
@@ -93,7 +93,7 @@ while :; do
 done
 EOC
 pkill -f /root/mg4/cleaner.sh 2>/dev/null; (nohup sh /root/mg4/cleaner.sh >/dev/null 2>&1 &)
-(service wsbsd_macstack onestart; service macdesktop onestart) >/root/deploy-all.log 2>&1 &
+(/usr/libexec/pearos/boot/wsbsd_macstack onestart; /usr/libexec/pearos/boot/macdesktop onestart) >/root/deploy-all.log 2>&1 &
 EOT
 sleep 75
 for k in p e a r ret; do python3 -I "$E2E_DIR/mon.py" "$D/monitor.sock" "sendkey $k"; done

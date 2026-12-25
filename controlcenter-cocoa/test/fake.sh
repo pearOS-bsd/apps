@@ -1,5 +1,5 @@
 #!/bin/sh
-# creates fake devices in $1 (a directory) for platform_test: mixer, backlight, ifconfig, ngctl, service, each writing its state to $1/state.<name>
+# creates fake devices in $1 (a directory) for platform_test: mixer, backlight, ifconfig, ngctl, btstack, each writing its state to $1/state.<name>
 d=$1; mkdir -p $d
 cat > $d/mixer <<'X'
 #!/bin/sh
@@ -15,11 +15,11 @@ D=$(dirname "$0"); case "$1" in -l) if [ "$2 $3" = "-g wlan" ]; then [ -f $D/sta
 X
 cat > $d/ngctl <<'X'
 #!/bin/sh
-D=$(dirname "$0"); echo "There are 2 total nodes:"; echo "  Name: ubt0  Type: ubt  ID: 00000003  Num hooks: 1"; [ "$(cat $D/state.bt 2>/dev/null)" = onestart ] && echo "  Name: ubt0hci  Type: hci  ID: 00000004  Num hooks: 2"; exit 0
+D=$(dirname "$0"); echo "There are 2 total nodes:"; echo "  Name: ubt0  Type: ubt  ID: 00000003  Num hooks: 1"; [ "$(cat $D/state.bt 2>/dev/null)" = start ] && echo "  Name: ubt0hci  Type: hci  ID: 00000004  Num hooks: 2"; exit 0
 X
-cat > $d/service <<'X'
+cat > $d/btstack <<'X'
 #!/bin/sh
-D=$(dirname "$0"); echo "$2" > $D/state.bt
+D=$(dirname "$0"); [ "$1" = ubt0 ] || exit 64; echo "$2" > $D/state.bt
 X
 chmod +x $d/*
 cat > $d/sndstat <<'X'

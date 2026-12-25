@@ -77,7 +77,8 @@ int ccp_wifi_set(int on)
 	char ifn[32], a[64]; if (!ccp_wifi_interface(ifn, sizeof ifn)) return 0;
 	snprintf(a, sizeof a, "%s %s >/dev/null 2>&1", ifn, on ? "up" : "down"); return runp("/sbin/ifconfig", a, NULL, 0) == 0;
 }
-/* Bluetooth: a controller is a netgraph node of type ubt (USB) with an hci node above it; power = the bluetooth rc service running (service bluetooth onestart / onestop) */
+/* Bluetooth: a controller is a netgraph node of type ubt (USB) with an hci node above it; power = that netgraph stack, set up and taken down per controller by the
+ * image's /usr/libexec/pearos/boot/btstack ubtN start|stop (pearOS-bsd/iso launchd/), the script devd runs when a controller arrives. */
 int ccp_bluetooth_power(void)
 {
 	if (!tool("/usr/sbin/ngctl")) return -1; char o[2048]; if (runp("/usr/sbin/ngctl", "list 2>/dev/null", o, sizeof o) != 0) return -1;
@@ -86,7 +87,15 @@ int ccp_bluetooth_power(void)
 }
 int ccp_bluetooth_set(int on)
 {
-	if (ccp_bluetooth_power() < 0) return 0; char a[64]; snprintf(a, sizeof a, "bluetooth %s >/dev/null 2>&1", on ? "onestart" : "onestop"); return runp("/usr/sbin/service", a, NULL, 0) == 0;
+	if (ccp_bluetooth_power() < 0 || !tool("/usr/libexec/pearos/boot/btstack")) return 0;
+	char o[2048]; if (runp("/usr/sbin/ngctl", "list 2>/dev/null", o, sizeof o) != 0) return 0;
+	int n = 0, ok = 1;
+	for (const char *p = strstr(o, "Name: ubt"); p; p = strstr(p + 1, "Name: ubt")) {
+		const char *d = p + 9; int len = (int)strspn(d, "0123456789"); if (len == 0 || len > 4 || (d[len] != ' ' && d[len] != '\t')) continue;     /* not ubtNhci, ubtNl2cap */
+		char a[64]; snprintf(a, sizeof a, "ubt%.*s %s >/dev/null 2>&1", len, d, on ? "start" : "stop"); n++;
+		if (runp("/usr/libexec/pearos/boot/btstack", a, NULL, 0) != 0) ok = 0;
+	}
+	return n > 0 && ok;
 }
 
 /* sound: /dev/sndstat lines look like "pcm0: <Intel Alder Lake-P (HDA Realtek ALC...)> (play/rec) default"; the unit number is the digits after "pcm" */

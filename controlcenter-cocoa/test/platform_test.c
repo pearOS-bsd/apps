@@ -1,6 +1,6 @@
 /* cc -o platform_test test/platform_test.c CCPlatform.c -lm && ./platform_test
  * Without arguments: prints what this machine has (the FreeBSD VM has none of it: every value must be negative and the setters must refuse).
- * With "fake DIR" (after sh test/fake.sh DIR, CCP_FAKE=DIR in the environment): fake mixer, backlight, ifconfig, ngctl, service, and the functions must read and change their state. */
+ * With "fake DIR" (after sh test/fake.sh DIR, CCP_FAKE=DIR in the environment): fake mixer, backlight, ifconfig, ngctl, btstack, and the functions must read and change their state. */
 #include "../CCPlatform.h"
 #include <stdio.h>
 #include <stdlib.h>
