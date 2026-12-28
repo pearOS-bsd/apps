@@ -188,8 +188,8 @@ static NSArray *Accounts(void)
 	if (Authenticate(u, [pw stringValue])) { printf("%s\n", [u UTF8String]); fflush(stdout); exit(0); }
 	[self setMessage: @"Incorrect password"]; [pw setStringValue: @""]; [win makeFirstResponder: pw]; [self shake];
 }
-- (void)restart:(id)s { system("/sbin/shutdown -r now"); }
-- (void)shutdown:(id)s { system("/sbin/shutdown -p now"); }
+- (void)restart:(id)s { system("/usr/libexec/pearos/bsd/shutdown -r now"); }
+- (void)shutdown:(id)s { system("/usr/libexec/pearos/bsd/shutdown -p now"); }
 @end
 
 int main(int argc, char **argv)

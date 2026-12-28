@@ -40,12 +40,12 @@ static void PowerAction(LWEnd end)
 	LWLog(@"dry run: would %@ now", kVerb[end]);
 #else
 	if (end == LWEndLogOut) {	/* launchd of the session stops its jobs; the session script then brings the login window back */
-		Run(@"/usr/bin/pkill", @[ @"-TERM", @"-u", [NSString stringWithFormat: @"%u", getuid()], @"-f", @"libexec/launchd" ]);
+		Run(@"/usr/libexec/pearos/bsd/pkill", @[ @"-TERM", @"-u", [NSString stringWithFormat: @"%u", getuid()], @"-f", @"libexec/launchd" ]);
 		return;
 	}
 	/* FreeBSD: -p powers off (-h only halts); macOS: -h powers off.  The account is in group operator (pearOS) */
-	BOOL bsd = access("/sbin/poweroff", X_OK) == 0;
-	Run(@"/sbin/shutdown", @[ end == LWEndRestart ? @"-r" : bsd ? @"-p" : @"-h", @"now" ]);
+	BOOL bsd = access("/usr/libexec/pearos/bsd/poweroff", X_OK) == 0;
+	Run(@"/usr/libexec/pearos/bsd/shutdown", @[ end == LWEndRestart ? @"-r" : bsd ? @"-p" : @"-h", @"now" ]);
 #endif
 }
 static void QuitAppsThen(LWEnd end, NSDate *deadline)
@@ -120,7 +120,7 @@ static void Sleep_(void)
 	if (pm) IOServiceClose(pm);
 	if (err == kIOReturnSuccess) return;
 	LWLog(@"IOPMSleepSystem returned error: %d", err);
-	if (access("/usr/sbin/acpiconf", X_OK) == 0) Run(@"/usr/sbin/acpiconf", @[ @"-s", @"3" ]);
+	if (access("/usr/libexec/pearos/bsd/acpiconf", X_OK) == 0) Run(@"/usr/libexec/pearos/bsd/acpiconf", @[ @"-s", @"3" ]);
 #endif
 }
 static void Lock(void)

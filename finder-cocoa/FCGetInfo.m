@@ -113,13 +113,13 @@ static NSInteger PrivIndex(NSString *bits) { BOOL r = [bits hasPrefix: @"r"], w 
 - (BOOL)isFlipped { return YES; }
 - (instancetype)initForPath:(NSString *)p
 {
-	if ((self = [super initWithFrame: NSMakeRect(0, 0, kWidth, 190)])) { path = p; sel = -1; struct stat sb; stat(p.fileSystemRepresentation, &sb); origMode = sb.st_mode & 07777; folder = S_ISDIR(sb.st_mode); NSString *o = nil; origACL = RunTool(@[ @"/bin/getfacl", @"-q", p ], nil, &o) == 0 ? o : nil; [self reload]; }
+	if ((self = [super initWithFrame: NSMakeRect(0, 0, kWidth, 190)])) { path = p; sel = -1; struct stat sb; stat(p.fileSystemRepresentation, &sb); origMode = sb.st_mode & 07777; folder = S_ISDIR(sb.st_mode); NSString *o = nil; origACL = RunTool(@[ @"/usr/libexec/pearos/bsd/getfacl", @"-q", p ], nil, &o) == 0 ? o : nil; [self reload]; }
 	return self;
 }
 /* the ACL entries of the file: "user:NAME:rwx" and "group:NAME:rwx" lines of getfacl (POSIX.1e; a file system without ACLs, or NFSv4 ACLs, gives none and a disabled + button) */
 - (NSArray<NSDictionary *> *)aclEntries
 {
-	NSString *o = nil; int st = RunTool(@[ @"/bin/getfacl", @"-q", path ], nil, &o); aclOK = st == 0 && ![o containsString: @"@:"]; NSMutableArray *a = [NSMutableArray array]; if (!aclOK) return a;
+	NSString *o = nil; int st = RunTool(@[ @"/usr/libexec/pearos/bsd/getfacl", @"-q", path ], nil, &o); aclOK = st == 0 && ![o containsString: @"@:"]; NSMutableArray *a = [NSMutableArray array]; if (!aclOK) return a;
 	for (NSString *l in [o componentsSeparatedByString: @"\n"]) { NSArray *f = [l componentsSeparatedByString: @":"]; if (f.count < 3) continue; BOOL u = [f[0] isEqualToString: @"user"], g = [f[0] isEqualToString: @"group"]; if ((!u && !g) || ![f[1] length]) continue;
 		NSString *perm = f[2]; [a addObject: @{ @"type": u ? @"acl-user" : @"acl-group", @"name": f[1], @"priv": @(PrivIndex(perm)), @"qual": [NSString stringWithFormat: @"%@:%@", u ? @"u" : @"g", f[1]] }]; }
 	return a;
@@ -174,18 +174,18 @@ static NSString *AclBits(NSInteger priv, BOOL dir) { NSString *b = priv == 0 ? @
 - (void)privChanged:(NSPopUpButton *)p
 {
 	NSMutableDictionary *r = rows[(NSUInteger)p.tag]; NSInteger i = p.indexOfSelectedItem;
-	if ([r[@"type"] hasPrefix: @"acl"]) { [self run: @[ @"/bin/setfacl", @"-m", [NSString stringWithFormat: @"%@:%@", r[@"qual"], AclBits(i, folder)], path ]]; [self reload]; return; }
+	if ([r[@"type"] hasPrefix: @"acl"]) { [self run: @[ @"/usr/libexec/pearos/bsd/setfacl", @"-m", [NSString stringWithFormat: @"%@:%@", r[@"qual"], AclBits(i, folder)], path ]]; [self reload]; return; }
 	struct stat sb; if (stat(path.fileSystemRepresentation, &sb)) return; int shift = [r[@"shift"] intValue]; mode_t cur = sb.st_mode & 07777, rw = i == 0 ? 6 : i == 1 ? 4 : i == 2 ? 2 : 0, x = folder ? (rw ? 1 : 0) : ((cur >> shift) & 1);
-	cur = (cur & ~(mode_t)(7 << shift)) | (mode_t)((rw | x) << shift); if (chmod(path.fileSystemRepresentation, cur) != 0) [self run: @[ @"/bin/chmod", [NSString stringWithFormat: @"%o", cur], path ]]; [self reload];
+	cur = (cur & ~(mode_t)(7 << shift)) | (mode_t)((rw | x) << shift); if (chmod(path.fileSystemRepresentation, cur) != 0) [self run: @[ @"/usr/libexec/pearos/bsd/chmod", [NSString stringWithFormat: @"%o", cur], path ]]; [self reload];
 }
 - (void)addEntry:(id)s
 {
-	__weak FCPermView *w = self; [FCUserPicker pickFor: self.window done: ^(NSString *spec, NSString *display) { FCPermView *x = w; if (!x) return; [x run: @[ @"/bin/setfacl", @"-m", [NSString stringWithFormat: @"%@:%@", spec, AclBits(1, x->folder)], x->path ]]; [x reload]; }];
+	__weak FCPermView *w = self; [FCUserPicker pickFor: self.window done: ^(NSString *spec, NSString *display) { FCPermView *x = w; if (!x) return; [x run: @[ @"/usr/libexec/pearos/bsd/setfacl", @"-m", [NSString stringWithFormat: @"%@:%@", spec, AclBits(1, x->folder)], x->path ]]; [x reload]; }];
 }
-- (void)removeEntry:(id)s { if (sel < 0 || sel >= (NSInteger)rows.count) return; NSDictionary *r = rows[(NSUInteger)sel]; if (![r[@"type"] hasPrefix: @"acl"]) return; [self run: @[ @"/bin/setfacl", @"-x", r[@"qual"], path ]]; sel = -1; [self reload]; }
+- (void)removeEntry:(id)s { if (sel < 0 || sel >= (NSInteger)rows.count) return; NSDictionary *r = rows[(NSUInteger)sel]; if (![r[@"type"] hasPrefix: @"acl"]) return; [self run: @[ @"/usr/libexec/pearos/bsd/setfacl", @"-x", r[@"qual"], path ]]; sel = -1; [self reload]; }
 - (void)revert:(id)s
 {
-	[self run: @[ @"/bin/chmod", [NSString stringWithFormat: @"%o", origMode], path ]]; if (aclOK) { [self run: @[ @"/bin/setfacl", @"-b", path ]]; for (NSString *l in [origACL componentsSeparatedByString: @"\n"]) { NSArray *f = [l componentsSeparatedByString: @":"]; if (f.count >= 3 && [f[1] length] && ([f[0] isEqualToString: @"user"] || [f[0] isEqualToString: @"group"])) [self run: @[ @"/bin/setfacl", @"-m", [NSString stringWithFormat: @"%@:%@:%@", [f[0] isEqualToString: @"user"] ? @"u" : @"g", f[1], f[2]], path ]]; } } [self reload];
+	[self run: @[ @"/usr/libexec/pearos/bsd/chmod", [NSString stringWithFormat: @"%o", origMode], path ]]; if (aclOK) { [self run: @[ @"/usr/libexec/pearos/bsd/setfacl", @"-b", path ]]; for (NSString *l in [origACL componentsSeparatedByString: @"\n"]) { NSArray *f = [l componentsSeparatedByString: @":"]; if (f.count >= 3 && [f[1] length] && ([f[0] isEqualToString: @"user"] || [f[0] isEqualToString: @"group"])) [self run: @[ @"/usr/libexec/pearos/bsd/setfacl", @"-m", [NSString stringWithFormat: @"%@:%@:%@", [f[0] isEqualToString: @"user"] ? @"u" : @"g", f[1], f[2]], path ]]; } } [self reload];
 }
 /* the lock: closed asks for the password (Name, Password, Cancel, OK, as the real "Finder wants to change permissions" window), open locks again */
 - (void)lockClicked:(id)s
@@ -346,6 +346,6 @@ void FCShowGetInfo(NSString *path)
 }
 
 /* test aids (FCBrowser.m FCTestAid): "infoacl PATH SPEC" adds an access control entry (u:name / g:name), "infounlock PATH PASSWORD" opens the lock as the password panel does */
-void FCInfoAddACL(NSString *path, NSString *spec) { FCInfoController *c = gInfo[path]; if (!c) return; FCPermView *v = c->permView; [v run: @[ @"/bin/setfacl", @"-m", [NSString stringWithFormat: @"%@:%@", spec, AclBits(1, v->folder)], path ]]; [v reload]; }
+void FCInfoAddACL(NSString *path, NSString *spec) { FCInfoController *c = gInfo[path]; if (!c) return; FCPermView *v = c->permView; [v run: @[ @"/usr/libexec/pearos/bsd/setfacl", @"-m", [NSString stringWithFormat: @"%@:%@", spec, AclBits(1, v->folder)], path ]]; [v reload]; }
 void FCInfoUnlock(NSString *path, NSString *pw) { FCInfoController *c = gInfo[path]; if (!c) return; FCPermView *v = c->permView; [v lockClicked: nil]; v->pwField.stringValue = pw; [v authOK: nil]; }
 void FCInfoCollapse(NSString *path) { FCInfoController *c = gInfo[path]; if (!c) return; for (FCInfoSection *x in c->sections) x->open = [x->key isEqualToString: @"Privileges"]; [c relayout]; }

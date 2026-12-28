@@ -35,7 +35,7 @@
 + (instancetype)shared { static FQController *c; if (!c) c = [[FQController alloc] init]; return c; }
 - (void)scan
 {
-	NSMutableArray *r = [NSMutableArray array]; NSMutableSet *seen = [NSMutableSet set]; FILE *f = popen("ps -axww -o pid= -o command= 2>/dev/null", "r"); int nlines = 0;
+	NSMutableArray *r = [NSMutableArray array]; NSMutableSet *seen = [NSMutableSet set]; FILE *f = popen("/usr/libexec/pearos/bsd/ps -axww -o pid= -o command= 2>/dev/null", "r"); int nlines = 0;
 	if (!f) return;       /* the process list could not be read (fork failed): the list stays as it was, not empty */
 	if (f) { char line[2048]; while (fgets(line, sizeof line, f)) { nlines++;
 		char *mark = strstr(line, ".app/Contents/MacOS/"); int pid = atoi(line); if (pid == getpid() || pid <= 1) continue;
@@ -91,7 +91,7 @@
 }
 - (void)ensureFinder
 {
-	if (system("pgrep -f 'Finder.app/Contents/MacOS/Finder' >/dev/null 2>&1") == 0 || system("pgrep -x Finder >/dev/null 2>&1") == 0) return;
+	if (system("/usr/libexec/pearos/bsd/pgrep -f 'Finder.app/Contents/MacOS/Finder' >/dev/null 2>&1") == 0 || system("/usr/libexec/pearos/bsd/pgrep -x Finder >/dev/null 2>&1") == 0) return;
 	NSString *f = @"/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder"; NSTask *t = [[NSTask alloc] init];
 	if ([[NSFileManager defaultManager] isExecutableFileAtPath: @"/usr/lib/dyld"]) { [t setLaunchPath: @"/usr/lib/dyld"]; [t setArguments: @[ f ]]; } else { [t setLaunchPath: f]; }
 	@try { [t launch]; } @catch (NSException *e) {}

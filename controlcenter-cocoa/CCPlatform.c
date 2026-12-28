@@ -32,25 +32,25 @@ static double first_float(const char *s)
 }
 double ccp_volume_get(void)
 {
-	if (!tool("/usr/sbin/mixer")) return -1; char o[256]; if (runp("/usr/sbin/mixer", "-s vol 2>/dev/null", o, sizeof o) != 0 || !*o) return -1;
+	if (!tool("/usr/libexec/pearos/bsd/mixer")) return -1; char o[256]; if (runp("/usr/libexec/pearos/bsd/mixer", "-s vol 2>/dev/null", o, sizeof o) != 0 || !*o) return -1;
 	const char *colon = strchr(o, ':'); return first_float(colon ? colon + 1 : o);
 }
 int ccp_volume_set(double v)
 {
-	if (!tool("/usr/sbin/mixer") || ccp_volume_get() < 0) return 0; if (v < 0) v = 0; if (v > 1) v = 1; char a[48]; snprintf(a, sizeof a, "vol=%.2f >/dev/null 2>&1", v); return runp("/usr/sbin/mixer", a, NULL, 0) == 0;
+	if (!tool("/usr/libexec/pearos/bsd/mixer") || ccp_volume_get() < 0) return 0; if (v < 0) v = 0; if (v > 1) v = 1; char a[48]; snprintf(a, sizeof a, "vol=%.2f >/dev/null 2>&1", v); return runp("/usr/libexec/pearos/bsd/mixer", a, NULL, 0) == 0;
 }
 /* brightness: backlight(8) (a KMS driver) prints the percent; else the ACPI video sysctl (percent) */
 double ccp_brightness_get(void)
 {
 	char o[128];
-	if (tool("/usr/bin/backlight") && runp("/usr/bin/backlight", "2>/dev/null", o, sizeof o) == 0) { double v = first_float(o); if (v >= 0) return v / 100.0; }
+	if (tool("/usr/libexec/pearos/bsd/backlight") && runp("/usr/libexec/pearos/bsd/backlight", "2>/dev/null", o, sizeof o) == 0) { double v = first_float(o); if (v >= 0) return v / 100.0; }
 	int v; if (sys_int("hw.acpi.video.lcd0.brightness", &v)) return v / 100.0;
 	return -1;
 }
 int ccp_brightness_set(double x)
 {
 	if (ccp_brightness_get() < 0) return 0; int pc = (int)lround((x < 0 ? 0 : x > 1 ? 1 : x) * 100);
-	if (tool("/usr/bin/backlight")) { char a[48]; snprintf(a, sizeof a, "%d >/dev/null 2>&1", pc); if (runp("/usr/bin/backlight", a, NULL, 0) == 0) return 1; }
+	if (tool("/usr/libexec/pearos/bsd/backlight")) { char a[48]; snprintf(a, sizeof a, "%d >/dev/null 2>&1", pc); if (runp("/usr/libexec/pearos/bsd/backlight", a, NULL, 0) == 0) return 1; }
 	return set_int("hw.acpi.video.lcd0.brightness", pc);
 }
 int ccp_battery_percent(void) { int v; return sys_int("hw.acpi.battery.life", &v) && v >= 0 && v <= 100 ? v : -1; }
@@ -62,33 +62,33 @@ int ccp_kbd_set(double x) { return set_int("dev.clevo_dchu.0.kb_brightness", (in
  * parent interface too, is not in it); power = the UP flag */
 int ccp_wifi_interface(char *name, int size)
 {
-	if (!tool("/sbin/ifconfig")) return 0; char o[512]; if (runp("/sbin/ifconfig", "-l -g wlan 2>/dev/null", o, sizeof o) != 0) return 0;
+	if (!tool("/usr/libexec/pearos/bsd/ifconfig")) return 0; char o[512]; if (runp("/usr/libexec/pearos/bsd/ifconfig", "-l -g wlan 2>/dev/null", o, sizeof o) != 0) return 0;
 	char *t = strtok(o, " \n"); if (!t) return 0; snprintf(name, size, "%s", t); return 1;
 }
 int ccp_wifi_power(void)
 {
 	char ifn[32], a[64], o[1024]; if (!ccp_wifi_interface(ifn, sizeof ifn)) return -1;
-	snprintf(a, sizeof a, "%s 2>/dev/null", ifn); if (runp("/sbin/ifconfig", a, o, sizeof o) != 0) return -1;
+	snprintf(a, sizeof a, "%s 2>/dev/null", ifn); if (runp("/usr/libexec/pearos/bsd/ifconfig", a, o, sizeof o) != 0) return -1;
 	char *f = strstr(o, "flags="); if (!f) return -1; char *lt = strchr(f, '<'), *gt = lt ? strchr(lt, '>') : NULL; if (!lt || !gt) return -1;
 	*gt = 0; return strstr(lt, "UP") != NULL;
 }
 int ccp_wifi_set(int on)
 {
 	char ifn[32], a[64]; if (!ccp_wifi_interface(ifn, sizeof ifn)) return 0;
-	snprintf(a, sizeof a, "%s %s >/dev/null 2>&1", ifn, on ? "up" : "down"); return runp("/sbin/ifconfig", a, NULL, 0) == 0;
+	snprintf(a, sizeof a, "%s %s >/dev/null 2>&1", ifn, on ? "up" : "down"); return runp("/usr/libexec/pearos/bsd/ifconfig", a, NULL, 0) == 0;
 }
 /* Bluetooth: a controller is a netgraph node of type ubt (USB) with an hci node above it; power = that netgraph stack, set up and taken down per controller by the
  * image's /usr/libexec/pearos/boot/btstack ubtN start|stop (pearOS-bsd/iso launchd/), the script devd runs when a controller arrives. */
 int ccp_bluetooth_power(void)
 {
-	if (!tool("/usr/sbin/ngctl")) return -1; char o[2048]; if (runp("/usr/sbin/ngctl", "list 2>/dev/null", o, sizeof o) != 0) return -1;
+	if (!tool("/usr/libexec/pearos/bsd/ngctl")) return -1; char o[2048]; if (runp("/usr/libexec/pearos/bsd/ngctl", "list 2>/dev/null", o, sizeof o) != 0) return -1;
 	if (!strstr(o, "type: ubt") && !strstr(o, "Type: ubt") && !strstr(o, "type: btccc") && !strstr(o, "ubt")) return -1;
 	return strstr(o, "hci") != NULL;
 }
 int ccp_bluetooth_set(int on)
 {
 	if (ccp_bluetooth_power() < 0 || !tool("/usr/libexec/pearos/boot/btstack")) return 0;
-	char o[2048]; if (runp("/usr/sbin/ngctl", "list 2>/dev/null", o, sizeof o) != 0) return 0;
+	char o[2048]; if (runp("/usr/libexec/pearos/bsd/ngctl", "list 2>/dev/null", o, sizeof o) != 0) return 0;
 	int n = 0, ok = 1;
 	for (const char *p = strstr(o, "Name: ubt"); p; p = strstr(p + 1, "Name: ubt")) {
 		const char *d = p + 9; int len = (int)strspn(d, "0123456789"); if (len == 0 || len > 4 || (d[len] != ' ' && d[len] != '\t')) continue;     /* not ubtNhci, ubtNl2cap */
@@ -118,7 +118,7 @@ int ccp_sound_set(int index)
 /* Wi-Fi scan: the first column of "ifconfig <wlan clone> list scan" is the SSID (it can contain spaces: the BSSID column starts at a fixed offset, so cut at the first MAC-looking field) */
 int ccp_wifi_scan(char names[][64], int max)
 {
-	char ifn[32], a[64], o[8192]; if (!ccp_wifi_interface(ifn, sizeof ifn)) return 0; snprintf(a, sizeof a, "%s list scan 2>/dev/null", ifn); if (runp("/sbin/ifconfig", a, o, sizeof o) != 0) return 0;
+	char ifn[32], a[64], o[8192]; if (!ccp_wifi_interface(ifn, sizeof ifn)) return 0; snprintf(a, sizeof a, "%s list scan 2>/dev/null", ifn); if (runp("/usr/libexec/pearos/bsd/ifconfig", a, o, sizeof o) != 0) return 0;
 	int n = 0; char *save = NULL; (void)strtok_r(o, "\n", &save);                      /* header */
 	for (char *l = strtok_r(NULL, "\n", &save); l && n < max; l = strtok_r(NULL, "\n", &save)) {
 		char *m = l; int cut = -1; for (; *m; m++) if (m[2] == ':' && isxdigit((unsigned char)m[0]) && isxdigit((unsigned char)m[1]) && m[5] == ':') { cut = (int)(m - l); break; }
