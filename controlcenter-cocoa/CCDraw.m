@@ -139,7 +139,7 @@ void CCGlyph(CGContextRef c, NSString *n, CGPoint o, CGFloat size)
 	} else if ([n isEqual: @"person"]) { CGContextStrokeEllipseInRect(c, CGRectMake(-4, -9, 8, 8)); CGContextAddArc(c, 0, 11, 8, M_PI, 0, 0); CGContextStrokePath(c);
 	} else if ([n isEqual: @"lock"]) { CCRRect(c, CGRectMake(-7, -2, 14, 11), 2.5); CGContextFillPath(c); CGContextAddArc(c, 0, -3, 4.5, M_PI, 0, 0); CGContextStrokePath(c);
 	} else if ([n isEqual: @"keyboard"]) { CCRRect(c, CGRectMake(-11, -6, 22, 12), 2.5); CGContextStrokePath(c); CGContextFillRect(c, CGRectMake(-6, 1, 12, 2));
-	} else if ([n isEqual: @"battery"]) { CCRRect(c, CGRectMake(-11, -5, 21, 10), 2.5); CGContextStrokePath(c); CGContextFillRect(c, CGRectMake(-9, -3, 12, 6));
+	} else if ([n hasPrefix: @"battery"]) { CCRRect(c, CGRectMake(-11, -5, 21, 10), 2.5); CGContextStrokePath(c); CGContextFillRect(c, CGRectMake(-9, -3, 12, 6));
 	} else if ([n isEqual: @"plus"]) { CGContextMoveToPoint(c, -6, 0); CGContextAddLineToPoint(c, 6, 0); CGContextMoveToPoint(c, 0, -6); CGContextAddLineToPoint(c, 0, 6); CGContextStrokePath(c);
 	} else if ([n isEqual: @"minus"]) { CGContextMoveToPoint(c, -6, 0); CGContextAddLineToPoint(c, 6, 0); CGContextStrokePath(c);
 	} else if ([n isEqual: @"magnifier"]) { CGContextStrokeEllipseInRect(c, CGRectMake(-9, -9, 14, 14)); CGContextMoveToPoint(c, 3, 3); CGContextAddLineToPoint(c, 9, 9); CGContextStrokePath(c);
