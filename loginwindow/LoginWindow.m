@@ -105,11 +105,12 @@ static NSArray *Accounts(void)
 /* the screen changed size (a display reconfiguration): the windows are made again for the new size */
 - (void)screenChanged:(NSNotification *)n { [win orderOut: nil]; [back orderOut: nil]; [clockWin orderOut: nil]; [self show]; }
 /* The clock is a window of its own; it is made again whenever the text changes: a clear window keeps what was drawn in it (the pixels are not erased before a redraw), and the digits of every minute
- * stayed under the next ones (19:35 over 19:36). */
+ * stayed under the next ones (19:35 over 19:36).  It is one level below the window with the controls (with the wallpaper, above it): the window server gives a click to the topmost window, ignored mouse
+ * events or not, and a clock made after the first minute lay over that window, so a click on the password field gave the keyboard to the clock and the password was lost. */
 - (void)buildClock
 {
 	[clockWin orderOut: nil];
-	clockWin = [[NSWindow alloc] initWithContentRect: sf styleMask: NSBorderlessWindowMask backing: NSBackingStoreBuffered defer: NO]; [clockWin setLevel: 2000]; [clockWin setOpaque: NO]; [clockWin setBackgroundColor: [NSColor clearColor]]; [clockWin setIgnoresMouseEvents: YES]; NSView *clockCv = [clockWin contentView];       /* the clock is translucent as a whole: a window of its own with an alpha (the glyphs ignore the alpha of their colour) */
+	clockWin = [[NSWindow alloc] initWithContentRect: sf styleMask: NSBorderlessWindowMask backing: NSBackingStoreBuffered defer: NO]; [clockWin setLevel: 1999]; [clockWin setOpaque: NO]; [clockWin setBackgroundColor: [NSColor clearColor]]; [clockWin setIgnoresMouseEvents: YES]; NSView *clockCv = [clockWin contentView];       /* the clock is translucent as a whole: a window of its own with an alpha (the glyphs ignore the alpha of their colour) */
 	NSColor *clockColor = [NSColor whiteColor];
 	dateL = [[LWText alloc] initWithFrame: NSZeroRect]; dateL->font = [NSFont systemFontOfSize: sf.size.height * 0.028]; dateL->color = clockColor; [dateL setFrame: NSMakeRect(0, sf.size.height - 300 * sc + 166 * sc * 0.86, sf.size.width, 36 * sc)]; [clockCv addSubview: dateL];
 	timeL = [[LWText alloc] initWithFrame: NSZeroRect]; timeL->font = [NSFont boldSystemFontOfSize: sf.size.height * 0.14]; timeL->color = clockColor; [timeL setFrame: NSMakeRect(0, sf.size.height - 300 * sc, sf.size.width, 166 * sc)]; [clockCv addSubview: timeL];
