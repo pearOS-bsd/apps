@@ -33,7 +33,7 @@ static void DockDisplayReconfigured(CGDirectDisplayID display, CGDisplayChangeSu
 	_model = [[DockModel alloc] initWithPrefs: _prefs displayBounds: _display];
 	win = [[DockWindow alloc] initWithFrame: _display level: 20];
 	wall = [[DockWindow alloc] initWithFrame: _display level: -2147483624 options: 1];       /* created second, like the real Dock */
-	[win orderIn]; [wall orderIn];
+	[win setTrustedForObscuring]; [win orderIn]; [wall orderIn];
 	[wall setRootLayer: DockWallpaperLayer(_display.size)];
 	_root = DockBuildLayers(_model, _display.size); [win setRootLayer: _root];
 	/* the full-screen windows take the pointer only where the Dock is (the bar with its magnified icons): the rest of the screen belongs to the applications below (SLSSetWindowEventShape) */
@@ -73,7 +73,7 @@ static void DockDisplayReconfigured(CGDirectDisplayID display, CGDisplayChangeSu
 	[win close]; [wall close];
 	win = [[DockWindow alloc] initWithFrame: _display level: 20];
 	wall = [[DockWindow alloc] initWithFrame: _display level: -2147483624 options: 1];
-	[win orderIn]; [wall orderIn];
+	[win setTrustedForObscuring]; [win orderIn]; [wall orderIn];
 	[wall setRootLayer: DockWallpaperLayer(_display.size)];
 	[wall setEventRect: CGRectMake(-4, -4, 1, 1)];
 	[self reload];

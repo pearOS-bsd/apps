@@ -39,6 +39,11 @@
 	if (a && a->MainDisplayID && a->GetDisplayBounds) a->GetDisplayBounds(a->MainDisplayID(), &b);
 	return b;
 }
+/* the full screen window of the bar covers every other window: the window server must not take it as covering a remote view (the Open and Save panels would stay disabled), as -[DockBar activate] says it */
+- (void)setTrustedForObscuring
+{
+	if (sl && sl->WindowSetTrustedForObscuring && _windowID) sl->WindowSetTrustedForObscuring(_windowID, true);
+}
 /* level and order through a transaction, like the real Dock (SLSTransactionCreate, SetWindowLevel, OrderWindow, Commit) */
 - (void)setRootLayer:(CALayer *)layer
 {
