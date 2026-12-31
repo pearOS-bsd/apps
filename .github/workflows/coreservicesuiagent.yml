@@ -1,0 +1,12 @@
+name: coreservicesuiagent
+on:
+  push:
+    paths: ['coreservicesuiagent/**', '.github/workflows/coreservicesuiagent.yml']
+  pull_request:
+    paths: ['coreservicesuiagent/**']
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh coreservicesuiagent/build.sh out && plutil -lint coreservicesuiagent/launchd/com.apple.coreservices.uiagent.plist

@@ -8,8 +8,11 @@
  * if docs apps/coreservicesuiagent.md says so.
  * This program is started with  --app /path/Name.app  (what the requesting side passes after its assessment) and does the two things the buttons say:
  * Move to Trash (NSWorkspace recycleURLs) and Done.  It does not decide anything itself.
+ *
+ * Started without arguments by its launchd job, it is also the confirmation window for a change of default handler (handler.m).
  * Written for pearOS, BSD-2-Clause. */
 #import <Cocoa/Cocoa.h>
+#import "handler.h"
 
 @interface G : NSObject <NSApplicationDelegate> @end
 @implementation G
@@ -41,6 +44,7 @@
 @end
 
 int main(int argc, const char *argv[]) {
-	@autoreleasepool { NSApplication *app = NSApplication.sharedApplication; app.activationPolicy = NSApplicationActivationPolicyAccessory; G *d = [G new]; app.delegate = d; [app run]; }
+	@autoreleasepool { NSApplication *app = NSApplication.sharedApplication; app.activationPolicy = NSApplicationActivationPolicyAccessory;
+		if (argc < 2) HandlerListen(); else { static G *d; d = [G new]; app.delegate = d; } [app run]; }
 	return 0;
 }
