@@ -26,6 +26,7 @@ typedef struct {
 	CGError (*EnableOcclusionNotifications)(SLCid cid, int enable);                                                    /* SLSPackagesEnableConnectionOcclusionNotifications */
 	CGError (*GetWindowBounds)(SLCid cid, SLWid wid, CGRect *bounds);                                                   /* SLSGetWindowBounds: the window's frame, top left origin (the tiling agent uses the same call) */
 	CGError (*SetWindowEventShape)(SLCid cid, SLWid wid, CFTypeRef region);                                             /* SLSSetWindowEventShape: the part of the window that takes the pointer */
+	CGError (*WindowSetTrustedForObscuring)(SLWid wid, bool trusted);                                                   /* verified: -[DockBar activate] of the real Dock calls it for its full screen window (no connection id); only sends a message */
 } SkyLightAPI;
 /* returns NULL when SkyLight cannot be loaded */
 const SkyLightAPI *SkyLightLoad(void);

@@ -23,6 +23,7 @@ const SkyLightAPI *SkyLightLoad(void)
 	api.TransactionCommit = dlsym(h, "SLSTransactionCommit");
 	api.RegisterConnectionNotifyProc = dlsym(h, "SLSRegisterConnectionNotifyProc");
 	api.SetUniversalOwner = dlsym(h, "SLSSetUniversalOwner");
+	api.WindowSetTrustedForObscuring = dlsym(h, "SLSWindowSetTrustedForObscuring");
 	api.EnableWindowModificationNotifications = dlsym(h, "SLSPackagesEnableConnectionWindowModificationNotifications");
 	api.EnableOcclusionNotifications = dlsym(h, "SLSPackagesEnableConnectionOcclusionNotifications");
 	api.SetWindowEventShape = dlsym(h, "SLSSetWindowEventShape");
