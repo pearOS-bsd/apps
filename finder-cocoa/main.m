@@ -408,9 +408,16 @@ static BOOL FCExpandArchive(NSString *zip)
 @end
 
 /* AttributeGraph's node table (macOS 26.7.2 build, offsets from its disassembly): its size and how many old regions it keeps after growing (a bigger region is mapped and the old pages remapped into its start) */
+/* AGGraphCreate of Apple's AttributeGraph only: the offsets below are into that build.  Another AttributeGraph (ours, with our SwiftUICore) has nothing there, and reading it made the crash handler fault
+ * itself, which hid the crash being reported (a SIGSEGV "in the Finder" whose address was inside the handler). */
+static void *FCAppleAG(void)
+{
+	void *f = dlsym(RTLD_DEFAULT, "AGGraphCreate"); Dl_info di;
+	return f && dladdr(f, &di) && di.dli_fname && strstr(di.dli_fname, "/System/Library/PrivateFrameworks/AttributeGraph.framework/") ? f : NULL;
+}
 int FCAGTableInfo(char *buf, size_t n)
 {
-	void *f = dlsym(RTLD_DEFAULT, "AGGraphCreate"); if (!f) return snprintf(buf, n, "ag: not loaded");
+	void *f = FCAppleAG(); if (!f) return snprintf(buf, n, "ag: not loaded");
 	char *base = (char *)f - 0x2b3c3, *t = base + 0x2b73d5c0;
 	return snprintf(buf, n, "ag: table bytes %p region %p size %#x regions kept %u", *(void **)t, *(void **)(base + 0x2b73d5b8), *(unsigned *)(t + 0x14), *(unsigned *)(t + 0x40));
 }
@@ -422,7 +429,7 @@ static void FCCrashExtra(int fd, void *ctx)
 {
 	char b[512]; int l; ucontext_t *uc = ctx;
 	{	/* AttributeGraph state (macOS 26.7.2 build: offsets from its disassembly): the chain of update stacks of this thread, their flags (bit 1 = cancelled, bit 2 = deadline mode) and the graph's deadline against the clock */
-		void *f = dlsym(RTLD_DEFAULT, "AGGraphCreate");
+		void *f = FCAppleAG();
 		if (f) {
 			char *base = (char *)f - 0x2b3c3; unsigned long key = *(unsigned long *)(base + 0x2b73d580);
 			l = snprintf(b, sizeof b, "ag: base %p key %lu now %llu\n", base, key, (unsigned long long)mach_absolute_time()); write(fd, b, l);
