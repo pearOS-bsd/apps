@@ -5,7 +5,8 @@
 
 int main(void)
 {
-	LSOpenCFURLRef(NULL, NULL);
+	volatile const void *launchServices = (const void *)LSOpenCFURLRef;	/* keeps the framework linked */
+	(void)launchServices;
 	Class c = objc_getClass("_LSRemoteOpenCall");
 	if (!c || !class_getClassMethod(c, sel_registerName("invokeWithXPCConnection:object:"))) { fprintf(stderr, "no _LSRemoteOpenCall invokeWithXPCConnection:object:\n"); return 1; }
 	puts("ok");
