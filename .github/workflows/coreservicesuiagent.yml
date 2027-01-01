@@ -10,3 +10,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sh coreservicesuiagent/build.sh out && plutil -lint coreservicesuiagent/launchd/com.apple.coreservices.uiagent.plist
+      - run: clang -Wall -Wno-deprecated-declarations coreservicesuiagent/test/opencall_check.m -o opencall_check -framework CoreServices -framework Foundation && ./opencall_check
+      - run: grep -q 'cmd == 3' coreservicesuiagent/src/handler.m

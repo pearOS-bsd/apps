@@ -1,4 +1,4 @@
-/* The confirmation window for a change of default handler.  Launch Services of a program without Apple's entitlement does not change a protected handler itself:
+/* The service com.apple.coreservices.quarantine-resolver: the opens made for other programs (cmd 3, see Open) and the confirmation window for a change of default handler.  Launch Services of a program without Apple's entitlement does not change a protected handler itself:
  * it sends this agent (Mach service com.apple.coreservices.quarantine-resolver, plain XPC dictionaries) first {cmd: 98}, then {cmd: 8, scheme | contenttype +
  * rolesmask, bundleidentifier, bundleversion, waitUntilDone} and takes "com.apple.coreservices.uiagent.status" of the reply as the result of the call
  * (_LSPresentDefaultHandlerChangeUI of LaunchServices 26.7.2, decompiled).  It asks for the http scheme and for every content type; the reply comes at once,
@@ -20,6 +20,7 @@
 
 static BOOL gLog;
 extern int proc_pidpath(int pid, void *buffer, uint32_t size);
+extern void xpc_connection_cancel(xpc_connection_t connection);
 extern pid_t xpc_connection_get_pid(xpc_connection_t connection);		/* the two are not in the compat xpc.h of the open tree */
 extern bool xpc_dictionary_get_bool(xpc_object_t dictionary, const char *key);
 
@@ -130,6 +131,22 @@ static NSString *Requester(xpc_connection_t peer)
 	return nil;
 }
 
+/* cmd 3: the open of a program that does not launch itself (`open`, a Dock click) is made here, as by the Mac's agent.  Launch Services has the server side:
+ * +[_LSRemoteOpenCall invokeWithXPCConnection:object:] (LaunchServices 26.7.2, LSOpenCall.mm) checks the caller's sandbox right "lsopen", decodes the
+ * archive "call", opens and sends the reply {success, outputs}.  It does nothing unless this program has the entitlement com.apple.private.iscsuia. */
+static void Open(xpc_connection_t peer, xpc_object_t m)
+{
+	Symbol("LSOpenCFURLRef");						/* loads CoreServices */
+	Class call = NSClassFromString(@"_LSRemoteOpenCall");
+	SEL invoke = sel_registerName("invokeWithXPCConnection:object:");
+	if (![call respondsToSelector: invoke]) {				/* another Launch Services: close, so the caller gets an error and does not wait */
+		fprintf(stderr, "CoreServicesUIAgent: Launch Services has no _LSRemoteOpenCall\n");
+		xpc_connection_cancel(peer);
+		return;
+	}
+	((void (*)(id, SEL, id, id))objc_msgSend)(call, invoke, (id)peer, (id)m);
+}
+
 static void Answer(xpc_connection_t to, xpc_object_t reply, int status)
 {
 	xpc_dictionary_set_int64(reply, "com.apple.coreservices.uiagent.status", status);
@@ -147,6 +164,7 @@ void HandlerListen(void)
 			if (gLog) fprintf(stderr, "uiagent: message %s\n", [[(id)m description] UTF8String]);
 			if (xpc_get_type(m) != XPC_TYPE_DICTIONARY) return;
 			int64_t cmd = xpc_dictionary_get_int64(m, "cmd");
+			if (cmd == 3) { dispatch_async(dispatch_get_global_queue(0, 0), ^{ Open((xpc_connection_t)peer, m); }); return; }	/* not on the main queue: a launch takes time */
 			if (cmd != 8 && cmd != 98) return;
 			xpc_object_t reply = xpc_dictionary_create_reply(m);
 			if (!reply) return;
