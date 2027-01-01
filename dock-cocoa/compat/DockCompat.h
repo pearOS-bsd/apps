@@ -34,6 +34,11 @@ CFArrayRef CGWindowListCopyWindowInfo(CGWindowListOption option, CGWindowID rela
 extern const CFStringRef kCGWindowOwnerPID, kCGWindowNumber, kCGWindowLayer, kCGWindowBounds;
 #include <mach/mach.h>
 char *mach_error_string(mach_error_t error_value);
+/* <mach/mach_init.h>, not in the FreeBSD header tree */
+#ifndef mach_task_self
+extern mach_port_t mach_task_self_;
+#define mach_task_self() mach_task_self_
+#endif
 @interface NSData (DockCompat)
 - (NSRange)rangeOfData:(NSData *)dataToFind options:(NSUInteger)mask range:(NSRange)searchRange;
 @end
