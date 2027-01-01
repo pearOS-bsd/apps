@@ -65,7 +65,9 @@ typedef const struct __CTFontDescriptor *CTFontDescriptorRef_CC;
 extern const CFStringRef kCTFontFeatureTypeIdentifierKey;
 extern const CFStringRef kCTFontFeatureSelectorIdentifierKey;
 extern const CFStringRef kCTFontFeatureSettingsAttribute;
-extern const void *CTFontDescriptorCreateWithAttributes(CFDictionaryRef attributes);
+/* the same types as CoreText.h (the SDK stubs of dyld declare this function too) */
+typedef const struct __CTFontDescriptor *CTFontDescriptorRef;
+extern CTFontDescriptorRef CTFontDescriptorCreateWithAttributes(CFDictionaryRef attributes);
 extern const struct __CTFont *CTFontCreateCopyWithAttributes(const struct __CTFont *font, double size, const void *matrix, const void *attributes);
 #ifndef kNumberSpacingType
 enum { kNumberSpacingType = 6, kMonospacedNumbersSelector = 0 };		/* SFNTLayoutTypes.h */
