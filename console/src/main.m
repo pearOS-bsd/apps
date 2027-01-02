@@ -62,7 +62,7 @@ static NSDictionary *ColWidth(void) { return @{ @"Time": @170, @"Date & Time": @
 	vs.frame = NSMakeRect(0, 0, 820, 412); [content addSubview: vs];
 	/* report viewer */
 	NSView *rh = [[NSView alloc] initWithFrame: content.bounds]; rh.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; rh.hidden = YES; self.reportHost = rh;
-	NSScrollView *rs = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 820, 424)]; rs.hasVerticalScroller = YES; rs.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+	NSScrollView *rs = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 820, 412)]; rs.hasVerticalScroller = YES; rs.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
 	NSTextView *rt = [[NSTextView alloc] initWithFrame: rs.bounds]; rt.editable = NO; rt.font = [NSFont userFixedPitchFontOfSize: 11]; rt.autoresizingMask = NSViewWidthSizable; rt.verticallyResizable = YES; rt.textContainer.widthTracksTextView = YES; rt.usesFindBar = YES; rs.documentView = rt; self.reportText = rt; [rh addSubview: rs]; [content addSubview: rh];
 	NSViewController *cvc = [NSViewController new]; cvc.view = content; NSSplitViewItem *ci = [NSSplitViewItem splitViewItemWithViewController: cvc];
 	NSSplitViewController *sp = [NSSplitViewController new]; [sp addSplitViewItem: si]; [sp addSplitViewItem: ci]; self.split = sp; w.contentViewController = sp;
@@ -102,7 +102,7 @@ static NSDictionary *ColWidth(void) { return @{ @"Time": @170, @"Date & Time": @
 	p.fileHandleForReading.readabilityHandler = ^(NSFileHandle *h) { NSData *d = h.availableData; if (!d.length) { h.readabilityHandler = nil; return; } dispatch_async(dispatch_get_main_queue(), ^{ [ws consume: d ndjson: nd]; }); };
 	if (![t launchAndReturnError: nil]) return; self.task = t; self.streaming = YES; [self refreshView]; [self updatePlay];
 }
-- (void)stopStream { self.task.standardOutput = nil; [self.task terminate]; self.task = nil; self.streaming = NO; [self updatePlay]; [self refreshView]; }
+- (void)stopStream { ((NSPipe *)self.task.standardOutput).fileHandleForReading.readabilityHandler = nil; [self.task terminate]; self.task = nil; self.streaming = NO; [self updatePlay]; [self refreshView]; }
 - (void)consume: (NSData *)d ndjson: (BOOL)nd {
 	[self.buf appendData: d]; for (;;) { NSRange r = [self.buf rangeOfData: [NSData dataWithBytes: "\n" length: 1] options: 0 range: NSMakeRange(0, self.buf.length)]; if (r.location == NSNotFound) break;
 		NSString *line = [[NSString alloc] initWithData: [self.buf subdataWithRange: NSMakeRange(0, r.location)] encoding: NSUTF8StringEncoding]; [self.buf replaceBytesInRange: NSMakeRange(0, r.location + 1) withBytes: NULL length: 0];
